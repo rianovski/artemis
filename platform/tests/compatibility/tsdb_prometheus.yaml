@@ -1,0 +1,22 @@
+global:
+  scrape_interval: 1s
+  evaluation_interval: 1s
+scrape_configs:
+  - job_name: reference
+    static_configs:
+      - targets: [fixture:9100]
+remote_write:
+  - url: http://gateway:4318/api/v1/write
+    protobuf_message: prometheus.WriteRequest
+    authorization:
+      credentials: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    send_exemplars: false
+    send_native_histograms: false
+    queue_config:
+      capacity: 1000
+      max_shards: 1
+      min_shards: 1
+      max_samples_per_send: 100
+      batch_send_deadline: 1s
+      min_backoff: 100ms
+      max_backoff: 1s

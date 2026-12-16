@@ -1,0 +1,16 @@
+bind = "127.0.0.1:9009"
+# Optional OTLP/gRPC ingestion with the same tenant credentials as OTLP/HTTP.
+# grpc_bind = "127.0.0.1:14317"
+admin_bind = "127.0.0.1:9010"
+data_dir = "data/metrics"
+retention_secs = 604800
+maintenance_interval_secs = 60
+max_inflight_requests = 8
+max_tenant_requests = 2
+shutdown_timeout_secs = 15
+
+# Replace each zero verifier with --hash-token output for a different random key.
+[[credentials]]
+tenant = "development"
+token_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+access = "read_write"

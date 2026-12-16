@@ -1,0 +1,20 @@
+{
+ "note": "Differences between today's agent and the Rust agent that are explained and accepted. artemis-compare reports them as notes, not failures. Each needs a reason.",
+ "differences": [
+  {
+   "metric": "node_filesystem_(size|avail|free)_bytes|node_filesystem_files(_free)?",
+   "key_contains": "fstype=tmpfs",
+   "reason": "Today's node_exporter runs in a container without mount propagation, so it cannot see a tmpfs mounted after it started (sandbox shm, kubelet secret and projected volumes) and reports the parent filesystem instead (the 156 GB root disk, or /run). The Rust agent mounts the host with HostToContainer propagation and reads each tmpfs's real size."
+  },
+  {
+   "metric": "node_scrape_collector_(success|duration_seconds)",
+   "key_contains": "",
+   "reason": "node_exporter's own health per collector. The Rust agent reports the same names for its collectors, with its own durations and results; it has no textfile, bonding or other collectors that do nothing on these hosts."
+  },
+  {
+   "metric": "node_exporter_build_info|node_textfile_scrape_error",
+   "key_contains": "",
+   "reason": "node_exporter's identity and its textfile collector (no directory configured). Replaced by artemis_sensor_build_info."
+  }
+ ]
+}

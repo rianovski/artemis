@@ -1,0 +1,9 @@
+# ADR 0012. Profile journal and symbol handling
+
+Artemis stores accepted pprof protobuf bytes, canonical labels and a SHA-256 identity scoped to the credential's tenant. Keeping the wire bytes permits lossless download and preserves fields the query layer does not interpret. The shared durable journal gives one transaction per push. Retry deduplication uses the profile's content and labels. A time index serves range queries and a second index serves ID retrieval. Hourly Zstandard snapshot segments group retained profiles by tenant. The snapshot manifest carries the retention floor and excludes expired records.
+
+Query-time stack expansion uses a pprof profile's string, location, mapping and function tables. It reads inline frames in root-to-leaf order and keeps module identity and relative addresses for unresolved frames. Exact native stacks include source file and line information. Grafana graphs group by function name. Budget limits bound the number of profiles, decoded bytes, visited frames and output size. Comparison preserves the two input ranges and produces signed deltas without changing the underlying profiles.
+
+The in-memory payload index bounds single-node memory and keeps selection straightforward. Repeated stack queries decode stored profiles again. Persistent symbol tables and a columnar profile index could reduce decode and I/O cost for larger installations. Build-ID-based external symbol stores and worker isolation remain open with native debug information and cross-platform fixtures. This version keeps resolution local to the profile and performs no network access during query.
+
+The wire tags follow [Google's pprof schema](https://github.com/google/pprof/blob/4bf881d7fb0bbd81e0471a4ac79e995ef2d63e3b/proto/profile.proto) and the [Pyroscope v2.4.3 API](https://github.com/grafana/pyroscope/tree/v2.4.3/api).

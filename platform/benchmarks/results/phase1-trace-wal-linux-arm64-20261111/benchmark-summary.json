@@ -1,0 +1,54 @@
+{
+  "workload": {
+    "warmup": 50,
+    "requests": 1000,
+    "spans_per_request": 16,
+    "kernel": "6.8.0-117-generic",
+    "arch": "aarch64",
+    "inputs_sha256": "342553bd014551160cb9f81643534cb57d705804a55a1e2b233604cb58a9e3c3",
+    "binaries": {
+      "artemis-durable": "f1f75bcc7bfdb847ad47626bded66121d103f83ef90307fd73c82c9ee1f85a53",
+      "alloy-durable": "aec6bae6aec5b5d1201ec535e06ccf3a29ea05b6caf978e8d8d93bd70837f80f",
+      "artemis-volatile": "f1f75bcc7bfdb847ad47626bded66121d103f83ef90307fd73c82c9ee1f85a53",
+      "artemis-baseline": "8db179d712329b6953965f44d7e5fdb7659d03ef122ed11c90c76ea55a858b84"
+    }
+  },
+  "medians": {
+    "artemis-durable": {
+      "verified_spans_per_second": 43959,
+      "ack_p95_ms": 0.438,
+      "ack_p99_ms": 0.62,
+      "cpu_seconds": 0.144,
+      "peak_rss_mib": 44.7,
+      "wal_syncs_including_warmup": 1051,
+      "backpressure_responses": 0
+    },
+    "alloy-durable": {
+      "verified_spans_per_second": 22781,
+      "ack_p95_ms": 0.86,
+      "ack_p99_ms": 1.113,
+      "cpu_seconds": 0.443,
+      "peak_rss_mib": 211.3,
+      "wal_syncs_including_warmup": null,
+      "backpressure_responses": 0
+    },
+    "artemis-volatile": {
+      "verified_spans_per_second": 122061,
+      "ack_p95_ms": 0.218,
+      "ack_p99_ms": 0.295,
+      "cpu_seconds": 0.072,
+      "peak_rss_mib": 40.6,
+      "wal_syncs_including_warmup": 0,
+      "backpressure_responses": 0
+    },
+    "artemis-baseline": {
+      "verified_spans_per_second": 27480,
+      "ack_p95_ms": 0.665,
+      "ack_p99_ms": 1.117,
+      "cpu_seconds": 0.175,
+      "peak_rss_mib": 42.8,
+      "wal_syncs_including_warmup": null,
+      "backpressure_responses": 3
+    }
+  }
+}

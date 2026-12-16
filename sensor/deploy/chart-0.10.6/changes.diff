@@ -1,0 +1,186 @@
+diff -ruN artemis-charts-0.10.5/artemis-sensor/Chart.yaml artemis-charts-0.10.6/artemis-sensor/Chart.yaml
+--- artemis-charts-0.10.5/artemis-sensor/Chart.yaml	2026-10-27 13:47:08
++++ artemis-charts-0.10.6/artemis-sensor/Chart.yaml	2026-10-27 16:15:47
+@@ -1,6 +1,6 @@
+ apiVersion: v2
+ name: artemis-sensor
+-version: 0.10.5
++version: 0.10.6
+ appVersion: 0.8.4
+ type: application
+ kubeVersion: '>=1.28.0-0'
+diff -ruN artemis-charts-0.10.5/artemis-sensor/templates/artemis-beyla.yaml artemis-charts-0.10.6/artemis-sensor/templates/artemis-beyla.yaml
+--- artemis-charts-0.10.5/artemis-sensor/templates/artemis-beyla.yaml	1970-01-01 07:00:00
++++ artemis-charts-0.10.6/artemis-sensor/templates/artemis-beyla.yaml	2026-10-27 16:30:35
+@@ -0,0 +1,130 @@
++{{- /*
++eBPF APM beside the Rust agent (agent.rust.enabled and agent.ebpfApm). The Rust agent takes
++the place of agent-telemetry, the Alloy that hosted beyla.ebpf, so Beyla runs here on its own:
++one DaemonSet whose Alloy holds only beyla.ebpf and sends its spans to the Rust agent's OTLP
++intake on the node IP, which adds pod metadata, Artemis tags and Beyla's service naming and
++forwards to the hub. Its own pod, so an EDR that stops Beyla never takes the agent with it.
++agent.rust.beyla.nodes limits it to some nodes (a canary); empty means every node.
++*/ -}}
++{{- if and (eq .Values.role "agent") .Values.agent.rust.enabled .Values.agent.ebpfApm }}
++{{- $b := .Values.agent.rust.beyla }}
++{{- $propagation := default .Values.agent.contextPropagation $b.contextPropagation }}
++apiVersion: v1
++kind: ConfigMap
++metadata:
++  name: artemis-beyla-config
++  namespace: {{ .Release.Namespace }}
++  labels: {app.kubernetes.io/name: artemis-beyla, app.kubernetes.io/instance: {{ .Release.Name }}}
++data:
++  beyla.alloy: |
++    logging { level = "info" }
++    beyla.ebpf "applications" {
++      attributes {
++        kubernetes {
++          enable = "true"
++          cluster_name = {{ .Values.agent.clusterName | quote }}
++          meta_restrict_local_node = true
++        }
++      }
++      discovery {
++        exclude_otel_instrumented_services = true
++        instrument {
++          kubernetes { namespace = {{ .Values.agent.apmNamespaces | quote }} }
++        }
++        // Pods that export through an OpenTelemetry SDK opt out of eBPF spans.
++        exclude_instrument {
++          kubernetes {
++            pod_labels = {"artemis.example.com/instrumentation" = "sdk"}
++          }
++        }
++      }
++      ebpf {
++        track_request_headers = true
++        context_propagation = {{ $propagation | quote }}
++      }
++      output { traces = [otelcol.processor.batch.traces.input] }
++    }
++    otelcol.processor.batch "traces" {
++      timeout = "5s"
++      send_batch_size = 512
++      output { traces = [otelcol.exporter.otlp.agent.input] }
++    }
++    // The Rust agent's intake on this node: plain gRPC on the node IP, never leaves the node.
++    otelcol.exporter.otlp "agent" {
++      client {
++        endpoint = sys.env("HOST_IP") + ":34317"
++        tls { insecure = true }
++      }
++    }
++---
++apiVersion: apps/v1
++kind: DaemonSet
++metadata:
++  name: artemis-beyla
++  namespace: {{ .Release.Namespace }}
++  labels: {app.kubernetes.io/name: artemis-beyla, app.kubernetes.io/instance: {{ .Release.Name }}}
++spec:
++  updateStrategy:
++    type: RollingUpdate
++    rollingUpdate: {maxUnavailable: 1}
++  selector:
++    matchLabels: {app.kubernetes.io/name: artemis-beyla}
++  template:
++    metadata:
++      labels: {app.kubernetes.io/name: artemis-beyla, app.kubernetes.io/instance: {{ .Release.Name }}}
++      annotations:
++        artemis/beyla-config: {{ printf "%s|%s|%s" .Values.agent.apmNamespaces $propagation .Values.agent.clusterName | sha256sum | trunc 16 | quote }}
++    spec:
++      serviceAccountName: artemis-sensor
++      hostPID: true
++      hostNetwork: true
++      dnsPolicy: ClusterFirstWithHostNet
++      {{- with .Values.imagePullSecrets }}
++      imagePullSecrets: {{ toJson . }}
++      {{- end }}
++      {{- with .Values.priorityClass }}
++      priorityClassName: {{ index .names "agent" }}
++      {{- end }}
++      nodeSelector: {kubernetes.io/os: linux, kubernetes.io/arch: amd64}
++      {{- with $b.nodes }}
++      affinity:
++        nodeAffinity:
++          requiredDuringSchedulingIgnoredDuringExecution:
++            nodeSelectorTerms:
++            - matchExpressions:
++              - {key: kubernetes.io/hostname, operator: In, values: {{ toJson . }}}
++      {{- end }}
++      tolerations:
++      - operator: Exists
++      containers:
++      - name: beyla
++        image: {{ .Values.images.alloy }}
++        args:
++        - run
++        - --server.http.listen-addr=127.0.0.1:{{ $b.port }}
++        - --storage.path=/var/lib/alloy
++        - --stability.level=public-preview
++        - /etc/beyla/beyla.alloy
++        env:
++        - name: NODE_NAME
++          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
++        - name: HOST_IP
++          valueFrom: {fieldRef: {fieldPath: status.hostIP}}
++        securityContext:
++          privileged: true
++          runAsUser: 0
++          appArmorProfile: {type: Unconfined}
++        resources: {{ toJson $b.resources }}
++        volumeMounts:
++        - {name: config, mountPath: /etc/beyla, readOnly: true}
++        - {name: state, mountPath: /var/lib/alloy}
++        - {name: bpffs, mountPath: /sys/fs/bpf}
++        - {name: cgroup, mountPath: /sys/fs/cgroup, readOnly: true}
++        - {name: tracefs, mountPath: /sys/kernel/tracing}
++      volumes:
++      - {name: config, configMap: {name: artemis-beyla-config}}
++      - {name: state, emptyDir: {}}
++      - {name: bpffs, hostPath: {path: /sys/fs/bpf}}
++      - {name: cgroup, hostPath: {path: /sys/fs/cgroup}}
++      - {name: tracefs, hostPath: {path: /sys/kernel/tracing, type: Directory}}
++{{- end }}
+diff -ruN artemis-charts-0.10.5/artemis-sensor/templates/workload.yaml artemis-charts-0.10.6/artemis-sensor/templates/workload.yaml
+--- artemis-charts-0.10.5/artemis-sensor/templates/workload.yaml	2026-10-27 13:47:08
++++ artemis-charts-0.10.6/artemis-sensor/templates/workload.yaml	2026-10-27 16:16:37
+@@ -189,8 +189,10 @@
+       labels: {unified-role: agent, name: vizier-pem, app: node-agent}
+       annotations:
+         unified-agent/config-checksum: {{ include "unified.render" (dict "root" . "path" "generated/agent-resources.yaml") | sha256sum }}
+-        {{- /* agent.integrations only drives the integrations Deployment; changing it must not restart node pods. */}}
+-        artemis/values-checksum: {{ omit .Values.agent "integrations" | toJson | sha256sum }}
++        {{- /* agent.integrations only drives the integrations Deployment, and in Rust mode ebpfApm and rust.beyla only artemis-beyla; changing them must not restart node pods. */}}
++        {{- $agentValues := omit .Values.agent "integrations" }}
++        {{- if .Values.agent.rust.enabled }}{{ $agentValues = merge (dict "rust" (omit .Values.agent.rust "beyla")) (omit $agentValues "ebpfApm" "rust") }}{{ end }}
++        artemis/values-checksum: {{ $agentValues | toJson | sha256sum }}
+     spec:
+ {{ toYaml $pod | indent 6 }}
+ {{- end }}
+diff -ruN artemis-charts-0.10.5/artemis-sensor/values.yaml artemis-charts-0.10.6/artemis-sensor/values.yaml
+--- artemis-charts-0.10.5/artemis-sensor/values.yaml	2026-10-27 13:47:12
++++ artemis-charts-0.10.6/artemis-sensor/values.yaml	2026-10-27 18:54:28
+@@ -72,6 +72,21 @@
+     clusterResources:
+       requests: {cpu: 10m, memory: 64Mi}
+       limits: {memory: 192Mi}
++    # eBPF APM beside the Rust agent (agent.ebpfApm), templates/artemis-beyla.yaml: its own
++    # DaemonSet, spans to the agent's OTLP intake. nodes: limit to these node names (a canary);
++    # empty = every node. port: Alloy's local HTTP server (127.0.0.1, host network).
++    beyla:
++      nodes: []
++      # Beyla's context propagation beside the Rust agent; '' follows agent.contextPropagation.
++      # "headers" attaches sock_ops/sk_msg to every socket on the node: sends then go through
++      # tcp_bpf_sendmsg, past the agent's tcp_sendmsg probe, and the agent's own HTTP capture
++      # (Universal Services) loses most client requests there. Off by default; Beyla traces
++      # then do not join across services.
++      contextPropagation: disabled
++      port: 12351
++      resources:
++        requests: {cpu: 25m, memory: 192Mi}
++        limits: {cpu: 500m, memory: 768Mi}
+   integrations:
+     nodeSelector: {}
+     secret: artemis-integrations

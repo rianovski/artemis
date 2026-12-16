@@ -1,0 +1,76 @@
+{
+  "review_date": "2026-11-17",
+  "original_specification_sha256": "cd108f02f44340badf3a3db173b296a34a08409afb96b3bd862bdb4b9634e9c2",
+  "phase_items": 64,
+  "applicable_phase_items": 63,
+  "excluded_by_owner": [
+    "Hyper-V validation"
+  ],
+  "cross_phase_review": "docs/development/cross-phase-review.md",
+  "final_report": "docs/development/final-report.md",
+  "rust_tests_in_latest_record": 169,
+  "current_ci_and_histogram_source_hashes_match": true,
+  "release_archives_and_manifest_counts_verified": [
+    "arm64",
+    "amd64"
+  ],
+  "published_benchmark_checksums_verified": true,
+  "frozen_source_archive_checks": [
+    {
+      "manifest": "benchmarks/results/phase3-services-linux-arm64-20261105/allocations/source-manifest.json",
+      "verified_source_files": 93,
+      "archive_sha256": "f2408107efc9e29d59aeaf7736f3c899b4380f5dd0016d93110c9228160685c2"
+    },
+    {
+      "manifest": "benchmarks/results/phase3-services-linux-arm64-20261105/baseline/source-manifest.json",
+      "verified_source_files": 91,
+      "archive_sha256": "435d9ce03ebcaa9dac4d3446ce9a68fb426cdf8e9fed7ebe0006197b5cf57e50"
+    },
+    {
+      "manifest": "benchmarks/results/phase3-services-linux-arm64-20261105/optimized/source-manifest.json",
+      "verified_source_files": 93,
+      "archive_sha256": "f2408107efc9e29d59aeaf7736f3c899b4380f5dd0016d93110c9228160685c2"
+    },
+    {
+      "manifest": "benchmarks/results/phase4-cpu-linux-arm64-20261105/source-manifest.json",
+      "verified_source_files": 110,
+      "archive_sha256": "75705bc3c9a721a358e702b100d6d07ba61527b601e00ae1004a8d1e06313c6e"
+    },
+    {
+      "manifest": "benchmarks/results/phase5-traces-linux-arm64-20261109/source-manifest.json",
+      "verified_source_files": 78,
+      "archive_sha256": "5cf2df8dbdd6ee9a10fb9c179f9c932fc2f15dbb90a7767958492a32df9a60df"
+    },
+    {
+      "manifest": "benchmarks/results/phase6-logs-linux-arm64-20261109/source-manifest.json",
+      "verified_source_files": 93,
+      "archive_sha256": "23160b87aa60488d64e5c32fcd3b6996aa2f05510f3a55efdc455dfb53edc078"
+    },
+    {
+      "manifest": "benchmarks/results/phase7-profiles-linux-arm64-20261109/source-manifest.json",
+      "verified_source_files": 109,
+      "archive_sha256": "934626fa60358318bdfcefd9974ddc9bd4e44eb4a269f9c2aeb8fa1f1e301481"
+    }
+  ],
+  "reviewed_document_sha256": {
+    "README.md": "20dafa47422ad60c958f2b01bf8b57f1c938d9dc0b181ae2851646e5577bf9c1",
+    "ARCHITECTURE.md": "2f7e5c7322dcb52ab4eac989ef929e4c7eb89fd2aa0ddfcaf9ab19a6e343d7ea",
+    "DEVELOPMENT.md": "f11feef44f0c8667d3bd2c0aa935805c41e819ec9e39070356299486a4c9f399",
+    "CONTRIBUTING.md": "cbaaf6e59a42d848d58914968fe443960742940ca468e5679bc9d285f635a2aa",
+    "SECURITY.md": "511a01b9565fe3f0346a854345d067e0b1ce3569bd129f24faf36f1d714b2877",
+    "DEPLOYMENT.md": "3925de1277b32748d0bd2473177ba02108eb5dc2acdacc313cf0e4ff8a53b05f",
+    "BENCHMARKS.md": "906fc6ab6a8c4253f7ee6361f612d2504c72cd40374d8844fd15b15220dd4bcf",
+    "COMPATIBILITY.md": "baf163ebe8e2039764b28c0fbb7a8327252bb661e1de3f970f203ceebd72b869",
+    "OPERATIONS.md": "1a8f4155d3b83804848598119673d5c2ae4fb954f2c8bbbe83eab23f6f9a88c0",
+    "TROUBLESHOOTING.md": "d0f7b4189b5b6f4dfe65d0329ee5bd5714036ca4f7299c143535851b7bf6164f",
+    "docs/development/final-report.md": "40b0eda217e7d003b19637242761813f9e1d8ce5c22310023c2251f4d76df5ea",
+    "docs/development/cross-phase-review.md": "2d07fb980068f13e3c59cfff756d88c764c687479f6c61f9e1542fb3e6488afe",
+    "docs/development/phase-deliverables.md": "7292d1e1f1c2a8bad0f522b50d33e137fe7d1ac6b9eda46812d2282e32e17f06",
+    "docs/development/completion-audit.md": "b1cbcc2bc1ead12934cfe94f713ec7249c4cf12a2678878150e48e47e3315dd0",
+    "docs/development/roadmap.md": "8d42af3d6468ef71f1e2411fa6b7b5bbcdd868fc83171e50ace5dc9ec5039dc2",
+    "docs/development/phase-4-progress.md": "4320686ec0fa82c5d5b31ad31f84b2b34f16192112b8a0f1128624d081a3e991",
+    "docs/adr/0007-compressed-checkpoints.md": "7824fd6c10557412330ad96e02f26bc544fef5c4485f70aa0998292b44e69331"
+  },
+  "scope": "Completion of the explicitly incremental phase and cross-phase contracts. Not full upstream parity, hosted CI, arbitrary kernel/hardware support, or certification of a target production environment.",
+  "required_work_remaining": []
+}

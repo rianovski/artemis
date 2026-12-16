@@ -1,0 +1,191 @@
+diff -ruN artemis-charts-0.10.3/artemis-sensor/Chart.yaml artemis-charts-0.10.4/artemis-sensor/Chart.yaml
+--- artemis-charts-0.10.3/artemis-sensor/Chart.yaml	2026-10-27 07:54:48
++++ artemis-charts-0.10.4/artemis-sensor/Chart.yaml	2026-10-27 11:27:07
+@@ -1,6 +1,6 @@
+ apiVersion: v2
+ name: artemis-sensor
+-version: 0.10.3
++version: 0.10.4
+ appVersion: 0.8.4
+ type: application
+ kubeVersion: '>=1.28.0-0'
+diff -ruN artemis-charts-0.10.3/artemis-sensor/generated/agent-pod.yaml artemis-charts-0.10.4/artemis-sensor/generated/agent-pod.yaml
+--- artemis-charts-0.10.3/artemis-sensor/generated/agent-pod.yaml	2026-10-27 07:54:48
++++ artemis-charts-0.10.4/artemis-sensor/generated/agent-pod.yaml	2026-10-27 11:27:07
+@@ -1,4 +1,4 @@
+-serviceAccountName: unified-agent
++serviceAccountName: artemis-sensor
+ hostPID: true
+ hostNetwork: true
+ dnsPolicy: ClusterFirstWithHostNet
+diff -ruN artemis-charts-0.10.3/artemis-sensor/generated/agent-resources.yaml artemis-charts-0.10.4/artemis-sensor/generated/agent-resources.yaml
+--- artemis-charts-0.10.3/artemis-sensor/generated/agent-resources.yaml	2026-10-27 07:54:48
++++ artemis-charts-0.10.4/artemis-sensor/generated/agent-resources.yaml	2026-10-27 11:27:07
+@@ -2180,7 +2180,7 @@
+   name: unified-target
+   namespace: plc
+ - kind: ServiceAccount
+-  name: unified-agent
++  name: artemis-sensor
+   namespace: plc
+ roleRef:
+   apiGroup: rbac.authorization.k8s.io
+@@ -2922,7 +2922,7 @@
+   name: unified-target
+   namespace: plc
+ - kind: ServiceAccount
+-  name: unified-agent
++  name: artemis-sensor
+   namespace: plc
+ ---
+ apiVersion: rbac.authorization.k8s.io/v1
+@@ -2945,7 +2945,7 @@
+   name: unified-target
+   namespace: plc
+ - kind: ServiceAccount
+-  name: unified-agent
++  name: artemis-sensor
+   namespace: plc
+ ---
+ apiVersion: rbac.authorization.k8s.io/v1
+@@ -2968,7 +2968,7 @@
+   name: unified-target
+   namespace: plc
+ - kind: ServiceAccount
+-  name: unified-agent
++  name: artemis-sensor
+   namespace: plc
+ ---
+ apiVersion: rbac.authorization.k8s.io/v1
+@@ -2990,7 +2990,7 @@
+   name: unified-target
+   namespace: plc
+ - kind: ServiceAccount
+-  name: unified-agent
++  name: artemis-sensor
+   namespace: plc
+ ---
+ apiVersion: rbac.authorization.k8s.io/v1
+@@ -3012,7 +3012,7 @@
+   name: unified-target
+   namespace: plc
+ - kind: ServiceAccount
+-  name: unified-agent
++  name: artemis-sensor
+   namespace: plc
+ ---
+ apiVersion: rbac.authorization.k8s.io/v1
+@@ -3034,7 +3034,7 @@
+   name: unified-target
+   namespace: plc
+ - kind: ServiceAccount
+-  name: unified-agent
++  name: artemis-sensor
+   namespace: plc
+ ---
+ apiVersion: rbac.authorization.k8s.io/v1
+@@ -3056,7 +3056,7 @@
+   name: unified-target
+   namespace: plc
+ - kind: ServiceAccount
+-  name: unified-agent
++  name: artemis-sensor
+   namespace: plc
+ ---
+ apiVersion: rbac.authorization.k8s.io/v1
+@@ -3078,7 +3078,7 @@
+   name: unified-target
+   namespace: plc
+ - kind: ServiceAccount
+-  name: unified-agent
++  name: artemis-sensor
+   namespace: plc
+ ---
+ apiVersion: rbac.authorization.k8s.io/v1
+@@ -3100,7 +3100,7 @@
+   name: unified-target
+   namespace: plc
+ - kind: ServiceAccount
+-  name: unified-agent
++  name: artemis-sensor
+   namespace: plc
+ ---
+ apiVersion: rbac.authorization.k8s.io/v1
+@@ -3121,7 +3121,7 @@
+   name: unified-target
+   namespace: plc
+ - kind: ServiceAccount
+-  name: unified-agent
++  name: artemis-sensor
+   namespace: plc
+ ---
+ apiVersion: rbac.authorization.k8s.io/v1
+@@ -3143,7 +3143,7 @@
+   name: unified-target
+   namespace: plc
+ - kind: ServiceAccount
+-  name: unified-agent
++  name: artemis-sensor
+   namespace: plc
+ ---
+ apiVersion: rbac.authorization.k8s.io/v1
+@@ -3164,7 +3164,7 @@
+   name: unified-target
+   namespace: plc
+ - kind: ServiceAccount
+-  name: unified-agent
++  name: artemis-sensor
+   namespace: plc
+ ---
+ apiVersion: rbac.authorization.k8s.io/v1
+@@ -3185,7 +3185,7 @@
+   name: unified-target
+   namespace: plc
+ - kind: ServiceAccount
+-  name: unified-agent
++  name: artemis-sensor
+   namespace: plc
+ ---
+ apiVersion: v1
+@@ -3726,13 +3726,13 @@
+   name: unified-apm-reader
+ subjects:
+ - kind: ServiceAccount
+-  name: unified-agent
++  name: artemis-sensor
+   namespace: plc
+ ---
+ apiVersion: v1
+ kind: ServiceAccount
+ metadata:
+-  name: unified-agent
++  name: artemis-sensor
+   namespace: plc
+   annotations:
+     unified-agent.io/module: core
+diff -ruN artemis-charts-0.10.3/artemis-sensor/templates/artemis-pixie.yaml artemis-charts-0.10.4/artemis-sensor/templates/artemis-pixie.yaml
+--- artemis-charts-0.10.3/artemis-sensor/templates/artemis-pixie.yaml	2026-10-27 07:54:48
++++ artemis-charts-0.10.4/artemis-sensor/templates/artemis-pixie.yaml	2026-10-27 11:27:07
+@@ -101,7 +101,7 @@
+       annotations:
+         artemis/config-checksum: {{ printf "%s/%s/%s/proxy-v2" .Values.agent.clusterName $domain .Values.images.scheduler | sha256sum | trunc 16 }}
+     spec:
+-      serviceAccountName: unified-agent
++      serviceAccountName: artemis-sensor
+       {{- with .Values.imagePullSecrets }}
+       imagePullSecrets: {{ toYaml . | nindent 8 }}
+       {{- end }}
+diff -ruN artemis-charts-0.10.3/artemis-sensor/templates/workload.yaml artemis-charts-0.10.4/artemis-sensor/templates/workload.yaml
+--- artemis-charts-0.10.3/artemis-sensor/templates/workload.yaml	2026-10-27 07:54:48
++++ artemis-charts-0.10.4/artemis-sensor/templates/workload.yaml	2026-10-27 11:27:07
+@@ -172,8 +172,8 @@
+ apiVersion: apps/v1
+ kind: DaemonSet
+ metadata:
+-  name: unified-agent
+-  labels: {app.kubernetes.io/name: unified-agent, app.kubernetes.io/instance: {{ .Release.Name }}}
++  name: artemis-sensor
++  labels: {app.kubernetes.io/name: artemis-sensor, app.kubernetes.io/instance: {{ .Release.Name }}}
+ spec:
+   minReadySeconds: 60
+   updateStrategy:

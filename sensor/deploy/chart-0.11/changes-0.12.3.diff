@@ -1,0 +1,23 @@
+diff -ru artemis-charts-0.12.2/artemis-sensor/Chart.yaml artemis-charts-0.12.3/artemis-sensor/Chart.yaml
+--- artemis-charts-0.12.2/artemis-sensor/Chart.yaml	2026-11-03 12:49:42
++++ artemis-charts-0.12.3/artemis-sensor/Chart.yaml	2026-11-03 15:41:13
+@@ -1,6 +1,6 @@
+ apiVersion: v2
+ name: artemis-sensor
+-version: 0.12.2
++version: 0.12.3
+ appVersion: 0.8.4
+ type: application
+ kubeVersion: '>=1.28.0-0'
+diff -ru artemis-charts-0.12.2/artemis-sensor/values.yaml artemis-charts-0.12.3/artemis-sensor/values.yaml
+--- artemis-charts-0.12.2/artemis-sensor/values.yaml	2026-11-03 12:49:42
++++ artemis-charts-0.12.3/artemis-sensor/values.yaml	2026-11-03 15:41:13
+@@ -55,7 +55,7 @@
+   # (templates/artemis-rust.yaml).
+   rust:
+     enabled: true
+-    image: registry.example.com/artemis/artemis-sensor:v0.1.0-shadow.100@sha256:e857a7583c72e056ea469bf89a9c8d6ef7594df9d6ff66f887323dfec82bd4fd
++    image: registry.example.com/artemis/artemis-sensor:v0.1.0-shadow.101@sha256:60e2251ed2cdc264afa77e273698dced9c1163d729f2f2dddd94ff320e55fc6e
+     flows: "on"
+     # "native": exec/exit events and the tetragon_* series from the agent's own eBPF probe,
+     # without the tetragon-agent container. "tetragon": keep Tetragon (agent.modules.tetragon).

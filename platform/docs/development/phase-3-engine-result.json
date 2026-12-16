@@ -1,0 +1,46 @@
+{
+  "date": "2026-11-04",
+  "platform": "Linux arm64, Colima VZ on Apple M5",
+  "rust_tests_passed": 80,
+  "fmt": "passed",
+  "clippy_deny_warnings": "passed",
+  "metrics_process_cases": [
+    {
+      "service": "artemis-metrics",
+      "sigkill_cycles": 3,
+      "acknowledged_samples": 300,
+      "torn_tail_recovered": true,
+      "enospc_verified": false
+    },
+    {
+      "service": "artemis-metrics",
+      "sigkill_cycles": 3,
+      "acknowledged_samples": 460,
+      "torn_tail_recovered": true,
+      "enospc_verified": true
+    }
+  ],
+  "runtime": {
+    "image_id": "sha256:8856ba181ea623da0cc980666411834468fdfc00a717d797fdebd99815bd8087",
+    "uid": "65532:65532",
+    "read_only_root": true,
+    "capabilities": [],
+    "volume_sigkill_recovery": true,
+    "clean_stop": true
+  },
+  "cargo_lock_sha256": "dce13aba20a2991a50c6dd631ae121767e9d775ba08bb76dc726fcbe600a4094",
+  "dependency_audit": {
+    "packages": 255,
+    "vulnerabilities": 0,
+    "unmaintained_notice": "RUSTSEC-2025-0141",
+    "policy_exception": ".cargo/audit.toml"
+  },
+  "not_proven": [
+    "actual Prometheus/Grafana datasource compatibility",
+    "amd64",
+    "hosted CI",
+    "power loss",
+    "performance comparisons",
+    "complete Phase 3"
+  ]
+}

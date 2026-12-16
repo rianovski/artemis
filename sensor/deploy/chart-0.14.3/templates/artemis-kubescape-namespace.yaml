@@ -1,0 +1,10 @@
+{{- /* Namespace for the optional kubescapeOperator subchart (kept apart from the agent's own objects). */ -}}
+{{- if and (eq .Values.role "agent") .Values.kubescapeOperator.enabled }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ required "kubescapeOperator.ksNamespace is required" .Values.kubescapeOperator.ksNamespace }}
+  labels:
+    app.kubernetes.io/part-of: artemis
+    artemis.example.com/component: kubescape
+{{- end }}

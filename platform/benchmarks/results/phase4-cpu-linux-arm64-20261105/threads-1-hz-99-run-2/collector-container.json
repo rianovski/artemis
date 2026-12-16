@@ -1,0 +1,26 @@
+{
+  "image": "sha256:e313e37d589912f741b8e8f1e989b26b708eb518d06259e5bc04d90983d822b5",
+  "user": "0:0",
+  "limits": {
+    "NanoCpus": 1000000000,
+    "Memory": 268435456,
+    "PidsLimit": 16,
+    "ReadonlyRootfs": true,
+    "CapDrop": [
+      "ALL"
+    ],
+    "CapAdd": [
+      "CAP_BPF",
+      "CAP_PERFMON",
+      "CAP_SETGID",
+      "CAP_SETUID"
+    ],
+    "SecurityOpt": [
+      "no-new-privileges:true"
+    ],
+    "PidMode": "container:88a0fc693f3ab1b98df80ed4436c14590292d2bf0585c2832a6948d440045d29",
+    "NetworkMode": "none"
+  },
+  "exit_code": 0,
+  "oom_killed": false
+}

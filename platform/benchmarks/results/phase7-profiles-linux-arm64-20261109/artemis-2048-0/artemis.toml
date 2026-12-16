@@ -1,0 +1,13 @@
+bind = "127.0.0.1:9015"
+admin_bind = "127.0.0.1:9016"
+data_dir = "/var/lib/artemis/profiles"
+retention_secs = 86400
+maintenance_interval_secs = 3600
+
+[logging]
+level = "warn"
+
+[[credentials]]
+tenant = "benchmark"
+token_sha256 = "5895d25a4a53e4cc5397e2972593ca3f30456a27ebbcae0a738db57bf990aed5"
+access = "read_write"

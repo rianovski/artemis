@@ -1,0 +1,19 @@
+[package]
+name = "artemis-config"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+icu_casemap = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
+md5 = "0.8.1"
+regex = "1.12"
+serde.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+url.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,1 @@
+module.exports={dependency:{platforms:{android:{sourceDir:'./android',packageImportPath:'import io.artemis.rum.reactnative.ArtemisRUMPackage;',packageInstance:'new ArtemisRUMPackage()'},ios:{podspecPath:'./ArtemisRUMReactNative.podspec'}}}};

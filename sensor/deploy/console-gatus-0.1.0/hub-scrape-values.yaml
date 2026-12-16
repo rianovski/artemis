@@ -1,0 +1,29 @@
+# Hub chart (>= 1.6.20) values: vmagent scrapes both Gatus instances and maps
+# their results onto the probe_* series Artemis Insight reads.
+#   group "<cluster>/<project>" or "<cluster>"  -> cluster, project
+#   name  "<check> | <target>"                  -> probe, probe_target
+#   type  HTTP|TCP|ICMP|DNS...                  -> probe_module (lowercase)
+#   scrape target                               -> location (pdc, drc)
+prometheus:
+  extraScrapeConfigs:
+  - job_name: console-gatus
+    scrape_interval: 30s
+    static_configs:
+    - targets: [gatus-pdc.console-synthetics.svc.cluster.local:8080]
+      labels: {location: pdc, component: synthetics, source: gatus}
+    - targets: [gatus-drc.console-synthetics.svc.cluster.local:8080]
+      labels: {location: drc, component: synthetics, source: gatus}
+    metric_relabel_configs:
+    - {source_labels: [__name__], regex: "gatus_results_(endpoint_success|duration_seconds|certificate_expiration_seconds|code_total)", action: keep}
+    - {source_labels: [group], regex: "([^/]+)", target_label: cluster}
+    - {source_labels: [group], regex: "([^/]+)/(.+)", target_label: cluster, replacement: "$1"}
+    - {source_labels: [group], regex: "([^/]+)/(.+)", target_label: project, replacement: "$2"}
+    - {source_labels: [name], target_label: probe}
+    - {source_labels: [name], regex: "(.+?) \\| (.+)", target_label: probe, replacement: "$1"}
+    - {source_labels: [name], regex: "(.+?) \\| (.+)", target_label: probe_target, replacement: "$2"}
+    - {source_labels: [type], target_label: probe_module, action: lowercase}
+    - {source_labels: [__name__], regex: gatus_results_endpoint_success, target_label: __name__, replacement: probe_success}
+    - {source_labels: [__name__], regex: gatus_results_duration_seconds, target_label: __name__, replacement: probe_duration_seconds}
+    - {source_labels: [__name__], regex: gatus_results_certificate_expiration_seconds, target_label: __name__, replacement: probe_ssl_cert_expires_in_seconds}
+    - {source_labels: [__name__], regex: gatus_results_code_total, target_label: __name__, replacement: probe_http_responses_total}
+    - {regex: "group|key|name|type", action: labeldrop}

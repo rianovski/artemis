@@ -1,0 +1,24 @@
+# Copy to gateway.toml and replace token_sha256 with --hash-token output.
+# The zero verifier cannot authenticate the documented test tokens.
+bind = "127.0.0.1:4318"
+admin_bind = "127.0.0.1:8081"
+shutdown_timeout_secs = 15
+audit_log = true
+
+# [tls]
+# cert_file = "/etc/artemis/tls/tls.crt"
+# key_file = "/etc/artemis/tls/tls.key"
+# max_connections = 128
+
+[[tenants]]
+# Optional: upstream_token_env = "ARTEMIS_BACKEND_TOKEN" (supply a separate backend key).
+id = "local"
+token_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+requests_per_second = 100
+burst = 100
+max_inflight_requests = 8
+queue_items = 16
+queue_bytes = 2097152
+
+[tenants.routes]
+"/v1/metrics" = "http://127.0.0.1:8080/v1/metrics"

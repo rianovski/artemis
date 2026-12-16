@@ -1,0 +1,11 @@
+{"engine": "artemis", "traces": 64, "repetition": 0, "verified_after_sigkill": {"traces": 96, "spans": 768, "sha256": "0e0f52a04dc1e1afb6c64b8b889c1683717f8f81e4a124cc752d555ad9e2067b"}}
+Traceback (most recent call last):
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 289, in <module>
+    main()
+    ~~~~^^
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 283, in main
+    identity = run_case(args, size, repetition, engine)
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 199, in run_case
+    assert final["State"]["ExitCode"] == 0 and not final["State"]["OOMKilled"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

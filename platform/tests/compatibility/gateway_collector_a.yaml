@@ -1,0 +1,22 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+exporters:
+  otlp_http/capture:
+    endpoint: http://fixture:9090
+    metrics_endpoint: http://fixture:9090/capture/a
+    compression: gzip
+    sending_queue:
+      enabled: false
+    retry_on_failure:
+      enabled: false
+service:
+  telemetry:
+    logs:
+      level: error
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      exporters: [otlp_http/capture]

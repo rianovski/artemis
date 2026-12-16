@@ -1,0 +1,26 @@
+[server]
+bind = "127.0.0.1:8080"
+
+[traces]
+grpc_bind = "127.0.0.1:14317"
+exporter_url = "http://127.0.0.1:4318/v1/traces"
+# For a TLS gateway, use its HTTPS URL and configure its trust and token.
+# exporter_ca_file = "/etc/artemis/trust/ca.crt"
+# exporter_token_env = "ARTEMIS_TRACE_EXPORT_TOKEN"
+# Optional persistent queue for admitted spans and tail decisions.
+# spool_dir = "trace-spool"
+head_sample_ppm = 1000000
+
+[traces.tail]
+decision_wait_ms = 2000
+decision_ttl_ms = 30000
+max_traces = 2048
+sample_errors = true
+min_duration_ms = 250
+fallback_sample_ppm = 10000
+
+[traces.filter]
+drop_span_names = ["health-check"]
+
+[traces.resource.set]
+"deployment.environment.name" = "development"

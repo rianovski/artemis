@@ -1,0 +1,22 @@
+[package]
+name = "artemis-rw-bridge"
+version = "0.1.2"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+bytes = "1"
+http-body-util = "0.1"
+hyper = { version = "1", default-features = false, features = ["server", "client", "http1"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio", "client-legacy", "http1"] }
+prost = { version = "0.13", default-features = false, features = ["std", "derive"] }
+snap = "1"
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "net", "time", "sync"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

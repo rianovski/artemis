@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/workspace/benchmarks/agent_buffer_memory.py", line 214, in <module>
+    main()
+  File "/workspace/benchmarks/agent_buffer_memory.py", line 193, in main
+    result = measure(binary, Path(directory), depth)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/benchmarks/agent_buffer_memory.py", line 149, in measure
+    eventually(lambda: metric(number, "exported_samples_total") == expected
+  File "/workspace/tests/integration/agent_metrics_spool.py", line 63, in eventually
+    raise AssertionError(message)
+AssertionError: drain

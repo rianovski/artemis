@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- ArtemisMobile starts itself from these keys: no code in the app. -->
+	<key>ArtemisAppKey</key>
+	<string>$(ARTEMIS_APP_KEY)</string>
+	<key>ArtemisEndpoint</key>
+	<string>$(ARTEMIS_ENDPOINT)</string>
+	<key>ArtemisBuild</key>
+	<string>$(ARTEMIS_BUILD)</string>
+	<key>ArtemisDebug</key>
+	<string>$(ARTEMIS_DEBUG)</string>
+	<key>ArtemisEnvironment</key>
+	<string>dev</string>
+	<key>ArtemisService</key>
+	<string>artemis-ios-demo</string>
+	<key>ArtemisTextPrivacy</key>
+	<string>mask_all_inputs</string>
+	<key>ArtemisFirstPartyHosts</key>
+	<array>
+		<string>intake.example.com</string>
+	</array>
+</dict>
+</plist>

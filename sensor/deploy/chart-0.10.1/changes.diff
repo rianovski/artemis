@@ -1,0 +1,45 @@
+--- /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.10.0/artemis-sensor/values.yaml	2026-10-27 03:20:23
++++ /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.10.1/artemis-sensor/values.yaml	2026-10-27 03:43:30
+@@ -54,6 +54,9 @@
+     enabled: false
+     image: registry.example.com/platform/artemis-sensor:v0.1.0-shadow.66@sha256:285dfebb08d18edf5ee9a06b8dfd020ebb65d9f9343e228d677cbb7d92ce41f6
+     flows: "off"
++    # "native": exec/exit events and the tetragon_* series from the agent's own eBPF probe,
++    # without the tetragon-agent container. "tetragon": keep Tetragon (agent.modules.tetragon).
++    runtime: tetragon
+     resources:
+       requests: {cpu: 10m, memory: 40Mi}
+       limits: {memory: 128Mi}
+--- /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.10.0/artemis-sensor/templates/workload.yaml	2026-10-27 02:55:47
++++ /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.10.1/artemis-sensor/templates/workload.yaml	2026-10-27 03:43:30
+@@ -100,8 +100,11 @@
+ {{- /* The Rust agent (templates/artemis-rust.yaml has its cluster part) takes the place of the node Alloys and pod-tags. */ -}}
+ {{- $replaced := list "agent-alloy" "agent-telemetry" "pod-tags" -}}
+ {{- $m := .Values.agent.modules -}}{{- $ports := .Values.agent.localPorts -}}
++{{- /* runtime "native": the agent's own exec/exit probe takes the place of the tetragon-agent container. */ -}}
++{{- $native := and $m.tetragon (eq (toString .Values.agent.rust.runtime) "native") -}}
++{{- if $native }}{{ $replaced = append $replaced "tetragon-agent" }}{{ end -}}
+ {{- $mods := list -}}
+-{{- if $m.tetragon }}{{ $mods = append $mods (printf "security=127.0.0.1:%v" $ports.tetragonMetrics) }}{{ end -}}
++{{- if and $m.tetragon (not $native) }}{{ $mods = append $mods (printf "security=127.0.0.1:%v" $ports.tetragonMetrics) }}{{ end -}}
+ {{- if $m.profiling }}{{ $mods = append $mods (printf "profiling=127.0.0.1:%v" $ports.profiler) }}{{ end -}}
+ {{- $fieldEnv := list (list "NODE_NAME" "spec.nodeName") (list "POD_UID" "metadata.uid") (list "HOST_IP" "status.hostIP") -}}
+ {{- $env := list -}}
+@@ -115,13 +118,15 @@
+ {{- $env = append $env (dict "name" "ARTEMIS_FLOWS" "value" (toString .Values.agent.rust.flows)) -}}
+ {{- $env = append $env (dict "name" "ARTEMIS_MODULES" "value" (join "," $mods)) -}}
+ {{- $mounts := list (dict "name" "host-root" "mountPath" "/host" "readOnly" true "mountPropagation" "HostToContainer") (dict "name" "collector-tls" "mountPath" "/certs" "readOnly" true) (dict "name" "artemis-sensor-state" "mountPath" "/var/lib/artemis-sensor") (dict "name" "node-tracefs" "mountPath" "/sys/kernel/tracing" "readOnly" true) -}}
+-{{- if $m.tetragon -}}
++{{- if $native -}}
++{{- $env = append $env (dict "name" "ARTEMIS_RUNTIME" "value" "native") -}}
++{{- else if $m.tetragon -}}
+ {{- $env = append $env (dict "name" "ARTEMIS_RUNTIME_EVENTS" "value" "/var/run/tetragon/tetragon.log") -}}
+ {{- $mounts = append $mounts (dict "name" "tetragon-export-logs" "mountPath" "/var/run/tetragon" "readOnly" true) -}}
+ {{- end -}}
+ {{- $agent := dict "name" "artemis-sensor" "image" .Values.agent.rust.image "env" $env "resources" .Values.agent.rust.resources "volumeMounts" $mounts -}}
+ {{- /* Root without root's powers: read-only, every capability dropped but those eBPF and cgroup reads need (kernels before 5.8 know no BPF/PERFMON). */ -}}
+-{{- $_ := set $agent "securityContext" (dict "runAsUser" 0 "readOnlyRootFilesystem" true "allowPrivilegeEscalation" false "capabilities" (dict "drop" (list "ALL") "add" (list "DAC_READ_SEARCH" "BPF" "PERFMON" "SYS_RESOURCE" "SYS_ADMIN" "IPC_LOCK"))) -}}
++{{- $_ := set $agent "securityContext" (dict "runAsUser" 0 "readOnlyRootFilesystem" true "allowPrivilegeEscalation" false "capabilities" (dict "drop" (list "ALL") "add" (concat (list "DAC_READ_SEARCH" "BPF" "PERFMON" "SYS_RESOURCE" "SYS_ADMIN" "IPC_LOCK") (ternary (list "SYS_PTRACE") (list) $native)))) -}}
+ {{- $cs := list -}}{{- $used := dict -}}
+ {{- range $pod.containers }}{{ if not (has .name $replaced) }}{{ $cs = append $cs . }}{{ range .volumeMounts }}{{ $_ := set $used .name true }}{{ end }}{{ end }}{{ end -}}
+ {{- $cs = append $cs $agent -}}

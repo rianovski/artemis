@@ -1,0 +1,112 @@
+# Phase 7 shadow: the Rust agent with its own runtime events
+# (ARTEMIS_RUNTIME=native) on the node where today's Tetragon runs, reporting
+# as lab-k3s-next so its tetragon_* series and event lines can be
+# compared with Tetragon's. Applied with kubectl; not part of any release.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: artemis-sensor-next
+  namespace: unified-agent
+  labels: {app.kubernetes.io/name: artemis-sensor-next, app.kubernetes.io/managed-by: artemis-sensor}
+---
+# Read-only: list pods (the agent asks only for its own node's).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: artemis-sensor-next
+  labels: {app.kubernetes.io/name: artemis-sensor-next, app.kubernetes.io/managed-by: artemis-sensor}
+rules:
+# Its own node's pods, and every pod and service IP to name flow ends.
+- apiGroups: [""]
+  resources: [pods, services]
+  verbs: [list]
+# Tetragon (security module, shadow-modules.yaml) watches its node and the
+# node's pods to name the process behind each event.
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get, watch]
+- apiGroups: [""]
+  resources: [nodes]
+  verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: artemis-sensor-next
+  labels: {app.kubernetes.io/name: artemis-sensor-next, app.kubernetes.io/managed-by: artemis-sensor}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: artemis-sensor-next}
+subjects:
+- {kind: ServiceAccount, name: artemis-sensor-next, namespace: unified-agent}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: artemis-sensor-next
+  namespace: unified-agent
+  labels: {app.kubernetes.io/name: artemis-sensor-next, app.kubernetes.io/managed-by: artemis-sensor}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: artemis-sensor-next}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: artemis-sensor-next}
+    spec:
+      serviceAccountName: artemis-sensor-next
+      imagePullSecrets: [{name: unified-registry}]
+      hostNetwork: true
+      hostPID: true
+      dnsPolicy: ClusterFirstWithHostNet
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: [node-drsmoke01]
+      tolerations: [{operator: Exists}]
+      containers:
+      - name: agent
+        image: registry.example.com/platform/artemis-sensor:v0.1.0-shadow.69@sha256:a303acc08e513d4cf6cf00ad2c39f39592e890cc02ac853c66c6e31eb96509e5
+        env:
+        - {name: ARTEMIS_CLUSTER, value: lab-k3s-next}
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        - name: POD_UID
+          valueFrom: {fieldRef: {fieldPath: metadata.uid}}
+        - name: HOST_IP
+          valueFrom: {fieldRef: {fieldPath: status.hostIP}}
+        # Today's agent holds 34317/34318; the shadow's intake listens beside it.
+        - {name: ARTEMIS_INTAKE_GRPC_PORT, value: "44317"}
+        - {name: ARTEMIS_INTAKE_HTTP_PORT, value: "44318"}
+        # Pixie and today's agent keep flows; this shadow compares runtime events.
+        - {name: ARTEMIS_FLOWS, value: "off"}
+        - {name: ARTEMIS_RUNTIME, value: native}
+        resources: {requests: {cpu: 10m, memory: 40Mi}, limits: {memory: 128Mi}}
+        # Root without root's powers: read-only, every capability dropped
+        # except reading files it does not own (kubelet volume statfs, cgroups).
+        securityContext:
+          runAsUser: 0
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          # eBPF network flows: load programs (BPF), attach kprobes and
+          # tracepoints (PERFMON), lock their maps (SYS_RESOURCE). SYS_ADMIN
+          # because kernels before 5.8 (Rocky 8's 4.18, Ubuntu 20.04's 5.4)
+          # know no BPF/PERFMON and Ubuntu's perf_event_paranoid=4 asks for it.
+          # IPC_LOCK lets the bounded HTTP perf rings coexist with the old
+          # agent's locked perf buffers during shadow comparison.
+          # SYS_PTRACE: reading /proc/<pid>/exe of processes running before
+          # the agent (runtime events' process table).
+          # Today's Pixie and Beyla run fully privileged; this does not.
+          capabilities: {drop: [ALL], add: [DAC_READ_SEARCH, BPF, PERFMON, SYS_RESOURCE, SYS_ADMIN, IPC_LOCK, SYS_PTRACE]}
+        volumeMounts:
+        - {name: host, mountPath: /host, readOnly: true, mountPropagation: HostToContainer}
+        - {name: certs, mountPath: /certs, readOnly: true}
+        - {name: state, mountPath: /var/lib/artemis-sensor}
+        - {name: tracefs, mountPath: /sys/kernel/tracing, readOnly: true}
+      volumes:
+      # Log positions and the log/trace spools survive pod replacement.
+      - {name: state, hostPath: {path: /var/lib/artemis-sensor-next, type: DirectoryOrCreate}}
+      - {name: tracefs, hostPath: {path: /sys/kernel/tracing, type: Directory}}
+      - {name: host, hostPath: {path: /, type: Directory}}
+      - {name: certs, secret: {secretName: unified-collector-tls, defaultMode: 0400, items: [{key: trust-bundle.crt, path: trust-bundle.crt}, {key: collector.crt, path: collector.crt}, {key: collector.key, path: collector.key}]}}

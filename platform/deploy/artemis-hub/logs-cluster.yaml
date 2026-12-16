@@ -1,0 +1,333 @@
+# Distributed artemis-logs (2026-12-03): one store on one node took every
+# log, RUM and replay read and every push.
+#
+#   writes ─► artemis-logs-distributor ─(stream-label ring, spool per ingester)─► artemis-logs-ingester-{0,1,2}
+#   reads  ─► artemis-logs-querier ─(fan-out, exact merge)───────────────────────► artemis-logs-ingester-{0,1,2}
+#                                   └─(reads starting before the cut-over)──────► artemis-logs-0 (history)
+#
+# Each stream has 2 owners (RF=2 since 0.2.116, 2026-12-05); queriers ask
+# with x-artemis-live so each is answered once, and merge log lines, counts and
+# unwrapped samples exactly (cluster.rs in artemis-logs).
+# Config: Secret artemis-logs-cluster from logs-cluster-config.sh.
+# Credential to the ingesters: Secret artemis-metrics-cluster-token.
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-logs-ingester
+  namespace: artemis
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: {app: artemis-logs-cluster, component: ingester}
+  ports:
+    - {name: data, port: 9013}
+    - {name: admin, port: 9014}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: artemis-logs-ingester
+  namespace: artemis
+spec:
+  serviceName: artemis-logs-ingester
+  replicas: 3
+  podManagementPolicy: Parallel
+  # A rolled ingester serves for a minute before the next one goes, so
+  # never two are out at once at RF=2 (a fast roll refused 86 queries,
+  # 2026-12-05).
+  minReadySeconds: 60
+  selector:
+    matchLabels: {app: artemis-logs-cluster, component: ingester}
+  persistentVolumeClaimRetentionPolicy: {whenDeleted: Retain, whenScaled: Retain}
+  template:
+    metadata:
+      labels: {app: artemis-logs-cluster, component: ingester}
+      annotations: {artemis/config-rev: "1"}
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: {app: artemis-logs-cluster, component: ingester}
+          preferredDuringSchedulingIgnoredDuringExecution:
+            # The single store (history) keeps its node busy.
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels: {app.kubernetes.io/name: artemis-logs}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: logs
+          image: registry.example.com/artemis/artemis-logs@sha256:9736337ca99506aaa4f1b5920ee488aed2cbdaa9c35f1546fb7f48d1bb74d851
+          args: [--config, /etc/artemis/logs.toml]
+          ports:
+            - {name: data, containerPort: 9013}
+            - {name: admin, containerPort: 9014}
+          readinessProbe:
+            httpGet: {path: /readyz, port: admin}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          startupProbe:
+            httpGet: {path: /readyz, port: admin}
+            periodSeconds: 2
+            failureThreshold: 300
+          # 1 s default fails on a node at 99% CPU (2026-12-10).
+          livenessProbe:
+            httpGet: {path: /healthz, port: admin}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests: {cpu: "1", memory: 2Gi}
+            limits: {cpu: "6", memory: 10Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: config, mountPath: /etc/artemis/logs.toml, subPath: ingester.toml, readOnly: true}
+            - {name: data, mountPath: /var/lib/artemis}
+      volumes:
+        - name: config
+          secret: {secretName: artemis-logs-cluster, defaultMode: 0440}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: longhorn-single
+        resources: {requests: {storage: 60Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-logs-distributor
+  namespace: artemis
+spec:
+  selector: {app: artemis-logs-cluster, component: distributor}
+  ports:
+    - {name: data, port: 9013}
+    - {name: grpc, port: 4319}
+    - {name: admin, port: 9014}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: artemis-logs-distributor
+  namespace: artemis
+spec:
+  serviceName: artemis-logs-distributor
+  replicas: 2
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels: {app: artemis-logs-cluster, component: distributor}
+  persistentVolumeClaimRetentionPolicy: {whenDeleted: Retain, whenScaled: Retain}
+  template:
+    metadata:
+      labels: {app: artemis-logs-cluster, component: distributor}
+      annotations: {artemis/config-rev: "1"}
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: {app: artemis-logs-cluster, component: distributor}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: logs
+          image: registry.example.com/artemis/artemis-logs@sha256:9736337ca99506aaa4f1b5920ee488aed2cbdaa9c35f1546fb7f48d1bb74d851
+          args: [--config, /etc/artemis/logs.toml]
+          ports:
+            - {name: data, containerPort: 9013}
+            - {name: grpc, containerPort: 4319}
+            - {name: admin, containerPort: 9014}
+          readinessProbe:
+            httpGet: {path: /readyz, port: admin}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          # 1 s default fails on a node at 99% CPU (2026-12-10).
+          livenessProbe:
+            httpGet: {path: /healthz, port: admin}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests: {cpu: 500m, memory: 1Gi}
+            limits: {cpu: "4", memory: 4Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: config, mountPath: /etc/artemis/logs.toml, subPath: distributor.toml, readOnly: true}
+            - {name: cluster-token, mountPath: /etc/artemis/cluster/tokens, subPath: tokens, readOnly: true}
+            - {name: data, mountPath: /var/lib/artemis}
+      volumes:
+        - name: config
+          secret: {secretName: artemis-logs-cluster, defaultMode: 0440}
+        - name: cluster-token
+          secret: {secretName: artemis-metrics-cluster-token, defaultMode: 0440}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: longhorn-single
+        resources: {requests: {storage: 20Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-logs-querier
+  namespace: artemis
+spec:
+  selector: {app: artemis-logs-cluster, component: querier}
+  ports:
+    - {name: data, port: 9013}
+    - {name: admin, port: 9014}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: artemis-logs-querier
+  namespace: artemis
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app: artemis-logs-cluster, component: querier}
+  template:
+    metadata:
+      labels: {app: artemis-logs-cluster, component: querier}
+      annotations: {artemis/config-rev: "1"}
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels: {app: artemis-logs-cluster, component: querier}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: logs
+          image: registry.example.com/artemis/artemis-logs@sha256:9736337ca99506aaa4f1b5920ee488aed2cbdaa9c35f1546fb7f48d1bb74d851
+          args: [--config, /etc/artemis/logs.toml]
+          ports:
+            - {name: data, containerPort: 9013}
+            - {name: admin, containerPort: 9014}
+          readinessProbe:
+            httpGet: {path: /readyz, port: admin}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          # 1 s default fails on a node at 99% CPU (2026-12-10).
+          livenessProbe:
+            httpGet: {path: /healthz, port: admin}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests: {cpu: 500m, memory: 1Gi}
+            limits: {cpu: "4", memory: 6Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: config, mountPath: /etc/artemis/logs.toml, subPath: querier.toml, readOnly: true}
+            - {name: config, mountPath: /etc/artemis/cluster/history-tokens, subPath: history-tokens, readOnly: true}
+            - {name: cluster-token, mountPath: /etc/artemis/cluster/tokens, subPath: tokens, readOnly: true}
+            - {name: data, mountPath: /var/lib/artemis}
+      volumes:
+        - name: config
+          secret: {secretName: artemis-logs-cluster, defaultMode: 0440}
+        - name: cluster-token
+          secret: {secretName: artemis-metrics-cluster-token, defaultMode: 0440}
+        - name: data
+          emptyDir: {sizeLimit: 2Gi}
+---
+# Ingesters take writes from the distributors and reads from the queriers.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: artemis-logs-ingester
+  namespace: artemis
+spec:
+  podSelector:
+    matchLabels: {app: artemis-logs-cluster, component: ingester}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: artemis-logs-cluster}
+      ports:
+        - {port: 9013, protocol: TCP}
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: artemis-hub}
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: artemis-snapshots}
+      ports:
+        - {port: 9014, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: artemis-logs-front
+  namespace: artemis
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: app, operator: In, values: [artemis-logs-cluster]}
+      - {key: component, operator: In, values: [distributor, querier]}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: artemis-hub}
+        - podSelector:
+            matchLabels: {app: artemis-buffer}
+      ports:
+        - {port: 9013, protocol: TCP}
+        - {port: 4319, protocol: TCP}
+        - {port: 9014, protocol: TCP}
+---
+# The queriers read the single store as history.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: artemis-logs-history-from-querier
+  namespace: artemis
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: artemis
+      app.kubernetes.io/name: artemis-logs
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: artemis-logs-cluster, component: querier}
+      ports:
+        - {port: 9013, protocol: TCP}

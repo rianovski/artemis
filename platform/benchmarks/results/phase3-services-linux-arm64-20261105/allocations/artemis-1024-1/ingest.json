@@ -1,0 +1,1725 @@
+{
+  "engine": "artemis",
+  "phase": "ingest",
+  "warmup": {
+    "wall_ns": 132976838,
+    "process_cpu_seconds": 0.03,
+    "peak_sampled_rss_bytes": 10117120,
+    "samples": 9,
+    "before": {
+      "cpu_ticks": 0,
+      "start_ticks": 278669,
+      "rss_bytes": 4792320,
+      "lifetime_hwm_bytes": 4980736,
+      "threads": 3,
+      "io": {
+        "rchar": 52423,
+        "wchar": 9536,
+        "syscr": 50,
+        "syscw": 22,
+        "read_bytes": 0,
+        "write_bytes": 20480,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "after": {
+      "cpu_ticks": 3,
+      "start_ticks": 278669,
+      "rss_bytes": 10117120,
+      "lifetime_hwm_bytes": 10117120,
+      "threads": 4,
+      "io": {
+        "rchar": 52423,
+        "wchar": 1904936,
+        "syscr": 50,
+        "syscw": 105,
+        "read_bytes": 0,
+        "write_bytes": 1978368,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "process_io_delta": {
+      "rchar": 0,
+      "wchar": 1895400,
+      "syscr": 0,
+      "syscw": 83,
+      "read_bytes": 0,
+      "write_bytes": 1957888,
+      "cancelled_write_bytes": 0
+    }
+  },
+  "measured": {
+    "wall_ns": 3492203805,
+    "process_cpu_seconds": 1.12,
+    "peak_sampled_rss_bytes": 60678144,
+    "samples": 176,
+    "before": {
+      "cpu_ticks": 3,
+      "start_ticks": 278669,
+      "rss_bytes": 10117120,
+      "lifetime_hwm_bytes": 10117120,
+      "threads": 4,
+      "io": {
+        "rchar": 52423,
+        "wchar": 1904936,
+        "syscr": 50,
+        "syscw": 105,
+        "read_bytes": 0,
+        "write_bytes": 1978368,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "after": {
+      "cpu_ticks": 115,
+      "start_ticks": 278669,
+      "rss_bytes": 60678144,
+      "lifetime_hwm_bytes": 60678144,
+      "threads": 4,
+      "io": {
+        "rchar": 52423,
+        "wchar": 63691648,
+        "syscr": 50,
+        "syscw": 2352,
+        "read_bytes": 0,
+        "write_bytes": 65953792,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "process_io_delta": {
+      "rchar": 0,
+      "wchar": 61786712,
+      "syscr": 0,
+      "syscw": 2247,
+      "read_bytes": 0,
+      "write_bytes": 63975424,
+      "cancelled_write_bytes": 0
+    }
+  },
+  "settling": {
+    "wall_ns": 2004151577,
+    "process_cpu_seconds": 0.0,
+    "peak_sampled_rss_bytes": 60678144,
+    "samples": 160,
+    "before": {
+      "cpu_ticks": 115,
+      "start_ticks": 278669,
+      "rss_bytes": 60678144,
+      "lifetime_hwm_bytes": 60678144,
+      "threads": 4,
+      "io": {
+        "rchar": 52423,
+        "wchar": 63691648,
+        "syscr": 50,
+        "syscw": 2352,
+        "read_bytes": 0,
+        "write_bytes": 65953792,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "after": {
+      "cpu_ticks": 115,
+      "start_ticks": 278669,
+      "rss_bytes": 60678144,
+      "lifetime_hwm_bytes": 60678144,
+      "threads": 4,
+      "io": {
+        "rchar": 52423,
+        "wchar": 63691648,
+        "syscr": 50,
+        "syscw": 2352,
+        "read_bytes": 0,
+        "write_bytes": 65953792,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "process_io_delta": {
+      "rchar": 0,
+      "wchar": 0,
+      "syscr": 0,
+      "syscw": 0,
+      "read_bytes": 0,
+      "write_bytes": 0,
+      "cancelled_write_bytes": 0
+    }
+  },
+  "epochs": [
+    {
+      "epoch": 4,
+      "write_http_ns": [
+        1874139,
+        1810639,
+        1800429,
+        1793930
+      ],
+      "durable_epoch_ns": 7449679,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 500
+    },
+    {
+      "epoch": 5,
+      "write_http_ns": [
+        1876597,
+        1837221,
+        1766179,
+        1771221
+      ],
+      "durable_epoch_ns": 7413970,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 333
+    },
+    {
+      "epoch": 6,
+      "write_http_ns": [
+        1974806,
+        1908597,
+        1871555,
+        1849055
+      ],
+      "durable_epoch_ns": 7770056,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 333
+    },
+    {
+      "epoch": 7,
+      "write_http_ns": [
+        2017014,
+        1869681,
+        1835347,
+        1865055
+      ],
+      "durable_epoch_ns": 7741431,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 291
+    },
+    {
+      "epoch": 8,
+      "write_http_ns": [
+        2006681,
+        1874097,
+        1814138,
+        1857722
+      ],
+      "durable_epoch_ns": 7731015,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 291
+    },
+    {
+      "epoch": 9,
+      "write_http_ns": [
+        1937264,
+        1840721,
+        1805430,
+        1871805
+      ],
+      "durable_epoch_ns": 7612930,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 10,
+      "write_http_ns": [
+        2112516,
+        1849181,
+        1832264,
+        1816013
+      ],
+      "durable_epoch_ns": 7810848,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 11,
+      "write_http_ns": [
+        1959014,
+        1908181,
+        1867806,
+        1835805
+      ],
+      "durable_epoch_ns": 7730514,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 12,
+      "write_http_ns": [
+        2081390,
+        1923181,
+        1784680,
+        1739471
+      ],
+      "durable_epoch_ns": 7723347,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 13,
+      "write_http_ns": [
+        1854513,
+        1857014,
+        1927014,
+        1862305
+      ],
+      "durable_epoch_ns": 7651972,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 208
+    },
+    {
+      "epoch": 14,
+      "write_http_ns": [
+        1960556,
+        1831638,
+        1852764,
+        1845097
+      ],
+      "durable_epoch_ns": 7655305,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 291
+    },
+    {
+      "epoch": 15,
+      "write_http_ns": [
+        2037431,
+        1920972,
+        1804263,
+        1820763
+      ],
+      "durable_epoch_ns": 7753307,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 16,
+      "write_http_ns": [
+        1895014,
+        1878806,
+        1803305,
+        1919556
+      ],
+      "durable_epoch_ns": 7678514,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 208
+    },
+    {
+      "epoch": 17,
+      "write_http_ns": [
+        2100099,
+        1955305,
+        1914930,
+        1923848
+      ],
+      "durable_epoch_ns": 8047891,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 18,
+      "write_http_ns": [
+        2040181,
+        1976389,
+        1997848,
+        1958014
+      ],
+      "durable_epoch_ns": 8138058,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 19,
+      "write_http_ns": [
+        2010223,
+        1804722,
+        1816221,
+        1819389
+      ],
+      "durable_epoch_ns": 7609139,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 20,
+      "write_http_ns": [
+        1907264,
+        1837514,
+        1882056,
+        1848180
+      ],
+      "durable_epoch_ns": 7642097,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 21,
+      "write_http_ns": [
+        1946847,
+        1840805,
+        1924889,
+        1876014
+      ],
+      "durable_epoch_ns": 7746222,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 208
+    },
+    {
+      "epoch": 22,
+      "write_http_ns": [
+        2207474,
+        2012473,
+        1921097,
+        1877097
+      ],
+      "durable_epoch_ns": 8176851,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 23,
+      "write_http_ns": [
+        1965181,
+        1840138,
+        1939055,
+        2116265
+      ],
+      "durable_epoch_ns": 8026016,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 333
+    },
+    {
+      "epoch": 24,
+      "write_http_ns": [
+        2098848,
+        1845680,
+        1833680,
+        1866139
+      ],
+      "durable_epoch_ns": 7821973,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 375
+    },
+    {
+      "epoch": 25,
+      "write_http_ns": [
+        1918681,
+        1843305,
+        1938181,
+        2130516
+      ],
+      "durable_epoch_ns": 7985933,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 26,
+      "write_http_ns": [
+        1973639,
+        1850680,
+        1856346,
+        1816721
+      ],
+      "durable_epoch_ns": 7679056,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 209
+    },
+    {
+      "epoch": 27,
+      "write_http_ns": [
+        2126724,
+        1867764,
+        1938055,
+        1881931
+      ],
+      "durable_epoch_ns": 7964141,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 28,
+      "write_http_ns": [
+        2023514,
+        1879889,
+        2352101,
+        2236308
+      ],
+      "durable_epoch_ns": 8663979,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 292
+    },
+    {
+      "epoch": 29,
+      "write_http_ns": [
+        2121432,
+        1969222,
+        1920181,
+        1885014
+      ],
+      "durable_epoch_ns": 8067850,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 209
+    },
+    {
+      "epoch": 30,
+      "write_http_ns": [
+        2045431,
+        1968931,
+        1868180,
+        1941015
+      ],
+      "durable_epoch_ns": 7987225,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 31,
+      "write_http_ns": [
+        2130015,
+        1877930,
+        1930139,
+        1953764
+      ],
+      "durable_epoch_ns": 8047058,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 166
+    },
+    {
+      "epoch": 32,
+      "write_http_ns": [
+        2188391,
+        2025264,
+        2058223,
+        2040431
+      ],
+      "durable_epoch_ns": 8480228,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 166
+    },
+    {
+      "epoch": 33,
+      "write_http_ns": [
+        2098349,
+        2004556,
+        1973972,
+        1954972
+      ],
+      "durable_epoch_ns": 8220560,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 291
+    },
+    {
+      "epoch": 34,
+      "write_http_ns": [
+        2070640,
+        2165016,
+        2078806,
+        1956389
+      ],
+      "durable_epoch_ns": 8445436,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 209
+    },
+    {
+      "epoch": 35,
+      "write_http_ns": [
+        2068015,
+        16962414,
+        2115557,
+        2061390
+      ],
+      "durable_epoch_ns": 23380377,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 334
+    },
+    {
+      "epoch": 36,
+      "write_http_ns": [
+        2389184,
+        2132558,
+        2029390,
+        2058307
+      ],
+      "durable_epoch_ns": 8809189,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 37,
+      "write_http_ns": [
+        2206600,
+        2406893,
+        2058182,
+        2018265
+      ],
+      "durable_epoch_ns": 8875814,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 333
+    },
+    {
+      "epoch": 38,
+      "write_http_ns": [
+        2649186,
+        2011890,
+        2069890,
+        2017265
+      ],
+      "durable_epoch_ns": 8924815,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 39,
+      "write_http_ns": [
+        2150932,
+        2003681,
+        2139099,
+        1952430
+      ],
+      "durable_epoch_ns": 8393644,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 292
+    },
+    {
+      "epoch": 40,
+      "write_http_ns": [
+        2142515,
+        2086682,
+        2033473,
+        1976056
+      ],
+      "durable_epoch_ns": 8427561,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 208
+    },
+    {
+      "epoch": 41,
+      "write_http_ns": [
+        2059056,
+        2009848,
+        2090224,
+        2816937
+      ],
+      "durable_epoch_ns": 9129233,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 291
+    },
+    {
+      "epoch": 42,
+      "write_http_ns": [
+        3697402,
+        2395684,
+        2806895,
+        2705937
+      ],
+      "durable_epoch_ns": 11816960,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 333
+    },
+    {
+      "epoch": 43,
+      "write_http_ns": [
+        3403191,
+        2453101,
+        2225975,
+        2107265
+      ],
+      "durable_epoch_ns": 10342116,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 292
+    },
+    {
+      "epoch": 44,
+      "write_http_ns": [
+        2334226,
+        2127474,
+        2161807,
+        2301517
+      ],
+      "durable_epoch_ns": 9123566,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 292
+    },
+    {
+      "epoch": 45,
+      "write_http_ns": [
+        2121932,
+        2114849,
+        2060848,
+        2087932
+      ],
+      "durable_epoch_ns": 8554812,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 417
+    },
+    {
+      "epoch": 46,
+      "write_http_ns": [
+        2229182,
+        2142724,
+        2238683,
+        2159933
+      ],
+      "durable_epoch_ns": 8956357,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 47,
+      "write_http_ns": [
+        2295141,
+        2197975,
+        2246391,
+        2223058
+      ],
+      "durable_epoch_ns": 9115274,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 334
+    },
+    {
+      "epoch": 48,
+      "write_http_ns": [
+        2305434,
+        2247099,
+        2083474,
+        2076681
+      ],
+      "durable_epoch_ns": 8879773,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 208
+    },
+    {
+      "epoch": 49,
+      "write_http_ns": [
+        2089890,
+        2110890,
+        2043224,
+        2079098
+      ],
+      "durable_epoch_ns": 8488311,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 291
+    },
+    {
+      "epoch": 50,
+      "write_http_ns": [
+        2355934,
+        2084598,
+        2147391,
+        2196266
+      ],
+      "durable_epoch_ns": 8967940,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 51,
+      "write_http_ns": [
+        2458018,
+        2196141,
+        2210391,
+        2268475
+      ],
+      "durable_epoch_ns": 9288484,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 292
+    },
+    {
+      "epoch": 52,
+      "write_http_ns": [
+        2445309,
+        2180015,
+        2090640,
+        2190099
+      ],
+      "durable_epoch_ns": 9076233,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 209
+    },
+    {
+      "epoch": 53,
+      "write_http_ns": [
+        2301058,
+        2156599,
+        2220308,
+        2118682
+      ],
+      "durable_epoch_ns": 8989357,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 209
+    },
+    {
+      "epoch": 54,
+      "write_http_ns": [
+        2254433,
+        2204516,
+        2140058,
+        2179016
+      ],
+      "durable_epoch_ns": 8965857,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 292
+    },
+    {
+      "epoch": 55,
+      "write_http_ns": [
+        2601061,
+        2368601,
+        2064598,
+        2141891
+      ],
+      "durable_epoch_ns": 9327067,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 56,
+      "write_http_ns": [
+        2353642,
+        2098723,
+        2111516,
+        2113099
+      ],
+      "durable_epoch_ns": 8848189,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 292
+    },
+    {
+      "epoch": 57,
+      "write_http_ns": [
+        2411310,
+        2097765,
+        2170391,
+        2236099
+      ],
+      "durable_epoch_ns": 9070232,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 58,
+      "write_http_ns": [
+        2284975,
+        2222849,
+        2215099,
+        2472934
+      ],
+      "durable_epoch_ns": 9388318,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 292
+    },
+    {
+      "epoch": 59,
+      "write_http_ns": [
+        2335392,
+        2325226,
+        2254724,
+        2200058
+      ],
+      "durable_epoch_ns": 9269109,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 60,
+      "write_http_ns": [
+        2393184,
+        2217183,
+        2400184,
+        2127516
+      ],
+      "durable_epoch_ns": 9316193,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 209
+    },
+    {
+      "epoch": 61,
+      "write_http_ns": [
+        2402726,
+        2200391,
+        2198016,
+        2247350
+      ],
+      "durable_epoch_ns": 9223275,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 62,
+      "write_http_ns": [
+        3071439,
+        2306600,
+        2261350,
+        2314641
+      ],
+      "durable_epoch_ns": 10141573,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 333
+    },
+    {
+      "epoch": 63,
+      "write_http_ns": [
+        2466434,
+        2219725,
+        2219807,
+        2337059
+      ],
+      "durable_epoch_ns": 9406693,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 64,
+      "write_http_ns": [
+        2463727,
+        2322642,
+        2260891,
+        2321058
+      ],
+      "durable_epoch_ns": 9546902,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 65,
+      "write_http_ns": [
+        2414768,
+        2328267,
+        2207224,
+        2337851
+      ],
+      "durable_epoch_ns": 9448818,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 208
+    },
+    {
+      "epoch": 66,
+      "write_http_ns": [
+        2565561,
+        2376226,
+        2322475,
+        2310767
+      ],
+      "durable_epoch_ns": 9763529,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 208
+    },
+    {
+      "epoch": 67,
+      "write_http_ns": [
+        2595644,
+        2390559,
+        2324600,
+        2301809
+      ],
+      "durable_epoch_ns": 9793071,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 68,
+      "write_http_ns": [
+        2553810,
+        2274684,
+        2336392,
+        2307433
+      ],
+      "durable_epoch_ns": 9655820,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 291
+    },
+    {
+      "epoch": 69,
+      "write_http_ns": [
+        2437309,
+        2390267,
+        2345850,
+        2349309
+      ],
+      "durable_epoch_ns": 9672779,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 70,
+      "write_http_ns": [
+        2533351,
+        2361267,
+        28833792,
+        2502393
+      ],
+      "durable_epoch_ns": 36408222,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 334
+    },
+    {
+      "epoch": 71,
+      "write_http_ns": [
+        2636311,
+        2295725,
+        2282266,
+        2273100
+      ],
+      "durable_epoch_ns": 9638029,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 209
+    },
+    {
+      "epoch": 72,
+      "write_http_ns": [
+        2388184,
+        2339683,
+        2343642,
+        2511102
+      ],
+      "durable_epoch_ns": 9790655,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 73,
+      "write_http_ns": [
+        2345808,
+        2275141,
+        2258933,
+        2289225
+      ],
+      "durable_epoch_ns": 9330318,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 74,
+      "write_http_ns": [
+        2484601,
+        2277600,
+        2323434,
+        2307683
+      ],
+      "durable_epoch_ns": 9574902,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 208
+    },
+    {
+      "epoch": 75,
+      "write_http_ns": [
+        2796479,
+        2378976,
+        2328017,
+        2297517
+      ],
+      "durable_epoch_ns": 9950030,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 292
+    },
+    {
+      "epoch": 76,
+      "write_http_ns": [
+        2761895,
+        2814521,
+        2515310,
+        2350559
+      ],
+      "durable_epoch_ns": 10638868,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 77,
+      "write_http_ns": [
+        2523268,
+        2452309,
+        2282225,
+        2330017
+      ],
+      "durable_epoch_ns": 9740779,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 78,
+      "write_http_ns": [
+        2591269,
+        2373184,
+        2426393,
+        2893230
+      ],
+      "durable_epoch_ns": 10458659,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 292
+    },
+    {
+      "epoch": 79,
+      "write_http_ns": [
+        3184315,
+        2630311,
+        2391892,
+        2554977
+      ],
+      "durable_epoch_ns": 10929579,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 292
+    },
+    {
+      "epoch": 80,
+      "write_http_ns": [
+        2773853,
+        2374642,
+        2313517,
+        2387976
+      ],
+      "durable_epoch_ns": 10034948,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 209
+    },
+    {
+      "epoch": 81,
+      "write_http_ns": [
+        2456059,
+        2257641,
+        2369642,
+        2400017
+      ],
+      "durable_epoch_ns": 9670486,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 82,
+      "write_http_ns": [
+        2672686,
+        2552477,
+        2539935,
+        2512810
+      ],
+      "durable_epoch_ns": 10447326,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 292
+    },
+    {
+      "epoch": 83,
+      "write_http_ns": [
+        2576061,
+        2576394,
+        2347350,
+        2354517
+      ],
+      "durable_epoch_ns": 10005781,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 291
+    },
+    {
+      "epoch": 84,
+      "write_http_ns": [
+        2433351,
+        2367934,
+        2343058,
+        2390059
+      ],
+      "durable_epoch_ns": 9708821,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 85,
+      "write_http_ns": [
+        2597560,
+        2386809,
+        2426810,
+        2430518
+      ],
+      "durable_epoch_ns": 10016156,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 208
+    },
+    {
+      "epoch": 86,
+      "write_http_ns": [
+        2654894,
+        2536310,
+        2459727,
+        2522018
+      ],
+      "durable_epoch_ns": 10345575,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 291
+    },
+    {
+      "epoch": 87,
+      "write_http_ns": [
+        2640811,
+        2450059,
+        2447268,
+        2372643
+      ],
+      "durable_epoch_ns": 10084573,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 166
+    },
+    {
+      "epoch": 88,
+      "write_http_ns": [
+        2933397,
+        2468809,
+        2635936,
+        2350267
+      ],
+      "durable_epoch_ns": 10588369,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 89,
+      "write_http_ns": [
+        4646659,
+        2722811,
+        2571935,
+        2738353
+      ],
+      "durable_epoch_ns": 12831385,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 333
+    },
+    {
+      "epoch": 90,
+      "write_http_ns": [
+        4062446,
+        2902938,
+        2830354,
+        2890271
+      ],
+      "durable_epoch_ns": 12874343,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 375
+    },
+    {
+      "epoch": 91,
+      "write_http_ns": [
+        4295073,
+        2993355,
+        3608735,
+        2984688
+      ],
+      "durable_epoch_ns": 14056977,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 292
+    },
+    {
+      "epoch": 92,
+      "write_http_ns": [
+        5074829,
+        2600061,
+        2711061,
+        2695311
+      ],
+      "durable_epoch_ns": 13254929,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 542
+    },
+    {
+      "epoch": 93,
+      "write_http_ns": [
+        3399774,
+        2675811,
+        2659686,
+        2755353
+      ],
+      "durable_epoch_ns": 11659959,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 375
+    },
+    {
+      "epoch": 94,
+      "write_http_ns": [
+        2652853,
+        2672519,
+        2491518,
+        2561560
+      ],
+      "durable_epoch_ns": 10560701,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 333
+    },
+    {
+      "epoch": 95,
+      "write_http_ns": [
+        4044196,
+        2543268,
+        2746603,
+        2791562
+      ],
+      "durable_epoch_ns": 12275255,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 96,
+      "write_http_ns": [
+        3638359,
+        2814396,
+        2828270,
+        3031772
+      ],
+      "durable_epoch_ns": 12517133,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 458
+    },
+    {
+      "epoch": 97,
+      "write_http_ns": [
+        4382656,
+        3113939,
+        3006772,
+        2816979
+      ],
+      "durable_epoch_ns": 13492557,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 333
+    },
+    {
+      "epoch": 98,
+      "write_http_ns": [
+        3533817,
+        2899438,
+        2771228,
+        2743604
+      ],
+      "durable_epoch_ns": 12136755,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 292
+    },
+    {
+      "epoch": 99,
+      "write_http_ns": [
+        3325649,
+        2806853,
+        3110397,
+        2831687
+      ],
+      "durable_epoch_ns": 12234005,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 375
+    },
+    {
+      "epoch": 100,
+      "write_http_ns": [
+        4260698,
+        3101897,
+        3015355,
+        3311274
+      ],
+      "durable_epoch_ns": 13879559,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 458
+    },
+    {
+      "epoch": 101,
+      "write_http_ns": [
+        2932813,
+        3174315,
+        2896355,
+        2770228
+      ],
+      "durable_epoch_ns": 11944045,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 375
+    },
+    {
+      "epoch": 102,
+      "write_http_ns": [
+        3741486,
+        2780521,
+        3114189,
+        2575935
+      ],
+      "durable_epoch_ns": 12393965,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 500
+    },
+    {
+      "epoch": 103,
+      "write_http_ns": [
+        4192655,
+        2647103,
+        2670561,
+        2598727
+      ],
+      "durable_epoch_ns": 12275839,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 104,
+      "write_http_ns": [
+        2996188,
+        2985188,
+        2384684,
+        2620019
+      ],
+      "durable_epoch_ns": 11153372,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 416
+    },
+    {
+      "epoch": 105,
+      "write_http_ns": [
+        2910521,
+        2654769,
+        2535352,
+        41056131
+      ],
+      "durable_epoch_ns": 49310690,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 375
+    },
+    {
+      "epoch": 106,
+      "write_http_ns": [
+        3101355,
+        2515601,
+        2616936,
+        2709936
+      ],
+      "durable_epoch_ns": 11115289,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 333
+    },
+    {
+      "epoch": 107,
+      "write_http_ns": [
+        3010022,
+        2718354,
+        2863521,
+        2979063
+      ],
+      "durable_epoch_ns": 11775168,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 108,
+      "write_http_ns": [
+        3011688,
+        2777353,
+        2687186,
+        2714686
+      ],
+      "durable_epoch_ns": 11353041,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 109,
+      "write_http_ns": [
+        2857896,
+        2643269,
+        2820770,
+        2434476
+      ],
+      "durable_epoch_ns": 10922246,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 110,
+      "write_http_ns": [
+        3457442,
+        2686186,
+        2579227,
+        2701061
+      ],
+      "durable_epoch_ns": 11600042,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 111,
+      "write_http_ns": [
+        2843645,
+        2635644,
+        2606227,
+        2621769
+      ],
+      "durable_epoch_ns": 10862829,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 112,
+      "write_http_ns": [
+        2916354,
+        2709312,
+        2686894,
+        2783978
+      ],
+      "durable_epoch_ns": 11280749,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 208
+    },
+    {
+      "epoch": 113,
+      "write_http_ns": [
+        4608159,
+        2766437,
+        2613019,
+        2647269
+      ],
+      "durable_epoch_ns": 12804801,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 292
+    },
+    {
+      "epoch": 114,
+      "write_http_ns": [
+        3104397,
+        2610769,
+        2742395,
+        2854438
+      ],
+      "durable_epoch_ns": 11489583,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 292
+    },
+    {
+      "epoch": 115,
+      "write_http_ns": [
+        2764520,
+        2661811,
+        2711144,
+        2701187
+      ],
+      "durable_epoch_ns": 11015538,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 209
+    },
+    {
+      "epoch": 116,
+      "write_http_ns": [
+        2947355,
+        2891063,
+        2765729,
+        2666602
+      ],
+      "durable_epoch_ns": 11472166,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 117,
+      "write_http_ns": [
+        2747478,
+        2611560,
+        2694144,
+        2780645
+      ],
+      "durable_epoch_ns": 10994747,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 209
+    },
+    {
+      "epoch": 118,
+      "write_http_ns": [
+        2892396,
+        2804895,
+        2658936,
+        2693352
+      ],
+      "durable_epoch_ns": 11223748,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 119,
+      "write_http_ns": [
+        2909813,
+        2738853,
+        2738978,
+        2705894
+      ],
+      "durable_epoch_ns": 11246665,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 120,
+      "write_http_ns": [
+        3544359,
+        2494893,
+        2645519,
+        2579435
+      ],
+      "durable_epoch_ns": 11474125,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 458
+    },
+    {
+      "epoch": 121,
+      "write_http_ns": [
+        3208315,
+        2695520,
+        2737020,
+        2855021
+      ],
+      "durable_epoch_ns": 11653918,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 291
+    },
+    {
+      "epoch": 122,
+      "write_http_ns": [
+        3385858,
+        2756187,
+        2708895,
+        2880313
+      ],
+      "durable_epoch_ns": 11922003,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 667
+    },
+    {
+      "epoch": 123,
+      "write_http_ns": [
+        4837452,
+        2863938,
+        3024563,
+        2442143
+      ],
+      "durable_epoch_ns": 13319138,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 375
+    },
+    {
+      "epoch": 124,
+      "write_http_ns": [
+        3205773,
+        2762853,
+        2588602,
+        2693269
+      ],
+      "durable_epoch_ns": 11424333,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 125,
+      "write_http_ns": [
+        3307440,
+        3007731,
+        2849646,
+        2708728
+      ],
+      "durable_epoch_ns": 12031796,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 333
+    },
+    {
+      "epoch": 126,
+      "write_http_ns": [
+        3036855,
+        2812979,
+        2865146,
+        2775270
+      ],
+      "durable_epoch_ns": 11659918,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 333
+    },
+    {
+      "epoch": 127,
+      "write_http_ns": [
+        3168523,
+        2581810,
+        2508602,
+        2545060
+      ],
+      "durable_epoch_ns": 10958788,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 128,
+      "write_http_ns": [
+        2791021,
+        2594685,
+        2620685,
+        2554477
+      ],
+      "durable_epoch_ns": 10729620,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 209
+    },
+    {
+      "epoch": 129,
+      "write_http_ns": [
+        2903021,
+        2741103,
+        2798729,
+        2828395
+      ],
+      "durable_epoch_ns": 11427333,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 208
+    },
+    {
+      "epoch": 130,
+      "write_http_ns": [
+        3146856,
+        2787937,
+        2919146,
+        2664895
+      ],
+      "durable_epoch_ns": 11709127,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 250
+    },
+    {
+      "epoch": 131,
+      "write_http_ns": [
+        2871604,
+        2840020,
+        2955438,
+        2612602
+      ],
+      "durable_epoch_ns": 11429583,
+      "barrier_http_ns": 0,
+      "snapshot_cleanup_ns": 291
+    }
+  ],
+  "measured_samples": 524288,
+  "warmup_samples": 16384,
+  "measured_plain_protobuf_bytes": 59543552,
+  "measured_snappy_sha256": "8d46e8d81cb2194332f7733d19d260adc6e235b6b43155116237e4824f7a04bf",
+  "allocation_delta_includes_warmup": {
+    "artemis_allocator_allocations_total": 15018681.0,
+    "artemis_allocator_deallocations_total": 14914415.0,
+    "artemis_allocator_reallocations_total": 570147.0,
+    "artemis_allocator_allocated_bytes_total": 1316396671.0,
+    "artemis_allocator_deallocated_bytes_total": 1281908784.0,
+    "artemis_allocator_reallocated_bytes": 235784908.0
+  },
+  "allocation_before": {
+    "values": {
+      "artemis_allocator_allocations_total": 416.0,
+      "artemis_allocator_deallocations_total": 201.0,
+      "artemis_allocator_reallocations_total": 47.0,
+      "artemis_allocator_allocated_bytes_total": 233243.0,
+      "artemis_allocator_deallocated_bytes_total": 94204.0,
+      "artemis_allocator_reallocated_bytes": 20376.0
+    },
+    "observed_ns": 2789278084963
+  },
+  "allocation_after": {
+    "values": {
+      "artemis_allocator_allocations_total": 15019097.0,
+      "artemis_allocator_deallocations_total": 14914616.0,
+      "artemis_allocator_reallocations_total": 570194.0,
+      "artemis_allocator_allocated_bytes_total": 1316629914.0,
+      "artemis_allocator_deallocated_bytes_total": 1282002988.0,
+      "artemis_allocator_reallocated_bytes": 235805284.0
+    },
+    "observed_ns": 2796011828070
+  },
+  "storage": {
+    "logical_file_bytes": 12994006,
+    "allocated_file_bytes": 13049856,
+    "unique_files": 30,
+    "files_removed_during_sample": 0
+  },
+  "verified_points": 540672,
+  "verified_series": 1024
+}

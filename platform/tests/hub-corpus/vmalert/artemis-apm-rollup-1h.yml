@@ -1,0 +1,13 @@
+# APM hourly rollup (2026-12-06): Artemis Insight' 7-day latency SLO summed
+# 60 * sum_over_time(artemis:span_duration_bucket:rate1m[168h]) for four
+# buckets, about 25M points, and the querier refused it (query points). This
+# rule keeps each hour's count, so a 7-day sum reads 168 samples a series.
+# Each sample at hour H counts (H-62m, H-2m]: the 2 min offset leaves the
+# minute rule time to write its last samples. Hours tile without gaps or
+# overlaps. Artemis Insight' spanIncrease reads it for windows of a day or more.
+groups:
+- name: artemis-apm-rollup-1h
+  interval: 1h
+  rules:
+  - record: artemis:span_duration_bucket:increase1h
+    expr: 60 * sum_over_time(artemis:span_duration_bucket:rate1m[1h] offset 2m)

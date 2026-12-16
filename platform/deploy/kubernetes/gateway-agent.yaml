@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: artemis-agent
+  labels:
+    app.kubernetes.io/part-of: artemis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: artemis-agent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: artemis-agent
+    spec:
+      containers:
+        - name: agent
+          image: artemis-agent:phase8
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: data, containerPort: 8080}
+          env:
+            - name: ARTEMIS_EXPORT_TOKEN
+              valueFrom:
+                secretKeyRef: {name: artemis-agent-export, key: token}
+          volumeMounts:
+            - {name: config, mountPath: /etc/artemis/agent.toml, subPath: agent.toml, readOnly: true}
+            - {name: trust, mountPath: /etc/artemis/trust, readOnly: true}
+          startupProbe:
+            httpGet: {path: /healthz, port: data}
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /readyz, port: data}
+            periodSeconds: 3
+          livenessProbe:
+            httpGet: {path: /healthz, port: data}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+      volumes:
+        - name: config
+          secret:
+            secretName: artemis-config
+            defaultMode: 0440
+            items:
+              - {key: agent.toml, path: agent.toml}
+        - name: trust
+          configMap:
+            name: artemis-gateway-trust
+            items:
+              - {key: ca.crt, path: ca.crt}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: artemis-gateway
+  labels:
+    app.kubernetes.io/part-of: artemis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: artemis-gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: artemis-gateway
+    spec:
+      containers:
+        - name: gateway
+          image: artemis-gateway:phase8
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: data, containerPort: 4318}
+          envFrom:
+            - secretRef: {name: artemis-gateway-upstreams}
+          volumeMounts:
+            - {name: config, mountPath: /etc/artemis/gateway.toml, subPath: gateway.toml, readOnly: true}
+            - {name: tls, mountPath: /etc/artemis/tls, readOnly: true}
+          startupProbe:
+            exec:
+              command: [artemis-gateway, --config, /etc/artemis/gateway.toml, --healthcheck]
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: [artemis-gateway, --config, /etc/artemis/gateway.toml, --healthcheck]
+            periodSeconds: 3
+          livenessProbe:
+            tcpSocket: {port: data}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {cpu: "1", memory: 256Mi}
+      volumes:
+        - name: config
+          secret:
+            secretName: artemis-config
+            defaultMode: 0440
+            items:
+              - {key: gateway.toml, path: gateway.toml}
+        - name: tls
+          secret:
+            secretName: artemis-gateway-tls
+            defaultMode: 0440

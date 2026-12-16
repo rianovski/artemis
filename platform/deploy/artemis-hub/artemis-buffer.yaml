@@ -1,0 +1,218 @@
+# Durable retry buffer between the hub gateway's nginx mirrors and Artemis.
+# nginx `mirror` sends each batch once and ignores the answer, so every
+# Artemis restart lost its downtime. This Alloy queues batches on disk and
+# retries them until Artemis is back (2026-11-30).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: artemis-buffer
+  namespace: artemis
+data:
+  config.alloy: |
+    otelcol.receiver.otlp "in" {
+      http {
+        endpoint              = "0.0.0.0:4318"
+        max_request_body_size = "20MiB"
+      }
+      output {
+        traces = [otelcol.processor.memory_limiter.in.input]
+        logs   = [otelcol.processor.memory_limiter.in.input]
+      }
+    }
+
+    // Refuse (the sender retries) instead of being OOM-killed: at 1Gi with
+    // no limiter both pods restarted 69 times in 37 h (2026-12-02).
+    otelcol.processor.memory_limiter "in" {
+      check_interval   = "1s"
+      limit            = "1500MiB"
+      spike_limit      = "300MiB"
+      output {
+        traces = [otelcol.processor.batch.traces.input]
+        logs   = [otelcol.exporter.otlphttp.logs.input]
+      }
+    }
+
+    // artemis-traces refuses a request of more than 4096 spans with a 413,
+    // which the exporter drops as permanent: senders' 9k-span batches lost
+    // ~28k spans (2026-12-02). Split them; small ones merge, so fewer
+    // writes (and WAL fsyncs) reach traces.
+    otelcol.processor.batch "traces" {
+      send_batch_size     = 2048
+      send_batch_max_size = 4000
+      timeout             = "200ms"
+      output {
+        traces = [otelcol.exporter.otlphttp.traces.input]
+      }
+    }
+
+    // bbolt never shrinks and writes its whole freelist on every commit: a
+    // 2.3 GiB queue file after a backlog let buffer-1 dequeue only as fast
+    // as it enqueued (2026-12-02). Compact at start and once a drained
+    // file is mostly free.
+    otelcol.storage.file "queue" {
+      directory = "/var/lib/artemis-buffer"
+      compaction {
+        on_start                      = false   // a 2.2 GiB file took 43 min and left the client unopened (2026-12-02)
+        on_rebound                    = true
+        directory                     = "/var/lib/artemis-buffer"
+        rebound_needed_threshold_mib  = 512
+        rebound_trigger_threshold_mib = 64
+        check_interval                = "30s"
+      }
+    }
+
+    otelcol.auth.bearer "traces" {
+      token = sys.env("ARTEMIS_TRACES_WRITE_TOKEN")
+    }
+
+    otelcol.auth.bearer "logs" {
+      token = sys.env("ARTEMIS_LOGS_WRITE_TOKEN")
+    }
+
+    // Since 2026-12-03 the distributors spread traces over three ingesters
+    // (traces-cluster.yaml); artemis-traces-0 stays as read-only history.
+    otelcol.exporter.otlphttp "traces" {
+      client {
+        endpoint    = "http://artemis-traces-distributor.artemis.svc.cluster.local:9011"
+        auth        = otelcol.auth.bearer.traces.handler
+        compression = "gzip"
+        timeout     = "30s"
+      }
+      traces_endpoint = "http://artemis-traces-distributor.artemis.svc.cluster.local:9011/v1/traces"
+      sending_queue {
+        enabled       = true
+        num_consumers = 8
+        queue_size    = 100000
+        storage       = otelcol.storage.file.queue.handler
+      }
+      retry_on_failure {
+        enabled          = true
+        initial_interval = "1s"
+        max_interval     = "30s"
+        max_elapsed_time = "2h"
+      }
+    }
+
+    // Since 2026-12-03 the distributors spread streams over three ingesters
+    // (logs-cluster.yaml); artemis-logs-0 stays as read-only history.
+    otelcol.exporter.otlphttp "logs" {
+      client {
+        endpoint    = "http://artemis-logs-distributor.artemis.svc.cluster.local:9013"
+        auth        = otelcol.auth.bearer.logs.handler
+        compression = "gzip"
+        timeout     = "30s"
+      }
+      logs_endpoint = "http://artemis-logs-distributor.artemis.svc.cluster.local:9013/otlp/v1/logs"
+      sending_queue {
+        enabled       = true
+        num_consumers = 8
+        queue_size    = 100000
+        storage       = otelcol.storage.file.queue.handler
+      }
+      retry_on_failure {
+        enabled          = true
+        initial_interval = "1s"
+        max_interval     = "30s"
+        max_elapsed_time = "2h"
+      }
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-buffer
+  namespace: artemis
+spec:
+  selector:
+    app: artemis-buffer
+  ports:
+    - name: otlp-http
+      port: 4318
+      targetPort: 4318
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-buffer-headless
+  namespace: artemis
+spec:
+  clusterIP: None
+  selector:
+    app: artemis-buffer
+  ports:
+    - name: otlp-http
+      port: 4318
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: artemis-buffer
+  namespace: artemis
+spec:
+  serviceName: artemis-buffer-headless
+  replicas: 2
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: artemis-buffer
+  template:
+    metadata:
+      labels:
+        app: artemis-buffer
+      annotations:
+        artemis-buffer/config-rev: "3"
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app: artemis-buffer
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: alloy
+          image: docker.io/grafana/alloy:v1.20.1@sha256:2aa2099af76c0098d4af7a4d6e48f86cb66dc1a000222ad927a1c67c6542d13f
+          args:
+            - run
+            - /etc/alloy/config.alloy
+            - --server.http.listen-addr=0.0.0.0:12345
+            - --storage.path=/var/lib/artemis-buffer/alloy
+            - --stability.level=experimental
+          env:
+            - {name: GOMEMLIMIT, value: "1700MiB"}
+          envFrom:
+            - secretRef:
+                name: artemis-buffer-tokens
+          ports:
+            - containerPort: 4318
+              name: otlp-http
+            - containerPort: 12345
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: 12345
+          resources:
+            requests: {cpu: 200m, memory: 256Mi}
+            limits: {cpu: "1", memory: 2Gi}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/alloy
+            - name: queue
+              mountPath: /var/lib/artemis-buffer
+      volumes:
+        - name: config
+          configMap:
+            name: artemis-buffer
+  volumeClaimTemplates:
+    - metadata:
+        name: queue
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: longhorn
+        resources:
+          requests:
+            storage: 10Gi

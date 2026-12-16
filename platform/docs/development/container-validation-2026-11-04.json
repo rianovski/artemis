@@ -1,0 +1,116 @@
+{
+  "checked_at_utc": "2026-11-04T09:15:29.258842+00:00",
+  "context": "colima",
+  "docker_client": "Docker version 29.9.2, build a82e528901",
+  "compose": "Docker Compose version 5.6.1",
+  "buildx": "github.com/docker/buildx v0.38.1 Homebrew",
+  "server": {
+    "Platform": {
+      "Name": "Docker Engine - Community"
+    },
+    "Version": "29.5.2",
+    "ApiVersion": "1.54",
+    "MinAPIVersion": "1.40",
+    "Os": "linux",
+    "Arch": "arm64",
+    "Components": [
+      {
+        "Name": "Engine",
+        "Version": "29.5.2",
+        "Details": {
+          "ApiVersion": "1.54",
+          "Arch": "arm64",
+          "BuildTime": "Wed May 20 14:39:25 2026",
+          "Experimental": "false",
+          "GitCommit": "568f755",
+          "GoVersion": "go1.26.3",
+          "KernelVersion": "6.8.0-117-generic",
+          "MinAPIVersion": "1.40",
+          "Module": "github.com/moby/moby/v2",
+          "ModuleVersion": "v2.0.0+unknown",
+          "Os": "linux"
+        }
+      },
+      {
+        "Name": "containerd",
+        "Version": "v2.2.4",
+        "Details": {
+          "GitCommit": "193637f7ee8ae5f5aa5248f49e7baa3e6164966e"
+        }
+      },
+      {
+        "Name": "runc",
+        "Version": "1.3.5",
+        "Details": {
+          "GitCommit": "v1.3.5-0-g488fc13e"
+        }
+      },
+      {
+        "Name": "docker-init",
+        "Version": "0.19.0",
+        "Details": {
+          "GitCommit": "de40ad0"
+        }
+      }
+    ],
+    "GitCommit": "568f755",
+    "GoVersion": "go1.26.3",
+    "KernelVersion": "6.8.0-117-generic",
+    "BuildTime": "2026-05-20T14:39:25.000000000+00:00"
+  },
+  "runtime_image_id": "sha256:b3aa5a6322afab54dc8215e225984a10411fa7bff2c4d43147b68eac0ee85787",
+  "image_architecture": "arm64",
+  "image_os": "linux",
+  "runtime_checks": {
+    "healthy": true,
+    "user": "65532:65532",
+    "readonly_rootfs": true,
+    "cap_drop": [
+      "ALL"
+    ],
+    "security_opt": [
+      "no-new-privileges:true"
+    ],
+    "cpu_limit": 0.5,
+    "memory_limit_bytes": 134217728,
+    "pids_limit": 64,
+    "init": true,
+    "port_bindings": {
+      "8080/tcp": [
+        {
+          "HostIp": "127.0.0.1",
+          "HostPort": "8080"
+        }
+      ]
+    },
+    "configuration_writable": false
+  },
+  "http_responses": {
+    "healthz": {
+      "status": "ok",
+      "service": "artemis-agent",
+      "version": "0.1.0",
+      "milestone": "phase-0",
+      "telemetry_enabled": false
+    },
+    "readyz": {
+      "status": "ready",
+      "service": "artemis-agent",
+      "version": "0.1.0",
+      "milestone": "phase-0",
+      "telemetry_enabled": false
+    }
+  },
+  "shutdown": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "clean_shutdown_log": true
+  },
+  "test_suite": {
+    "rust_config_tests": 7,
+    "rust_http_tests": 4,
+    "clippy_warnings": 0,
+    "process_smoke_test": "passed",
+    "development_mount_cargo_check": "passed"
+  }
+}

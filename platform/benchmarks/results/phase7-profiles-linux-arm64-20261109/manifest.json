@@ -1,0 +1,48 @@
+{
+  "command": [
+    "benchmarks/profiles_service.py",
+    "--output",
+    "benchmarks/results/phase7-profiles-linux-arm64-20261109"
+  ],
+  "repetitions": 5,
+  "profile_counts": [
+    128,
+    512,
+    2048
+  ],
+  "samples_per_profile": 8,
+  "profiles_per_push": 16,
+  "warmup_profiles": 32,
+  "queries_per_case": 160,
+  "warmup_queries": 32,
+  "profile_types": [
+    "process_cpu:cpu:nanoseconds:cpu:nanoseconds",
+    "memory:inuse_space:bytes:space:bytes"
+  ],
+  "seed": 25717,
+  "start_ns": 1794245222000000000,
+  "timestamp_spacing_ns": 10000000,
+  "wire": "Unary Connect gzip protobuf push, JSON flame graph queries, persistent HTTP loopback",
+  "engine_limits": {
+    "cpu": 2,
+    "memory_bytes": 1073741824,
+    "pids": 128
+  },
+  "driver_limits": {
+    "cpu": 1,
+    "memory_bytes": 268435456,
+    "pids": 64
+  },
+  "isolation": "Fresh named volume and loopback per case. No unrelated containers or CPU pinning.",
+  "cache": "OS caches left intact. Query timing follows exhaustive recovery checks and warmup.",
+  "ack": {
+    "artemis": "Per-request WAL sync",
+    "pyroscope": "Native ingester admission, v1 storage"
+  },
+  "marker": {
+    "artemis": "ACK with synced WAL",
+    "pyroscope": "Explicit flush plus complete local block metadata"
+  },
+  "recovery": "SIGKILL after marker. Check all retained profiles by unique leaf and exact aggregated values.",
+  "authentication": "Artemis bearer credential. Pyroscope single-tenant on private loopback."
+}

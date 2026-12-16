@@ -1,0 +1,19 @@
+apiVersion: v2
+name: artemis-sensor
+version: 0.15.0
+appVersion: 0.15.0
+type: application
+kubeVersion: '>=1.28.0-0'
+description: 'Artemis node agent: eBPF APM, OTLP SDK intake, logs, profiles, runtime
+  events and pod tags, pushed over mTLS to the Artemis hub'
+keywords:
+- artemis
+- observability
+- apm
+- ebpf
+home: https://grafana.example.com/d/artemis-home
+dependencies:
+- name: kubescape-operator
+  version: 1.40.4
+  alias: kubescapeOperator
+  condition: kubescapeOperator.enabled

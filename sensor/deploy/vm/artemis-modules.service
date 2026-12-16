@@ -1,0 +1,16 @@
+# The Artemis Sensor's modules (Tetragon, profiler) through Docker Compose.
+[Unit]
+Description=Artemis Sensor modules
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/artemis-sensor/modules
+ExecStart=/usr/bin/docker compose -f modules.compose.yaml up -d --remove-orphans
+ExecStop=/usr/bin/docker compose -f modules.compose.yaml down
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

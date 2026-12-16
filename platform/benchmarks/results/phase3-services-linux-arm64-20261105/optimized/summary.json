@@ -1,0 +1,902 @@
+{
+  "schema_version": 1,
+  "allocation_profile": false,
+  "quantiles": "nearest-rank within each repetition; then min/median/max across all repetitions; no pooling",
+  "durability": "four remote-write requests; VM snapshot/create barrier before epoch commit; Artemis fsync before each HTTP 204; VM snapshot cleanup outside commit latency but inside phase resources",
+  "groups": [
+    {
+      "engine": "artemis",
+      "series": 64,
+      "runs": [
+        {
+          "repetition": 0,
+          "verified_points": 33792,
+          "ingest_phase_samples_per_second": 66185.15832888389,
+          "ingest_cpu_seconds_per_million_measured_samples": 2.44140625,
+          "ingest_settling_cpu_seconds": 0.0,
+          "ingest_peak_sampled_rss_bytes": 7446528,
+          "ingest_process_write_bytes_per_plain_protobuf_byte": 1.5917686318131257,
+          "ingest_process_wchar_per_plain_protobuf_byte": 1.0328511714404893,
+          "durable_epoch_p50_ms": 2.946937,
+          "durable_epoch_p95_ms": 3.906734,
+          "native_http_ack_p50_ms": 0.533171,
+          "native_http_ack_p95_ms": 1.498968,
+          "query_mix_p50_ms": 0.099792,
+          "query_mix_p95_ms": 0.135376,
+          "query_mix_p99_ms": 0.176335,
+          "query_cpu_seconds": 0.05,
+          "query_peak_sampled_rss_bytes": 9691136,
+          "recovery_controller_seconds": 0.186488167,
+          "recovery_process_start_to_ready_observed_seconds": 0.07999999999992724,
+          "pre_maintenance_logical_bytes_per_stored_point": 114.94682173295455,
+          "idle_cpu_seconds": 0.0,
+          "offline_replay_seconds": 0.003502441,
+          "offline_checkpoint_seconds": 0.0072898,
+          "offline_compact_child_cpu_seconds": 0.007199,
+          "offline_compact_process_peak_rss_bytes": 10051584,
+          "post_maintenance_logical_bytes_per_stored_point": 1.2672526041666667
+        },
+        {
+          "repetition": 1,
+          "verified_points": 33792,
+          "ingest_phase_samples_per_second": 65703.19926758738,
+          "ingest_cpu_seconds_per_million_measured_samples": 2.44140625,
+          "ingest_settling_cpu_seconds": 0.0,
+          "ingest_peak_sampled_rss_bytes": 7446528,
+          "ingest_process_write_bytes_per_plain_protobuf_byte": 1.5917686318131257,
+          "ingest_process_wchar_per_plain_protobuf_byte": 1.0328576890989989,
+          "durable_epoch_p50_ms": 2.904645,
+          "durable_epoch_p95_ms": 4.064027,
+          "native_http_ack_p50_ms": 0.50517,
+          "native_http_ack_p95_ms": 1.576011,
+          "query_mix_p50_ms": 0.091084,
+          "query_mix_p95_ms": 0.113834,
+          "query_mix_p99_ms": 0.133542,
+          "query_cpu_seconds": 0.05,
+          "query_peak_sampled_rss_bytes": 9699328,
+          "recovery_controller_seconds": 0.181810708,
+          "recovery_process_start_to_ready_observed_seconds": 0.07999999999992724,
+          "pre_maintenance_logical_bytes_per_stored_point": 114.94685132575758,
+          "idle_cpu_seconds": 0.0,
+          "offline_replay_seconds": 0.003490232,
+          "offline_checkpoint_seconds": 0.006130834,
+          "offline_compact_child_cpu_seconds": 0.006816999999999999,
+          "offline_compact_process_peak_rss_bytes": 10043392,
+          "post_maintenance_logical_bytes_per_stored_point": 1.267193418560606
+        },
+        {
+          "repetition": 2,
+          "verified_points": 33792,
+          "ingest_phase_samples_per_second": 63207.72328627848,
+          "ingest_cpu_seconds_per_million_measured_samples": 2.44140625,
+          "ingest_settling_cpu_seconds": 0.0,
+          "ingest_peak_sampled_rss_bytes": 7491584,
+          "ingest_process_write_bytes_per_plain_protobuf_byte": 1.5917686318131257,
+          "ingest_process_wchar_per_plain_protobuf_byte": 1.0328511714404893,
+          "durable_epoch_p50_ms": 2.957228,
+          "durable_epoch_p95_ms": 4.046987,
+          "native_http_ack_p50_ms": 0.523587,
+          "native_http_ack_p95_ms": 1.502094,
+          "query_mix_p50_ms": 0.089918,
+          "query_mix_p95_ms": 0.114,
+          "query_mix_p99_ms": 0.132251,
+          "query_cpu_seconds": 0.05,
+          "query_peak_sampled_rss_bytes": 9744384,
+          "recovery_controller_seconds": 0.219436,
+          "recovery_process_start_to_ready_observed_seconds": 0.11999999999989086,
+          "pre_maintenance_logical_bytes_per_stored_point": 114.94682173295455,
+          "idle_cpu_seconds": 0.0,
+          "offline_replay_seconds": 0.003424482,
+          "offline_checkpoint_seconds": 0.007215549,
+          "offline_compact_child_cpu_seconds": 0.006535999999999999,
+          "offline_compact_process_peak_rss_bytes": 10035200,
+          "post_maintenance_logical_bytes_per_stored_point": 1.2670454545454546
+        },
+        {
+          "repetition": 3,
+          "verified_points": 33792,
+          "ingest_phase_samples_per_second": 98342.39464103097,
+          "ingest_cpu_seconds_per_million_measured_samples": 2.44140625,
+          "ingest_settling_cpu_seconds": 0.0,
+          "ingest_peak_sampled_rss_bytes": 7491584,
+          "ingest_process_write_bytes_per_plain_protobuf_byte": 1.5917686318131257,
+          "ingest_process_wchar_per_plain_protobuf_byte": 1.032840308676307,
+          "durable_epoch_p50_ms": 1.506136,
+          "durable_epoch_p95_ms": 1.637095,
+          "native_http_ack_p50_ms": 0.372002,
+          "native_http_ack_p95_ms": 0.406461,
+          "query_mix_p50_ms": 0.094876,
+          "query_mix_p95_ms": 0.121085,
+          "query_mix_p99_ms": 0.139126,
+          "query_cpu_seconds": 0.05,
+          "query_peak_sampled_rss_bytes": 9756672,
+          "recovery_controller_seconds": 0.177612166,
+          "recovery_process_start_to_ready_observed_seconds": 0.08999999999969077,
+          "pre_maintenance_logical_bytes_per_stored_point": 114.94682173295455,
+          "idle_cpu_seconds": 0.0,
+          "offline_replay_seconds": 0.003638942,
+          "offline_checkpoint_seconds": 0.005166661,
+          "offline_compact_child_cpu_seconds": 0.007147,
+          "offline_compact_process_peak_rss_bytes": 10039296,
+          "post_maintenance_logical_bytes_per_stored_point": 1.2672526041666667
+        },
+        {
+          "repetition": 4,
+          "verified_points": 33792,
+          "ingest_phase_samples_per_second": 95277.26823393798,
+          "ingest_cpu_seconds_per_million_measured_samples": 2.74658203125,
+          "ingest_settling_cpu_seconds": 0.0,
+          "ingest_peak_sampled_rss_bytes": 7495680,
+          "ingest_process_write_bytes_per_plain_protobuf_byte": 1.5917686318131257,
+          "ingest_process_wchar_per_plain_protobuf_byte": 1.0328728969688543,
+          "durable_epoch_p50_ms": 1.531636,
+          "durable_epoch_p95_ms": 2.085597,
+          "native_http_ack_p50_ms": 0.377045,
+          "native_http_ack_p95_ms": 0.50967,
+          "query_mix_p50_ms": 0.097209,
+          "query_mix_p95_ms": 0.126251,
+          "query_mix_p99_ms": 0.147126,
+          "query_cpu_seconds": 0.05,
+          "query_peak_sampled_rss_bytes": 9756672,
+          "recovery_controller_seconds": 0.18534375,
+          "recovery_process_start_to_ready_observed_seconds": 0.09000000000014552,
+          "pre_maintenance_logical_bytes_per_stored_point": 114.94685132575758,
+          "idle_cpu_seconds": 0.0,
+          "offline_replay_seconds": 0.003502525,
+          "offline_checkpoint_seconds": 0.004309155,
+          "offline_compact_child_cpu_seconds": 0.006762,
+          "offline_compact_process_peak_rss_bytes": 10051584,
+          "post_maintenance_logical_bytes_per_stored_point": 1.2672526041666667
+        }
+      ],
+      "across_repetitions": {
+        "durable_epoch_p50_ms": {
+          "n": 5,
+          "min": 1.506136,
+          "median": 2.904645,
+          "max": 2.957228
+        },
+        "durable_epoch_p95_ms": {
+          "n": 5,
+          "min": 1.637095,
+          "median": 3.906734,
+          "max": 4.064027
+        },
+        "idle_cpu_seconds": {
+          "n": 5,
+          "min": 0.0,
+          "median": 0.0,
+          "max": 0.0
+        },
+        "ingest_cpu_seconds_per_million_measured_samples": {
+          "n": 5,
+          "min": 2.44140625,
+          "median": 2.44140625,
+          "max": 2.74658203125
+        },
+        "ingest_peak_sampled_rss_bytes": {
+          "n": 5,
+          "min": 7446528,
+          "median": 7491584,
+          "max": 7495680
+        },
+        "ingest_phase_samples_per_second": {
+          "n": 5,
+          "min": 63207.72328627848,
+          "median": 66185.15832888389,
+          "max": 98342.39464103097
+        },
+        "ingest_process_wchar_per_plain_protobuf_byte": {
+          "n": 5,
+          "min": 1.032840308676307,
+          "median": 1.0328511714404893,
+          "max": 1.0328728969688543
+        },
+        "ingest_process_write_bytes_per_plain_protobuf_byte": {
+          "n": 5,
+          "min": 1.5917686318131257,
+          "median": 1.5917686318131257,
+          "max": 1.5917686318131257
+        },
+        "ingest_settling_cpu_seconds": {
+          "n": 5,
+          "min": 0.0,
+          "median": 0.0,
+          "max": 0.0
+        },
+        "native_http_ack_p50_ms": {
+          "n": 5,
+          "min": 0.372002,
+          "median": 0.50517,
+          "max": 0.533171
+        },
+        "native_http_ack_p95_ms": {
+          "n": 5,
+          "min": 0.406461,
+          "median": 1.498968,
+          "max": 1.576011
+        },
+        "offline_checkpoint_seconds": {
+          "n": 5,
+          "min": 0.004309155,
+          "median": 0.006130834,
+          "max": 0.0072898
+        },
+        "offline_compact_child_cpu_seconds": {
+          "n": 5,
+          "min": 0.006535999999999999,
+          "median": 0.006816999999999999,
+          "max": 0.007199
+        },
+        "offline_compact_process_peak_rss_bytes": {
+          "n": 5,
+          "min": 10035200,
+          "median": 10043392,
+          "max": 10051584
+        },
+        "offline_replay_seconds": {
+          "n": 5,
+          "min": 0.003424482,
+          "median": 0.003502441,
+          "max": 0.003638942
+        },
+        "post_maintenance_logical_bytes_per_stored_point": {
+          "n": 5,
+          "min": 1.2670454545454546,
+          "median": 1.2672526041666667,
+          "max": 1.2672526041666667
+        },
+        "pre_maintenance_logical_bytes_per_stored_point": {
+          "n": 5,
+          "min": 114.94682173295455,
+          "median": 114.94682173295455,
+          "max": 114.94685132575758
+        },
+        "query_cpu_seconds": {
+          "n": 5,
+          "min": 0.05,
+          "median": 0.05,
+          "max": 0.05
+        },
+        "query_mix_p50_ms": {
+          "n": 5,
+          "min": 0.089918,
+          "median": 0.094876,
+          "max": 0.099792
+        },
+        "query_mix_p95_ms": {
+          "n": 5,
+          "min": 0.113834,
+          "median": 0.121085,
+          "max": 0.135376
+        },
+        "query_mix_p99_ms": {
+          "n": 5,
+          "min": 0.132251,
+          "median": 0.139126,
+          "max": 0.176335
+        },
+        "query_peak_sampled_rss_bytes": {
+          "n": 5,
+          "min": 9691136,
+          "median": 9744384,
+          "max": 9756672
+        },
+        "recovery_controller_seconds": {
+          "n": 5,
+          "min": 0.177612166,
+          "median": 0.18534375,
+          "max": 0.219436
+        },
+        "recovery_process_start_to_ready_observed_seconds": {
+          "n": 5,
+          "min": 0.07999999999992724,
+          "median": 0.08999999999969077,
+          "max": 0.11999999999989086
+        },
+        "verified_points": {
+          "n": 5,
+          "min": 33792,
+          "median": 33792,
+          "max": 33792
+        }
+      }
+    },
+    {
+      "engine": "artemis",
+      "series": 256,
+      "runs": [
+        {
+          "repetition": 0,
+          "verified_points": 135168,
+          "ingest_phase_samples_per_second": 122419.20973337922,
+          "ingest_cpu_seconds_per_million_measured_samples": 1.983642578125,
+          "ingest_settling_cpu_seconds": 0.0,
+          "ingest_peak_sampled_rss_bytes": 15110144,
+          "ingest_process_write_bytes_per_plain_protobuf_byte": 1.1608972583771808,
+          "ingest_process_wchar_per_plain_protobuf_byte": 1.0215184505677097,
+          "durable_epoch_p50_ms": 4.062861,
+          "durable_epoch_p95_ms": 4.833158,
+          "native_http_ack_p50_ms": 0.917339,
+          "native_http_ack_p95_ms": 1.480552,
+          "query_mix_p50_ms": 0.131876,
+          "query_mix_p95_ms": 0.315919,
+          "query_mix_p99_ms": 0.510753,
+          "query_cpu_seconds": 0.12,
+          "query_peak_sampled_rss_bytes": 21626880,
+          "recovery_controller_seconds": 0.30915675,
+          "recovery_process_start_to_ready_observed_seconds": 0.1999999999998181,
+          "pre_maintenance_logical_bytes_per_stored_point": 114.99061908143939,
+          "idle_cpu_seconds": 0.0,
+          "offline_replay_seconds": 0.013155173,
+          "offline_checkpoint_seconds": 0.019417215,
+          "offline_compact_child_cpu_seconds": 0.022704,
+          "offline_compact_process_peak_rss_bytes": 22241280,
+          "post_maintenance_logical_bytes_per_stored_point": 1.3494540127840908
+        },
+        {
+          "repetition": 1,
+          "verified_points": 135168,
+          "ingest_phase_samples_per_second": 125378.80990766903,
+          "ingest_cpu_seconds_per_million_measured_samples": 1.983642578125,
+          "ingest_settling_cpu_seconds": 0.0,
+          "ingest_peak_sampled_rss_bytes": 15097856,
+          "ingest_process_write_bytes_per_plain_protobuf_byte": 1.1608972583771808,
+          "ingest_process_wchar_per_plain_protobuf_byte": 1.0215168279216285,
+          "durable_epoch_p50_ms": 3.886318,
+          "durable_epoch_p95_ms": 4.594907,
+          "native_http_ack_p50_ms": 0.904339,
+          "native_http_ack_p95_ms": 1.443135,
+          "query_mix_p50_ms": 0.110709,
+          "query_mix_p95_ms": 0.215252,
+          "query_mix_p99_ms": 0.234793,
+          "query_cpu_seconds": 0.09,
+          "query_peak_sampled_rss_bytes": 21606400,
+          "recovery_controller_seconds": 0.258877125,
+          "recovery_process_start_to_ready_observed_seconds": 0.17000000000007276,
+          "pre_maintenance_logical_bytes_per_stored_point": 114.99061908143939,
+          "idle_cpu_seconds": 0.0,
+          "offline_replay_seconds": 0.013006381,
+          "offline_checkpoint_seconds": 0.017123076,
+          "offline_compact_child_cpu_seconds": 0.022042,
+          "offline_compact_process_peak_rss_bytes": 22241280,
+          "post_maintenance_logical_bytes_per_stored_point": 1.3494984019886365
+        },
+        {
+          "repetition": 2,
+          "verified_points": 135168,
+          "ingest_phase_samples_per_second": 131001.00793378052,
+          "ingest_cpu_seconds_per_million_measured_samples": 2.13623046875,
+          "ingest_settling_cpu_seconds": 0.0,
+          "ingest_peak_sampled_rss_bytes": 15093760,
+          "ingest_process_write_bytes_per_plain_protobuf_byte": 1.1608972583771808,
+          "ingest_process_wchar_per_plain_protobuf_byte": 1.0215184505677097,
+          "durable_epoch_p50_ms": 3.153814,
+          "durable_epoch_p95_ms": 4.726991,
+          "native_http_ack_p50_ms": 0.768547,
+          "native_http_ack_p95_ms": 1.382051,
+          "query_mix_p50_ms": 0.116375,
+          "query_mix_p95_ms": 0.231794,
+          "query_mix_p99_ms": 0.298002,
+          "query_cpu_seconds": 0.1,
+          "query_peak_sampled_rss_bytes": 21606400,
+          "recovery_controller_seconds": 0.26513725,
+          "recovery_process_start_to_ready_observed_seconds": 0.17000000000007276,
+          "pre_maintenance_logical_bytes_per_stored_point": 114.99061908143939,
+          "idle_cpu_seconds": 0.0,
+          "offline_replay_seconds": 0.012770088,
+          "offline_checkpoint_seconds": 0.011827374,
+          "offline_compact_child_cpu_seconds": 0.022002999999999998,
+          "offline_compact_process_peak_rss_bytes": 22241280,
+          "post_maintenance_logical_bytes_per_stored_point": 1.3493948271780303
+        },
+        {
+          "repetition": 3,
+          "verified_points": 135168,
+          "ingest_phase_samples_per_second": 142170.4065391584,
+          "ingest_cpu_seconds_per_million_measured_samples": 1.9073486328125,
+          "ingest_settling_cpu_seconds": 0.0,
+          "ingest_peak_sampled_rss_bytes": 15097856,
+          "ingest_process_write_bytes_per_plain_protobuf_byte": 1.1608972583771808,
+          "ingest_process_wchar_per_plain_protobuf_byte": 1.0215222367418997,
+          "durable_epoch_p50_ms": 2.997063,
+          "durable_epoch_p95_ms": 3.26044,
+          "native_http_ack_p50_ms": 0.735422,
+          "native_http_ack_p95_ms": 0.827464,
+          "query_mix_p50_ms": 0.110667,
+          "query_mix_p95_ms": 0.235377,
+          "query_mix_p99_ms": 0.754797,
+          "query_cpu_seconds": 0.1,
+          "query_peak_sampled_rss_bytes": 21614592,
+          "recovery_controller_seconds": 0.319221,
+          "recovery_process_start_to_ready_observed_seconds": 0.17000000000007276,
+          "pre_maintenance_logical_bytes_per_stored_point": 114.99061168323864,
+          "idle_cpu_seconds": 0.0,
+          "offline_replay_seconds": 0.015633734,
+          "offline_checkpoint_seconds": 0.013140967,
+          "offline_compact_child_cpu_seconds": 0.025608,
+          "offline_compact_process_peak_rss_bytes": 22241280,
+          "post_maintenance_logical_bytes_per_stored_point": 1.3494318181818181
+        },
+        {
+          "repetition": 4,
+          "verified_points": 135168,
+          "ingest_phase_samples_per_second": 133704.80648091942,
+          "ingest_cpu_seconds_per_million_measured_samples": 2.0599365234375,
+          "ingest_settling_cpu_seconds": 0.0,
+          "ingest_peak_sampled_rss_bytes": 15081472,
+          "ingest_process_write_bytes_per_plain_protobuf_byte": 1.1608972583771808,
+          "ingest_process_wchar_per_plain_protobuf_byte": 1.0215206140958184,
+          "durable_epoch_p50_ms": 3.084438,
+          "durable_epoch_p95_ms": 4.807117,
+          "native_http_ack_p50_ms": 0.753339,
+          "native_http_ack_p95_ms": 1.328301,
+          "query_mix_p50_ms": 0.115209,
+          "query_mix_p95_ms": 0.232001,
+          "query_mix_p99_ms": 0.296002,
+          "query_cpu_seconds": 0.09,
+          "query_peak_sampled_rss_bytes": 21590016,
+          "recovery_controller_seconds": 0.285963083,
+          "recovery_process_start_to_ready_observed_seconds": 0.17000000000007276,
+          "pre_maintenance_logical_bytes_per_stored_point": 114.99061168323864,
+          "idle_cpu_seconds": 0.0,
+          "offline_replay_seconds": 0.012933008,
+          "offline_checkpoint_seconds": 0.014850563,
+          "offline_compact_child_cpu_seconds": 0.022999,
+          "offline_compact_process_peak_rss_bytes": 22245376,
+          "post_maintenance_logical_bytes_per_stored_point": 1.349491003787879
+        }
+      ],
+      "across_repetitions": {
+        "durable_epoch_p50_ms": {
+          "n": 5,
+          "min": 2.997063,
+          "median": 3.153814,
+          "max": 4.062861
+        },
+        "durable_epoch_p95_ms": {
+          "n": 5,
+          "min": 3.26044,
+          "median": 4.726991,
+          "max": 4.833158
+        },
+        "idle_cpu_seconds": {
+          "n": 5,
+          "min": 0.0,
+          "median": 0.0,
+          "max": 0.0
+        },
+        "ingest_cpu_seconds_per_million_measured_samples": {
+          "n": 5,
+          "min": 1.9073486328125,
+          "median": 1.983642578125,
+          "max": 2.13623046875
+        },
+        "ingest_peak_sampled_rss_bytes": {
+          "n": 5,
+          "min": 15081472,
+          "median": 15097856,
+          "max": 15110144
+        },
+        "ingest_phase_samples_per_second": {
+          "n": 5,
+          "min": 122419.20973337922,
+          "median": 131001.00793378052,
+          "max": 142170.4065391584
+        },
+        "ingest_process_wchar_per_plain_protobuf_byte": {
+          "n": 5,
+          "min": 1.0215168279216285,
+          "median": 1.0215184505677097,
+          "max": 1.0215222367418997
+        },
+        "ingest_process_write_bytes_per_plain_protobuf_byte": {
+          "n": 5,
+          "min": 1.1608972583771808,
+          "median": 1.1608972583771808,
+          "max": 1.1608972583771808
+        },
+        "ingest_settling_cpu_seconds": {
+          "n": 5,
+          "min": 0.0,
+          "median": 0.0,
+          "max": 0.0
+        },
+        "native_http_ack_p50_ms": {
+          "n": 5,
+          "min": 0.735422,
+          "median": 0.768547,
+          "max": 0.917339
+        },
+        "native_http_ack_p95_ms": {
+          "n": 5,
+          "min": 0.827464,
+          "median": 1.382051,
+          "max": 1.480552
+        },
+        "offline_checkpoint_seconds": {
+          "n": 5,
+          "min": 0.011827374,
+          "median": 0.014850563,
+          "max": 0.019417215
+        },
+        "offline_compact_child_cpu_seconds": {
+          "n": 5,
+          "min": 0.022002999999999998,
+          "median": 0.022704,
+          "max": 0.025608
+        },
+        "offline_compact_process_peak_rss_bytes": {
+          "n": 5,
+          "min": 22241280,
+          "median": 22241280,
+          "max": 22245376
+        },
+        "offline_replay_seconds": {
+          "n": 5,
+          "min": 0.012770088,
+          "median": 0.013006381,
+          "max": 0.015633734
+        },
+        "post_maintenance_logical_bytes_per_stored_point": {
+          "n": 5,
+          "min": 1.3493948271780303,
+          "median": 1.3494540127840908,
+          "max": 1.3494984019886365
+        },
+        "pre_maintenance_logical_bytes_per_stored_point": {
+          "n": 5,
+          "min": 114.99061168323864,
+          "median": 114.99061908143939,
+          "max": 114.99061908143939
+        },
+        "query_cpu_seconds": {
+          "n": 5,
+          "min": 0.09,
+          "median": 0.1,
+          "max": 0.12
+        },
+        "query_mix_p50_ms": {
+          "n": 5,
+          "min": 0.110667,
+          "median": 0.115209,
+          "max": 0.131876
+        },
+        "query_mix_p95_ms": {
+          "n": 5,
+          "min": 0.215252,
+          "median": 0.232001,
+          "max": 0.315919
+        },
+        "query_mix_p99_ms": {
+          "n": 5,
+          "min": 0.234793,
+          "median": 0.298002,
+          "max": 0.754797
+        },
+        "query_peak_sampled_rss_bytes": {
+          "n": 5,
+          "min": 21590016,
+          "median": 21606400,
+          "max": 21626880
+        },
+        "recovery_controller_seconds": {
+          "n": 5,
+          "min": 0.258877125,
+          "median": 0.285963083,
+          "max": 0.319221
+        },
+        "recovery_process_start_to_ready_observed_seconds": {
+          "n": 5,
+          "min": 0.17000000000007276,
+          "median": 0.17000000000007276,
+          "max": 0.1999999999998181
+        },
+        "verified_points": {
+          "n": 5,
+          "min": 135168,
+          "median": 135168,
+          "max": 135168
+        }
+      }
+    },
+    {
+      "engine": "artemis",
+      "series": 1024,
+      "runs": [
+        {
+          "repetition": 0,
+          "verified_points": 540672,
+          "ingest_phase_samples_per_second": 145479.54575575716,
+          "ingest_cpu_seconds_per_million_measured_samples": 2.09808349609375,
+          "ingest_settling_cpu_seconds": 0.0,
+          "ingest_peak_sampled_rss_bytes": 60428288,
+          "ingest_process_write_bytes_per_plain_protobuf_byte": 1.074499552865103,
+          "ingest_process_wchar_per_plain_protobuf_byte": 1.0376887492368612,
+          "durable_epoch_p50_ms": 10.229819,
+          "durable_epoch_p95_ms": 13.490758,
+          "native_http_ack_p50_ms": 2.518601,
+          "native_http_ack_p95_ms": 3.354898,
+          "query_mix_p50_ms": 0.466837,
+          "query_mix_p95_ms": 1.916888,
+          "query_mix_p99_ms": 4.325447,
+          "query_cpu_seconds": 0.66,
+          "query_peak_sampled_rss_bytes": 60686336,
+          "recovery_controller_seconds": 0.349960041,
+          "recovery_process_start_to_ready_observed_seconds": 0.25999999999976353,
+          "pre_maintenance_logical_bytes_per_stored_point": 24.034423828125,
+          "idle_cpu_seconds": 0.0,
+          "offline_replay_seconds": 0.053757159,
+          "offline_checkpoint_seconds": 0.066341745,
+          "offline_compact_child_cpu_seconds": 0.088225,
+          "offline_compact_process_peak_rss_bytes": 69386240,
+          "post_maintenance_logical_bytes_per_stored_point": 1.3146251331676135
+        },
+        {
+          "repetition": 1,
+          "verified_points": 540672,
+          "ingest_phase_samples_per_second": 137571.71500097544,
+          "ingest_cpu_seconds_per_million_measured_samples": 2.307891845703125,
+          "ingest_settling_cpu_seconds": 0.0,
+          "ingest_peak_sampled_rss_bytes": 60497920,
+          "ingest_process_write_bytes_per_plain_protobuf_byte": 1.074499552865103,
+          "ingest_process_wchar_per_plain_protobuf_byte": 1.0377006564875404,
+          "durable_epoch_p50_ms": 11.255119,
+          "durable_epoch_p95_ms": 16.677656,
+          "native_http_ack_p50_ms": 2.679435,
+          "native_http_ack_p95_ms": 4.530614,
+          "query_mix_p50_ms": 0.211626,
+          "query_mix_p95_ms": 1.120466,
+          "query_mix_p99_ms": 1.359801,
+          "query_cpu_seconds": 0.46,
+          "query_peak_sampled_rss_bytes": 60760064,
+          "recovery_controller_seconds": 0.353349542,
+          "recovery_process_start_to_ready_observed_seconds": 0.25,
+          "pre_maintenance_logical_bytes_per_stored_point": 24.034446022727273,
+          "idle_cpu_seconds": 0.0,
+          "offline_replay_seconds": 0.051653481,
+          "offline_checkpoint_seconds": 0.067547173,
+          "offline_compact_child_cpu_seconds": 0.08499899999999999,
+          "offline_compact_process_peak_rss_bytes": 69382144,
+          "post_maintenance_logical_bytes_per_stored_point": 1.3146158854166667
+        },
+        {
+          "repetition": 2,
+          "verified_points": 540672,
+          "ingest_phase_samples_per_second": 150615.59476226132,
+          "ingest_cpu_seconds_per_million_measured_samples": 2.117156982421875,
+          "ingest_settling_cpu_seconds": 0.0,
+          "ingest_peak_sampled_rss_bytes": 60489728,
+          "ingest_process_write_bytes_per_plain_protobuf_byte": 1.074499552865103,
+          "ingest_process_wchar_per_plain_protobuf_byte": 1.0376879766930935,
+          "durable_epoch_p50_ms": 9.615275,
+          "durable_epoch_p95_ms": 12.392295,
+          "native_http_ack_p50_ms": 2.364517,
+          "native_http_ack_p95_ms": 2.999813,
+          "query_mix_p50_ms": 0.202585,
+          "query_mix_p95_ms": 1.121967,
+          "query_mix_p99_ms": 1.306509,
+          "query_cpu_seconds": 0.44,
+          "query_peak_sampled_rss_bytes": 60755968,
+          "recovery_controller_seconds": 0.325387542,
+          "recovery_process_start_to_ready_observed_seconds": 0.2300000000000182,
+          "pre_maintenance_logical_bytes_per_stored_point": 24.034458969578598,
+          "idle_cpu_seconds": 0.0,
+          "offline_replay_seconds": 0.051225648,
+          "offline_checkpoint_seconds": 0.043369593,
+          "offline_compact_child_cpu_seconds": 0.08482999999999999,
+          "offline_compact_process_peak_rss_bytes": 69382144,
+          "post_maintenance_logical_bytes_per_stored_point": 1.3146380800189394
+        },
+        {
+          "repetition": 3,
+          "verified_points": 540672,
+          "ingest_phase_samples_per_second": 146726.4139478072,
+          "ingest_cpu_seconds_per_million_measured_samples": 2.25067138671875,
+          "ingest_settling_cpu_seconds": 0.0,
+          "ingest_peak_sampled_rss_bytes": 60497920,
+          "ingest_process_write_bytes_per_plain_protobuf_byte": 1.074499552865103,
+          "ingest_process_wchar_per_plain_protobuf_byte": 1.0376937707713507,
+          "durable_epoch_p50_ms": 10.145321,
+          "durable_epoch_p95_ms": 15.935736,
+          "native_http_ack_p50_ms": 2.442809,
+          "native_http_ack_p95_ms": 3.541483,
+          "query_mix_p50_ms": 0.247627,
+          "query_mix_p95_ms": 1.41101,
+          "query_mix_p99_ms": 3.841026,
+          "query_cpu_seconds": 0.59,
+          "query_peak_sampled_rss_bytes": 60755968,
+          "recovery_controller_seconds": 0.342648542,
+          "recovery_process_start_to_ready_observed_seconds": 0.23999999999978172,
+          "pre_maintenance_logical_bytes_per_stored_point": 24.034470066879734,
+          "idle_cpu_seconds": 0.0,
+          "offline_replay_seconds": 0.054550258,
+          "offline_checkpoint_seconds": 0.043695306,
+          "offline_compact_child_cpu_seconds": 0.08962699999999998,
+          "offline_compact_process_peak_rss_bytes": 69382144,
+          "post_maintenance_logical_bytes_per_stored_point": 1.314578894412879
+        },
+        {
+          "repetition": 4,
+          "verified_points": 540672,
+          "ingest_phase_samples_per_second": 138316.7540077815,
+          "ingest_cpu_seconds_per_million_measured_samples": 2.536773681640625,
+          "ingest_settling_cpu_seconds": 0.0,
+          "ingest_peak_sampled_rss_bytes": 60428288,
+          "ingest_process_write_bytes_per_plain_protobuf_byte": 1.074499552865103,
+          "ingest_process_wchar_per_plain_protobuf_byte": 1.0376959708416456,
+          "durable_epoch_p50_ms": 10.665366,
+          "durable_epoch_p95_ms": 19.185344,
+          "native_http_ack_p50_ms": 2.591643,
+          "native_http_ack_p95_ms": 4.880701,
+          "query_mix_p50_ms": 0.210043,
+          "query_mix_p95_ms": 1.168133,
+          "query_mix_p99_ms": 1.435676,
+          "query_cpu_seconds": 0.47,
+          "query_peak_sampled_rss_bytes": 60698624,
+          "recovery_controller_seconds": 0.335752,
+          "recovery_process_start_to_ready_observed_seconds": 0.2300000000000182,
+          "pre_maintenance_logical_bytes_per_stored_point": 24.034483013731062,
+          "idle_cpu_seconds": 0.0,
+          "offline_replay_seconds": 0.052546039,
+          "offline_checkpoint_seconds": 0.047450628,
+          "offline_compact_child_cpu_seconds": 0.089443,
+          "offline_compact_process_peak_rss_bytes": 69382144,
+          "post_maintenance_logical_bytes_per_stored_point": 1.314632531368371
+        }
+      ],
+      "across_repetitions": {
+        "durable_epoch_p50_ms": {
+          "n": 5,
+          "min": 9.615275,
+          "median": 10.229819,
+          "max": 11.255119
+        },
+        "durable_epoch_p95_ms": {
+          "n": 5,
+          "min": 12.392295,
+          "median": 15.935736,
+          "max": 19.185344
+        },
+        "idle_cpu_seconds": {
+          "n": 5,
+          "min": 0.0,
+          "median": 0.0,
+          "max": 0.0
+        },
+        "ingest_cpu_seconds_per_million_measured_samples": {
+          "n": 5,
+          "min": 2.09808349609375,
+          "median": 2.25067138671875,
+          "max": 2.536773681640625
+        },
+        "ingest_peak_sampled_rss_bytes": {
+          "n": 5,
+          "min": 60428288,
+          "median": 60489728,
+          "max": 60497920
+        },
+        "ingest_phase_samples_per_second": {
+          "n": 5,
+          "min": 137571.71500097544,
+          "median": 145479.54575575716,
+          "max": 150615.59476226132
+        },
+        "ingest_process_wchar_per_plain_protobuf_byte": {
+          "n": 5,
+          "min": 1.0376879766930935,
+          "median": 1.0376937707713507,
+          "max": 1.0377006564875404
+        },
+        "ingest_process_write_bytes_per_plain_protobuf_byte": {
+          "n": 5,
+          "min": 1.074499552865103,
+          "median": 1.074499552865103,
+          "max": 1.074499552865103
+        },
+        "ingest_settling_cpu_seconds": {
+          "n": 5,
+          "min": 0.0,
+          "median": 0.0,
+          "max": 0.0
+        },
+        "native_http_ack_p50_ms": {
+          "n": 5,
+          "min": 2.364517,
+          "median": 2.518601,
+          "max": 2.679435
+        },
+        "native_http_ack_p95_ms": {
+          "n": 5,
+          "min": 2.999813,
+          "median": 3.541483,
+          "max": 4.880701
+        },
+        "offline_checkpoint_seconds": {
+          "n": 5,
+          "min": 0.043369593,
+          "median": 0.047450628,
+          "max": 0.067547173
+        },
+        "offline_compact_child_cpu_seconds": {
+          "n": 5,
+          "min": 0.08482999999999999,
+          "median": 0.088225,
+          "max": 0.08962699999999998
+        },
+        "offline_compact_process_peak_rss_bytes": {
+          "n": 5,
+          "min": 69382144,
+          "median": 69382144,
+          "max": 69386240
+        },
+        "offline_replay_seconds": {
+          "n": 5,
+          "min": 0.051225648,
+          "median": 0.052546039,
+          "max": 0.054550258
+        },
+        "post_maintenance_logical_bytes_per_stored_point": {
+          "n": 5,
+          "min": 1.314578894412879,
+          "median": 1.3146251331676135,
+          "max": 1.3146380800189394
+        },
+        "pre_maintenance_logical_bytes_per_stored_point": {
+          "n": 5,
+          "min": 24.034423828125,
+          "median": 24.034458969578598,
+          "max": 24.034483013731062
+        },
+        "query_cpu_seconds": {
+          "n": 5,
+          "min": 0.44,
+          "median": 0.47,
+          "max": 0.66
+        },
+        "query_mix_p50_ms": {
+          "n": 5,
+          "min": 0.202585,
+          "median": 0.211626,
+          "max": 0.466837
+        },
+        "query_mix_p95_ms": {
+          "n": 5,
+          "min": 1.120466,
+          "median": 1.168133,
+          "max": 1.916888
+        },
+        "query_mix_p99_ms": {
+          "n": 5,
+          "min": 1.306509,
+          "median": 1.435676,
+          "max": 4.325447
+        },
+        "query_peak_sampled_rss_bytes": {
+          "n": 5,
+          "min": 60686336,
+          "median": 60755968,
+          "max": 60760064
+        },
+        "recovery_controller_seconds": {
+          "n": 5,
+          "min": 0.325387542,
+          "median": 0.342648542,
+          "max": 0.353349542
+        },
+        "recovery_process_start_to_ready_observed_seconds": {
+          "n": 5,
+          "min": 0.2300000000000182,
+          "median": 0.23999999999978172,
+          "max": 0.25999999999976353
+        },
+        "verified_points": {
+          "n": 5,
+          "min": 540672,
+          "median": 540672,
+          "max": 540672
+        }
+      }
+    }
+  ]
+}

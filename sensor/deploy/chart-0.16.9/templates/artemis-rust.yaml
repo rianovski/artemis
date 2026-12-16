@@ -1,0 +1,237 @@
+{{- /*
+The Rust agent's cluster component (agent.rust.enabled): one Deployment that replaces
+artemis-cluster-state (kube-state-metrics + Alloy), artemis-integrations (Alloy: synthetics, DBM, Redis,
+Kafka/RabbitMQ, extra scrapes, Faro RUM) and the kubectl-applied k8s-events-exporter. Its
+integrations.json is built from the same agent.integrations values the Alloy template reads, so the
+two stay one configuration. kafka_exporter stays a sidecar the agent scrapes on localhost.
+The node part (container "artemis-sensor" in the DaemonSet) is added in templates/workload.yaml.
+*/ -}}
+{{- if and (eq .Values.role "agent") .Values.agent.rust.enabled }}
+{{- $cluster := required "agent.clusterName is required" .Values.agent.clusterName }}
+{{- $project := default $cluster .Values.agent.project }}
+{{- $i := .Values.agent.integrations }}
+{{- $integrations := eq (toString (index .Values.agent.modules "integrations")) "true" }}
+{{- $sel := dict "app.kubernetes.io/name" "artemis-sensor-cluster" }}
+{{- $cfg := dict "drop" (default "" $i.dropMetrics) }}
+{{- $scrape := list }}
+{{- if $integrations }}
+{{- $_ := set $cfg "synthetics" (dict
+    "modules" (dict
+      "http_2xx" (dict "prober" "http" "timeout_seconds" 10 "follow_redirects" true)
+      "http_any" (dict "prober" "http" "timeout_seconds" 10 "valid_status_codes" (list 200 201 204 301 302 401 403))
+      "http_body_ok" (dict "prober" "http" "timeout_seconds" 10 "follow_redirects" true "valid_status_codes" (list 200) "fail_if_body_not_matches" (list "^\\s*\"?ok\"?\\s*$"))
+      "tcp_connect" (dict "prober" "tcp" "timeout_seconds" 5)
+      "tls_connect" (dict "prober" "tcp" "timeout_seconds" 5 "tls" true))
+    "targets" (list)) }}
+{{- range $i.synthetics.targets }}
+{{- $_ := set $cfg.synthetics "targets" (append $cfg.synthetics.targets (dict "name" .name "address" .url "module" .module)) }}
+{{- end }}
+{{- $redis := list }}
+{{- range $i.redis }}{{ $redis = append $redis (dict "instance" .name "address" .address "namespace" (default "" .namespace) "password_env" (default "" .passwordEnv) "tls" (default false .tls) "ca_env" (default "" .caEnv)) }}{{ end }}
+{{- $_ := set $cfg "redis" $redis }}
+{{- $pg := list }}
+{{- range $i.postgres }}{{ $pg = append $pg (dict "instance" .name "dsn_env" .dsnEnv "namespace" (default "" .namespace) "ca_env" (default "" .caEnv)) }}{{ end }}
+{{- $_ := set $cfg "postgres" $pg }}
+{{- range $n, $k := $i.kafka }}
+{{- $scrape = append $scrape (dict "url" (printf "http://127.0.0.1:%d/metrics" (add 19308 $n)) "labels" (dict "mq_instance" $k.name "mq_system" "kafka" "namespace" (default "" $k.namespace) "component" "queues")) }}
+{{- end }}
+{{- range $i.rabbitmq }}
+{{- $scrape = append $scrape (dict "url" (printf "http://%s/metrics/per-object" .address) "labels" (dict "mq_instance" .name "mq_system" "rabbitmq" "namespace" (default "" .namespace) "component" "queues")) }}
+{{- end }}
+{{- range $i.scrapes }}
+{{- $scrape = append $scrape (dict "url" (printf "http://%s%s" .address (default "/metrics" .path)) "labels" (default (dict) .labels)) }}
+{{- end }}
+{{- if $i.mobile.enabled }}
+{{- $apps := list }}
+{{- range $i.mobile.apps }}
+{{- $apps = append $apps (dict "name" .name "key_env" .keyEnv) }}
+{{- end }}
+{{- $_ := set $cfg "mobile" (dict "port" (int $i.mobile.port) "apps" $apps "namespace" (default "" $i.mobile.namespace) "max_payload_bytes" 1048576 "rate" 20 "burst" 100) }}
+{{- end }}
+{{- if $i.rum.enabled }}
+{{- $_ := set $cfg "rum" (dict "port" (int $i.rum.port) "cors_origins" $i.rum.corsOrigins "namespace" (default "" $i.rum.namespace) "max_payload_bytes" 1048576 "rate" 50 "burst" 100) }}
+{{- end }}
+{{- end }}
+{{- if and .Values.agent.modules.pixie .Values.agent.pixieLocal }}
+{{- /* What artemis-cluster-state's Alloy scraped besides kube-state-metrics. */ -}}
+{{- $scrape = append $scrape (dict "url" (printf "http://artemis-pixie-exporter.%s.svc:18600/pixie-metrics" .Release.Namespace) "labels" (dict "component" "pixie-query-export")) }}
+{{- end }}
+{{- $_ := set $cfg "scrape" $scrape }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: artemis-sensor-cluster
+  namespace: {{ .Release.Namespace }}
+  labels: {app.kubernetes.io/name: artemis-sensor-cluster, app.kubernetes.io/instance: {{ .Release.Name }}}
+---
+# Read-only: list, nothing else.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: artemis-sensor-cluster-{{ .Release.Namespace }}
+  labels: {app.kubernetes.io/name: artemis-sensor-cluster, app.kubernetes.io/instance: {{ .Release.Name }}}
+rules:
+- apiGroups: [""]
+  resources: [pods, nodes, namespaces, persistentvolumes, persistentvolumeclaims, resourcequotas, events]
+  verbs: [list]
+- apiGroups: [apps]
+  resources: [deployments, daemonsets, statefulsets, replicasets]
+  verbs: [list]
+- apiGroups: [batch]
+  resources: [jobs, cronjobs]
+  verbs: [list]
+- apiGroups: [autoscaling]
+  resources: [horizontalpodautoscalers]
+  verbs: [list]
+- apiGroups: [policy]
+  resources: [poddisruptionbudgets]
+  verbs: [list]
+{{- if ne (toString .Values.agent.rust.security.posture) "off" }}
+# Posture checks (Security page): roles and bindings, network policies. Read only.
+- apiGroups: [rbac.authorization.k8s.io]
+  resources: [roles, rolebindings, clusterroles, clusterrolebindings]
+  verbs: [list]
+- apiGroups: [networking.k8s.io]
+  resources: [networkpolicies]
+  verbs: [list]
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: artemis-sensor-cluster-{{ .Release.Namespace }}
+  labels: {app.kubernetes.io/name: artemis-sensor-cluster, app.kubernetes.io/instance: {{ .Release.Name }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: artemis-sensor-cluster-{{ .Release.Namespace }}}
+subjects:
+- {kind: ServiceAccount, name: artemis-sensor-cluster, namespace: {{ .Release.Namespace }}}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: artemis-sensor-integrations
+  namespace: {{ .Release.Namespace }}
+  labels: {app.kubernetes.io/name: artemis-sensor-cluster, app.kubernetes.io/instance: {{ .Release.Name }}}
+data:
+  integrations.json: {{ toJson $cfg | quote }}
+{{- if and $integrations $i.mobile.enabled }}
+---
+# The mobile intake; the edge route that exposes it needs its own approval.
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-mobile
+  namespace: {{ .Release.Namespace }}
+  labels: {app.kubernetes.io/name: artemis-sensor-cluster}
+spec:
+  selector: {{ toYaml $sel | nindent 4 }}
+  ports:
+  - {name: mobile, port: {{ $i.mobile.port }}, targetPort: mobile}
+{{- end }}
+{{- if and $integrations $i.rum.enabled }}
+---
+# Same name and port as before, so the edge route to the RUM intake is unchanged.
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-rum
+  namespace: {{ .Release.Namespace }}
+  labels: {app.kubernetes.io/name: artemis-sensor-cluster}
+spec:
+  selector: {{ toYaml $sel | nindent 4 }}
+  ports:
+  - {name: faro, port: {{ $i.rum.port }}, targetPort: faro}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: artemis-sensor-cluster
+  namespace: {{ .Release.Namespace }}
+  labels: {app.kubernetes.io/name: artemis-sensor-cluster, app.kubernetes.io/instance: {{ .Release.Name }}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {{ toYaml $sel | nindent 6 }}
+  template:
+    metadata:
+      labels: {{ toYaml $sel | nindent 8 }}
+      annotations:
+        artemis/config-checksum: {{ toJson $cfg | sha256sum | trunc 16 }}
+    spec:
+      serviceAccountName: artemis-sensor-cluster
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.gateway.ip }}
+      hostAliases:
+      - {ip: {{ . }}, hostnames: [{{ $.Values.gateway.domain }}]}
+      {{- end }}
+      {{- with $i.nodeSelector }}
+      nodeSelector: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+      - name: agent
+        image: {{ .Values.agent.rust.image }}
+        args: [cluster]
+        {{- with $i.secret }}
+        envFrom:
+        - secretRef: {name: {{ . }}, optional: true}
+        {{- end }}
+        env:
+        - {name: ARTEMIS_CLUSTER, value: {{ $cluster | quote }}}
+        - {name: ARTEMIS_PROJECT, value: {{ $project | quote }}}
+        - {name: ARTEMIS_ENV, value: {{ .Values.agent.environment | quote }}}
+        - {name: ARTEMIS_INTERVAL_SECONDS, value: {{ .Values.agent.intervalSeconds | default 5 | toString | quote }}}
+        - {name: ARTEMIS_ENDPOINT, value: "https://{{ .Values.gateway.domain }}/agent/otlp"}
+        - {name: ARTEMIS_LOGS_ENDPOINT, value: "https://{{ .Values.gateway.domain }}/agent/logs/otlp"}
+        {{- with .Values.agent.systemNamespaces }}
+        - {name: ARTEMIS_SYSTEM_NAMESPACES, value: {{ replace "|" "," . | quote }}}
+        {{- end }}
+        {{- if eq (toString .Values.agent.rust.metricsWrite) "remote" }}
+        - {name: ARTEMIS_METRICS_WRITE, value: remote}
+        {{- end }}
+        - {name: ARTEMIS_POSTURE, value: {{ .Values.agent.rust.security.posture | toString | quote }}}
+        - {name: ARTEMIS_POSTURE_MINUTES, value: {{ .Values.agent.rust.security.postureMinutes | toString | quote }}}
+        {{- if and $integrations (or $i.rum.enabled $i.mobile.enabled) }}
+        ports:
+        {{- if $i.rum.enabled }}
+        - {name: faro, containerPort: {{ $i.rum.port }}}
+        {{- end }}
+        {{- if $i.mobile.enabled }}
+        - {name: mobile, containerPort: {{ $i.mobile.port }}}
+        {{- end }}
+        readinessProbe:
+          httpGet: {path: /-/ready, port: {{ ternary "faro" "mobile" $i.rum.enabled }}}
+          periodSeconds: 10
+        {{- end }}
+        resources: {{ toYaml .Values.agent.rust.clusterResources | nindent 10 }}
+        securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        volumeMounts:
+        - {name: certs, mountPath: /certs, readOnly: true}
+        - {name: integrations, mountPath: /etc/artemis, readOnly: true}
+      {{- if $integrations }}
+      {{- range $n, $k := $i.kafka }}
+      - name: kafka-exporter-{{ $k.name }}
+        image: {{ $.Values.images.kafkaExporter }}
+        args:
+        {{- range $k.brokers }}
+        - --kafka.server={{ . }}
+        {{- end }}
+        - --web.listen-address=127.0.0.1:{{ add 19308 $n }}
+        - --topic.filter={{ default "^[^_].*" $k.topics }}
+        - --group.filter={{ default ".*" $k.groups }}
+        - --kafka.version={{ default "3.0.0" $k.version }}
+        securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        resources: {requests: {cpu: 10m, memory: 24Mi}, limits: {memory: 128Mi}}
+      {{- end }}
+      {{- end }}
+      volumes:
+      - {name: integrations, configMap: {name: artemis-sensor-integrations}}
+      - name: certs
+        secret:
+          secretName: {{ .Values.tls.existingSecret }}
+          defaultMode: 0440
+          items: [{key: trust-bundle.crt, path: trust-bundle.crt}, {key: collector.crt, path: collector.crt}, {key: collector.key, path: collector.key}]
+{{- end }}

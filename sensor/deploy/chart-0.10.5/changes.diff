@@ -1,0 +1,68 @@
+diff -ruN artemis-charts-0.10.4/artemis-sensor/Chart.yaml artemis-charts-0.10.5/artemis-sensor/Chart.yaml
+--- artemis-charts-0.10.4/artemis-sensor/Chart.yaml	2026-10-27 11:27:07
++++ artemis-charts-0.10.5/artemis-sensor/Chart.yaml	2026-10-27 13:47:08
+@@ -1,6 +1,6 @@
+ apiVersion: v2
+ name: artemis-sensor
+-version: 0.10.4
++version: 0.10.5
+ appVersion: 0.8.4
+ type: application
+ kubeVersion: '>=1.28.0-0'
+diff -ruN artemis-charts-0.10.4/artemis-sensor/generated/agent-pod.yaml artemis-charts-0.10.5/artemis-sensor/generated/agent-pod.yaml
+--- artemis-charts-0.10.4/artemis-sensor/generated/agent-pod.yaml	2026-10-27 11:27:07
++++ artemis-charts-0.10.5/artemis-sensor/generated/agent-pod.yaml	2026-10-27 13:47:08
+@@ -289,6 +289,17 @@
+       memory: 512Mi
+ - name: agent-profiler
+   image: __ALLOY_IMAGE__
++  # pyroscope.ebpf needs kernel 5.10 or newer. On an older kernel the
++  # interpreter profiler stays off; the agent's own CPU profiler still runs.
++  command:
++  - /bin/sh
++  - -c
++  - |
++    v=$(cat /proc/sys/kernel/osrelease); maj=${v%%.*}; min=${v#*.}; min=${min%%.*}
++    if [ "$maj" -gt 5 ] || { [ "$maj" -eq 5 ] && [ "$min" -ge 10 ]; }; then exec /bin/alloy "$@"; fi
++    echo "kernel $v is older than 5.10: interpreter profiling is off on this node"
++    exec sleep infinity
++  - alloy
+   args:
+   - run
+   - --server.http.listen-addr=127.0.0.1:__PROFILER_PORT__
+diff -ruN artemis-charts-0.10.4/artemis-sensor/templates/_helpers.tpl artemis-charts-0.10.5/artemis-sensor/templates/_helpers.tpl
+--- artemis-charts-0.10.4/artemis-sensor/templates/_helpers.tpl	2026-10-27 11:27:07
++++ artemis-charts-0.10.5/artemis-sensor/templates/_helpers.tpl	2026-10-27 13:47:08
+@@ -47,7 +47,7 @@
+ {{- $s = replace "__TEMPO_IMAGE__" .root.Values.images.tempo $s -}}
+ {{- $s = replace "__LOKI_IMAGE__" .root.Values.images.loki $s -}}
+ {{- $s = replace "__APM_NAMESPACES__" .root.Values.agent.apmNamespaces $s -}}
+-{{- $s = replace "__LOG_NAMESPACES__" .root.Values.agent.logNamespaces $s -}}
++{{- $s = replace "__LOG_NAMESPACES__" (ternary ".*" .root.Values.agent.logNamespaces (eq .root.Values.agent.logNamespaces "*")) $s -}}
+ {{- $s = replace "secretName: unified-collector-tls" (printf "secretName: %s" ((.root.Values.tls).existingSecret | default "unified-collector-tls")) $s -}}
+ {{- if and (eq .root.Values.role "agent") (ne .root.Release.Namespace "plc") -}}
+ {{- /* Agent may live in any namespace; generated sources are written for plc. */ -}}
+diff -ruN artemis-charts-0.10.4/artemis-sensor/templates/workload.yaml artemis-charts-0.10.5/artemis-sensor/templates/workload.yaml
+--- artemis-charts-0.10.4/artemis-sensor/templates/workload.yaml	2026-10-27 11:27:07
++++ artemis-charts-0.10.5/artemis-sensor/templates/workload.yaml	2026-10-27 13:47:08
+@@ -115,6 +115,7 @@
+ {{- $env = append $env (dict "name" "ARTEMIS_ENDPOINT" "value" (printf "https://%s/agent/otlp" .Values.gateway.domain)) -}}
+ {{- $env = append $env (dict "name" "ARTEMIS_LOGS_ENDPOINT" "value" (printf "https://%s/agent/logs/otlp" .Values.gateway.domain)) -}}
+ {{- $env = append $env (dict "name" "ARTEMIS_LOG_NAMESPACES" "value" (replace "|" "," .Values.agent.logNamespaces)) -}}
++{{- with .Values.agent.logExcludeNamespaces }}{{ $env = append $env (dict "name" "ARTEMIS_LOG_EXCLUDE_NAMESPACES" "value" (replace "|" "," .)) }}{{ end -}}
+ {{- $env = append $env (dict "name" "ARTEMIS_FLOWS" "value" (toString .Values.agent.rust.flows)) -}}
+ {{- $env = append $env (dict "name" "ARTEMIS_MODULES" "value" (join "," $mods)) -}}
+ {{- if eq (toString .Values.agent.rust.metricsWrite) "remote" }}{{ $env = append $env (dict "name" "ARTEMIS_METRICS_WRITE" "value" "remote") }}{{ end -}}
+diff -ruN artemis-charts-0.10.4/artemis-sensor/values.yaml artemis-charts-0.10.5/artemis-sensor/values.yaml
+--- artemis-charts-0.10.4/artemis-sensor/values.yaml	2026-10-27 11:27:07
++++ artemis-charts-0.10.5/artemis-sensor/values.yaml	2026-10-27 13:47:12
+@@ -105,6 +105,9 @@
+   pixieLocal: false
+   apmNamespaces: ''
+   logNamespaces: ''
++  # Namespaces never collected, even with logNamespaces '*' (comma or | separated).
++  # A pod opts out with the label or annotation artemis.example.com/logs: "false".
++  logExcludeNamespaces: ''
+ hub:
+   targetPaused: false
+   targetKubescape: true

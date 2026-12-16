@@ -1,0 +1,36 @@
+server:
+  http_listen_address: 127.0.0.1
+  http_listen_port: 3200
+  grpc_listen_address: 127.0.0.1
+  log_level: warn
+memberlist:
+  bind_addr: [127.0.0.1]
+  advertise_addr: 127.0.0.1
+live_store:
+  flush_check_period: 250ms
+  max_trace_idle: 500ms
+  max_block_duration: 2s
+  wal:
+    ingestion_time_range_slack: 1h
+  ring:
+    instance_addr: 127.0.0.1
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        http:
+          endpoint: 127.0.0.1:4318
+query_frontend:
+  search:
+    query_backend_after: 40s
+storage:
+  trace:
+    backend: local
+    blocklist_poll: 2s
+    wal:
+      path: /var/tempo/wal
+      ingestion_time_range_slack: 1h
+    local:
+      path: /var/tempo/blocks
+usage_report:
+  reporting_enabled: false

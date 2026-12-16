@@ -1,0 +1,79 @@
+{
+  "date_utc": "2026-11-10",
+  "lockfile_sha256": "71cbe6730a4e01cb84f490dc18c0e8abe6e20b8116120793d2e63470862305df",
+  "colima": {
+    "kernel": "6.8.0-117-generic aarch64",
+    "integration": {
+      "tls": true,
+      "cpu_and_offcpu": true,
+      "max_frame_and_timeout": true,
+      "retry_after_commit_deduplicated": true,
+      "readiness_recovered": true,
+      "stale_identity_rejected": true,
+      "capability_free_agent": true,
+      "agent_shutdown_cancelled_capture": true
+    }
+  },
+  "flatcar_qemu": {
+    "release": "4757.2.3",
+    "kernel": "6.12.114-flatcar aarch64",
+    "systemd": "260.4",
+    "socket_mode": "0660",
+    "agent_cap_eff": 0,
+    "dedicated_collector_cap_eff_after_attach": 0,
+    "limited_root": {
+      "target_pids": [
+        2964,
+        3193
+      ],
+      "embedded_symbol": "artemis_cpu_inner",
+      "stored_profiles": 2,
+      "helper_disconnect": true,
+      "active_socket_blocks_release_switch": true
+    },
+    "dedicated_user": {
+      "target_pids": [
+        5129,
+        5355
+      ],
+      "embedded_symbol": "artemis_cpu_inner",
+      "stored_profiles": 2,
+      "helper_disconnect": true,
+      "active_socket_blocks_release_switch": true
+    },
+    "reboot": {
+      "old_profile_ids_recovered": 2,
+      "visible_profiles": 3,
+      "new_target_pid": 1393,
+      "automatic_capture": true
+    }
+  },
+  "workspace_tests": {
+    "macos_arm64": 139,
+    "linux_arm64": 139
+  },
+  "release_archives": {
+    "arm64": {
+      "archive": "artifacts/agent-profile-pipeline/artemis-linux-arm64.tar.gz",
+      "sha256": "547f41aa0cdb1634163d42db9236020ea9a15de136f1981c1357aa27b6a70383",
+      "verified_files": 40,
+      "executable_smoke": 7,
+      "agent_config_check": true
+    },
+    "amd64": {
+      "archive": "artifacts/agent-profile-pipeline/artemis-linux-amd64.tar.gz",
+      "sha256": "27262493e7692d55c813c1256cff35d6e2c6da8588879c092b13dcd824ea973b",
+      "verified_files": 40,
+      "executable_smoke": 7,
+      "agent_config_check": true
+    }
+  },
+  "scope": {
+    "native_systemd_capture": "arm64 CPU",
+    "colima_capture": "arm64 CPU and off-CPU",
+    "amd64_latest_bundle": "executable and config smoke",
+    "collector_access": "target proc access required. A full-capability root fixture was denied by the limited helper.",
+    "hyper_v": "host unavailable"
+  },
+  "local_artifacts": "artifacts/agent-profile-pipeline"
+}

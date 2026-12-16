@@ -1,0 +1,41 @@
+// The eBPF profiler on a VM: every process, named ebpf/vm/<executable>, or
+// with --profiler native only interpreters (ARTEMIS_PROFILER_TARGETS, the
+// agent's INTERPRETERS), whose own frames only this profiler reads; the
+// agent profiles the rest.
+logging { level = "warn" }
+discovery.process "all" {}
+discovery.relabel "profiles" {
+  targets = discovery.process.all.targets
+  rule {
+    source_labels = ["__meta_process_exe"]
+    regex         = coalesce(sys.env("ARTEMIS_PROFILER_TARGETS"), ".*")
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_process_exe"]
+    regex         = ".*/(.*)"
+    target_label  = "service_name"
+    replacement   = "ebpf/vm/${1}"
+  }
+}
+pyroscope.ebpf "host" {
+  targets     = discovery.relabel.profiles.output
+  forward_to  = [pyroscope.write.hub.receiver]
+  sample_rate = 19
+}
+pyroscope.write "hub" {
+  endpoint {
+    url = sys.env("ARTEMIS_PROFILES_ENDPOINT")
+    tls_config {
+      ca_file   = "/certs/trust-bundle.crt"
+      cert_file = "/certs/collector.crt"
+      key_file  = "/certs/collector.key"
+    }
+  }
+  external_labels = {
+    cluster  = sys.env("ARTEMIS_CLUSTER"),
+    node     = constants.hostname,
+    platform = "vm",
+    project  = sys.env("ARTEMIS_PROJECT"),
+  }
+}

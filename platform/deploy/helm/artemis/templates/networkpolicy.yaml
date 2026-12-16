@@ -1,0 +1,104 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- range $store, $values := .Values.stores }}
+{{- if $values.enabled }}
+{{- $ctx := dict "root" $ "store" $store "values" $values }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "artemis.name" $ctx }}
+  labels:
+    {{- include "artemis.labels" $ctx | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "artemis.selector" $ctx | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  # Numeric ports: some policy controllers (kube-router in k3s) do not match
+  # named container ports.
+  ingress:
+    {{- $data := $.Values.networkPolicy.dataFrom }}
+    {{- if and (eq $store "metrics") $.Values.stores.traces.enabled }}
+    # Span metrics from the trace store.
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "artemis.selector" (dict "root" $ "store" "traces") | nindent 14 }}
+      ports:
+        - {port: {{ $values.ports.data }}, protocol: TCP}
+    {{- end }}
+    {{- if $data }}
+    - from:
+        {{- toYaml $data | nindent 8 }}
+      ports:
+        - {port: {{ $values.ports.data }}, protocol: TCP}
+        {{- if $values.ports.grpc }}
+        - {port: {{ $values.ports.grpc }}, protocol: TCP}
+        {{- end }}
+    {{- end }}
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+              app.kubernetes.io/name: artemis-snapshots
+        {{- with $.Values.networkPolicy.adminFrom }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      ports:
+        - {port: {{ $values.ports.admin }}, protocol: TCP}
+  egress:
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+    {{- if and (eq $store "traces") $.Values.stores.metrics.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "artemis.selector" (dict "root" $ "store" "metrics") | nindent 14 }}
+      ports:
+        - {port: {{ $.Values.stores.metrics.ports.data }}}
+    {{- end }}
+    {{- with $.Values.networkPolicy.egressTo }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- if .Values.snapshots.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-snapshots
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/name: artemis-snapshots
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/part-of: artemis
+      ports:
+        {{- range $store, $values := .Values.stores }}
+        {{- if $values.enabled }}
+        - {port: {{ $values.ports.admin }}}
+        {{- end }}
+        {{- end }}
+{{- end }}
+{{- end }}

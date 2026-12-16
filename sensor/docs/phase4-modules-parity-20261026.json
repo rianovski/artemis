@@ -1,0 +1,140 @@
+{
+ "node": "node-drsmoke01",
+ "window": "10m",
+ "runtime_events": {
+  "baseline_total": 210.0,
+  "candidate_total": 210.0,
+  "ratio": 1.0,
+  "common": 1,
+  "baseline_only": [],
+  "candidate_only": [],
+  "common_ratio": 1.0,
+  "baseline_only_share": 0.0,
+  "rows": {
+   "artemis-demo process_exit": [
+    210.0,
+    210.0
+   ]
+  }
+ },
+ "profiles_cpu_seconds": {
+  "baseline_total": 225.26315384,
+  "candidate_total": 225.631574886,
+  "ratio": 1.0016355140186917,
+  "common": 15,
+  "baseline_only": [
+   "prometheus-node-exporter"
+  ],
+  "candidate_only": [],
+  "common_ratio": 1.0053939962476548,
+  "baseline_only_share": 0.003738317757009327,
+  "rows": {
+   "artemis-sensor-next-modules": [
+    44.052630786,
+    55.842104258
+   ],
+   "artemis-cluster-state": [
+    15.894736556,
+    20.210525952
+   ],
+   "demo-inventory": [
+    13.631578702,
+    12.157894518
+   ],
+   "demo-orders": [
+    6.421052516,
+    4.263157818
+   ],
+   "demo-payments": [
+    3.368420992,
+    3.052631524
+   ],
+   "demo-postgres": [
+    1.57894734,
+    0.736842092
+   ],
+   "demo-redis": [
+    6.263157782,
+    5.736842002
+   ],
+   "engine-image-ei-493e04e7": [
+    1.105263138,
+    0.842105248
+   ],
+   "instance-manager": [
+    13.842105014,
+    10.999999802
+   ],
+   "k8s-events-exporter": [
+    10.5263156,
+    9.157894572
+   ],
+   "longhorn": [
+    13.052631344,
+    7.63157881
+   ],
+   "longhorn-csi-plugin": [
+    0.052631578,
+    0.210526312
+   ],
+   "pixie-flows-exporter": [
+    1.999999964,
+    1.684210496
+   ],
+   "prometheus-node-exporter": [
+    0.842105248,
+    0
+   ],
+   "promtail": [
+    17.89473652,
+    21.684210136
+   ],
+   "unified-agent": [
+    74.73684076,
+    71.421051346
+   ]
+  }
+ },
+ "resources": {
+  "baseline": {
+   "agent-alloy": {
+    "mem_mib": 173.11328125,
+    "cpu": 0.011863075438595203
+   },
+   "agent-profiler": {
+    "mem_mib": 264.5234375,
+    "cpu": 0.012408794736844005
+   },
+   "agent-telemetry": {
+    "mem_mib": 116.32421875,
+    "cpu": 0.004632175438596357
+   },
+   "pod-tags": {
+    "mem_mib": 13.984375,
+    "cpu": 7.910701754385846e-05
+   },
+   "tetragon-agent": {
+    "mem_mib": 325.82421875,
+    "cpu": 0.014800575438596097
+   },
+   "vizier-pem-pem": {
+    "mem_mib": 867.546875,
+    "cpu": 0.02539939999999963
+   }
+  },
+  "candidate": {
+   "agent": {
+    "mem_mib": 46.359375,
+    "cpu": 0.01284809649122807
+   },
+   "profiler": {
+    "mem_mib": 256.0,
+    "cpu": 0.011070526315789473
+   },
+   "tetragon": {
+    "mem_mib": 110.53125,
+    "cpu": 0.012259584210526316
+   }
+  }
+ }
+}

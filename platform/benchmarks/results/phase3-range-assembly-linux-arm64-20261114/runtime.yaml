@@ -1,0 +1,23 @@
+services:
+  metrics:
+    image: artemis-metrics:range-assembly
+    volumes:
+      - ../../artifacts/promql-vector-matching/metrics.toml:/etc/artemis/metrics.toml:ro
+  fixture:
+    volumes:
+      - ../../tests/compatibility/tsdb_fixture.py:/workspace/tests/compatibility/tsdb_fixture.py:ro
+  test:
+    volumes:
+      - ../../tests/compatibility/tsdb_e2e.py:/workspace/tests/compatibility/tsdb_e2e.py:ro
+  baseline:
+    image: artemis-metrics:vector-matching-verified
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    cpus: 1
+    mem_limit: 512m
+    volumes:
+      - ../../artifacts/promql-vector-matching/metrics.toml:/etc/artemis/metrics.toml:ro
+    tmpfs:
+      - /var/lib/artemis:uid=65532,gid=65532,mode=0700,size=64m

@@ -1,0 +1,64 @@
+diff -ruN --exclude=charts /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.1/artemis-sensor/Chart.yaml /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.2/artemis-sensor/Chart.yaml
+--- /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.1/artemis-sensor/Chart.yaml	2026-11-02 20:29:44
++++ /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.2/artemis-sensor/Chart.yaml	2026-11-02 20:43:24
+@@ -1,6 +1,6 @@
+ apiVersion: v2
+ name: artemis-sensor
+-version: 0.11.1
++version: 0.11.2
+ appVersion: 0.8.4
+ type: application
+ kubeVersion: '>=1.28.0-0'
+diff -ruN --exclude=charts /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.1/artemis-sensor/templates/enroll.yaml /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.2/artemis-sensor/templates/enroll.yaml
+--- /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.1/artemis-sensor/templates/enroll.yaml	2026-11-02 20:29:57
++++ /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.2/artemis-sensor/templates/enroll.yaml	2026-11-02 20:43:24
+@@ -8,6 +8,35 @@
+ hostAliases:
+ - ip: {{ .root.Values.gateway.ip | quote }}
+   hostnames: [{{ .root.Values.gateway.domain | quote }}]
++# This hook runs before the DaemonSet, so it pins its own node: without this the
++# next container's image, from the registry, cannot even be resolved.
++volumes:
++- {name: node-hosts, hostPath: {path: /etc/hosts, type: File}}
++- {name: node-dns-backup, hostPath: {path: /var/lib/unified-agent, type: DirectoryOrCreate}}
++initContainers:
++- name: node-dns-bootstrap
++  image: {{ .root.Values.images.gateway | quote }}
++  command:
++  - sh
++  - -ec
++  - |
++    umask 077
++    test -f /backup/hosts.before || cp /node-hosts /backup/hosts.before
++    awk '/^# unified-agent-begin$/ {skip=1;next} /^# unified-agent-end$/ {skip=0;next} !skip {print}' /node-hosts > /tmp/hosts.clean
++    printf '# unified-agent-begin\n%s %s\n%s %s\n# unified-agent-end\n' "$REGISTRY_IP" "$REGISTRY_HOST" "$GATEWAY_IP" "$GATEWAY_DOMAIN" >> /tmp/hosts.clean
++    cat /tmp/hosts.clean > /node-hosts
++  env:
++  - {name: REGISTRY_IP, value: {{ .root.Values.gateway.registryIP | quote }}}
++  - {name: REGISTRY_HOST, value: {{ .root.Values.gateway.registryHost | quote }}}
++  - {name: GATEWAY_IP, value: {{ .root.Values.gateway.ip | quote }}}
++  - {name: GATEWAY_DOMAIN, value: {{ .root.Values.gateway.domain | quote }}}
++  securityContext:
++    runAsNonRoot: false
++    runAsUser: 0
++    allowPrivilegeEscalation: false
++  volumeMounts:
++  - {name: node-hosts, mountPath: /node-hosts}
++  - {name: node-dns-backup, mountPath: /backup}
+ {{- end }}
+ securityContext:
+   runAsNonRoot: true
+diff -ruN --exclude=charts /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.1/artemis-sensor/values.yaml /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.2/artemis-sensor/values.yaml
+--- /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.1/artemis-sensor/values.yaml	2026-11-02 20:29:44
++++ /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.2/artemis-sensor/values.yaml	2026-11-02 20:43:24
+@@ -134,7 +134,9 @@
+   pemMemoryLimit: 2Gi
+   pemPerfDataBytesPerCPU: 10485760
+   pemPerfControlBytesPerCPU: 1048576
+-  bootstrapNodeDNS: false
++  # Pins the registry and the edge in each node's /etc/hosts: kubelet resolves image names with the
++  # node's DNS, which on a cloud cluster (Azure 168.63.129.16) does not know internal names.
++  bootstrapNodeDNS: true
+   canaryNode: ''
+   pixieLocal: false
+   apmNamespaces: '*'

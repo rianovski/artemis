@@ -1,0 +1,526 @@
+# Scrapes the hub's own targets and writes them straight to the Artemis
+# metrics distributors (2026-12-02). Takes over:
+#   - artemis-vmagent's jobs (longhorn, disk guards, hub volumes, Gatus), with
+#     the same job names and relabeling, so the series keep their labels;
+#   - artemis-alloy-apm's Artemis store and SeaweedFS scrapes, through the same
+#     OTel conversion and relabeling, so those keep exported_job/instance,
+#     job="unified-agent" and instance="127.0.0.1:19091" (collector_hub is
+#     now "artemis-scraper").
+# The Artemis scrapes also go out a second way, labelled for the health rules
+# (prometheus.relabel "artemis_health").
+# The retired Tempo/VictoriaMetrics/rw-bridge targets are dropped; the ruler
+# that replaced vmalert is scraped instead. One replica: two would write
+# every sample twice.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: artemis-scraper
+  namespace: artemis-hub
+data:
+  config.alloy: |
+    // The distributor Service spreads requests over both distributors.
+    prometheus.remote_write "artemis" {
+      endpoint {
+        url = "http://artemis-metrics-distributor.artemis.svc.cluster.local:9009/api/v1/write"
+        bearer_token_file = "/etc/artemis/token"
+      }
+    }
+
+    // ---- formerly artemis-vmagent -------------------------------------
+    discovery.kubernetes "longhorn" {
+      role = "pod"
+      namespaces { names = ["longhorn-system"] }
+    }
+    discovery.relabel "longhorn" {
+      targets = discovery.kubernetes.longhorn.targets
+      rule {
+        source_labels = ["__meta_kubernetes_pod_label_app"]
+        regex = "longhorn-manager"
+        action = "keep"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_container_port_number"]
+        regex = "9500"
+        action = "keep"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_node_name"]
+        target_label = "node"
+      }
+    }
+    prometheus.scrape "longhorn" {
+      job_name = "unified-longhorn"
+      targets = discovery.relabel.longhorn.output
+      scrape_interval = "60s"
+      forward_to = [prometheus.relabel.longhorn.receiver]
+    }
+    prometheus.relabel "longhorn" {
+      rule {
+        source_labels = ["__name__"]
+        regex = "longhorn_backup_.*|longhorn_volume_(robustness|state|actual_size_bytes|capacity_bytes)"
+        action = "keep"
+      }
+      forward_to = [prometheus.remote_write.artemis.receiver]
+    }
+
+    discovery.kubernetes "hub_pods" {
+      role = "pod"
+      namespaces { names = ["artemis-hub"] }
+    }
+    discovery.relabel "disk_guard" {
+      targets = discovery.kubernetes.hub_pods.targets
+      rule {
+        source_labels = ["__meta_kubernetes_pod_container_port_name"]
+        regex = "disk-guard"
+        action = "keep"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_name"]
+        target_label = "pod"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_node_name"]
+        target_label = "node"
+      }
+    }
+    prometheus.scrape "disk_guard" {
+      job_name = "artemis-disk-guard"
+      targets = discovery.relabel.disk_guard.output
+      scrape_interval = "30s"
+      forward_to = [prometheus.remote_write.artemis.receiver]
+    }
+
+    discovery.kubernetes "nodes" {
+      role = "node"
+    }
+    discovery.relabel "hub_volumes" {
+      targets = discovery.kubernetes.nodes.targets
+      rule {
+        source_labels = ["__meta_kubernetes_node_name"]
+        target_label = "node"
+      }
+    }
+    prometheus.scrape "hub_volumes" {
+      job_name = "artemis-hub-volumes"
+      targets = discovery.relabel.hub_volumes.output
+      scrape_interval = "60s"
+      scheme = "https"
+      bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+      tls_config { insecure_skip_verify = true }
+      forward_to = [prometheus.relabel.hub_volumes.receiver]
+    }
+    prometheus.relabel "hub_volumes" {
+      rule {
+        source_labels = ["__name__"]
+        regex = "kubelet_volume_stats_(used|capacity|available)_bytes"
+        action = "keep"
+      }
+      rule {
+        source_labels = ["namespace"]
+        regex = "artemis-hub|artemis"
+        action = "keep"
+      }
+      forward_to = [prometheus.remote_write.artemis.receiver]
+    }
+
+    // The hub's own pods for Artemis Insight' Hub page: memory used and memory
+    // limit per container, from each kubelet's cAdvisor. Only the hub's two
+    // namespaces, only these two series, so it stays a few hundred series.
+    prometheus.scrape "hub_pods" {
+      job_name = "artemis-hub-pods"
+      targets = discovery.relabel.hub_volumes.output
+      metrics_path = "/metrics/cadvisor"
+      scrape_interval = "60s"
+      scheme = "https"
+      bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+      tls_config { insecure_skip_verify = true }
+      forward_to = [prometheus.relabel.hub_pods.receiver]
+    }
+    prometheus.relabel "hub_pods" {
+      rule {
+        source_labels = ["__name__"]
+        regex = "container_memory_working_set_bytes|container_spec_memory_limit_bytes"
+        action = "keep"
+      }
+      rule {
+        source_labels = ["namespace", "container"]
+        regex = "(artemis-hub|artemis);.+"
+        action = "keep"
+      }
+      rule {
+        regex = "id|image|name"
+        action = "labeldrop"
+      }
+      forward_to = [prometheus.remote_write.artemis.receiver]
+    }
+
+    prometheus.scrape "gatus" {
+      job_name = "console-gatus"
+      targets = [
+        {"__address__" = "gatus-pdc.console-synthetics.svc.cluster.local:8080", "component" = "synthetics", "location" = "pdc", "source" = "gatus"},
+        {"__address__" = "gatus-drc.console-synthetics.svc.cluster.local:8080", "component" = "synthetics", "location" = "drc", "source" = "gatus"},
+      ]
+      scrape_interval = "30s"
+      forward_to = [prometheus.relabel.gatus.receiver]
+    }
+    // The platform vmagent job's metric_relabel_configs (artemis-sensor
+    // deploy/console-gatus-0.1.2/hub-values.yaml): Gatus results become
+    // probe_* with cluster/project/probe labels, which Artemis Insight' Uptime
+    // pages read. 27f3a55 copied only the keep and the labeldrop, so every
+    // check of a site collapsed into one series and probe_* stopped
+    // (2026-12-02 06:03 to 2026-12-06).
+    prometheus.relabel "gatus" {
+      rule {
+        source_labels = ["__name__"]
+        regex = "gatus_results_(endpoint_success|duration_seconds|certificate_expiration_seconds|code_total)"
+        action = "keep"
+      }
+      rule {
+        source_labels = ["group"]
+        regex = "([^/]+)"
+        target_label = "cluster"
+        replacement = "$1"
+      }
+      rule {
+        source_labels = ["group"]
+        regex = "([^/]+)/(.+)"
+        target_label = "cluster"
+        replacement = "$1"
+      }
+      rule {
+        source_labels = ["group"]
+        regex = "([^/]+)/(.+)"
+        target_label = "project"
+        replacement = "$2"
+      }
+      rule {
+        source_labels = ["name"]
+        regex = "(.*)"
+        target_label = "probe"
+        replacement = "$1"
+      }
+      rule {
+        source_labels = ["name"]
+        regex = "(.+?) \\| (.+)"
+        target_label = "probe"
+        replacement = "$1"
+      }
+      rule {
+        source_labels = ["name"]
+        regex = "(.+?) \\| (.+)"
+        target_label = "probe_target"
+        replacement = "$2"
+      }
+      rule {
+        source_labels = ["type"]
+        target_label = "probe_module"
+        action = "lowercase"
+      }
+      rule {
+        source_labels = ["__name__"]
+        regex = "gatus_results_endpoint_success"
+        target_label = "__name__"
+        replacement = "probe_success"
+      }
+      rule {
+        source_labels = ["__name__"]
+        regex = "gatus_results_duration_seconds"
+        target_label = "__name__"
+        replacement = "probe_duration_seconds"
+      }
+      rule {
+        source_labels = ["__name__"]
+        regex = "gatus_results_certificate_expiration_seconds"
+        target_label = "__name__"
+        replacement = "probe_ssl_cert_expires_in_seconds"
+      }
+      rule {
+        source_labels = ["__name__"]
+        regex = "gatus_results_code_total"
+        target_label = "__name__"
+        replacement = "probe_http_responses_total"
+      }
+      rule {
+        regex = "group|key|name|type"
+        action = "labeldrop"
+      }
+      forward_to = [prometheus.remote_write.artemis.receiver]
+    }
+
+    prometheus.scrape "ruler" {
+      job_name = "artemis-ruler"
+      targets = [{"__address__" = "artemis-ruler.artemis-hub.svc.cluster.local:8880", "cluster" = "console-k3s", "component" = "artemis"}]
+      scrape_interval = "30s"
+      forward_to = [prometheus.remote_write.artemis.receiver]
+    }
+
+    // ---- formerly artemis-alloy-apm -----------------------------------
+    // Every pod of the metrics/traces/logs/profiles clusters (ingesters,
+    // distributors, queriers), on its admin port; artemis_store is
+    // "<store>-<component>", e.g. "logs-distributor". The helm pods above
+    // are the stores' read-only history now.
+    discovery.kubernetes "artemis_cluster" {
+      role = "pod"
+      namespaces { names = ["artemis"] }
+      selectors {
+        role  = "pod"
+        label = "app in (artemis-metrics-cluster,artemis-traces-cluster,artemis-logs-cluster,artemis-profiles-cluster)"
+      }
+    }
+    discovery.relabel "artemis_cluster" {
+      targets = discovery.kubernetes.artemis_cluster.targets
+      rule {
+        source_labels = ["__meta_kubernetes_pod_container_port_name"]
+        regex         = "admin"
+        action        = "keep"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_phase"]
+        regex         = "Running"
+        action        = "keep"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_label_app", "__meta_kubernetes_pod_label_component"]
+        regex         = "artemis-(.+)-cluster;(.+)"
+        target_label  = "artemis_store"
+        replacement   = "$1-$2"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_name"]
+        target_label  = "pod"
+      }
+      rule {
+        target_label = "cluster"
+        replacement  = "console-k3s"
+      }
+      rule {
+        target_label = "component"
+        replacement  = "artemis"
+      }
+    }
+    prometheus.scrape "telemetry_backends" {
+      targets = array.concat([
+        {"__address__" = "artemis-logs-admin.artemis.svc.cluster.local:9014", "cluster" = "console-k3s", "component" = "artemis", "artemis_store" = "logs"},
+        {"__address__" = "artemis-traces-admin.artemis.svc.cluster.local:9012", "cluster" = "console-k3s", "component" = "artemis", "artemis_store" = "traces"},
+        {"__address__" = "artemis-profiles-admin.artemis.svc.cluster.local:9016", "cluster" = "console-k3s", "component" = "artemis", "artemis_store" = "profiles"},
+      ], discovery.relabel.artemis_cluster.output)
+      scrape_interval = "30s"
+      forward_to = [prometheus.relabel.artemis_otel.receiver, prometheus.relabel.artemis_health.receiver]
+    }
+
+    // What the OTel path (job unified-agent, the Hub page) keeps of the
+    // stores: everything but the families artemis_health below carries,
+    // which reached the hub twice and doubled the Hub page's sums (spans,
+    // lines, samples, profiles in; 2026-12-06). The disk guards stay on
+    // both: the Hub page reads the metrics store's by exported_instance,
+    // and takes their max.
+    prometheus.relabel "artemis_otel" {
+      rule {
+        source_labels = ["__name__"]
+        regex         = "up|process_(resident_memory_bytes|cpu_seconds_total)|artemis_[a-z]+_(healthy|disk_used_percent|maintenance_(failures_total|last_success_timestamp_seconds)|snapshot_(failures_total|last_success_timestamp_seconds)|request_duration_seconds_(bucket|count)|request_server_errors_total)|artemis_traces_(persisted_spans_total|rejected_requests_total|apm_export_failures_total)|artemis_logs_(accepted_total|rejected_requests_total)|artemis_metrics_accepted_samples_total|artemis_profiles_stored_total|artemis_([a-z]+_)?distributor_(spool_bytes|refused_records_total|dropped_total|dropped_series_total)"
+        action        = "drop"
+      }
+      forward_to = [otelcol.receiver.prometheus.hub.receiver]
+    }
+
+    // The same scrapes, as deploy/rules/artemis-hub-health.yml reads them
+    // (deploy/rules/README.md): job "artemis-<store>" with store, role and
+    // pod, straight to remote write so `up` and the names stay as the stores
+    // export them. Only the families the rules read; the OTel path above
+    // keeps feeding the Hub page.
+    prometheus.relabel "artemis_health" {
+      rule {
+        source_labels = ["__name__"]
+        regex         = "up|process_(resident_memory_bytes|cpu_seconds_total)|artemis_[a-z]+_(healthy|disk_used_percent|disk_guard_(raises_total|stuck)|maintenance_(failures_total|last_success_timestamp_seconds)|snapshot_(failures_total|last_success_timestamp_seconds)|request_duration_seconds_(bucket|count)|request_server_errors_total)|artemis_traces_(persisted_spans_total|rejected_requests_total|apm_export_failures_total)|artemis_logs_(accepted_total|rejected_requests_total)|artemis_metrics_accepted_samples_total|artemis_profiles_stored_total|artemis_([a-z]+_)?distributor_(spool_bytes|refused_records_total|dropped_total|dropped_series_total)"
+        action        = "keep"
+      }
+      // "logs-ingester" -> store logs, role ingester; "logs" -> store logs.
+      rule {
+        source_labels = ["artemis_store"]
+        regex         = "([a-z]+)(-.+)?"
+        target_label  = "store"
+        replacement   = "$1"
+      }
+      rule {
+        source_labels = ["artemis_store"]
+        regex         = "[a-z]+-(.+)"
+        target_label  = "role"
+        replacement   = "$1"
+      }
+      rule {
+        source_labels = ["store"]
+        regex         = "(.+)"
+        target_label  = "job"
+        replacement   = "artemis-$1"
+      }
+      // The history stores are scraped through their Service: name their one
+      // pod (StatefulSet artemis-<store>, replica 0) for ArtemisPodMemory.
+      rule {
+        source_labels = ["artemis_store", "pod"]
+        regex         = "(logs|traces|profiles);"
+        target_label  = "pod"
+        replacement   = "artemis-$1-0"
+      }
+      rule {
+        regex  = "artemis_store|component"
+        action = "labeldrop"
+      }
+      forward_to = [prometheus.remote_write.artemis.receiver]
+    }
+
+    discovery.dns "object_store" {
+      names = ["seaweedfs-volume.seaweedfs.svc.cluster.local"]
+      type  = "A"
+      port  = 9327
+    }
+    discovery.relabel "object_store" {
+      targets = discovery.dns.object_store.targets
+      rule {
+        target_label = "cluster"
+        replacement  = "console-k3s"
+      }
+      rule {
+        target_label = "component"
+        replacement  = "object-store"
+      }
+    }
+    prometheus.scrape "object_store" {
+      targets         = discovery.relabel.object_store.output
+      scrape_interval = "60s"
+      forward_to      = [otelcol.receiver.prometheus.hub.receiver]
+    }
+
+    otelcol.receiver.prometheus "hub" {
+      output { metrics = [otelcol.processor.transform.scope_labels.input] }
+    }
+    otelcol.processor.transform "scope_labels" {
+      error_mode = "ignore"
+      metric_statements {
+        context = "datapoint"
+        statements = [
+          "set(datapoint.attributes[\"otel_scope_name\"], instrumentation_scope.name) where instrumentation_scope.name != \"\"",
+          "set(datapoint.attributes[\"otel_scope_version\"], instrumentation_scope.version) where instrumentation_scope.version != \"\"",
+        ]
+      }
+      output { metrics = [otelcol.exporter.prometheus.hub.input] }
+    }
+    otelcol.exporter.prometheus "hub" {
+      resource_to_telemetry_conversion = true
+      forward_to = [prometheus.relabel.hub.receiver]
+    }
+    prometheus.relabel "hub" {
+      rule {
+        source_labels = ["job"]
+        regex = "(.+)"
+        target_label = "exported_job"
+      }
+      rule {
+        source_labels = ["instance"]
+        regex = "(.+)"
+        target_label = "exported_instance"
+      }
+      rule {
+        source_labels = ["__name__", "exported_job"]
+        regex = "target_info;"
+        action = "drop"
+      }
+      rule {
+        source_labels = ["le"]
+        regex = "([0-9]+)"
+        target_label = "le"
+        replacement = "$1.0"
+      }
+      rule {
+        target_label = "job"
+        replacement = "unified-agent"
+      }
+      rule {
+        target_label = "instance"
+        replacement = "127.0.0.1:19091"
+      }
+      rule {
+        target_label = "collector_hub"
+        replacement = "artemis-scraper"
+      }
+      forward_to = [prometheus.remote_write.artemis.receiver]
+    }
+
+---
+# Lets the scraper (SA artemis-hub/unified-hub) discover the Artemis cluster
+# pods in namespace artemis.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: artemis-scraper-discovery
+  namespace: artemis
+rules:
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: artemis-scraper-discovery
+  namespace: artemis
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: artemis-scraper-discovery}
+subjects:
+- {kind: ServiceAccount, name: unified-hub, namespace: artemis-hub}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: artemis-scraper
+  namespace: artemis-hub
+  labels: {app: artemis-scraper, unified-role: hub-artemis-scraper}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: artemis-scraper}
+  template:
+    metadata:
+      labels: {app: artemis-scraper, unified-role: hub-artemis-scraper}
+    spec:
+      # Lists pods and nodes and reads kubelet metrics, like artemis-vmagent did.
+      serviceAccountName: unified-hub
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: alloy
+        image: docker.io/grafana/alloy:v1.20.1@sha256:2aa2099af76c0098d4af7a4d6e48f86cb66dc1a000222ad927a1c67c6542d13f
+        args:
+        - run
+        - --server.http.listen-addr=0.0.0.0:12345
+        - --storage.path=/var/lib/alloy
+        - --stability.level=public-preview
+        - /etc/alloy/config.alloy
+        env:
+        - {name: GOMEMLIMIT, value: "800MiB"}
+        ports:
+        - {name: http, containerPort: 12345}
+        readinessProbe:
+          httpGet: {path: /-/ready, port: 12345}
+          periodSeconds: 10
+        # ~700 MiB steady, 880 MiB at peaks under a 1 GiB limit (2026-12-06).
+        resources:
+          requests: {cpu: 50m, memory: 768Mi}
+          limits: {memory: 2Gi}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 65534
+          runAsGroup: 65534
+        volumeMounts:
+        - {name: config, mountPath: /etc/alloy, readOnly: true}
+        - {name: token, mountPath: /etc/artemis, readOnly: true}
+        - {name: storage, mountPath: /var/lib/alloy}
+      volumes:
+      - name: config
+        configMap: {name: artemis-scraper}
+      - name: token
+        secret: {secretName: artemis-metrics-buffer-token}
+      - name: storage
+        emptyDir: {sizeLimit: 1Gi}

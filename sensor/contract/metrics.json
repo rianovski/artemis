@@ -1,0 +1,2411 @@
+{
+ "source": "Artemis Insight services/core-api/internal/artemis (queries) and the hub's Prometheus, lab-k3s, 2026-10-26",
+ "note": "Every metric Artemis Insight reads that today's agent produces. The Rust agent must send each one with at least these labels. 'key' is what the compare tool groups both sides by.",
+ "also_required": {
+  "logs": [
+   "source",
+   "namespace",
+   "pod",
+   "service_name",
+   "cluster",
+   "project",
+   "env"
+  ],
+  "traces": "OTLP spans from SDKs and the APM module, with k8s.cluster.name, artemis.project, service.name; the hub derives traces_span_metrics_* and traces_service_graph_* from them"
+ },
+ "metrics": [
+  {
+   "name": "artemis_pod_owner",
+   "producer": "node",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "namespace",
+    "node",
+    "pod"
+   ],
+   "key": [
+    "namespace",
+    "pod"
+   ],
+   "series_now": 34
+  },
+  {
+   "name": "artemis_pod_tags",
+   "producer": "node",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "env",
+    "namespace",
+    "node",
+    "pod",
+    "project"
+   ],
+   "key": [
+    "env",
+    "namespace",
+    "pod",
+    "project"
+   ],
+   "series_now": 34
+  },
+  {
+   "name": "artemis_service_backend",
+   "producer": "node",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "k8s_service",
+    "namespace",
+    "node",
+    "project",
+    "service"
+   ],
+   "key": [
+    "namespace",
+    "k8s_service",
+    "service"
+   ]
+  },
+  {
+   "name": "container_cpu_usage_seconds_total",
+   "producer": "node",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "cpu",
+    "namespace",
+    "node",
+    "pod"
+   ],
+   "key": [
+    "cpu",
+    "namespace",
+    "pod"
+   ],
+   "series_now": 113
+  },
+  {
+   "name": "container_memory_working_set_bytes",
+   "producer": "node",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "namespace",
+    "node",
+    "pod"
+   ],
+   "key": [
+    "namespace",
+    "pod"
+   ],
+   "series_now": 113
+  },
+  {
+   "name": "container_network_receive_bytes_total",
+   "producer": "node",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "interface",
+    "namespace",
+    "node",
+    "pod"
+   ],
+   "key": [
+    "interface",
+    "namespace",
+    "pod"
+   ],
+   "series_now": 44
+  },
+  {
+   "name": "container_network_receive_errors_total",
+   "producer": "node",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "interface",
+    "namespace",
+    "node",
+    "pod"
+   ],
+   "key": [
+    "interface",
+    "namespace",
+    "pod"
+   ],
+   "series_now": 44
+  },
+  {
+   "name": "container_network_transmit_bytes_total",
+   "producer": "node",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "interface",
+    "namespace",
+    "node",
+    "pod"
+   ],
+   "key": [
+    "interface",
+    "namespace",
+    "pod"
+   ],
+   "series_now": 44
+  },
+  {
+   "name": "container_network_transmit_errors_total",
+   "producer": "node",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "interface",
+    "namespace",
+    "node",
+    "pod"
+   ],
+   "key": [
+    "interface",
+    "namespace",
+    "pod"
+   ],
+   "series_now": 44
+  },
+  {
+   "name": "container_oom_events_total",
+   "producer": "node",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "namespace",
+    "node",
+    "pod"
+   ],
+   "key": [
+    "namespace",
+    "pod"
+   ],
+   "series_now": 0
+  },
+  {
+   "name": "kafka_consumergroup_current_offset",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "consumergroup",
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "partition",
+    "project",
+    "topic"
+   ],
+   "key": [
+    "consumergroup",
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "partition",
+    "project",
+    "topic"
+   ],
+   "series_now": 3
+  },
+  {
+   "name": "kafka_consumergroup_lag",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "consumergroup",
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "partition",
+    "project",
+    "topic"
+   ],
+   "key": [
+    "consumergroup",
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "partition",
+    "project",
+    "topic"
+   ],
+   "series_now": 3
+  },
+  {
+   "name": "kafka_consumergroup_members",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "consumergroup",
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project"
+   ],
+   "key": [
+    "consumergroup",
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "kafka_topic_partition_current_offset",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "partition",
+    "project",
+    "topic"
+   ],
+   "key": [
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "partition",
+    "project",
+    "topic"
+   ],
+   "series_now": 3
+  },
+  {
+   "name": "kube_cronjob_created",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "cronjob",
+    "namespace"
+   ],
+   "key": [
+    "cronjob",
+    "namespace"
+   ],
+   "series_now": 7
+  },
+  {
+   "name": "kube_cronjob_info",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "concurrency_policy",
+    "cronjob",
+    "namespace",
+    "schedule",
+    "timezone"
+   ],
+   "key": [
+    "concurrency_policy",
+    "cronjob",
+    "namespace",
+    "schedule",
+    "timezone"
+   ],
+   "series_now": 7
+  },
+  {
+   "name": "kube_cronjob_metadata_resource_version",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "cronjob",
+    "namespace"
+   ],
+   "key": [
+    "cronjob",
+    "namespace"
+   ],
+   "series_now": 7
+  },
+  {
+   "name": "kube_cronjob_next_schedule_time",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "cronjob",
+    "namespace"
+   ],
+   "key": [
+    "cronjob",
+    "namespace"
+   ],
+   "series_now": 6
+  },
+  {
+   "name": "kube_cronjob_spec_failed_job_history_limit",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "cronjob",
+    "namespace"
+   ],
+   "key": [
+    "cronjob",
+    "namespace"
+   ],
+   "series_now": 7
+  },
+  {
+   "name": "kube_cronjob_spec_successful_job_history_limit",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "cronjob",
+    "namespace"
+   ],
+   "key": [
+    "cronjob",
+    "namespace"
+   ],
+   "series_now": 7
+  },
+  {
+   "name": "kube_cronjob_spec_suspend",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "cronjob",
+    "namespace"
+   ],
+   "key": [
+    "cronjob",
+    "namespace"
+   ],
+   "series_now": 7
+  },
+  {
+   "name": "kube_cronjob_status_active",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "cronjob",
+    "namespace"
+   ],
+   "key": [
+    "cronjob",
+    "namespace"
+   ],
+   "series_now": 7
+  },
+  {
+   "name": "kube_cronjob_status_last_schedule_time",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "cronjob",
+    "namespace"
+   ],
+   "key": [
+    "cronjob",
+    "namespace"
+   ],
+   "series_now": 7
+  },
+  {
+   "name": "kube_cronjob_status_last_successful_time",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "cronjob",
+    "namespace"
+   ],
+   "key": [
+    "cronjob",
+    "namespace"
+   ],
+   "series_now": 7
+  },
+  {
+   "name": "kube_daemonset_status_desired_number_scheduled",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "daemonset",
+    "namespace"
+   ],
+   "key": [
+    "daemonset",
+    "namespace"
+   ],
+   "series_now": 40
+  },
+  {
+   "name": "kube_daemonset_status_number_ready",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "daemonset",
+    "namespace"
+   ],
+   "key": [
+    "daemonset",
+    "namespace"
+   ],
+   "series_now": 40
+  },
+  {
+   "name": "kube_deployment_spec_replicas",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "deployment",
+    "namespace"
+   ],
+   "key": [
+    "deployment",
+    "namespace"
+   ],
+   "series_now": 135
+  },
+  {
+   "name": "kube_deployment_status_replicas_available",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "deployment",
+    "namespace"
+   ],
+   "key": [
+    "deployment",
+    "namespace"
+   ],
+   "series_now": 135
+  },
+  {
+   "name": "kube_deployment_status_replicas_unavailable",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "deployment",
+    "namespace"
+   ],
+   "key": [
+    "deployment",
+    "namespace"
+   ],
+   "series_now": 135
+  },
+  {
+   "name": "kube_job_owner",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "job_name",
+    "namespace"
+   ],
+   "key": [
+    "job_name",
+    "namespace"
+   ],
+   "series_now": 25
+  },
+  {
+   "name": "kube_job_status_active",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "job_name",
+    "namespace"
+   ],
+   "key": [
+    "job_name",
+    "namespace"
+   ],
+   "series_now": 25
+  },
+  {
+   "name": "kube_job_status_completion_time",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "job_name",
+    "namespace"
+   ],
+   "key": [
+    "job_name",
+    "namespace"
+   ],
+   "series_now": 19
+  },
+  {
+   "name": "kube_job_status_failed",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "job_name",
+    "namespace"
+   ],
+   "key": [
+    "job_name",
+    "namespace"
+   ],
+   "series_now": 31
+  },
+  {
+   "name": "kube_job_status_start_time",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "job_name",
+    "namespace"
+   ],
+   "key": [
+    "job_name",
+    "namespace"
+   ],
+   "series_now": 25
+  },
+  {
+   "name": "kube_job_status_succeeded",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "job_name",
+    "namespace"
+   ],
+   "key": [
+    "job_name",
+    "namespace"
+   ],
+   "series_now": 25
+  },
+  {
+   "name": "kube_job_status_suspended",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "job_name",
+    "namespace"
+   ],
+   "key": [
+    "job_name",
+    "namespace"
+   ],
+   "series_now": 3
+  },
+  {
+   "name": "kube_node_info",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "container_runtime_version",
+    "internal_ip",
+    "kernel_version",
+    "kubelet_version",
+    "kubeproxy_version",
+    "node",
+    "os_image",
+    "pod_cidr",
+    "provider_id",
+    "system_uuid"
+   ],
+   "key": [
+    "container_runtime_version",
+    "internal_ip",
+    "kernel_version",
+    "kubelet_version",
+    "kubeproxy_version",
+    "os_image",
+    "pod_cidr",
+    "provider_id",
+    "system_uuid"
+   ],
+   "series_now": 15
+  },
+  {
+   "name": "kube_node_role",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "node",
+    "role"
+   ],
+   "key": [
+    "role"
+   ],
+   "series_now": 20
+  },
+  {
+   "name": "kube_node_spec_unschedulable",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "node"
+   ],
+   "key": [],
+   "series_now": 15
+  },
+  {
+   "name": "kube_node_status_allocatable",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "node",
+    "resource",
+    "unit"
+   ],
+   "key": [
+    "resource",
+    "unit"
+   ],
+   "series_now": 90
+  },
+  {
+   "name": "kube_node_status_condition",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "condition",
+    "node",
+    "status"
+   ],
+   "key": [
+    "condition",
+    "status"
+   ],
+   "series_now": 180
+  },
+  {
+   "name": "kube_persistentvolumeclaim_info",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "namespace",
+    "persistentvolumeclaim",
+    "storageclass",
+    "volumemode"
+   ],
+   "key": [
+    "namespace",
+    "persistentvolumeclaim",
+    "storageclass",
+    "volumemode"
+   ],
+   "series_now": 88
+  },
+  {
+   "name": "kube_persistentvolumeclaim_resource_requests_storage_bytes",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "namespace",
+    "persistentvolumeclaim"
+   ],
+   "key": [
+    "namespace",
+    "persistentvolumeclaim"
+   ],
+   "series_now": 88
+  },
+  {
+   "name": "kube_persistentvolumeclaim_status_phase",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "namespace",
+    "persistentvolumeclaim",
+    "phase"
+   ],
+   "key": [
+    "namespace",
+    "persistentvolumeclaim",
+    "phase"
+   ],
+   "series_now": 264
+  },
+  {
+   "name": "kube_pod_container_resource_limits",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "container",
+    "namespace",
+    "node",
+    "pod",
+    "resource",
+    "uid",
+    "unit"
+   ],
+   "key": [
+    "container",
+    "namespace",
+    "pod",
+    "resource",
+    "uid",
+    "unit"
+   ],
+   "series_now": 200
+  },
+  {
+   "name": "kube_pod_container_resource_requests",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "container",
+    "namespace",
+    "node",
+    "pod",
+    "resource",
+    "uid",
+    "unit"
+   ],
+   "key": [
+    "container",
+    "namespace",
+    "pod",
+    "resource",
+    "uid",
+    "unit"
+   ],
+   "series_now": 271
+  },
+  {
+   "name": "kube_pod_container_status_last_terminated_exitcode",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "container",
+    "namespace",
+    "pod",
+    "uid"
+   ],
+   "key": [
+    "container",
+    "namespace",
+    "pod",
+    "uid"
+   ],
+   "series_now": 102
+  },
+  {
+   "name": "kube_pod_container_status_last_terminated_reason",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "container",
+    "namespace",
+    "pod",
+    "reason",
+    "uid"
+   ],
+   "key": [
+    "container",
+    "namespace",
+    "pod",
+    "reason",
+    "uid"
+   ],
+   "series_now": 102
+  },
+  {
+   "name": "kube_pod_container_status_last_terminated_timestamp",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "container",
+    "namespace",
+    "pod",
+    "uid"
+   ],
+   "key": [
+    "container",
+    "namespace",
+    "pod",
+    "uid"
+   ],
+   "series_now": 102
+  },
+  {
+   "name": "kube_pod_container_status_restarts_total",
+   "producer": "cluster",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "container",
+    "namespace",
+    "pod",
+    "uid"
+   ],
+   "key": [
+    "container",
+    "namespace",
+    "pod",
+    "uid"
+   ],
+   "series_now": 558
+  },
+  {
+   "name": "kube_pod_container_status_waiting_reason",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "container",
+    "namespace",
+    "pod",
+    "reason",
+    "uid"
+   ],
+   "key": [
+    "container",
+    "namespace",
+    "pod",
+    "reason",
+    "uid"
+   ],
+   "series_now": 5
+  },
+  {
+   "name": "kube_pod_status_phase",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "namespace",
+    "phase",
+    "pod",
+    "uid"
+   ],
+   "key": [
+    "namespace",
+    "phase",
+    "pod",
+    "uid"
+   ],
+   "series_now": 2164
+  },
+  {
+   "name": "kube_statefulset_replicas",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "namespace",
+    "statefulset"
+   ],
+   "key": [
+    "namespace",
+    "statefulset"
+   ],
+   "series_now": 43
+  },
+  {
+   "name": "kube_statefulset_status_replicas_ready",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "namespace",
+    "statefulset"
+   ],
+   "key": [
+    "namespace",
+    "statefulset"
+   ],
+   "series_now": 43
+  },
+  {
+   "name": "kubescape_controls_total_workload_critical",
+   "producer": "cluster:posture",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "namespace",
+    "project",
+    "workload",
+    "workload_kind"
+   ],
+   "key": [
+    "namespace",
+    "project",
+    "workload",
+    "workload_kind"
+   ],
+   "series_now": 432,
+   "note": "Since 0.14.0 from the cluster agent's posture checks (cluster/posture.rs), not Kubescape; cluster-scope controls have no namespace."
+  },
+  {
+   "name": "kubescape_controls_total_workload_high",
+   "producer": "cluster:posture",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "namespace",
+    "project",
+    "workload",
+    "workload_kind"
+   ],
+   "key": [
+    "namespace",
+    "project",
+    "workload",
+    "workload_kind"
+   ],
+   "series_now": 432,
+   "note": "Since 0.14.0 from the cluster agent's posture checks (cluster/posture.rs), not Kubescape; cluster-scope controls have no namespace."
+  },
+  {
+   "name": "kubescape_vulnerabilities_total_workload_critical",
+   "producer": "hub:vulns",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "namespace",
+    "project",
+    "workload",
+    "workload_container_name",
+    "workload_kind"
+   ],
+   "key": [
+    "namespace",
+    "project",
+    "workload",
+    "workload_container_name",
+    "workload_kind"
+   ],
+   "series_now": 21,
+   "note": "Since 0.14.0 from the hub's matcher (artemis-sensor vulns) over node-agent SBOMs, not kubevuln."
+  },
+  {
+   "name": "kubescape_vulnerabilities_total_workload_high",
+   "producer": "hub:vulns",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "namespace",
+    "project",
+    "workload",
+    "workload_container_name",
+    "workload_kind"
+   ],
+   "key": [
+    "namespace",
+    "project",
+    "workload",
+    "workload_container_name",
+    "workload_kind"
+   ],
+   "series_now": 21,
+   "note": "Since 0.14.0 from the hub's matcher (artemis-sensor vulns) over node-agent SBOMs, not kubevuln."
+  },
+  {
+   "name": "kubescape_vulnerabilities_total_workload_low",
+   "producer": "hub:vulns",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "namespace",
+    "project",
+    "workload",
+    "workload_container_name",
+    "workload_kind"
+   ],
+   "key": [
+    "namespace",
+    "project",
+    "workload",
+    "workload_container_name",
+    "workload_kind"
+   ],
+   "series_now": 21,
+   "note": "Since 0.14.0 from the hub's matcher (artemis-sensor vulns) over node-agent SBOMs, not kubevuln."
+  },
+  {
+   "name": "kubescape_vulnerabilities_total_workload_medium",
+   "producer": "hub:vulns",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "namespace",
+    "project",
+    "workload",
+    "workload_container_name",
+    "workload_kind"
+   ],
+   "key": [
+    "namespace",
+    "project",
+    "workload",
+    "workload_container_name",
+    "workload_kind"
+   ],
+   "series_now": 21,
+   "note": "Since 0.14.0 from the hub's matcher (artemis-sensor vulns) over node-agent SBOMs, not kubevuln."
+  },
+  {
+   "name": "node_boot_time_seconds",
+   "producer": "node",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "node"
+   ],
+   "key": [],
+   "series_now": 1
+  },
+  {
+   "name": "node_cpu_seconds_total",
+   "producer": "node",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "cpu",
+    "mode",
+    "node"
+   ],
+   "key": [
+    "cpu",
+    "mode"
+   ],
+   "series_now": 32
+  },
+  {
+   "name": "node_filesystem_avail_bytes",
+   "producer": "node",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "device",
+    "fstype",
+    "mountpoint",
+    "node"
+   ],
+   "key": [
+    "device",
+    "fstype",
+    "mountpoint"
+   ],
+   "series_now": 63
+  },
+  {
+   "name": "node_filesystem_size_bytes",
+   "producer": "node",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "device",
+    "fstype",
+    "mountpoint",
+    "node"
+   ],
+   "key": [
+    "device",
+    "fstype",
+    "mountpoint"
+   ],
+   "series_now": 63
+  },
+  {
+   "name": "node_load1",
+   "producer": "node",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "node"
+   ],
+   "key": [],
+   "series_now": 1
+  },
+  {
+   "name": "node_memory_MemAvailable_bytes",
+   "producer": "node",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "node"
+   ],
+   "key": [],
+   "series_now": 1
+  },
+  {
+   "name": "node_memory_MemTotal_bytes",
+   "producer": "node",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "node"
+   ],
+   "key": [],
+   "series_now": 1
+  },
+  {
+   "name": "node_netstat_Tcp_OutSegs",
+   "producer": "node",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "node"
+   ],
+   "key": [],
+   "series_now": 1
+  },
+  {
+   "name": "node_netstat_Tcp_RetransSegs",
+   "producer": "node",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "node"
+   ],
+   "key": [],
+   "series_now": 1
+  },
+  {
+   "name": "node_network_receive_bytes_total",
+   "producer": "node",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "device",
+    "node"
+   ],
+   "key": [
+    "device"
+   ],
+   "series_now": 43
+  },
+  {
+   "name": "node_network_transmit_bytes_total",
+   "producer": "node",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "device",
+    "node"
+   ],
+   "key": [
+    "device"
+   ],
+   "series_now": 43
+  },
+  {
+   "name": "node_uname_info",
+   "producer": "node",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "domainname",
+    "machine",
+    "node",
+    "nodename",
+    "release",
+    "sysname",
+    "version"
+   ],
+   "key": [
+    "domainname",
+    "machine",
+    "nodename",
+    "release",
+    "sysname",
+    "version"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "pg_database_size_bytes",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server_id"
+   ],
+   "key": [
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server_id"
+   ],
+   "series_now": 4
+  },
+  {
+   "name": "pg_locks_count",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "datname",
+    "db_instance",
+    "db_system",
+    "mode",
+    "namespace",
+    "project",
+    "server_id"
+   ],
+   "key": [
+    "datname",
+    "db_instance",
+    "db_system",
+    "mode",
+    "namespace",
+    "project",
+    "server_id"
+   ],
+   "series_now": 36
+  },
+  {
+   "name": "pg_settings_max_connections",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server",
+    "server_id"
+   ],
+   "key": [
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server",
+    "server_id"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "pg_stat_activity_count",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server",
+    "server_id",
+    "state"
+   ],
+   "key": [
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server",
+    "server_id",
+    "state"
+   ],
+   "series_now": 28
+  },
+  {
+   "name": "pg_stat_activity_max_tx_duration",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server",
+    "server_id",
+    "state"
+   ],
+   "key": [
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server",
+    "server_id",
+    "state"
+   ],
+   "series_now": 28
+  },
+  {
+   "name": "pg_stat_database_blks_hit",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "datid",
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server_id"
+   ],
+   "key": [
+    "datid",
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server_id"
+   ],
+   "series_now": 4
+  },
+  {
+   "name": "pg_stat_database_blks_read",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "datid",
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server_id"
+   ],
+   "key": [
+    "datid",
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server_id"
+   ],
+   "series_now": 4
+  },
+  {
+   "name": "pg_stat_database_deadlocks",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "datid",
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server_id"
+   ],
+   "key": [
+    "datid",
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server_id"
+   ],
+   "series_now": 4
+  },
+  {
+   "name": "pg_stat_database_xact_commit",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "datid",
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server_id"
+   ],
+   "key": [
+    "datid",
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server_id"
+   ],
+   "series_now": 4
+  },
+  {
+   "name": "pg_stat_database_xact_rollback",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "datid",
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server_id"
+   ],
+   "key": [
+    "datid",
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server_id"
+   ],
+   "series_now": 4
+  },
+  {
+   "name": "pg_stat_statements_calls_total",
+   "producer": "integrations",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "queryid",
+    "server_id",
+    "user"
+   ],
+   "key": [
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "queryid",
+    "server_id",
+    "user"
+   ],
+   "series_now": 81
+  },
+  {
+   "name": "pg_stat_statements_rows_total",
+   "producer": "integrations",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "queryid",
+    "server_id",
+    "user"
+   ],
+   "key": [
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "queryid",
+    "server_id",
+    "user"
+   ],
+   "series_now": 81
+  },
+  {
+   "name": "pg_stat_statements_seconds_total",
+   "producer": "integrations",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "queryid",
+    "server_id",
+    "user"
+   ],
+   "key": [
+    "datname",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "queryid",
+    "server_id",
+    "user"
+   ],
+   "series_now": 81
+  },
+  {
+   "name": "pg_up",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server_id"
+   ],
+   "key": [
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project",
+    "server_id"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "probe_duration_seconds",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "probe",
+    "probe_module",
+    "probe_target",
+    "project"
+   ],
+   "key": [
+    "probe",
+    "probe_module",
+    "probe_target",
+    "project"
+   ],
+   "series_now": 8
+  },
+  {
+   "name": "probe_http_status_code",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "probe",
+    "probe_module",
+    "probe_target",
+    "project"
+   ],
+   "key": [
+    "probe",
+    "probe_module",
+    "probe_target",
+    "project"
+   ],
+   "series_now": 6
+  },
+  {
+   "name": "probe_ssl_earliest_cert_expiry",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "probe",
+    "probe_module",
+    "probe_target",
+    "project"
+   ],
+   "key": [
+    "probe",
+    "probe_module",
+    "probe_target",
+    "project"
+   ],
+   "series_now": 4
+  },
+  {
+   "name": "probe_success",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "probe",
+    "probe_module",
+    "probe_target",
+    "project"
+   ],
+   "key": [
+    "probe",
+    "probe_module",
+    "probe_target",
+    "project"
+   ],
+   "series_now": 8
+  },
+  {
+   "name": "rabbitmq_queue_consumers",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project",
+    "queue",
+    "vhost"
+   ],
+   "key": [
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project",
+    "queue",
+    "vhost"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "rabbitmq_queue_head_message_timestamp",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project",
+    "queue",
+    "vhost"
+   ],
+   "key": [
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project",
+    "queue",
+    "vhost"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "rabbitmq_queue_messages_delivered_ack_total",
+   "producer": "integrations",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project",
+    "queue",
+    "vhost"
+   ],
+   "key": [
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project",
+    "queue",
+    "vhost"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "rabbitmq_queue_messages_delivered_total",
+   "producer": "integrations",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project",
+    "queue",
+    "vhost"
+   ],
+   "key": [
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project",
+    "queue",
+    "vhost"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "rabbitmq_queue_messages_published_total",
+   "producer": "integrations",
+   "kind": "counter",
+   "labels": [
+    "channel",
+    "cluster",
+    "component",
+    "exchange_vhost",
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project",
+    "queue",
+    "queue_vhost"
+   ],
+   "key": [
+    "channel",
+    "exchange_vhost",
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project",
+    "queue",
+    "queue_vhost"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "rabbitmq_queue_messages_ready",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project",
+    "queue",
+    "vhost"
+   ],
+   "key": [
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project",
+    "queue",
+    "vhost"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "rabbitmq_queue_messages_redelivered_total",
+   "producer": "integrations",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project",
+    "queue",
+    "vhost"
+   ],
+   "key": [
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project",
+    "queue",
+    "vhost"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "rabbitmq_queue_messages_unacked",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project",
+    "queue",
+    "vhost"
+   ],
+   "key": [
+    "mq_instance",
+    "mq_system",
+    "namespace",
+    "project",
+    "queue",
+    "vhost"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "redis_commands_processed_total",
+   "producer": "integrations",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project"
+   ],
+   "key": [
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "redis_connected_clients",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project"
+   ],
+   "key": [
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "redis_evicted_keys_total",
+   "producer": "integrations",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project"
+   ],
+   "key": [
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "redis_keyspace_hits_total",
+   "producer": "integrations",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project"
+   ],
+   "key": [
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "redis_keyspace_misses_total",
+   "producer": "integrations",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project"
+   ],
+   "key": [
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "redis_memory_max_bytes",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project"
+   ],
+   "key": [
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "redis_memory_used_bytes",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project"
+   ],
+   "key": [
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "redis_up",
+   "producer": "integrations",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project"
+   ],
+   "key": [
+    "db_instance",
+    "db_system",
+    "namespace",
+    "project"
+   ],
+   "series_now": 1
+  },
+  {
+   "name": "tetragon_events_total",
+   "producer": "module:security",
+   "kind": "counter",
+   "labels": [
+    "cluster",
+    "component",
+    "node",
+    "type"
+   ],
+   "key": [
+    "type"
+   ],
+   "series_now": 43
+  },
+  {
+   "name": "unified_dns_latency_mean_seconds_30s",
+   "producer": "node:flows",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "namespace",
+    "pod"
+   ],
+   "key": [
+    "namespace",
+    "pod"
+   ],
+   "series_now": 0
+  },
+  {
+   "name": "unified_dns_requests_30s",
+   "producer": "node:flows",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "namespace",
+    "pod",
+    "rcode"
+   ],
+   "key": [
+    "namespace",
+    "pod",
+    "rcode"
+   ],
+   "series_now": 0
+  },
+  {
+   "name": "unified_dns_timeouts_30s",
+   "producer": "node:flows",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "namespace",
+    "pod"
+   ],
+   "key": [
+    "namespace",
+    "pod"
+   ],
+   "series_now": 0
+  },
+  {
+   "name": "unified_k8s_event_count",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "message",
+    "object_kind",
+    "object_name",
+    "reason",
+    "src_namespace",
+    "type"
+   ],
+   "key": [
+    "message",
+    "object_kind",
+    "object_name",
+    "reason",
+    "src_namespace",
+    "type"
+   ],
+   "series_now": 1173
+  },
+  {
+   "name": "unified_k8s_event_last_seen_seconds",
+   "producer": "cluster",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "message",
+    "object_kind",
+    "object_name",
+    "reason",
+    "src_namespace",
+    "type"
+   ],
+   "key": [
+    "message",
+    "object_kind",
+    "object_name",
+    "reason",
+    "src_namespace",
+    "type"
+   ],
+   "series_now": 1173
+  },
+  {
+   "name": "unified_pixie_conn_active",
+   "producer": "node:flows",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "remote_pod",
+    "remote_service",
+    "role",
+    "src_namespace",
+    "src_pod"
+   ],
+   "key": [
+    "remote_pod",
+    "remote_service",
+    "role",
+    "src_namespace",
+    "src_pod"
+   ],
+   "series_now": 125
+  },
+  {
+   "name": "unified_pixie_conn_bytes_recv_30s",
+   "producer": "node:flows",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "remote_pod",
+    "remote_service",
+    "role",
+    "src_namespace",
+    "src_pod"
+   ],
+   "key": [
+    "remote_pod",
+    "remote_service",
+    "role",
+    "src_namespace",
+    "src_pod"
+   ],
+   "series_now": 125
+  },
+  {
+   "name": "unified_pixie_conn_bytes_sent_30s",
+   "producer": "node:flows",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "remote_pod",
+    "remote_service",
+    "role",
+    "src_namespace",
+    "src_pod"
+   ],
+   "key": [
+    "remote_pod",
+    "remote_service",
+    "role",
+    "src_namespace",
+    "src_pod"
+   ],
+   "series_now": 125
+  },
+  {
+   "name": "unified_pixie_conn_connect_failed_30s",
+   "producer": "node:flows",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "remote_pod",
+    "remote_service",
+    "role",
+    "src_namespace",
+    "src_pod"
+   ],
+   "key": [
+    "remote_pod",
+    "remote_service",
+    "role",
+    "src_namespace",
+    "src_pod"
+   ],
+   "series_now": 0
+  },
+  {
+   "name": "unified_pixie_conn_latency_mean_seconds_30s",
+   "producer": "node:flows",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "remote_pod",
+    "remote_service",
+    "role",
+    "src_namespace",
+    "src_pod"
+   ],
+   "key": [
+    "remote_pod",
+    "remote_service",
+    "role",
+    "src_namespace",
+    "src_pod"
+   ],
+   "series_now": 36
+  },
+  {
+   "name": "unified_pixie_conn_requests_30s",
+   "producer": "node:flows",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "remote_pod",
+    "remote_service",
+    "role",
+    "src_namespace",
+    "src_pod"
+   ],
+   "key": [
+    "remote_pod",
+    "remote_service",
+    "role",
+    "src_namespace",
+    "src_pod"
+   ],
+   "series_now": 36
+  },
+  {
+   "name": "unified_pixie_flows_query_success",
+   "producer": "node:flows",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "namespace",
+    "node",
+    "pod",
+    "service"
+   ],
+   "key": [
+    "namespace",
+    "pod",
+    "service"
+   ],
+   "series_now": 2
+  },
+  {
+   "name": "unified_pixie_http_latency_mean_seconds_30s",
+   "producer": "node:flows",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "http_status"
+   ],
+   "key": [
+    "http_status"
+   ],
+   "series_now": 17
+  },
+  {
+   "name": "unified_pixie_http_requests_30s",
+   "producer": "node:flows",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "http_status"
+   ],
+   "key": [
+    "http_status"
+   ],
+   "series_now": 17
+  },
+  {
+   "name": "artemis_container_runtime",
+   "producer": "node",
+   "kind": "gauge",
+   "labels": [
+    "cluster",
+    "component",
+    "container",
+    "namespace",
+    "node",
+    "pod",
+    "runtime"
+   ],
+   "key": [
+    "namespace",
+    "pod",
+    "container"
+   ],
+   "series_now": 0
+  }
+ ]
+}

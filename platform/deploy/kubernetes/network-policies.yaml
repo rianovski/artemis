@@ -1,0 +1,184 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cluster-dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agent
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: artemis-agent
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              artemis.io/ingest-client: "true"
+      ports:
+        - {port: 8080, protocol: TCP}
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: artemis-gateway
+      ports:
+        - {port: 4318, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gateway
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: artemis-gateway
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: artemis-agent
+        - podSelector:
+            matchLabels:
+              artemis.io/ingest-client: "true"
+      ports:
+        - {port: 4318, protocol: TCP}
+  egress:
+    - to:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [artemis-metrics, artemis-traces, artemis-logs]
+      ports:
+        - {port: 9009, protocol: TCP}
+        - {port: 9011, protocol: TCP}
+        - {port: 9013, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: routed-backends
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [artemis-metrics, artemis-traces, artemis-logs]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: artemis-gateway
+        - podSelector:
+            matchLabels:
+              artemis.io/query-client: "true"
+      ports:
+        - {port: 9009, protocol: TCP}
+        - {port: 9011, protocol: TCP}
+        - {port: 9013, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: profiles
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: artemis-profiles
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              artemis.io/query-client: "true"
+        - podSelector:
+            matchLabels:
+              artemis.io/profile-writer: "true"
+      ports:
+        - {port: 9015, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingest-clients
+spec:
+  podSelector:
+    matchLabels:
+      artemis.io/ingest-client: "true"
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [artemis-agent, artemis-gateway]
+      ports:
+        - {port: 8080, protocol: TCP}
+        - {port: 4318, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: query-clients
+spec:
+  podSelector:
+    matchLabels:
+      artemis.io/query-client: "true"
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [artemis-metrics, artemis-traces, artemis-logs, artemis-profiles]
+      ports:
+        - {port: 9009, protocol: TCP}
+        - {port: 9011, protocol: TCP}
+        - {port: 9013, protocol: TCP}
+        - {port: 9015, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: profile-writers
+spec:
+  podSelector:
+    matchLabels:
+      artemis.io/profile-writer: "true"
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: artemis-profiles
+      ports:
+        - {port: 9015, protocol: TCP}

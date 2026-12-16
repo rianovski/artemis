@@ -1,0 +1,57 @@
+name: ArtemisDemo
+options:
+  deploymentTarget:
+    iOS: "15.0"
+packages:
+  ArtemisMobile:
+    path: ..
+targets:
+  ArtemisDemo:
+    type: application
+    platform: iOS
+    sources: [Demo]
+    dependencies:
+      - package: ArtemisMobile
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.artemis.demo
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Demo/Info.plist
+        ARTEMIS_APP_KEY: ""
+        ARTEMIS_ENDPOINT: https://intake.example.com/artemis/mobile
+        ARTEMIS_BUILD: ""
+        ARTEMIS_DEBUG: "YES"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Artemis Demo
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGNING_ALLOWED: NO
+        DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+    postBuildScripts:
+      # An app adds the same phase with the package's checkout path (README).
+      - name: Upload dSYMs to Artemis
+        script: '"${SRCROOT}/../Scripts/artemis-upload-dsyms.sh"'
+        inputFiles:
+          - ${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${EXECUTABLE_NAME}
+          - ${TARGET_BUILD_DIR}/${INFOPLIST_PATH}
+        basedOnDependencyAnalysis: false
+  ArtemisDemoUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [DemoUITests]
+    dependencies:
+      - target: ArtemisDemo
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+        TEST_TARGET_NAME: ArtemisDemo
+schemes:
+  ArtemisDemo:
+    build:
+      targets:
+        ArtemisDemo: all
+        ArtemisDemoUITests: [test]
+    test:
+      targets: [ArtemisDemoUITests]

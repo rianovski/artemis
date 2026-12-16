@@ -1,0 +1,525 @@
+# vmalert-tool unittest --files=artemis-hub-health.test.yml (run from this
+# directory; tests/hub-compare/artemis_health_rules.py runs it in docker).
+rule_files: [artemis-hub-health.yml]
+evaluation_interval: 1m
+tests:
+- name: volumes and the disk guard
+  interval: 1m
+  input_series:
+  - series: 'artemis_logs_disk_used_percent{job="artemis-logs",store="logs"}'
+    values: '85x30'
+  - series: 'artemis_metrics_disk_used_percent{job="artemis-metrics",store="metrics"}'
+    values: '95x30'
+  - series: 'artemis_traces_disk_used_percent{job="artemis-traces",store="traces"}'
+    values: '40x30'
+  - series: 'artemis_traces_disk_guard_raises_total{job="artemis-traces",store="traces"}'
+    values: '0 0 1 2 3 3 3 3 3 3 3'
+  - series: 'artemis_logs_disk_guard_raises_total{job="artemis-logs",store="logs"}'
+    values: '0x30'
+  - series: 'artemis_traces_disk_guard_stuck{job="artemis-traces",store="traces"}'
+    values: '1x30'
+  - series: 'artemis_logs_disk_guard_stuck{job="artemis-logs",store="logs"}'
+    values: '0x30'
+  alert_rule_test:
+  - eval_time: 10m
+    groupname: artemis-hub-health
+    alertname: ArtemisVolumeFull
+    exp_alerts:
+    - exp_labels: {severity: critical, scope: artemis-hub, store: metrics}
+      exp_annotations: {summary: 'The metrics store volume is 95% full'}
+  - eval_time: 20m
+    groupname: artemis-hub-health
+    alertname: ArtemisVolumeFilling
+    exp_alerts:
+    - exp_labels: {severity: warning, scope: artemis-hub, store: logs}
+      exp_annotations: {summary: 'The logs store volume is 85% full'}
+    - exp_labels: {severity: warning, scope: artemis-hub, store: metrics}
+      exp_annotations: {summary: 'The metrics store volume is 95% full'}
+  - eval_time: 5m
+    groupname: artemis-hub-health
+    alertname: ArtemisDiskGuardPruning
+    exp_alerts:
+    - exp_labels: {severity: info, scope: artemis-hub, store: traces}
+      exp_annotations: {summary: 'The traces store dropped its oldest data to stay under its disk limit; it now keeps less than its full retention'}
+  - eval_time: 15m
+    groupname: artemis-hub-health
+    alertname: ArtemisDiskGuardStuck
+    exp_alerts:
+    - exp_labels: {severity: critical, scope: artemis-hub, store: traces}
+      exp_annotations: {summary: 'The traces store is over its disk limit with only the last hour left; grow its volume'}
+
+- name: a store down, read-only or failing maintenance
+  interval: 1m
+  input_series:
+  - series: 'up{job="artemis-metrics",store="metrics"}'
+    values: '1x70'
+  - series: 'up{job="artemis-profiles",store="profiles"}'
+    values: '0x70'
+  - series: 'artemis_metrics_healthy{job="artemis-metrics",store="metrics"}'
+    values: '0x70'
+  - series: 'artemis_logs_healthy{job="artemis-logs",store="logs"}'
+    values: '1x70'
+  # Logs fail every pass; traces stopped succeeding (the timestamp no longer
+  # moves); metrics succeed every minute.
+  - series: 'artemis_logs_maintenance_failures_total{job="artemis-logs",store="logs"}'
+    values: '0+1x70'
+  - series: 'artemis_logs_maintenance_last_success_timestamp_seconds{job="artemis-logs",store="logs"}'
+    values: '0+60x70'
+  - series: 'artemis_traces_maintenance_failures_total{job="artemis-traces",store="traces"}'
+    values: '0x70'
+  - series: 'artemis_traces_maintenance_last_success_timestamp_seconds{job="artemis-traces",store="traces"}'
+    values: '0x70'
+  - series: 'artemis_metrics_maintenance_failures_total{job="artemis-metrics",store="metrics"}'
+    values: '0x70'
+  - series: 'artemis_metrics_maintenance_last_success_timestamp_seconds{job="artemis-metrics",store="metrics"}'
+    values: '0+60x70'
+  alert_rule_test:
+  - eval_time: 6m
+    groupname: artemis-hub-health
+    alertname: ArtemisStoreDown
+    exp_alerts:
+    - exp_labels: {severity: critical, scope: artemis-hub, store: profiles}
+      exp_annotations: {summary: 'The profiles store is not answering'}
+  - eval_time: 3m
+    groupname: artemis-hub-health
+    alertname: ArtemisStoreReadOnly
+    exp_alerts:
+    - exp_labels: {severity: critical, scope: artemis-hub, store: metrics}
+      exp_annotations: {summary: 'The metrics store refuses new data after a storage failure; it needs a restart'}
+  - eval_time: 35m
+    groupname: artemis-hub-health
+    alertname: ArtemisMaintenanceFailing
+    exp_alerts:
+    - exp_labels: {severity: warning, scope: artemis-hub, store: logs}
+      exp_annotations: {summary: 'The logs store has not finished maintenance (retention, disk guard, merges) for 30 minutes'}
+  - eval_time: 65m
+    groupname: artemis-hub-health
+    alertname: ArtemisMaintenanceFailing
+    exp_alerts:
+    - exp_labels: {severity: warning, scope: artemis-hub, store: logs}
+      exp_annotations: {summary: 'The logs store has not finished maintenance (retention, disk guard, merges) for 30 minutes'}
+    - exp_labels: {severity: warning, scope: artemis-hub, store: traces}
+      exp_annotations: {summary: 'The traces store has not finished maintenance (retention, disk guard, merges) for 30 minutes'}
+
+- name: online snapshots
+  interval: 1m
+  input_series:
+  # logs: a snapshot at 5h, so one in every 7h window that matters.
+  - series: 'artemis_logs_snapshot_last_success_timestamp_seconds{job="artemis-logs",store="logs"}'
+    values: '0x299 18000x200'
+  - series: 'artemis_logs_snapshot_failures_total{job="artemis-logs",store="logs"}'
+    values: '0x500'
+  # traces: never a snapshot.
+  - series: 'artemis_traces_snapshot_last_success_timestamp_seconds{job="artemis-traces",store="traces"}'
+    values: '0x500'
+  # profiles: one failure at 101m, then a snapshot at 200m.
+  - series: 'artemis_profiles_snapshot_failures_total{job="artemis-profiles",store="profiles"}'
+    values: '0x100 1x400'
+  - series: 'artemis_profiles_snapshot_last_success_timestamp_seconds{job="artemis-profiles",store="profiles"}'
+    values: '0x199 12000x300'
+  alert_rule_test:
+  - eval_time: 105m
+    groupname: artemis-hub-health
+    alertname: ArtemisSnapshotFailed
+    exp_alerts:
+    - exp_labels: {severity: warning, scope: artemis-hub, store: profiles}
+      exp_annotations: {summary: 'An online snapshot of the profiles store failed'}
+  - {eval_time: 180m, groupname: artemis-hub-health, alertname: ArtemisSnapshotFailed, exp_alerts: []}
+  - eval_time: 480m
+    groupname: artemis-hub-health
+    alertname: ArtemisSnapshotMissing
+    exp_alerts:
+    - exp_labels: {severity: warning, scope: artemis-hub, store: traces}
+      exp_annotations: {summary: 'The traces store has taken no online snapshot for 7 hours (scheduled every 6h)'}
+
+- name: the metric store itself is not scraped
+  interval: 1m
+  input_series:
+  - series: 'up{job="artemis-logs",store="logs"}'
+    values: '1x10'
+  alert_rule_test:
+  - eval_time: 6m
+    groupname: artemis-hub-health
+    alertname: ArtemisStoreDown
+    exp_alerts:
+    - exp_labels: {severity: critical, scope: artemis-hub, job: artemis-metrics}
+      exp_annotations: {summary: 'The  store is not answering'}
+
+- name: requests, latency, memory and CPU
+  interval: 1m
+  input_series:
+  - series: 'artemis_traces_request_server_errors_total{job="artemis-traces",store="traces",kind="query"}'
+    values: '0+1x60'
+  - series: 'artemis_traces_request_duration_seconds_count{job="artemis-traces",store="traces",kind="query"}'
+    values: '0+10x60'
+  - series: 'artemis_traces_request_server_errors_total{job="artemis-traces",store="traces",kind="write"}'
+    values: '0x60'
+  - series: 'artemis_traces_request_duration_seconds_count{job="artemis-traces",store="traces",kind="write"}'
+    values: '0+100x60'
+  - series: 'artemis_traces_request_duration_seconds_bucket{job="artemis-traces",store="traces",kind="query",le="20"}'
+    values: '0x60'
+  - series: 'artemis_traces_request_duration_seconds_bucket{job="artemis-traces",store="traces",kind="query",le="60"}'
+    values: '0+10x60'
+  - series: 'artemis_traces_request_duration_seconds_bucket{job="artemis-traces",store="traces",kind="query",le="+Inf"}'
+    values: '0+10x60'
+  - series: 'artemis_logs_request_duration_seconds_bucket{job="artemis-logs",store="logs",kind="query",le="0.1"}'
+    values: '0+10x60'
+  - series: 'artemis_logs_request_duration_seconds_bucket{job="artemis-logs",store="logs",kind="query",le="+Inf"}'
+    values: '0+10x60'
+  - series: 'process_resident_memory_bytes{job="artemis-traces",store="traces"}'
+    values: '2000000000x60'
+  - series: 'process_resident_memory_bytes{job="artemis-logs",store="logs"}'
+    values: '300000000x60'
+  - series: 'process_cpu_seconds_total{job="artemis-metrics",store="metrics"}'
+    values: '0+120x60'
+  - series: 'process_cpu_seconds_total{job="artemis-logs",store="logs"}'
+    values: '0+6x60'
+  alert_rule_test:
+  - eval_time: 15m
+    groupname: artemis-hub-health
+    alertname: ArtemisRequestsFailing
+    exp_alerts:
+    - exp_labels: {severity: warning, scope: artemis-hub, store: traces, kind: query}
+      exp_annotations: {summary: 'The traces store answers 10% of query requests with a server error'}
+  - eval_time: 50m
+    groupname: artemis-hub-health
+    alertname: ArtemisQueriesSlow
+    exp_alerts:
+    - exp_labels: {severity: warning, scope: artemis-hub, store: traces}
+      exp_annotations: {summary: 'traces queries are slow: 95% take up to 58s'}
+  - eval_time: 20m
+    groupname: artemis-hub-health
+    alertname: ArtemisStoreMemory
+    exp_alerts:
+    - exp_labels: {severity: warning, scope: artemis-hub, store: traces}
+      exp_annotations: {summary: 'The traces store is at 1.863GiB, near its memory limit'}
+  - eval_time: 45m
+    groupname: artemis-hub-health
+    alertname: ArtemisStoreCPUSaturated
+    exp_alerts:
+    - exp_labels: {severity: warning, scope: artemis-hub, store: metrics}
+      exp_annotations: {summary: 'The metrics store has used its whole CPU limit for 30 minutes'}
+
+- name: ingest stopped or refused
+  interval: 1m
+  input_series:
+  - series: 'artemis_traces_persisted_spans_total{job="artemis-traces",store="traces"}'
+    values: '5x80'
+  - series: 'artemis_traces_rejected_requests_total{job="artemis-traces",store="traces"}'
+    values: '0+1x80'
+  - series: 'artemis_traces_apm_export_failures_total{job="artemis-traces",store="traces"}'
+    values: '0+1x80'
+  - series: 'artemis_logs_accepted_total{job="artemis-logs",store="logs"}'
+    values: '7x80'
+  - series: 'artemis_logs_rejected_requests_total{job="artemis-logs",store="logs"}'
+    values: '0+1x80'
+  - series: 'artemis_metrics_accepted_samples_total{job="artemis-metrics",store="metrics"}'
+    values: '100x80'
+  - series: 'artemis_profiles_stored_total{job="artemis-profiles",store="profiles"}'
+    values: '3x80'
+  alert_rule_test:
+  - eval_time: 25m
+    groupname: artemis-hub-health
+    alertname: ArtemisTracesNotStored
+    exp_alerts:
+    - exp_labels: {severity: critical, scope: artemis-hub}
+      exp_annotations: {summary: No traces are being stored}
+  - eval_time: 10m
+    groupname: artemis-hub-health
+    alertname: ArtemisTraceIngestionDiscards
+    exp_alerts:
+    - exp_labels: {severity: warning, scope: artemis-hub}
+      exp_annotations: {summary: 'The trace store is refusing span batches (limits, size or authentication)'}
+  - eval_time: 30m
+    groupname: artemis-hub-health
+    alertname: ArtemisSpanMetricsFailing
+    exp_alerts:
+    - exp_labels: {severity: critical, scope: artemis-hub}
+      exp_annotations: {summary: 'Request rate, error and latency metrics from traces are not reaching the metric store'}
+  - eval_time: 25m
+    groupname: artemis-hub-health
+    alertname: ArtemisLogIngestionStalled
+    exp_alerts:
+    - exp_labels: {severity: warning, scope: artemis-hub}
+      exp_annotations: {summary: The log store has not received log lines for 15 minutes}
+  - eval_time: 10m
+    groupname: artemis-hub-health
+    alertname: ArtemisLogIngestionDiscards
+    exp_alerts:
+    - exp_labels: {severity: warning, scope: artemis-hub}
+      exp_annotations: {summary: 'The log store is refusing push requests (limits, size or authentication)'}
+  - eval_time: 20m
+    groupname: artemis-hub-health
+    alertname: ArtemisMetricIngestionStalled
+    exp_alerts:
+    - exp_labels: {severity: critical, scope: artemis-hub}
+      exp_annotations: {summary: The metric store has not accepted samples for 5 minutes}
+  - eval_time: 70m
+    groupname: artemis-hub-health
+    alertname: ArtemisProfileIngestionStalled
+    exp_alerts:
+    - exp_labels: {severity: warning, scope: artemis-hub}
+      exp_annotations: {summary: The profile store has not stored a profile for 30 minutes}
+
+- name: a healthy hub fires nothing
+  interval: 1m
+  input_series:
+  - series: 'up{job="artemis-metrics",store="metrics"}'
+    values: '1x80'
+  - series: 'up{job="artemis-traces",store="traces"}'
+    values: '1x80'
+  - series: 'artemis_traces_disk_used_percent{job="artemis-traces",store="traces"}'
+    values: '50x80'
+  - series: 'artemis_traces_disk_guard_raises_total{job="artemis-traces",store="traces"}'
+    values: '0x80'
+  - series: 'artemis_traces_disk_guard_stuck{job="artemis-traces",store="traces"}'
+    values: '0x80'
+  - series: 'artemis_traces_healthy{job="artemis-traces",store="traces"}'
+    values: '1x80'
+  - series: 'artemis_traces_maintenance_failures_total{job="artemis-traces",store="traces"}'
+    values: '0x80'
+  - series: 'artemis_traces_maintenance_last_success_timestamp_seconds{job="artemis-traces",store="traces"}'
+    values: '0+60x80'
+  - series: 'artemis_traces_request_server_errors_total{job="artemis-traces",store="traces",kind="query"}'
+    values: '0x80'
+  - series: 'artemis_traces_request_duration_seconds_count{job="artemis-traces",store="traces",kind="query"}'
+    values: '0+10x80'
+  - series: 'artemis_traces_request_duration_seconds_bucket{job="artemis-traces",store="traces",kind="query",le="0.5"}'
+    values: '0+10x80'
+  - series: 'artemis_traces_request_duration_seconds_bucket{job="artemis-traces",store="traces",kind="query",le="+Inf"}'
+    values: '0+10x80'
+  - series: 'process_resident_memory_bytes{job="artemis-traces",store="traces"}'
+    values: '200000000x80'
+  - series: 'process_cpu_seconds_total{job="artemis-traces",store="traces"}'
+    values: '0+30x80'
+  - series: 'artemis_traces_persisted_spans_total{job="artemis-traces",store="traces"}'
+    values: '0+1000x80'
+  - series: 'artemis_traces_rejected_requests_total{job="artemis-traces",store="traces"}'
+    values: '0x80'
+  - series: 'artemis_traces_apm_export_failures_total{job="artemis-traces",store="traces"}'
+    values: '0x80'
+  - series: 'artemis_logs_accepted_total{job="artemis-logs",store="logs"}'
+    values: '0+500x80'
+  - series: 'artemis_logs_rejected_requests_total{job="artemis-logs",store="logs"}'
+    values: '0x80'
+  - series: 'artemis_metrics_accepted_samples_total{job="artemis-metrics",store="metrics"}'
+    values: '0+9000x80'
+  - series: 'artemis_profiles_stored_total{job="artemis-profiles",store="profiles"}'
+    values: '0+4x80'
+  alert_rule_test:
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisVolumeFilling, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisDiskGuardPruning, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisDiskGuardStuck, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisStoreDown, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisStoreReadOnly, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisMaintenanceFailing, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisRequestsFailing, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisQueriesSlow, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisStoreMemory, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisStoreCPUSaturated, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisTracesNotStored, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisTraceIngestionDiscards, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisSpanMetricsFailing, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisLogIngestionStalled, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisLogIngestionDiscards, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisMetricIngestionStalled, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisProfileIngestionStalled, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisSnapshotFailed, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisSnapshotMissing, exp_alerts: []}
+
+# Stores run as a cluster: one target per pod with `role` and `pod`.
+# Logs: ingester-2 and querier-1 stop at 11m, and distributor-0's spool for
+# ingester-2 grows. Traces: both distributors and both queriers stop at 11m.
+# Metrics: distributor-0 drops and gets refused from 21m, ingester-0 is at
+# 90% of its container's memory limit, ingester-1's volume is 95% full.
+- name: a cluster losing pods, dropping writes and near its limits
+  interval: 1m
+  input_series:
+  - series: 'up{job="artemis-logs",store="logs",role="ingester",pod="artemis-logs-ingester-0"}'
+    values: '1x70'
+  - series: 'up{job="artemis-logs",store="logs",role="ingester",pod="artemis-logs-ingester-1"}'
+    values: '1x70'
+  - series: 'up{job="artemis-logs",store="logs",role="ingester",pod="artemis-logs-ingester-2"}'
+    values: '1x10 0x60'
+  - series: 'up{job="artemis-logs",store="logs",role="distributor",pod="artemis-logs-distributor-0"}'
+    values: '1x70'
+  - series: 'up{job="artemis-logs",store="logs",role="querier",pod="artemis-logs-querier-0"}'
+    values: '1x70'
+  - series: 'up{job="artemis-logs",store="logs",role="querier",pod="artemis-logs-querier-1"}'
+    values: '1x10 0x60'
+  - series: 'artemis_logs_distributor_spool_bytes{job="artemis-logs",store="logs",role="distributor",pod="artemis-logs-distributor-0",ingester="http://artemis-logs-ingester-0:9013"}'
+    values: '0x70'
+  - series: 'artemis_logs_distributor_spool_bytes{job="artemis-logs",store="logs",role="distributor",pod="artemis-logs-distributor-0",ingester="http://artemis-logs-ingester-1:9013"}'
+    values: '0x70'
+  - series: 'artemis_logs_distributor_spool_bytes{job="artemis-logs",store="logs",role="distributor",pod="artemis-logs-distributor-0",ingester="http://artemis-logs-ingester-2:9013"}'
+    values: '0x10 0+20000000x60'
+  - series: 'up{job="artemis-traces",store="traces",role="ingester",pod="artemis-traces-ingester-0"}'
+    values: '1x70'
+  - series: 'up{job="artemis-traces",store="traces",role="ingester",pod="artemis-traces-ingester-1"}'
+    values: '1x70'
+  - series: 'up{job="artemis-traces",store="traces",role="ingester",pod="artemis-traces-ingester-2"}'
+    values: '1x70'
+  - series: 'up{job="artemis-traces",store="traces",role="distributor",pod="artemis-traces-distributor-0"}'
+    values: '1x10 0x60'
+  - series: 'up{job="artemis-traces",store="traces",role="distributor",pod="artemis-traces-distributor-1"}'
+    values: '1x10 0x60'
+  - series: 'up{job="artemis-traces",store="traces",role="querier",pod="artemis-traces-querier-0"}'
+    values: '1x10 0x60'
+  - series: 'up{job="artemis-traces",store="traces",role="querier",pod="artemis-traces-querier-1"}'
+    values: '1x10 0x60'
+  - series: 'up{job="artemis-metrics",store="metrics",role="ingester",pod="artemis-metrics-ingester-0"}'
+    values: '1x70'
+  - series: 'up{job="artemis-metrics",store="metrics",role="ingester",pod="artemis-metrics-ingester-1"}'
+    values: '1x70'
+  - series: 'up{job="artemis-metrics",store="metrics",role="distributor",pod="artemis-metrics-distributor-0"}'
+    values: '1x70'
+  - series: 'artemis_distributor_spool_bytes{job="artemis-metrics",store="metrics",role="distributor",pod="artemis-metrics-distributor-0",ingester="http://artemis-metrics-ingester-0:9009"}'
+    values: '0x70'
+  - series: 'artemis_distributor_spool_bytes{job="artemis-metrics",store="metrics",role="distributor",pod="artemis-metrics-distributor-0",ingester="http://artemis-metrics-ingester-1:9009"}'
+    values: '0x70'
+  - series: 'artemis_distributor_dropped_series_total{job="artemis-metrics",store="metrics",role="distributor",pod="artemis-metrics-distributor-0",ingester="http://artemis-metrics-ingester-0:9009"}'
+    values: '0x20 0+5x50'
+  - series: 'artemis_distributor_refused_records_total{job="artemis-metrics",store="metrics",role="distributor",pod="artemis-metrics-distributor-0",ingester="http://artemis-metrics-ingester-0:9009"}'
+    values: '0x20 0+1x50'
+  - series: 'process_resident_memory_bytes{job="artemis-metrics",store="metrics",role="ingester",pod="artemis-metrics-ingester-0"}'
+    values: '9663676416x70'
+  - series: 'process_resident_memory_bytes{job="artemis-metrics",store="metrics",role="ingester",pod="artemis-metrics-ingester-1"}'
+    values: '1000000000x70'
+  - series: 'container_spec_memory_limit_bytes{namespace="artemis",pod="artemis-metrics-ingester-0",container="artemis"}'
+    values: '10737418240x70'
+  - series: 'container_spec_memory_limit_bytes{namespace="artemis",pod="artemis-metrics-ingester-1",container="artemis"}'
+    values: '10737418240x70'
+  - series: 'artemis_metrics_disk_used_percent{job="artemis-metrics",store="metrics",role="ingester",pod="artemis-metrics-ingester-1"}'
+    values: '95x70'
+  # A single store run as a pod: `pod` without `role`, 11.4 GiB of a 12 GiB
+  # limit and 6 of 8 cores.
+  - series: 'process_resident_memory_bytes{job="artemis-traces",store="traces",pod="artemis-traces-0"}'
+    values: '12240656794x70'
+  - series: 'container_spec_memory_limit_bytes{namespace="artemis",pod="artemis-traces-0",container="artemis"}'
+    values: '12884901888x70'
+  - series: 'process_cpu_seconds_total{job="artemis-traces",store="traces",pod="artemis-traces-0"}'
+    values: '0+360x70'
+  alert_rule_test:
+  - eval_time: 20m
+    groupname: artemis-cluster-health
+    alertname: ArtemisIngestersMissing
+    exp_alerts:
+    - exp_labels: {severity: critical, scope: artemis-hub, store: logs}
+      exp_annotations: {summary: '1 logs ingester(s) not answering; at replication 1 their share of the data can be neither written nor read'}
+  - eval_time: 20m
+    groupname: artemis-cluster-health
+    alertname: ArtemisDistributorsDown
+    exp_alerts:
+    - exp_labels: {severity: critical, scope: artemis-hub, store: traces}
+      exp_annotations: {summary: 'No traces distributor is answering: the store takes no writes'}
+  - eval_time: 20m
+    groupname: artemis-cluster-health
+    alertname: ArtemisQueriersDown
+    exp_alerts:
+    - exp_labels: {severity: critical, scope: artemis-hub, store: traces}
+      exp_annotations: {summary: 'No traces querier is answering: the store answers no queries'}
+  - eval_time: 20m
+    groupname: artemis-cluster-health
+    alertname: ArtemisClusterPodDown
+    exp_alerts:
+    - exp_labels: {severity: warning, scope: artemis-hub, job: artemis-logs, store: logs, role: querier, pod: artemis-logs-querier-1}
+      exp_annotations: {summary: 'The logs querier artemis-logs-querier-1 is not answering'}
+    - exp_labels: {severity: warning, scope: artemis-hub, job: artemis-traces, store: traces, role: distributor, pod: artemis-traces-distributor-0}
+      exp_annotations: {summary: 'The traces distributor artemis-traces-distributor-0 is not answering'}
+    - exp_labels: {severity: warning, scope: artemis-hub, job: artemis-traces, store: traces, role: distributor, pod: artemis-traces-distributor-1}
+      exp_annotations: {summary: 'The traces distributor artemis-traces-distributor-1 is not answering'}
+    - exp_labels: {severity: warning, scope: artemis-hub, job: artemis-traces, store: traces, role: querier, pod: artemis-traces-querier-0}
+      exp_annotations: {summary: 'The traces querier artemis-traces-querier-0 is not answering'}
+    - exp_labels: {severity: warning, scope: artemis-hub, job: artemis-traces, store: traces, role: querier, pod: artemis-traces-querier-1}
+      exp_annotations: {summary: 'The traces querier artemis-traces-querier-1 is not answering'}
+  - eval_time: 30m
+    groupname: artemis-cluster-health
+    alertname: ArtemisDistributorDropping
+    exp_alerts:
+    - exp_labels: {severity: critical, scope: artemis-hub, store: metrics, pod: artemis-metrics-distributor-0, ingester: 'http://artemis-metrics-ingester-0:9009'}
+      exp_annotations: {summary: 'The metrics distributor artemis-metrics-distributor-0 dropped writes for http://artemis-metrics-ingester-0:9009: its spool for that ingester is full or failing'}
+  - eval_time: 35m
+    groupname: artemis-cluster-health
+    alertname: ArtemisDistributorRefused
+    exp_alerts:
+    - exp_labels: {severity: warning, scope: artemis-hub, store: metrics, pod: artemis-metrics-distributor-0, ingester: 'http://artemis-metrics-ingester-0:9009'}
+      exp_annotations: {summary: 'http://artemis-metrics-ingester-0:9009 refuses writes from the metrics distributor artemis-metrics-distributor-0 as invalid; they are not retried'}
+  # min over 30m at 50m is 10 x 20 MB (under 256 MiB); at 60m 20 x 20 MB.
+  - {eval_time: 50m, groupname: artemis-cluster-health, alertname: ArtemisDistributorBacklog, exp_alerts: []}
+  - eval_time: 60m
+    groupname: artemis-cluster-health
+    alertname: ArtemisDistributorBacklog
+    exp_alerts:
+    - exp_labels: {severity: warning, scope: artemis-hub, store: logs, pod: artemis-logs-distributor-0, ingester: 'http://artemis-logs-ingester-2:9013'}
+      exp_annotations: {summary: 'The logs distributor artemis-logs-distributor-0 has had 381.5MiB or more waiting for http://artemis-logs-ingester-2:9013 for 30 minutes'}
+  - eval_time: 30m
+    groupname: artemis-hub-health
+    alertname: ArtemisPodMemory
+    exp_alerts:
+    - exp_labels: {severity: warning, scope: artemis-hub, store: metrics, role: ingester, pod: artemis-metrics-ingester-0}
+      exp_annotations: {summary: 'The metrics ingester pod artemis-metrics-ingester-0 uses 90% of its memory limit'}
+    - exp_labels: {severity: warning, scope: artemis-hub, store: traces, pod: artemis-traces-0}
+      exp_annotations: {summary: 'The traces pod artemis-traces-0 uses 95% of its memory limit'}
+  # The LIMIT rules (2 GiB, 2 cores) skip targets with `pod`: artemis-traces-0
+  # and the cluster pods are far over both, and only ArtemisPodMemory fires.
+  - {eval_time: 45m, groupname: artemis-hub-health, alertname: ArtemisStoreCPUSaturated, exp_alerts: []}
+  - {eval_time: 30m, groupname: artemis-hub-health, alertname: ArtemisStoreMemory, exp_alerts: []}
+  - eval_time: 10m
+    groupname: artemis-hub-health
+    alertname: ArtemisVolumeFull
+    exp_alerts:
+    - exp_labels: {severity: critical, scope: artemis-hub, store: metrics, role: ingester, pod: artemis-metrics-ingester-1}
+      exp_annotations: {summary: 'The metrics store volume on artemis-metrics-ingester-1 is 95% full'}
+
+- name: a healthy cluster fires nothing
+  interval: 1m
+  input_series:
+  - series: 'up{job="artemis-logs",store="logs",role="ingester",pod="artemis-logs-ingester-0"}'
+    values: '1x80'
+  - series: 'up{job="artemis-logs",store="logs",role="ingester",pod="artemis-logs-ingester-1"}'
+    values: '1x80'
+  - series: 'up{job="artemis-logs",store="logs",role="distributor",pod="artemis-logs-distributor-0"}'
+    values: '1x80'
+  - series: 'up{job="artemis-logs",store="logs",role="distributor",pod="artemis-logs-distributor-1"}'
+    values: '1x80'
+  - series: 'up{job="artemis-logs",store="logs",role="querier",pod="artemis-logs-querier-0"}'
+    values: '1x80'
+  - series: 'artemis_logs_distributor_spool_bytes{job="artemis-logs",store="logs",role="distributor",pod="artemis-logs-distributor-0",ingester="http://artemis-logs-ingester-0:9013"}'
+    values: '1000000x80'
+  - series: 'artemis_logs_distributor_spool_bytes{job="artemis-logs",store="logs",role="distributor",pod="artemis-logs-distributor-0",ingester="http://artemis-logs-ingester-1:9013"}'
+    values: '0x80'
+  - series: 'artemis_logs_distributor_dropped_total{job="artemis-logs",store="logs",role="distributor",pod="artemis-logs-distributor-0",ingester="http://artemis-logs-ingester-0:9013"}'
+    values: '3x80'
+  - series: 'artemis_logs_distributor_refused_records_total{job="artemis-logs",store="logs",role="distributor",pod="artemis-logs-distributor-0",ingester="http://artemis-logs-ingester-0:9013"}'
+    values: '0x80'
+  - series: 'process_resident_memory_bytes{job="artemis-logs",store="logs",role="ingester",pod="artemis-logs-ingester-0"}'
+    values: '4000000000x80'
+  - series: 'container_spec_memory_limit_bytes{namespace="artemis",pod="artemis-logs-ingester-0",container="artemis"}'
+    values: '10737418240x80'
+  # The hub's OTel path carries the same families with job="unified-agent",
+  # a pod and no store; the ruler's own job is artemis-ruler. Neither counts.
+  - series: 'artemis_logs_snapshot_last_success_timestamp_seconds{job="unified-agent",artemis_store="logs-querier",pod="artemis-logs-querier-0"}'
+    values: '0x80'
+  - series: 'artemis_logs_disk_used_percent{job="unified-agent",artemis_store="logs-ingester",pod="artemis-logs-ingester-0"}'
+    values: '99x80'
+  - series: 'up{job="artemis-ruler"}'
+    values: '0x80'
+  - series: 'up{job="artemis-metrics",store="metrics",role="ingester",pod="artemis-metrics-ingester-0"}'
+    values: '1x80'
+  # No limit set (0) does not count as a limit.
+  - series: 'process_resident_memory_bytes{job="artemis-logs",store="logs",role="querier",pod="artemis-logs-querier-0"}'
+    values: '4000000000x80'
+  - series: 'container_spec_memory_limit_bytes{namespace="artemis",pod="artemis-logs-querier-0",container="artemis"}'
+    values: '0x80'
+  alert_rule_test:
+  - {eval_time: 75m, groupname: artemis-cluster-health, alertname: ArtemisIngestersMissing, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-cluster-health, alertname: ArtemisDistributorsDown, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-cluster-health, alertname: ArtemisQueriersDown, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-cluster-health, alertname: ArtemisClusterPodDown, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-cluster-health, alertname: ArtemisDistributorDropping, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-cluster-health, alertname: ArtemisDistributorRefused, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-cluster-health, alertname: ArtemisDistributorBacklog, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisPodMemory, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisSnapshotMissing, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisVolumeFull, exp_alerts: []}
+  - {eval_time: 75m, groupname: artemis-hub-health, alertname: ArtemisStoreDown, exp_alerts: []}

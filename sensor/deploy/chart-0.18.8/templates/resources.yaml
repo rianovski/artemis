@@ -1,0 +1,94 @@
+{{- $s := include "unified.render" (dict "root" . "path" (printf "generated/%s-resources.yaml" .Values.role)) -}}
+{{- if eq .Values.role "hub" -}}
+{{- if or .Values.tenantIsolation.enabled .Values.hub.targetPaused (eq (toString .Values.hub.targetKubescape) "false") (eq (toString .Values.hub.targetClusterState) "false") .Values.hub.metricsBridge -}}
+{{- range $doc := splitList "\n---\n" $s -}}
+{{- $d := fromYaml $doc -}}
+{{- if $d -}}
+{{- if and $.Values.tenantIsolation.enabled (eq $d.kind "ConfigMap") (eq $d.metadata.name "unified-telemetry-hub-config") -}}
+{{- $_ := set $d.data "loki.yaml" (replace "auth_enabled: false" "auth_enabled: true" (index $d.data "loki.yaml")) -}}
+{{- $_ := set $d.data "tempo.yaml" (printf "multitenancy_enabled: true\n%s" (index $d.data "tempo.yaml")) -}}
+{{- end -}}
+{{- if and (eq $d.kind "ConfigMap") (eq $d.metadata.name "unified-hub-config") -}}
+{{- with $.Values.hub.metricsBridge -}}
+{{- $_ := set $d.data "bridge.yaml" (replace "memory_limiter: {check_interval: 5s, limit_mib: 384, spike_limit_mib: 96}" (printf "memory_limiter: {check_interval: 5s, limit_mib: %v, spike_limit_mib: %v}" .limitMiB .spikeMiB) (index $d.data "bridge.yaml")) -}}
+{{- end -}}
+{{- if $.Values.hub.targetPaused -}}
+{{- $cfg := index $d.data "alloy.hub" -}}
+{{- range $scrape := list "kubescape" "scheduler" "pixie" "pixie_query" "cloud_bootstrap" "cluster_state" -}}
+{{- $cfg = regexReplaceAll (printf "(?s)prometheus\\.scrape \"%s\" \\{.*?\n\\}\n" $scrape) $cfg "" -}}
+{{- end -}}
+{{- $_ := set $d.data "alloy.hub" $cfg -}}
+{{- else -}}
+{{- $cfg := index $d.data "alloy.hub" -}}
+{{- if eq (toString $.Values.hub.targetKubescape) "false" }}{{ $cfg = regexReplaceAll "(?s)prometheus\\.scrape \"kubescape\" \\{.*?\n\\}\n" $cfg "" }}{{ end -}}
+{{- if eq (toString $.Values.hub.targetClusterState) "false" }}{{ $cfg = regexReplaceAll "(?s)prometheus\\.scrape \"cluster_state\" \\{.*?\n\\}\n" $cfg "" }}{{ end -}}
+{{- $_ := set $d.data "alloy.hub" $cfg -}}
+{{- end -}}
+{{- if $.Values.tenantIsolation.enabled -}}
+{{- $_ := set $d.data "alloy.hub" (replace "http://127.0.0.1:24318" "http://127.0.0.1:19094/write/traces" (index $d.data "alloy.hub")) -}}
+{{- $ng := index $d.data "nginx.hub" -}}
+{{- $ng = replace "proxy_pass http://127.0.0.1:13100/;" "proxy_pass http://127.0.0.1:19094/write/logs/;" $ng -}}
+{{- $ng = replace "proxy_pass http://127.0.0.1:4040/;" "proxy_pass http://127.0.0.1:19094/write/profiles/;" $ng -}}
+{{- $_ := set $d.data "nginx.hub" $ng -}}
+{{- end -}}
+{{- end -}}
+{{ printf "\n---\n%s\n" (toYaml $d) }}
+{{- end -}}
+{{- end -}}
+{{- else -}}
+{{ $s }}
+{{- end -}}
+{{- else -}}
+{{- /* Skip objects of disabled agent modules (annotation set by scripts/compose.py). */ -}}
+{{- range $doc := splitList "\n---\n" $s }}
+{{- $d := fromYaml $doc -}}
+{{- if $d }}
+{{- $module := index ($d.metadata.annotations | default dict) "unified-agent.io/module" | default "core" -}}
+{{- if or (eq $module "core") (index $.Values.agent.modules $module) }}
+{{- if and (eq $d.kind "ConfigMap") (eq $d.metadata.name "unified-agent-config") }}
+{{- /* Drop self-metric scrapes of disabled modules so up{} does not report them as down. */ -}}
+{{- $cfg := index $d.data "alloy.agent" -}}
+{{- range $mod, $scrape := dict "tetragon" "tetragon" "profiling" "profiler" "apmLogs" "telemetry" "podTags" "(?:pod_tags|pod_tags_owner)" }}
+{{- if not (index $.Values.agent.modules $mod) }}{{ $cfg = regexReplaceAll (printf "(?s)prometheus\\.scrape \"%s\" \\{.*?\n\\}\n" $scrape) $cfg "" }}{{ end }}
+{{- end }}
+{{- $_ := set $d.data "alloy.agent" $cfg -}}
+{{- end }}
+{{- if and (eq $d.kind "ConfigMap") (eq $d.metadata.name "unified-profile-config") $.Values.agent.rust.offCpuThreshold }}
+{{- $_ := set $d.data "alloy.profile" (replace "sample_rate = 19" (printf "sample_rate = 19\n  off_cpu_threshold = %v" $.Values.agent.rust.offCpuThreshold) (index $d.data "alloy.profile")) -}}
+{{- end }}
+{{- if eq $d.kind "ConfigMap" -}}
+{{- /* Same order as the Rust agent: a label a shared chart gives every workload does not name the service, its owner does. */ -}}
+{{- range $key := list "alloy.profile" "alloy.telemetry" -}}
+{{- if hasKey $d.data $key -}}
+{{- $_ := set $d.data $key (replace "\"__meta_kubernetes_pod_label_app_kubernetes_io_name\", \"__tmp_owner\"" "\"__tmp_owner\", \"__meta_kubernetes_pod_label_app_kubernetes_io_name\"" (index $d.data $key)) -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+{{- if and (eq $d.kind "ConfigMap") (eq $d.metadata.name "unified-profile-config") $.Values.agent.rust.enabled (eq (toString $.Values.agent.rust.profiler) "native") }}
+{{- /* profiler "native": the Rust agent profiles every process but interpreters; Alloy keeps only those whose own frames it reads (Python, HotSpot, V8, BEAM, Ruby, PHP, Perl, .NET). The executables match the agent's INTERPRETERS. */ -}}
+{{- $c := index $d.data "alloy.profile" -}}
+{{- $join := "discovery.process \"interpreters\" {\n  join = discovery.relabel.profiles.output\n}\ndiscovery.relabel \"interpreters\" {\n  targets = discovery.process.interpreters.targets\n  rule {\n    source_labels = [\"__meta_process_exe\"]\n    regex = \".*/(python[^/]*|pybin|java|node|beam\\\\.smp|ruby[^/]*|php[^/]*|perl|dotnet)\"\n    action = \"keep\"\n  }\n  rule {\n    source_labels = [\"service_name\"]\n    regex = \".+\"\n    action = \"keep\"\n  }\n}\npyroscope.ebpf \"local_pods\" {\n  targets = discovery.relabel.interpreters.output" -}}
+{{- $c = replace "pyroscope.ebpf \"local_pods\" {\n  targets = discovery.relabel.profiles.output" $join $c -}}
+{{- $_ := set $d.data "alloy.profile" $c -}}
+{{- end }}
+{{- if and (eq $d.kind "ConfigMap") (eq $d.metadata.name "unified-telemetry-agent-config") $.Values.agent.sdkIntake.authSecret }}
+{{- $c := index $d.data "alloy.telemetry" -}}
+{{- $c = replace "http { endpoint = sys.env(\"HOST_IP\") + \":34318\" }" "http {\n    endpoint = sys.env(\"HOST_IP\") + \":34318\"\n    auth = otelcol.auth.bearer.sdk.handler\n  }" $c -}}
+{{- $c = replace "grpc { endpoint = sys.env(\"HOST_IP\") + \":34317\" }" "grpc {\n    endpoint = sys.env(\"HOST_IP\") + \":34317\"\n    auth = otelcol.auth.bearer.sdk.handler\n  }" $c -}}
+{{- $c = printf "// SDK intake requires \"Authorization: Bearer <token>\" (Secret %s).\nlocal.file \"sdk_token\" {\n  filename = \"/etc/artemis-sdk/token\"\n  is_secret = true\n}\notelcol.auth.bearer \"sdk\" {\n  token = local.file.sdk_token.content\n}\n%s" $.Values.agent.sdkIntake.authSecret $c -}}
+{{- $_ := set $d.data "alloy.telemetry" $c -}}
+{{- end }}
+{{- if and (eq $d.kind "ConfigMap") (eq $d.metadata.name "unified-telemetry-agent-config") }}
+{{- /* Pods labelled artemis.example.com/logs=sdk already ship their logs through the SDK: skip their stdout. */ -}}
+{{- $_ := set $d.data "alloy.telemetry" (regexReplaceAll "(rule \\{ source_labels = \\[\"__meta_kubernetes_namespace\"\\]\n    regex = \"[^\"]*\"\n    action = \"keep\" \\})" (index $d.data "alloy.telemetry") "${1}\n  rule { source_labels = [\"__meta_kubernetes_pod_label_artemis_example_com_logs\"]\n    regex = \"sdk\"\n    action = \"drop\" }") -}}
+{{- end }}
+{{- if and (eq $d.kind "ConfigMap") (eq $d.metadata.name "unified-telemetry-agent-config") (not $.Values.agent.ebpfApm) }}
+{{- /* EDR-restricted nodes: keep SDK intake and logs, drop the Beyla eBPF instrumentation. */ -}}
+{{- $_ := set $d.data "alloy.telemetry" (regexReplaceAll "(?s)beyla\\.ebpf \"applications\" \\{.*?\n\\}\n" (index $d.data "alloy.telemetry") "") -}}
+{{- end }}
+---
+{{ toYaml $d }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

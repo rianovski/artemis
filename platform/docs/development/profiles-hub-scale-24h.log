@@ -1,0 +1,38 @@
+
+running 1 test
+645 series, 43 profiles/s, 24 h simulated (3715200 profiles)
+hour  profiles  rss_mib  head  blocks  index_kib  disk_mib  wall_s
+test hub_rate_over_a_long_window_keeps_memory_bounded has been running for over 60 seconds
+ 1.0    154800    195.8   546      23       2954     267.5   295.2
+ 2.0    309600    201.8   416      48       6124     512.0   589.4
+ 3.0    464400    205.7   546      49       6282     561.9   892.7
+ 4.0    619200    205.8   513      49       6354     598.8  1193.3
+ 5.0    774000    205.9   128      51       6585     626.2  1496.6
+ 6.0    928800    218.3   160      53       6766     671.6  1798.2
+ 7.0   1083600    218.9   546      49       6275     696.4  2101.7
+ 8.0   1238400    218.9   612      49       6342     737.7  2402.9
+ 9.0   1393200    218.1   612      54       6922     805.3  2706.2
+10.0   1548000    212.7   513      55       6980     836.9  3008.1
+11.0   1702800    205.7   513      56       7184     883.0  3314.8
+12.0   1857600    203.7   579      57       7337     929.2  3691.1
+13.0   2012400    210.8   448      59       7505     965.5  3980.0
+14.0   2167200    213.8   416      61       7743    1011.3  4235.9
+15.0   2322000    213.9   546      61       7812    1056.2  4493.2
+16.0   2476800    214.5   513      61       7817    1088.6  4749.2
+17.0   2631600    211.7   480      62       7918    1126.4  5007.8
+18.0   2786400    202.9   128      64       8206    1158.8  5270.4
+19.0   2941200    204.6    64      66       8489    1206.0  5528.1
+20.0   3096000    204.5   546      66       8523    1266.7  5786.7
+21.0   3250800    204.5   448      67       8596    1299.1  6046.4
+22.0   3405600    204.5   320      69       8782    1336.6  6302.8
+23.0   3560400    210.5   546      69       8816    1384.1  6564.1
+24.0   3715200    212.0   480      69       8862    1417.2  6822.9
+ingest: 3715200 profiles in 6822.9 s (545/s, 13x real time); raw 52.9 KiB/profile, disk 400 B/profile (135.5x)
+merge, one service, last hour: 480 profiles in 32 ms
+series totals, all CPU, whole window: 1860480 profiles in 2778 ms
+discovery, whole window: 645 profiles in 9 ms
+rss: start 121.7 MiB, after first report 195.8 MiB, peak 218.9 MiB, end 212.0 MiB
+test hub_rate_over_a_long_window_keeps_memory_bounded ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6825.86s
+

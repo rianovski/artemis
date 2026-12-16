@@ -1,0 +1,197 @@
+docker build --target test -t artemis-profiler-test:phase4 -f deploy/docker/profiler.Dockerfile .
+#0 building with "colima" instance using docker driver
+
+#1 [internal] load build definition from profiler.Dockerfile
+#1 transferring dockerfile: 1.19kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1
+#2 DONE 1.2s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
+#3 resolve docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e 0.0s done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/rust:1.99.1-slim-bookworm@sha256:ed2c95ca377d6571b124b05e75e01207973ded639dce7d5542eb7bcd797e32aa
+#4 DONE 0.0s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 114B done
+#5 DONE 0.0s
+
+#6 [build 1/5] FROM docker.io/library/rust:1.99.1-slim-bookworm@sha256:ed2c95ca377d6571b124b05e75e01207973ded639dce7d5542eb7bcd797e32aa
+#6 resolve docker.io/library/rust:1.99.1-slim-bookworm@sha256:ed2c95ca377d6571b124b05e75e01207973ded639dce7d5542eb7bcd797e32aa done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 10.44kB done
+#7 DONE 0.0s
+
+#8 [build 2/5] RUN apt-get update && apt-get install -y --no-install-recommends clang libbpf-dev linux-libc-dev python3     && rm -rf /var/lib/apt/lists/*
+#8 CACHED
+
+#9 [build 3/5] WORKDIR /workspace
+#9 CACHED
+
+#10 [build 4/5] COPY . .
+#10 DONE 0.0s
+
+#11 [build 5/5] RUN clang -target bpf -O2 -g -Wall -Werror -I/usr/include/$(gcc -dumpmachine) -c eBPF/cpu/cpu.bpf.c -o /cpu.bpf.o     && cargo build --release --locked -p artemis-profiler
+#11 0.158 info: syncing channel updates for 1.99.1-aarch64-unknown-linux-gnu
+#11 0.502 info: latest update on 2026-10-15 for version 1.99.1 (58cf8f9c3 2026-10-13)
+#11 0.513 info: downloading 2 components
+#11 1.408     Updating crates.io index
+#11 11.77  Downloading crates ...
+#11 11.94   Downloaded equivalent v1.0.3
+#11 11.94   Downloaded assert_matches v1.5.0
+#11 11.94   Downloaded itoa v1.0.18
+#11 11.94   Downloaded scopeguard v1.2.0
+#11 11.95   Downloaded cfg-if v1.0.5
+#11 11.95   Downloaded errno v0.3.14
+#11 11.97   Downloaded thiserror-impl v2.0.21
+#11 11.98   Downloaded thiserror v2.0.21
+#11 11.98   Downloaded zmij v1.0.23
+#11 11.98   Downloaded quote v1.0.47
+#11 11.99   Downloaded foldhash v0.2.0
+#11 11.99   Downloaded once_cell v1.21.4
+#11 12.01   Downloaded unicode-ident v1.0.27
+#11 12.01   Downloaded serde_core v1.0.229
+#11 12.06   Downloaded bitflags v2.13.2
+#11 12.07   Downloaded crc32fast v1.5.4
+#11 12.07   Downloaded serde_derive v1.0.229
+#11 12.07   Downloaded log v0.4.35
+#11 12.07   Downloaded bytes v1.12.1
+#11 12.08   Downloaded proc-macro2 v1.0.107
+#11 12.08   Downloaded serde v1.0.229
+#11 12.08   Downloaded indexmap v2.14.2
+#11 12.09   Downloaded memchr v2.8.3
+#11 12.12   Downloaded aya v0.16.0
+#11 12.12   Downloaded hashbrown v0.17.1
+#11 12.13   Downloaded serde_json v1.0.154
+#11 12.13   Downloaded aya-obj v0.6.0
+#11 12.14   Downloaded syn v3.0.9
+#11 12.17   Downloaded rustix v1.1.6
+#11 12.18   Downloaded object v0.40.0
+#11 12.23   Downloaded libc v0.2.191
+#11 12.37   Downloaded linux-raw-sys v0.12.1
+#11 12.43    Compiling proc-macro2 v1.0.107
+#11 12.43    Compiling quote v1.0.47
+#11 12.43    Compiling unicode-ident v1.0.27
+#11 12.43    Compiling foldhash v0.2.0
+#11 12.46    Compiling crc32fast v1.5.4
+#11 12.50    Compiling equivalent v1.0.3
+#11 12.51    Compiling hashbrown v0.17.1
+#11 12.52    Compiling memchr v2.8.3
+#11 12.53    Compiling thiserror v2.0.21
+#11 12.60    Compiling cfg-if v1.0.5
+#11 12.62    Compiling serde_core v1.0.229
+#11 12.71    Compiling indexmap v2.14.2
+#11 12.73    Compiling zmij v1.0.23
+#11 12.77    Compiling syn v3.0.9
+#11 12.79    Compiling libc v0.2.191
+#11 12.93    Compiling object v0.40.0
+#11 12.94    Compiling log v0.4.35
+#11 13.00    Compiling bytes v1.12.1
+#11 13.18    Compiling serde v1.0.229
+#11 13.27    Compiling bitflags v2.13.2
+#11 13.35    Compiling serde_json v1.0.154
+#11 13.39    Compiling rustix v1.1.6
+#11 13.40    Compiling thiserror-impl v2.0.21
+#11 13.49    Compiling serde_derive v1.0.229
+#11 13.78    Compiling scopeguard v1.2.0
+#11 13.80    Compiling assert_matches v1.5.0
+#11 13.81    Compiling itoa v1.0.18
+#11 13.86    Compiling once_cell v1.21.4
+#11 13.88    Compiling linux-raw-sys v0.12.1
+#11 14.73    Compiling aya-obj v0.6.0
+#11 15.19    Compiling aya v0.16.0
+#11 15.99    Compiling artemis-profiler v0.1.0 (/workspace/services/artemis-profiler)
+#11 19.60     Finished `release` profile [optimized] target(s) in 18.20s
+#11 DONE 19.7s
+
+#12 [test 1/1] RUN clang -O2 -g -Wall -Werror -fno-omit-frame-pointer -fno-optimize-sibling-calls -no-pie tests/compatibility/profiler_workload.c -o /usr/local/bin/artemis-cpu-fixture
+#12 DONE 0.1s
+
+#13 exporting to image
+#13 exporting layers
+#13 exporting layers 3.0s done
+#13 exporting manifest sha256:f2526e52b9a01d4c11159a83fa463f600f87429ff160d64b0a06f6cd32d152d0 done
+#13 exporting config sha256:54e103fb3305daec0fd163983e30f3966cb7a35f6bcaa0f65c21f62c36776026 done
+#13 exporting attestation manifest sha256:cdbc4fa4819fdf35edc63246b0e169e336ad6816a1c8d75d2ebf610afe282f92 done
+#13 exporting manifest list sha256:40aa346844a5fed99834ed4c5263975691b2662282d149121687cb5e899cef81 done
+#13 naming to docker.io/library/artemis-profiler-test:phase4 done
+#13 unpacking to docker.io/library/artemis-profiler-test:phase4
+#13 unpacking to docker.io/library/artemis-profiler-test:phase4 0.6s done
+#13 DONE 3.6s
+docker build --target runtime -t artemis-profiler:phase4 -f deploy/docker/profiler.Dockerfile .
+#0 building with "colima" instance using docker driver
+
+#1 [internal] load build definition from profiler.Dockerfile
+#1 transferring dockerfile: 1.19kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1
+#2 DONE 0.3s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
+#3 resolve docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e 0.0s done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/debian:bookworm-slim@sha256:99c0b25c46d0214d5a2091092e7908907dcaecd6a962cde0ac700acee222b6f3
+#4 DONE 0.0s
+
+#5 [internal] load metadata for docker.io/library/rust:1.99.1-slim-bookworm@sha256:ed2c95ca377d6571b124b05e75e01207973ded639dce7d5542eb7bcd797e32aa
+#5 DONE 0.0s
+
+#6 [internal] load .dockerignore
+#6 transferring context: 114B done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 10.44kB done
+#7 DONE 0.0s
+
+#8 [runtime 1/4] FROM docker.io/library/debian:bookworm-slim@sha256:99c0b25c46d0214d5a2091092e7908907dcaecd6a962cde0ac700acee222b6f3
+#8 resolve docker.io/library/debian:bookworm-slim@sha256:99c0b25c46d0214d5a2091092e7908907dcaecd6a962cde0ac700acee222b6f3 0.0s done
+#8 DONE 0.0s
+
+#9 [build 1/5] FROM docker.io/library/rust:1.99.1-slim-bookworm@sha256:ed2c95ca377d6571b124b05e75e01207973ded639dce7d5542eb7bcd797e32aa
+#9 resolve docker.io/library/rust:1.99.1-slim-bookworm@sha256:ed2c95ca377d6571b124b05e75e01207973ded639dce7d5542eb7bcd797e32aa 0.0s done
+#9 DONE 0.0s
+
+#10 [build 3/5] WORKDIR /workspace
+#10 CACHED
+
+#11 [build 4/5] COPY . .
+#11 CACHED
+
+#12 [build 2/5] RUN apt-get update && apt-get install -y --no-install-recommends clang libbpf-dev linux-libc-dev python3     && rm -rf /var/lib/apt/lists/*
+#12 CACHED
+
+#13 [build 5/5] RUN clang -target bpf -O2 -g -Wall -Werror -I/usr/include/$(gcc -dumpmachine) -c eBPF/cpu/cpu.bpf.c -o /cpu.bpf.o     && cargo build --release --locked -p artemis-profiler
+#13 CACHED
+
+#14 [runtime 2/4] COPY --from=build /workspace/target/release/artemis-profiler /usr/local/bin/artemis-profiler
+#14 CACHED
+
+#15 [runtime 3/4] COPY --from=build /cpu.bpf.o /usr/lib/artemis/cpu.bpf.o
+#15 CACHED
+
+#16 [runtime 4/4] COPY eBPF/cpu/LICENSE /usr/share/licenses/artemis-cpu-bpf/LICENSE
+#16 CACHED
+
+#17 exporting to image
+#17 exporting layers done
+#17 exporting manifest sha256:01669583122e8e6268a7ebc4899b35c8f2318ac407619702d548321998bb72db done
+#17 exporting config sha256:664e04bb235484dbf297925fc3c767bf3e4823916dbdfda13f263d1e09734926 done
+#17 exporting attestation manifest sha256:147dda9e196497313106a4015d902f1992fc944a474729ab846dfc69495e6ca7 done
+#17 exporting manifest list sha256:e2d19aea1af5c4b23eff31ba342dfa16cbd1178900833b50678c424c51ce25b8 done
+#17 naming to docker.io/library/artemis-profiler:phase4 done
+#17 unpacking to docker.io/library/artemis-profiler:phase4 done
+#17 DONE 0.0s
+docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges:true --cpus=2 --memory=512m --pids-limit=64 artemis-profiler-test:phase4 python3 tests/compatibility/profiler_e2e.py --without-capabilities
+{"without_capabilities_rejected": true, "kernel": {"btf_readable": true, "cap_bpf": false, "cap_perfmon": false, "kernel": "6.8.0-117-generic", "load_attach_tested": false, "perf_event_paranoid": "4", "pidfd_available": true, "platform": "linux", "preflight_only": true, "unprivileged_bpf_disabled": "2"}}
+docker run --rm --network=none --user=0:0 --read-only --cap-drop=ALL --cap-add=BPF --cap-add=PERFMON --cap-add=SETUID --cap-add=SETGID --security-opt=no-new-privileges:true --cpus=2 --memory=512m --pids-limit=64 artemis-profiler-test:phase4
+{"real_kernel_capture": true, "selected_namespace_pid": 8, "decoy_namespace_pid": 9, "samples": 98, "rows": 1, "known_cpu_loop_frame": true, "target_exit_discarded": true, "kernel_stacks_default_disabled": true, "collector_uid": 65532, "collector_cap_eff": 0, "kernel_preflight": {"btf_readable": true, "cap_bpf": true, "cap_perfmon": true, "kernel": "6.8.0-117-generic", "load_attach_tested": false, "perf_event_paranoid": "4", "pidfd_available": true, "platform": "linux", "preflight_only": true, "unprivileged_bpf_disabled": "2"}}
+python3 tests/integration/profiler_namespaces.py
+{"real_cross_namespace_capture": true, "same_namespace_pid_in_two_containers": 1, "selected_host_pid": 113197, "excluded_host_pid": 113242, "samples": 48, "collector_uid": 65532, "collector_cap_eff": 0}

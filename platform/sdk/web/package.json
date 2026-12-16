@@ -1,0 +1,46 @@
+{
+  "name": "@artemis/rum-web",
+  "version": "0.1.0",
+  "description": "Consent-gated Artemis browser RUM transport core",
+  "type": "module",
+  "private": true,
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./player": {
+      "types": "./dist/player.d.ts",
+      "import": "./dist/player.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md",
+    "THIRD_PARTY_LICENSE_web-vitals.txt",
+    "THIRD_PARTY_LICENSE_rrweb.txt",
+    "THIRD_PARTY_LICENSES_replay.txt"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/build-player.mjs",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "test:integration": "npm run build && node test/integration.mjs",
+    "test:lifecycle": "npm run build && node --test test/lifecycle.integration.mjs",
+    "test:replay": "npm run build && node --test test/replay.integration.mjs test/player.integration.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.65.1",
+    "source-map-js": "1.2.4",
+    "typescript": "5.9.3",
+    "web-vitals": "6.2.3"
+  },
+  "dependencies": {
+    "rrweb": "2.2.2"
+  }
+}

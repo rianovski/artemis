@@ -1,0 +1,79 @@
+{
+  "date_utc": "2026-11-11",
+  "lockfile_sha256": "71cbe6730a4e01cb84f490dc18c0e8abe6e20b8116120793d2e63470862305df",
+  "file_and_cri": {
+    "macos_arm64": {
+      "workspace_tests": 140,
+      "format_and_clippy": true,
+      "process_recovery": true,
+      "file_export_tls_regression": true
+    },
+    "colima_linux_arm64": {
+      "kernel": "6.8.0-117-generic aarch64",
+      "workspace_tests": 140,
+      "format_and_clippy": true,
+      "process_recovery": true,
+      "disk_full_recovery": true
+    },
+    "colima_linux_amd64_emulated": {
+      "release_binary_process_recovery": true,
+      "disk_full_recovery": true
+    },
+    "scenarios": [
+      "SIGKILL and exact OTLP payload replay",
+      "exclusive spool writer and torn WAL tail",
+      "saved offset in retained renamed file",
+      "CRI and physical-line fragments",
+      "copytruncate followed by regrowth",
+      "disk full, readiness failure and restart after freeing space"
+    ]
+  },
+  "journald_flatcar_qemu_arm64": {
+    "release": "4757.2.3",
+    "kernel": "6.12.114-flatcar aarch64",
+    "systemd": "260.4",
+    "spool_mode": "0700",
+    "prior_release_cursor_recovered_after_upgrade": true,
+    "fresh_spool_initial_anchor_survived_sigkill": true,
+    "pending_records_on_reboot": 1,
+    "old_boot": "71d92b2a-85b9-4e03-ad4f-25c161fb1ea4",
+    "new_boot": "81cfe39b-f299-47ec-a15f-36442d0a6006",
+    "tls_gateway_and_backend_readback": true,
+    "history_and_unrelated_unit_excluded": true,
+    "acknowledged_batch_cleared_on_restart": true,
+    "expected_backend_records_in_order": [
+      "first-during-initial-downtime",
+      "second-after-cursor-checkpoint",
+      "third-after-acknowledged-restart"
+    ]
+  },
+  "release_archives": {
+    "arm64": {
+      "archive": "artifacts/agent-log-spool/artemis-linux-arm64-verified.tar.gz",
+      "sha256": "7bda8f212857f89eadbb5b437c352955ba2556ca4202cb405de3f096e28a91ac",
+      "verified_files": 40,
+      "executable_smoke": 7,
+      "agent_config_check": true
+    },
+    "amd64": {
+      "archive": "artifacts/agent-log-spool/artemis-linux-amd64-verified.tar.gz",
+      "sha256": "b516288f1455d9d957f6ec69ad0da39a45b34dd8d25244359c83aca8ef44ceb8",
+      "verified_files": 40,
+      "executable_smoke": 7,
+      "agent_config_check": true
+    }
+  },
+  "local_evidence": {
+    "directory": "artifacts/agent-log-spool",
+    "macos": "macos-verified.log",
+    "file_export_tls": "file-logs-verified.log",
+    "colima": "linux-arm64-verified.log",
+    "amd64_spool": "amd64-verified-spool.log",
+    "flatcar_upgrade": "flatcar-upgrade.log",
+    "flatcar_sigkill": "flatcar-before-retest.log",
+    "flatcar_reboot": "flatcar-reboot.log",
+    "flatcar_replay": "flatcar-after-retest.log",
+    "package_verification": "release-smoke.log"
+  },
+  "hyper_v": "host unavailable"
+}

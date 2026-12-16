@@ -1,0 +1,12 @@
+Artemis stores in namespace {{ .Release.Namespace }}:
+{{- range $store, $values := .Values.stores }}
+{{- if $values.enabled }}
+  {{ $store }}: data {{ include "artemis.name" (dict "root" $ "store" $store) }}:{{ $values.ports.data }}{{ if $values.ports.grpc }}, OTLP gRPC :{{ $values.ports.grpc }}{{ end }}; admin {{ include "artemis.name" (dict "root" $ "store" $store) }}-admin:{{ $values.ports.admin }}
+{{- end }}
+{{- end }}
+{{- range $store, $values := .Values.stores }}
+{{- if and $values.enabled (not ($values.credentials | default $.Values.credentials)) }}
+
+{{ $store }} has no credentials: every write and query is refused until `credentials` (or stores.{{ $store }}.credentials) lists a tenant.
+{{- end }}
+{{- end }}

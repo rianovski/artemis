@@ -1,0 +1,223 @@
+{
+  "observed_at_utc": "2026-10-26T07:03:02.537067+00:00",
+  "scope": "single-node shadow; no Pixie removal or hub change",
+  "pods": [
+    {
+      "name": "artemis-sensor-next-mngwf",
+      "started_at": "2026-10-26T07:02:15Z",
+      "image": "registry.example.com/platform/artemis-sensor:v0.1.0-shadow.23@sha256:bec5d8e2df200352473a63c4430150563c669e8b5d07802aed777ee976829d99",
+      "ready": true,
+      "restarts": 0
+    }
+  ],
+  "samples": {
+    "direct_byte_pairs": {
+      "query": "count(unified_pixie_conn_bytes_sent_30s{cluster=\"lab-k3s-next\",artemis_collector=\"ebpf-flows\"})",
+      "values": [
+        53.0
+      ]
+    },
+    "direct_named_pod_and_service_pairs": {
+      "query": "count(unified_pixie_conn_active{cluster=\"lab-k3s-next\",artemis_collector=\"ebpf-flows\",remote_pod!=\"\",remote_service!=\"\"})",
+      "values": [
+        13.0
+      ]
+    },
+    "agent_rss_mib": {
+      "query": "artemis_sensor_memory_rss_bytes{cluster=\"lab-k3s-next\"}/1024/1024",
+      "values": [
+        80.125
+      ]
+    },
+    "direct_http_series": {
+      "query": "count(unified_pixie_http_requests_30s{cluster=\"lab-k3s-next\",artemis_collector=\"ebpf-flows\"})",
+      "values": []
+    }
+  },
+  "bridge_5m": {
+    "memory_limiter_refusals": 0,
+    "existing_duplicate_label_errors": 240
+  },
+  "validation": {
+    "rust_tests_passed": 59,
+    "fmt": "passed",
+    "clippy_all_targets": "passed on macOS",
+    "native_bpf_logic_tests": "passed",
+    "bpf_compilation": "passed",
+    "linux_musl_build": "passed"
+  },
+  "comparison": {
+    "image": "shadow.22",
+    "candidate_match": "artemis_collector=\"ebpf-flows\"",
+    "checks": 18,
+    "failed": 12,
+    "metrics": [
+      {
+        "name": "unified_pixie_conn_active",
+        "baseline_groups": 66,
+        "candidate_groups": 40,
+        "failed": true,
+        "finding_examples": [
+          "label remote_pod (empty on 27 series)",
+          "label remote_service (empty on 4 series)",
+          "value remote_pod=,remote_service=artemis-demo/demo-kafka,role=client,src_namespace=artemis-demo,src_pod=artemis-demo/demo-inventory-5c797bb798-zzzth: 5 vs 1.5"
+        ]
+      },
+      {
+        "name": "unified_pixie_conn_bytes_recv_30s",
+        "baseline_groups": 65,
+        "candidate_groups": 40,
+        "failed": true,
+        "finding_examples": [
+          "label remote_pod (empty on 27 series)",
+          "label remote_service (empty on 4 series)",
+          "value remote_pod=,remote_service=artemis-demo/demo-inventory,role=client,src_namespace=artemis-demo,src_pod=artemis-demo/demo-orders-66676bcc6b-lwp8f: 1266.45 vs 322"
+        ]
+      },
+      {
+        "name": "unified_pixie_conn_bytes_sent_30s",
+        "baseline_groups": 66,
+        "candidate_groups": 40,
+        "failed": true,
+        "finding_examples": [
+          "label remote_pod (empty on 27 series)",
+          "label remote_service (empty on 4 series)",
+          "value remote_pod=,remote_service=artemis-demo/demo-inventory,role=client,src_namespace=artemis-demo,src_pod=artemis-demo/demo-orders-66676bcc6b-lwp8f: 2257.2 vs 577"
+        ]
+      },
+      {
+        "name": "unified_pixie_conn_latency_mean_seconds_30s",
+        "baseline_groups": 31,
+        "candidate_groups": 0,
+        "failed": true,
+        "finding_examples": [
+          "missing on the candidate"
+        ]
+      },
+      {
+        "name": "unified_pixie_conn_requests_30s",
+        "baseline_groups": 31,
+        "candidate_groups": 0,
+        "failed": true,
+        "finding_examples": [
+          "missing on the candidate"
+        ]
+      },
+      {
+        "name": "unified_pixie_flows_query_success",
+        "baseline_groups": 1,
+        "candidate_groups": 1,
+        "failed": true,
+        "finding_examples": [
+          "label namespace (empty on 1 series)",
+          "label pod (empty on 1 series)",
+          "label service (empty on 1 series)"
+        ]
+      },
+      {
+        "name": "unified_pixie_http_latency_mean_seconds_30s",
+        "baseline_groups": 3,
+        "candidate_groups": 0,
+        "failed": true,
+        "finding_examples": [
+          "missing on the candidate"
+        ]
+      },
+      {
+        "name": "unified_pixie_http_requests_30s",
+        "baseline_groups": 3,
+        "candidate_groups": 0,
+        "failed": true,
+        "finding_examples": [
+          "missing on the candidate"
+        ]
+      },
+      {
+        "name": "unified_pixie_conn_active",
+        "baseline_groups": 65,
+        "candidate_groups": 40,
+        "failed": false,
+        "finding_examples": []
+      },
+      {
+        "name": "unified_pixie_conn_bytes_recv_30s",
+        "baseline_groups": 65,
+        "candidate_groups": 40,
+        "failed": false,
+        "finding_examples": []
+      },
+      {
+        "name": "unified_pixie_conn_bytes_sent_30s",
+        "baseline_groups": 65,
+        "candidate_groups": 40,
+        "failed": false,
+        "finding_examples": []
+      },
+      {
+        "name": "unified_pixie_conn_latency_mean_seconds_30s",
+        "baseline_groups": 31,
+        "candidate_groups": 0,
+        "failed": true,
+        "finding_examples": [
+          "missing on the candidate"
+        ]
+      },
+      {
+        "name": "unified_pixie_conn_requests_30s",
+        "baseline_groups": 31,
+        "candidate_groups": 0,
+        "failed": true,
+        "finding_examples": [
+          "missing on the candidate"
+        ]
+      },
+      {
+        "name": "unified_pixie_flows_pairs",
+        "baseline_groups": 1,
+        "candidate_groups": 1,
+        "failed": false,
+        "finding_examples": []
+      },
+      {
+        "name": "unified_pixie_flows_query_success",
+        "baseline_groups": 1,
+        "candidate_groups": 1,
+        "failed": false,
+        "finding_examples": []
+      },
+      {
+        "name": "unified_pixie_http_latency_mean_seconds_30s",
+        "baseline_groups": 15,
+        "candidate_groups": 0,
+        "failed": true,
+        "finding_examples": [
+          "missing on the candidate"
+        ]
+      },
+      {
+        "name": "unified_pixie_http_requests_30s",
+        "baseline_groups": 15,
+        "candidate_groups": 0,
+        "failed": true,
+        "finding_examples": [
+          "missing on the candidate"
+        ]
+      },
+      {
+        "name": "unified_pixie_conn_retransmits_30s",
+        "baseline_groups": 0,
+        "candidate_groups": 40,
+        "failed": false,
+        "finding_examples": [
+          "extra group: new on the candidate"
+        ]
+      }
+    ]
+  },
+  "limits": [
+    "Short observation, not soak or full parity",
+    "Prometheus samples may span shadow.22 and shadow.23",
+    "Protocol request/latency and HTTP status decoding still missing",
+    "Other kernels not validated by this rollout"
+  ]
+}

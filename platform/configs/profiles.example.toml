@@ -1,0 +1,13 @@
+bind = "127.0.0.1:9015"
+admin_bind = "127.0.0.1:9016"
+data_dir = "data/profiles"
+retention_secs = 604800
+maintenance_interval_secs = 60
+max_inflight_requests = 4
+max_tenant_requests = 2
+
+# Replace with the SHA-256 verifier of a randomly generated bearer token.
+[[credentials]]
+tenant = "development"
+token_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+access = "read_write"

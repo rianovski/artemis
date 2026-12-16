@@ -1,0 +1,20 @@
+name: artemis_rum_example
+description: Internal native ownership and consent fixture.
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: ^3.14.0
+dependencies:
+  flutter:
+    sdk: flutter
+  artemis_rum:
+    path: ../
+  dio: ^5.11.1
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  config:
+    enable-swift-package-manager: false
+  uses-material-design: true

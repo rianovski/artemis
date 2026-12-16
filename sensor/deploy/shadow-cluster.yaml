@@ -1,0 +1,87 @@
+# The Rust agent's cluster component in shadow mode on lab-k3s
+# (cluster lab-k3s-next): Kubernetes object state and events, beside
+# today's artemis-cluster-state and k8s-events-exporter. Applied with kubectl.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: artemis-sensor-next-cluster
+  namespace: unified-agent
+  labels: {app.kubernetes.io/name: artemis-sensor-next-cluster, app.kubernetes.io/managed-by: artemis-sensor}
+---
+# Read-only: list, nothing else.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: artemis-sensor-next-cluster
+  labels: {app.kubernetes.io/name: artemis-sensor-next-cluster, app.kubernetes.io/managed-by: artemis-sensor}
+rules:
+- apiGroups: [""]
+  resources: [pods, nodes, namespaces, persistentvolumes, persistentvolumeclaims, resourcequotas, events]
+  verbs: [list]
+- apiGroups: [apps]
+  resources: [deployments, daemonsets, statefulsets, replicasets]
+  verbs: [list]
+- apiGroups: [batch]
+  resources: [jobs, cronjobs]
+  verbs: [list]
+- apiGroups: [autoscaling]
+  resources: [horizontalpodautoscalers]
+  verbs: [list]
+- apiGroups: [policy]
+  resources: [poddisruptionbudgets]
+  verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: artemis-sensor-next-cluster
+  labels: {app.kubernetes.io/name: artemis-sensor-next-cluster, app.kubernetes.io/managed-by: artemis-sensor}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: artemis-sensor-next-cluster}
+subjects:
+- {kind: ServiceAccount, name: artemis-sensor-next-cluster, namespace: unified-agent}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: artemis-sensor-next-cluster
+  namespace: unified-agent
+  labels: {app.kubernetes.io/name: artemis-sensor-next-cluster, app.kubernetes.io/managed-by: artemis-sensor}
+spec:
+  # Off by default: the hub's metrics bridge cannot hold a second copy of
+  # the cluster's ~31,000 kube-state series for long (it refused data when
+  # it did, 2026-10-26). Scale to 1 for a comparison window, then back to 0.
+  replicas: 0
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: artemis-sensor-next-cluster}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: artemis-sensor-next-cluster}
+    spec:
+      serviceAccountName: artemis-sensor-next-cluster
+      imagePullSecrets: [{name: unified-registry}]
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+      - name: agent
+        image: registry.example.com/platform/artemis-sensor:v0.1.0-shadow.65@sha256:7854412b212663122af7ad5d29308f42be5bbdeca008f9f986a52e2acc23a2e9
+        args: [cluster]
+        # The PostgreSQL DSN today's artemis-integrations pod uses.
+        envFrom:
+        - secretRef: {name: artemis-integrations, optional: true}
+        env:
+        - {name: ARTEMIS_CLUSTER, value: lab-k3s-next}
+        resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {memory: 192Mi}}
+        securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        volumeMounts:
+        - {name: certs, mountPath: /certs, readOnly: true}
+        - {name: integrations, mountPath: /etc/artemis, readOnly: true}
+      # Kafka consumer-group lag still comes from kafka_exporter (a module the
+      # agent scrapes on localhost), as in today's artemis-integrations pod.
+      - name: kafka-exporter-demo
+        image: docker.io/danielqsj/kafka-exporter:v1.9.0@sha256:4150e46b2e9697ac30e4be8de03ec1704b4bdc7037577b83b8d35a32be298c16
+        args: [--kafka.server=demo-kafka.artemis-demo.svc:9092, --web.listen-address=127.0.0.1:19308, "--topic.filter=^[^_].*", "--group.filter=.*", --kafka.version=3.0.0]
+        resources: {requests: {cpu: 5m, memory: 16Mi}, limits: {memory: 64Mi}}
+        securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+      volumes:
+      - {name: integrations, configMap: {name: artemis-sensor-next-integrations}}
+      - {name: certs, secret: {secretName: unified-collector-tls, defaultMode: 0440, items: [{key: trust-bundle.crt, path: trust-bundle.crt}, {key: collector.crt, path: collector.crt}, {key: collector.key, path: collector.key}]}}

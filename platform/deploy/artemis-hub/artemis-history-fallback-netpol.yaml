@@ -1,0 +1,104 @@
+# artemis-metrics' [history_fallback] reads VictoriaMetrics' vmselect for
+# windows older than its history (2026-11-30). The chart's policy allows DNS
+# egress only; policies add up.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: artemis-metrics-history-fallback
+  namespace: artemis
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: artemis-metrics}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: artemis-hub}}
+          podSelector: {matchLabels: {unified-role: hub-vmselect}}
+      ports:
+        - {port: 8481, protocol: TCP}
+---
+# vmselect's side: the hub chart's artemis-victoriametrics policy admits the
+# hub's own pods; this admits artemis-metrics for the fallback reads.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: vmselect-from-artemis-metrics
+  namespace: artemis-hub
+spec:
+  podSelector:
+    matchLabels: {unified-role: hub-vmselect}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: artemis}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: artemis-metrics}}
+      ports:
+        - {port: 8481, protocol: TCP}
+---
+# artemis-profiles' [history_fallback] reads the hub's Pyroscope for windows
+# older than its history (16:30 UTC 2026-11-30).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: artemis-profiles-history-fallback
+  namespace: artemis
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: artemis-profiles}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: artemis-hub}}
+          podSelector: {matchLabels: {unified-role: hub-pyroscope}}
+      ports:
+        - {port: 4040, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pyroscope-from-artemis-profiles
+  namespace: artemis-hub
+spec:
+  podSelector:
+    matchLabels: {unified-role: hub-pyroscope}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: artemis}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: artemis-profiles}}
+      ports:
+        - {port: 4040, protocol: TCP}
+---
+# artemis-traces' [history_fallback] reads the hub's Tempo query-frontend for
+# windows older than its history (13:35 UTC 2026-11-30).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: artemis-traces-history-fallback
+  namespace: artemis
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: artemis-traces}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: artemis-hub}}
+          podSelector: {matchLabels: {unified-role: hub-tempo-query-frontend}}
+      ports:
+        - {port: 13200, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tempo-from-artemis-traces
+  namespace: artemis-hub
+spec:
+  podSelector:
+    matchLabels: {unified-role: hub-tempo-query-frontend}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: artemis}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: artemis-traces}}
+      ports:
+        - {port: 13200, protocol: TCP}

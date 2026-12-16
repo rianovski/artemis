@@ -1,0 +1,30 @@
+apiVersion: 1
+datasources:
+  - name: Artemis alpha
+    uid: artemis-alpha
+    type: prometheus
+    access: proxy
+    url: http://metrics:9009
+    editable: false
+    jsonData:
+      httpMethod: POST
+      httpHeaderName1: Authorization
+      timeInterval: 1s
+      prometheusType: Prometheus
+      disableRecordingRules: true
+    secureJsonData:
+      httpHeaderValue1: Bearer eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+  - name: Artemis beta
+    uid: artemis-beta
+    type: prometheus
+    access: proxy
+    url: http://metrics:9009
+    editable: false
+    jsonData:
+      httpMethod: POST
+      httpHeaderName1: Authorization
+      timeInterval: 1s
+      prometheusType: Prometheus
+      disableRecordingRules: true
+    secureJsonData:
+      httpHeaderValue1: Bearer fffffffffffffffffffffffffffffffffffffffffff

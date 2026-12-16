@@ -1,0 +1,59 @@
+{
+  "engine": "victoria",
+  "phase": "merge",
+  "observed_window": {
+    "wall_ns": 2043322230,
+    "process_cpu_seconds": 0.01,
+    "peak_sampled_rss_bytes": 35069952,
+    "samples": 164,
+    "before": {
+      "cpu_ticks": 51,
+      "start_ticks": 185571,
+      "rss_bytes": 35000320,
+      "lifetime_hwm_bytes": 50733056,
+      "threads": 11,
+      "io": {
+        "rchar": 4671180,
+        "wchar": 2482249,
+        "syscr": 7649,
+        "syscw": 4598,
+        "read_bytes": 606208,
+        "write_bytes": 5349376,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "after": {
+      "cpu_ticks": 52,
+      "start_ticks": 185571,
+      "rss_bytes": 35069952,
+      "lifetime_hwm_bytes": 50733056,
+      "threads": 11,
+      "io": {
+        "rchar": 4680492,
+        "wchar": 2553641,
+        "syscr": 7703,
+        "syscw": 4618,
+        "read_bytes": 614400,
+        "write_bytes": 5373952,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "process_io_delta": {
+      "rchar": 9312,
+      "wchar": 71392,
+      "syscr": 54,
+      "syscw": 20,
+      "read_bytes": 8192,
+      "write_bytes": 24576,
+      "cancelled_write_bytes": 0
+    }
+  },
+  "storage": {
+    "logical_file_bytes": 6190,
+    "allocated_file_bytes": 57344,
+    "unique_files": 15,
+    "files_removed_during_sample": 0
+  },
+  "completion": "coordinator additionally checks the new successful merge log",
+  "logged_merge_seconds": 0.004
+}

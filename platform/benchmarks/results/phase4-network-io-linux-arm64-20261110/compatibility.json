@@ -1,0 +1,172 @@
+{
+  "colima": {
+    "without_capabilities_rejected": true,
+    "kernel": {
+      "attachment": "fexit/inet{,6}_{sendmsg,recvmsg}",
+      "btf_readable": true,
+      "cap_bpf": true,
+      "cap_perfmon": true,
+      "kernel": "6.8.0-117-generic",
+      "load_attach_tested": true,
+      "perf_event_paranoid": "4",
+      "pidfd_available": true,
+      "platform": "linux",
+      "preflight_only": false,
+      "unprivileged_bpf_disabled": "2"
+    },
+    "rows": [
+      {
+        "bytes": 4,
+        "direction": "send",
+        "failed_calls": 0,
+        "protocol": "tcp",
+        "socket_family": "ipv4",
+        "successful_calls": 1
+      },
+      {
+        "bytes": 8,
+        "direction": "receive",
+        "failed_calls": 0,
+        "protocol": "tcp",
+        "socket_family": "ipv4",
+        "successful_calls": 1
+      },
+      {
+        "bytes": 5,
+        "direction": "send",
+        "failed_calls": 0,
+        "protocol": "udp",
+        "socket_family": "ipv4",
+        "successful_calls": 2
+      },
+      {
+        "bytes": 3,
+        "direction": "receive",
+        "failed_calls": 1,
+        "protocol": "udp",
+        "socket_family": "ipv4",
+        "successful_calls": 1
+      },
+      {
+        "bytes": 6,
+        "direction": "send",
+        "failed_calls": 0,
+        "protocol": "tcp",
+        "socket_family": "ipv6",
+        "successful_calls": 1
+      },
+      {
+        "bytes": 10,
+        "direction": "receive",
+        "failed_calls": 0,
+        "protocol": "tcp",
+        "socket_family": "ipv6",
+        "successful_calls": 1
+      },
+      {
+        "bytes": 7,
+        "direction": "send",
+        "failed_calls": 0,
+        "protocol": "udp",
+        "socket_family": "ipv6",
+        "successful_calls": 2
+      },
+      {
+        "bytes": 3,
+        "direction": "receive",
+        "failed_calls": 1,
+        "protocol": "udp",
+        "socket_family": "ipv6",
+        "successful_calls": 1
+      }
+    ],
+    "cgroup_child_verified": true,
+    "cgroup_id": 77834,
+    "decoy_and_peek_excluded": true,
+    "truncated_udp_capped": true,
+    "post_attach_capabilities": 0
+  },
+  "flatcar_qemu": {
+    "kernel": {
+      "attachment": "fexit/inet{,6}_{sendmsg,recvmsg}",
+      "btf_readable": true,
+      "cap_bpf": true,
+      "cap_perfmon": true,
+      "kernel": "6.12.114-flatcar",
+      "load_attach_tested": true,
+      "perf_event_paranoid": "2",
+      "pidfd_available": true,
+      "platform": "linux",
+      "preflight_only": false,
+      "unprivileged_bpf_disabled": "2"
+    },
+    "rows": [
+      {
+        "bytes": 84,
+        "direction": "send",
+        "failed_calls": 0,
+        "protocol": "tcp",
+        "socket_family": "ipv4",
+        "successful_calls": 1
+      },
+      {
+        "bytes": 218,
+        "direction": "receive",
+        "failed_calls": 2,
+        "protocol": "tcp",
+        "socket_family": "ipv4",
+        "successful_calls": 1
+      },
+      {
+        "bytes": 0,
+        "direction": "send",
+        "failed_calls": 0,
+        "protocol": "udp",
+        "socket_family": "ipv4",
+        "successful_calls": 0
+      },
+      {
+        "bytes": 0,
+        "direction": "receive",
+        "failed_calls": 0,
+        "protocol": "udp",
+        "socket_family": "ipv4",
+        "successful_calls": 0
+      },
+      {
+        "bytes": 0,
+        "direction": "send",
+        "failed_calls": 0,
+        "protocol": "tcp",
+        "socket_family": "ipv6",
+        "successful_calls": 0
+      },
+      {
+        "bytes": 0,
+        "direction": "receive",
+        "failed_calls": 0,
+        "protocol": "tcp",
+        "socket_family": "ipv6",
+        "successful_calls": 0
+      },
+      {
+        "bytes": 0,
+        "direction": "send",
+        "failed_calls": 0,
+        "protocol": "udp",
+        "socket_family": "ipv6",
+        "successful_calls": 0
+      },
+      {
+        "bytes": 0,
+        "direction": "receive",
+        "failed_calls": 0,
+        "protocol": "udp",
+        "socket_family": "ipv6",
+        "successful_calls": 0
+      }
+    ],
+    "target_exited": true,
+    "collector_cap_eff": 0
+  }
+}

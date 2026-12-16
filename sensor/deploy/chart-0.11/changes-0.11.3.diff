@@ -1,0 +1,26 @@
+diff -ruN --exclude=charts /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.2/artemis-sensor/Chart.yaml /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.3/artemis-sensor/Chart.yaml
+--- /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.2/artemis-sensor/Chart.yaml	2026-11-02 20:43:24
++++ /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.3/artemis-sensor/Chart.yaml	2026-11-02 21:22:07
+@@ -1,6 +1,6 @@
+ apiVersion: v2
+ name: artemis-sensor
+-version: 0.11.2
++version: 0.11.3
+ appVersion: 0.8.4
+ type: application
+ kubeVersion: '>=1.28.0-0'
+diff -ruN --exclude=charts /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.2/artemis-sensor/templates/workload.yaml /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.3/artemis-sensor/templates/workload.yaml
+--- /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.2/artemis-sensor/templates/workload.yaml	2026-11-02 20:43:24
++++ /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.11.3/artemis-sensor/templates/workload.yaml	2026-11-02 21:22:07
+@@ -134,9 +134,9 @@
+ {{- /* The CPU profiler reads /proc/<pid>/{exe,maps} of every container's processes; the runtime's default AppArmor profile allows that only for its own peers, so the profiler runs unconfined (agent-profiler is privileged and unconfined today). */ -}}
+ {{- $_ := set $agent "securityContext" (dict "runAsUser" 0 "readOnlyRootFilesystem" true "allowPrivilegeEscalation" false "capabilities" (dict "drop" (list "ALL") "add" (concat (list "DAC_READ_SEARCH" "BPF" "PERFMON" "SYS_RESOURCE" "SYS_ADMIN" "IPC_LOCK") (ternary (list "SYS_PTRACE") (list) $native) (ternary (list "SYSLOG") (list) $profiler)))) -}}
+ {{- if $profiler }}{{ $_ := set $agent.securityContext "appArmorProfile" (dict "type" "Unconfined") }}{{ end -}}
+-{{- $cs := list -}}{{- $used := dict -}}
++{{- /* First: kubelet pulls and starts containers in order, so a slow large image (Alloy) must not hold up the agent. */ -}}
++{{- $cs := list $agent -}}{{- $used := dict -}}
+ {{- range $pod.containers }}{{ if not (has .name $replaced) }}{{ $cs = append $cs . }}{{ range .volumeMounts }}{{ $_ := set $used .name true }}{{ end }}{{ end }}{{ end -}}
+-{{- $cs = append $cs $agent -}}
+ {{- range $mounts }}{{ $_ := set $used .name true }}{{ end -}}
+ {{- $vs := list -}}
+ {{- range $pod.volumes }}{{ if hasKey $used .name }}{{ $vs = append $vs . }}{{ end }}{{ end -}}

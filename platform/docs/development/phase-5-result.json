@@ -1,0 +1,149 @@
+{
+  "date": "2026-11-09",
+  "status": "locally_verified_documented_subset",
+  "environment": {
+    "native": "macOS arm64",
+    "linux": "aarch64 6.8.0-117-generic",
+    "rust": "1.99.1",
+    "colima": "0.10.3",
+    "docker_cli": "29.9.2",
+    "docker_engine": "29.5.2",
+    "compose": "5.6.1"
+  },
+  "workspace": {
+    "rust_tests_native": 115,
+    "rust_tests_linux": 115,
+    "trace_tests": 13,
+    "format_clippy_and_locked_build": true,
+    "cargo_lock_sha256": "1f5a059b75529d50227f90046fd849142dda682c7f5e6bc259d131de4ffc2a81"
+  },
+  "images": {
+    "artemis-traces:phase5": "sha256:398d7890d36e8bee836812b6174cfe4e29375db77dbc08ad58717816bff64abb",
+    "artemis-gateway:phase5": "sha256:78bad04f048085bc2fc1e357d39adf301160b00bafa8e7a3d7821b613b04d818",
+    "artemis-traces-fixture:dev": "sha256:70d65e624cdc07a9766ef06cd5c5d498058352cf217773dc6c80139d25e9986f",
+    "grafana/grafana:13.3.0": "sha256:488984b716c0862639f91a698adbe2862677a5a07bad42da5f03f3030883b205"
+  },
+  "sdk_grafana": {
+    "grafana": "13.3.0",
+    "tempo_datasource": "13.3.0",
+    "otel_sdk": "1.45.2",
+    "grpcio": "1.85.1",
+    "http_gzip_via_gateway": true,
+    "grpc_gzip_direct": true,
+    "traces": 2,
+    "distinct_spans": 4,
+    "duplicate_sdk_exports": 2,
+    "datasource_health": 2,
+    "backend_trace_frames": 2,
+    "backend_search_frames": 2,
+    "filtered_trace_queries": 2,
+    "tenant_isolation": true
+  },
+  "trace_process_recovery": [
+    {
+      "sigkill_cycles": 3,
+      "acknowledged_traces": 30,
+      "acknowledged_spans": 120,
+      "torn_tail_recovered": true,
+      "offline_compaction_verified": true,
+      "enospc": null
+    },
+    {
+      "sigkill_cycles": 3,
+      "acknowledged_traces": 31,
+      "acknowledged_spans": 124,
+      "torn_tail_recovered": true,
+      "offline_compaction_verified": true,
+      "enospc": "append"
+    },
+    {
+      "sigkill_cycles": 3,
+      "acknowledged_traces": 30,
+      "acknowledged_spans": 120,
+      "torn_tail_recovered": true,
+      "offline_compaction_verified": true,
+      "enospc": "checkpoint"
+    }
+  ],
+  "trace_docker_volume_recovery": {
+    "image_id": "sha256:398d7890d36e8bee836812b6174cfe4e29375db77dbc08ad58717816bff64abb",
+    "uid": "65532:65532",
+    "read_only_root": true,
+    "capabilities": [],
+    "volume_sigkill_recovered_spans": 4,
+    "clean_stop": true
+  },
+  "rustsec": {
+    "database": {
+      "advisory-count": 1422,
+      "last-commit": "7a40350e1b8ba5b656d909f88222a8059a83d88d",
+      "last-updated": "2026-11-08T16:03:42-07:00"
+    },
+    "packages": 291,
+    "vulnerability_advisories": 0,
+    "unfiltered_maintenance_notices": [
+      "RUSTSEC-2025-0141"
+    ],
+    "policy_report": "artifacts/dependency-audit-phase5-final-policy-2026-11-09.json",
+    "unfiltered_report": "artifacts/dependency-audit-phase5-final-unfiltered-2026-11-09.json"
+  },
+  "tempo_reference": {
+    "version": "3.1.1",
+    "image": "grafana/tempo:3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044",
+    "verified_http_ingest_and_protobuf_id_lookup": true,
+    "v1_json_keys": [
+      "batches"
+    ],
+    "v2_json_trace_keys": [
+      "resourceSpans"
+    ],
+    "published_block_and_process_recovery": [
+      {
+        "published_trace_objects": 1,
+        "block_metadata_keys": [
+          "blockID",
+          "bloomShards",
+          "compactionLevel",
+          "dedicatedColumns",
+          "endTime",
+          "footerSize",
+          "format",
+          "indexPageSize",
+          "replicationFactor",
+          "size",
+          "startTime",
+          "tenantID",
+          "totalObjects",
+          "totalRecords"
+        ],
+        "verified_spans_before_kill": 4
+      },
+      {
+        "verified_spans_after_kill": 4
+      }
+    ],
+    "exploratory_attribute_search_no_match_observed": true,
+    "benchmark_runs": 0
+  },
+  "logs": [
+    "artifacts/phase5-tempo-json-native.log",
+    "artifacts/phase5-tempo-json-linux.log",
+    "artifacts/phase5-tempo-json-containers.log",
+    "artifacts/phase5-upstream/reference-json-shape.json",
+    "artifacts/phase5-upstream/reference-durability-result.jsonl"
+  ],
+  "benchmark": {
+    "directory": "benchmarks/results/phase5-traces-linux-arm64-20261109",
+    "cases": 30,
+    "repetitions_per_engine_and_size": 5,
+    "measured_trace_sizes": [
+      128,
+      1024,
+      4096
+    ],
+    "recovered_span_observations_including_warmup": 427520,
+    "verified_measured_id_queries": 15360,
+    "verified_measured_attribute_searches": 3840,
+    "report": "benchmarks/results/phase5-traces-linux-arm64-20261109/README.md"
+  }
+}

@@ -1,0 +1,16 @@
+target: all
+architecture_storage: v1
+server:
+  http_listen_port: 4040
+  log_level: warn
+multitenancy_enabled: false
+analytics:
+  reporting_enabled: false
+self_profiling:
+  disable_push: true
+pyroscopedb:
+  data_path: /tmp/pyroscope/db
+storage:
+  backend: filesystem
+  filesystem:
+    dir: /tmp/pyroscope/objects

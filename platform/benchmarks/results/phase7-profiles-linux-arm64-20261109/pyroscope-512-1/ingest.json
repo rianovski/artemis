@@ -1,0 +1,211 @@
+{
+  "readiness_poll_ns": 1109564913,
+  "idle": {
+    "wall_ns": 252359599,
+    "process_cpu_seconds": 0.01,
+    "peak_sampled_rss_bytes": 84787200,
+    "samples": 18,
+    "before": {
+      "cpu_ticks": 4,
+      "start_ticks": 225587,
+      "rss_bytes": 84787200,
+      "lifetime_hwm_bytes": 84787200,
+      "threads": 7,
+      "io": {
+        "rchar": 82364,
+        "wchar": 43928,
+        "syscr": 377,
+        "syscw": 200,
+        "read_bytes": 0,
+        "write_bytes": 4096,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "after": {
+      "cpu_ticks": 5,
+      "start_ticks": 225587,
+      "rss_bytes": 84787200,
+      "lifetime_hwm_bytes": 84787200,
+      "threads": 7,
+      "io": {
+        "rchar": 82380,
+        "wchar": 43944,
+        "syscr": 379,
+        "syscw": 202,
+        "read_bytes": 0,
+        "write_bytes": 4096,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "process_io_delta": {
+      "rchar": 16,
+      "wchar": 16,
+      "syscr": 2,
+      "syscw": 2,
+      "read_bytes": 0,
+      "write_bytes": 0,
+      "cancelled_write_bytes": 0
+    }
+  },
+  "native": {
+    "wall_ns": 67304385,
+    "process_cpu_seconds": 0.12,
+    "peak_sampled_rss_bytes": 102256640,
+    "samples": 6,
+    "before": {
+      "cpu_ticks": 5,
+      "start_ticks": 225587,
+      "rss_bytes": 84787200,
+      "lifetime_hwm_bytes": 84787200,
+      "threads": 7,
+      "io": {
+        "rchar": 82380,
+        "wchar": 43944,
+        "syscr": 379,
+        "syscw": 202,
+        "read_bytes": 0,
+        "write_bytes": 4096,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "after": {
+      "cpu_ticks": 17,
+      "start_ticks": 225587,
+      "rss_bytes": 102256640,
+      "lifetime_hwm_bytes": 102256640,
+      "threads": 7,
+      "io": {
+        "rchar": 386140,
+        "wchar": 310503,
+        "syscr": 2927,
+        "syscw": 1780,
+        "read_bytes": 0,
+        "write_bytes": 4096,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "process_io_delta": {
+      "rchar": 303760,
+      "wchar": 266559,
+      "syscr": 2548,
+      "syscw": 1578,
+      "read_bytes": 0,
+      "write_bytes": 0,
+      "cancelled_write_bytes": 0
+    }
+  },
+  "through_marker": {
+    "wall_ns": 85725130,
+    "process_cpu_seconds": 0.14,
+    "peak_sampled_rss_bytes": 129658880,
+    "samples": 8,
+    "before": {
+      "cpu_ticks": 5,
+      "start_ticks": 225587,
+      "rss_bytes": 84787200,
+      "lifetime_hwm_bytes": 84787200,
+      "threads": 7,
+      "io": {
+        "rchar": 82380,
+        "wchar": 43944,
+        "syscr": 379,
+        "syscw": 202,
+        "read_bytes": 0,
+        "write_bytes": 4096,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "after": {
+      "cpu_ticks": 19,
+      "start_ticks": 225587,
+      "rss_bytes": 129658880,
+      "lifetime_hwm_bytes": 129658880,
+      "threads": 7,
+      "io": {
+        "rchar": 460847,
+        "wchar": 613032,
+        "syscr": 2963,
+        "syscw": 1822,
+        "read_bytes": 0,
+        "write_bytes": 331776,
+        "cancelled_write_bytes": 49152
+      }
+    },
+    "process_io_delta": {
+      "rchar": 378467,
+      "wchar": 569088,
+      "syscr": 2584,
+      "syscw": 1620,
+      "read_bytes": 0,
+      "write_bytes": 327680,
+      "cancelled_write_bytes": 49152
+    }
+  },
+  "ack_ns": [
+    4971210,
+    2841859,
+    5530049,
+    3942868,
+    2848567,
+    2764858,
+    2356854,
+    2115144,
+    2138143,
+    2087894,
+    1876183,
+    1865808,
+    1628264,
+    1655056,
+    1681765,
+    2840025,
+    2960318,
+    1395263,
+    1447846,
+    1304595,
+    1296636,
+    1189969,
+    1237552,
+    1218886,
+    1130677,
+    1209303,
+    1168677,
+    1107926,
+    1132927,
+    1106926,
+    1609723,
+    2505731
+  ],
+  "wire_sha256": "832674605579a3829777f712b92980a1687a8a13be335bef78145c78430ce965",
+  "measured_profiles": 512,
+  "raw_pprof_bytes": 254829,
+  "wire_bytes": 36369,
+  "storage_before": {
+    "logical_file_bytes": 37,
+    "allocated_file_bytes": 4096,
+    "unique_files": 1,
+    "files_removed_during_sample": 0
+  },
+  "storage_after_ack": {
+    "logical_file_bytes": 37,
+    "allocated_file_bytes": 4096,
+    "unique_files": 1,
+    "files_removed_during_sample": 0
+  },
+  "storage_at_marker": {
+    "logical_file_bytes": 210034,
+    "allocated_file_bytes": 233472,
+    "unique_files": 10,
+    "files_removed_during_sample": 0
+  },
+  "marker": {
+    "flush_ns": 17568822,
+    "profiles": 544,
+    "blocks": [
+      {
+        "path": "db/anonymous/local/01M70NSFJFJDW991MQ9H42GPW0/meta.json",
+        "profiles": 544,
+        "files": 8
+      }
+    ]
+  }
+}

@@ -1,0 +1,323 @@
+/* Administration › Manage Observability (Clusters, Health, Hub, Install). */
+.agent-install { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.agent-install-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: var(--space-3); align-items: start; }
+.agent-install-card { min-width: 0; padding: 20px; border: 1px solid var(--border-color); border-radius: var(--radius-lg); background: var(--bg-card); }
+.agent-install-card h2, .agent-install-card h3 { margin: 0; color: var(--text-primary); }
+.agent-install-card h2 { font-size: 16px; }
+.agent-install-card h3 { font-size: 14px; }
+.agent-install-card p { margin: 4px 0 0; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
+.agent-install-form { display: grid; gap: 6px; margin-top: 16px; }
+.agent-install-form label { color: var(--text-primary); font-size: 13px; font-weight: 600; }
+.agent-install-form small { color: var(--text-muted); font-size: 12px; }
+.agent-install-form-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.agent-install-form-row input { flex: 1 1 220px; min-width: 0; max-width: 360px; }
+.agent-install-result { display: grid; gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-color); }
+.agent-install-result-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.agent-install-result-head .btn { display: inline-flex; align-items: center; gap: 6px; }
+.agent-install-command { margin: 0; padding: 14px 16px; overflow-x: auto; border-radius: var(--radius-md); background: var(--neutral-950); color: var(--code-text); font-size: 12.5px; line-height: 1.7; white-space: pre; }
+.agent-install-command code { background: none; color: inherit; font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0; }
+.agent-install-card p.agent-install-after { margin: 0; }
+.agent-install-needs { display: grid; gap: 8px; }
+.agent-install-needs ul { margin: 0 0 8px; padding-left: 18px; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
+.agent-install-needs li + li { margin-top: 4px; }
+.agent-install-history h3 { margin-bottom: 12px; }
+.agent-install-history table { width: 100%; }
+.agent-install-cluster { font-weight: 600; }
+.agent-install-actions { text-align: right; }
+.agent-install-state { display: inline-block; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.agent-install-state.is-installed { background: var(--green-50); color: var(--green-700); }
+.agent-install-state.is-waiting { background: var(--accent-tint); color: var(--accent-color-strong); }
+@media (max-width: 900px) { .agent-install-top { grid-template-columns: minmax(0, 1fr); } }
+.agent-install-form-row select { flex: 0 0 auto; }
+.agent-install-features { display: grid; gap: 10px; margin: 10px 0 6px; padding: 0; border: 0; min-width: 0; }
+.agent-install-features legend { padding: 0; color: var(--text-primary); font-size: 13px; font-weight: 600; }
+.agent-install-card .agent-install-features p { margin: 0; }
+.agent-install-features label { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; cursor: pointer; }
+.agent-install-features input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; }
+.agent-install-features span { display: grid; gap: 2px; min-width: 0; }
+.agent-install-features strong { font-weight: 600; }
+details.agent-install-features summary { cursor: pointer; color: var(--text-primary); font-size: 13px; font-weight: 600; }
+details.agent-install-features[open] summary { margin-bottom: 4px; }
+details.agent-install-features label small { color: var(--text-secondary); font-weight: 400; }
+.manage-agents > .tabs { margin-bottom: 0; }
+.agent-clusters-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.agent-clusters-head > div { flex: 1 1 320px; min-width: 0; }
+.agent-clusters-latest { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.agent-install-card .agent-clusters-latest p { margin: 0; white-space: nowrap; }
+.agent-clusters-latest strong { color: var(--text-primary); }
+.agent-clusters-auto { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; }
+.agent-clusters-auto input { width: 16px; height: 16px; margin: 0; }
+.agent-clusters-actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.agent-install-state.is-paused { background: var(--amber-50); color: var(--amber-700); }
+.agent-install-state.is-bad { background: var(--red-50); color: var(--red-700); }
+.agent-install-state.is-removed { background: var(--bg-secondary); color: var(--text-muted); }
+.agent-clusters-toggle { align-self: flex-start; margin-top: 12px; }
+/* Health and Hub tabs: each block is a card like the Clusters tab. */
+.manage-obs-stack { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.manage-obs-stack .obs-stats { margin: 0; }
+.manage-obs-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin-bottom: 14px; }
+.manage-obs-head .obs-select { margin: 0; }
+.manage-obs-stack .agent-install-card .obs-stats { margin-bottom: 14px; }
+.manage-obs-stack .agent-install-card .obs-agents-note { margin: 0 0 12px; }
+.manage-obs-stack tr.is-selected td { background: color-mix(in srgb, var(--accent-color) 8%, transparent); }
+.manage-obs-figure { display: grid; justify-items: end; gap: 2px; }
+.manage-obs-figure small { color: var(--text-muted); font-size: 12px; }
+.manage-obs-figure strong { color: var(--text-primary); font-size: 20px; font-variant-numeric: tabular-nums; }
+.manage-obs-foot { margin: 10px 0 0; font-size: 12px; }
+.manage-obs-stack .obs-table td.is-bad { color: var(--red-600); font-weight: 600; }
+.manage-obs-stack .obs-table td.is-warn { color: var(--amber-700); font-weight: 600; }
+
+/* Manage Observability › Clusters: a summary card per reporting cluster under the table. */
+.agent-cluster-cards { margin-top: 18px; display: grid; gap: 10px; }
+.agent-cluster-cards h4 { margin: 0; font-size: 14px; }
+.agent-cluster-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.agent-cluster-card { border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 14px; background: var(--bg-card); min-width: 0; }
+.agent-cluster-card.is-bad { border-color: var(--red-600); }
+.agent-cluster-card header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 8px; }
+.agent-cluster-card header strong { min-width: 0; overflow-wrap: anywhere; }
+.agent-cluster-card dl { margin: 0; display: grid; gap: 6px; }
+.agent-cluster-card dl div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; font-size: 13px; }
+.agent-cluster-card dt { color: var(--text-muted); }
+.agent-cluster-card dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+/* Clusters › Namespaces: which namespaces a cluster's agents send data from. */
+.agent-ns-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.agent-ns { display: flex; flex-direction: column; gap: var(--space-3); }
+.agent-ns > p, .agent-ns .notice { margin: 0; }
+.agent-ns-modes { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; border: 0; }
+.agent-ns-modes legend { padding: 0; margin-bottom: 4px; font-weight: 600; color: var(--text-primary); }
+.agent-ns-modes label, .agent-ns-list label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.agent-ns-tools, .agent-ns-add { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.agent-ns-tools input, .agent-ns-add input { flex: 1 1 14rem; min-width: 0; }
+.agent-ns-list { list-style: none; margin: 0; padding: 0; max-height: 18rem; overflow-y: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); }
+.agent-ns-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3); padding: 6px 12px; border-bottom: 1px solid var(--border-color); }
+.agent-ns-list li:last-child { border-bottom: 0; }
+.agent-ns-list li.is-system { color: var(--text-muted); }
+.agent-ns-list li.is-system label { cursor: default; }
+.agent-ns-name { overflow-wrap: anywhere; font-family: var(--font-mono, monospace); font-size: 13px; }
+.agent-ns-sent { font-size: 12px; color: var(--text-muted); min-width: 4.5rem; text-align: right; }
+.agent-ns-sent.is-sent { color: var(--green-700); }
+@media (max-width: 600px) {
+  .agent-ns-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .agent-ns-list li .agent-ns-sent { grid-column: 2; grid-row: 1; }
+  .agent-ns-list li small { grid-column: 1 / -1; grid-row: 2; padding-left: 24px; }
+}
+
+/* Manage Observability › Workspaces */
+.obs-registry { display: grid; gap: 16px; }
+.obs-registry .agent-install-form-row { margin-top: 14px; }
+.obs-registry .agent-install-form-row .btn { display: inline-flex; align-items: center; gap: 6px; }
+.obs-registry-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.obs-registry-head > div:first-child { flex: 1 1 240px; min-width: 0; }
+.obs-registry-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.obs-registry-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+.obs-registry-workspace td code, .obs-registry td code { font-size: 12px; overflow-wrap: anywhere; }
+.obs-registry-form { display: grid; gap: 12px; }
+.obs-registry-form > label { display: grid; gap: 4px; color: var(--text-primary); font-size: 13px; font-weight: 600; }
+.obs-registry-form > label small { color: var(--text-secondary); font-weight: 400; }
+.obs-registry-kinds { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.obs-registry-kinds legend { padding: 0; margin-bottom: 4px; color: var(--text-primary); font-size: 13px; font-weight: 600; }
+.obs-registry-kinds > label, .obs-registry-form .obs-registry-check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; cursor: pointer; }
+.obs-registry-kinds > label > input, .obs-registry-check > input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; }
+.obs-registry-kinds > label > span, .obs-registry-check > span { display: grid; gap: 2px; min-width: 0; }
+.obs-registry-check small { color: var(--text-secondary); }
+.obs-registry-form h4 { margin: 8px 0 0; font-size: 14px; }
+.obs-registry-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.obs-registry-row > label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+/* Text fields fill the row; a checkbox or radio inside .obs-registry-check keeps its 16px. */
+.obs-registry-row input, .obs-registry-form > label > input:not([type="checkbox"]):not([type="radio"]) { width: 100%; min-width: 0; font: inherit; font-weight: 400; }
+.obs-registry-kinds small { color: var(--text-secondary); }
+.obs-registry-form textarea { width: 100%; min-width: 0; font: inherit; font-weight: 400; }
+.obs-registry-newkey { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.obs-registry-newkey > label { display: grid; gap: 4px; flex: 1 1 240px; font-size: 13px; font-weight: 600; }
+.obs-registry-newkey > label small { color: var(--text-secondary); font-weight: 400; }
+.obs-registry-newkey .btn { display: inline-flex; align-items: center; gap: 6px; }
+.obs-registry-hub { margin: 0; }
+.obs-registry-hub.is-ok { background: var(--green-50); color: var(--green-700); }
+.obs-registry-hub.is-warning { background: var(--amber-50); color: var(--amber-700); }
+.obs-registry-bands { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.obs-registry-bands legend { padding: 0; margin-bottom: 2px; color: var(--text-primary); font-size: 13px; font-weight: 600; }
+.obs-registry-bands > small { color: var(--text-secondary); }
+.obs-registry-bands input { width: 100%; min-width: 64px; font: inherit; }
+
+/* Manage Observability › APM */
+.agent-apm-cluster { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.agent-apm-cluster select { min-width: 220px; max-width: 100%; }
+.agent-apm-scope { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+.agent-apm-scope > .obs-subtabs { margin: 0 auto 0 0; }
+.agent-apm-scope > label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.agent-apm-scope select { min-width: 200px; max-width: 100%; }
+.agent-apm-namespaces { border: 1px solid var(--line, var(--border)); border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; min-width: 0; }
+.agent-apm-namespaces legend { padding: 0 4px; font-weight: 600; }
+.agent-apm-ns-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; }
+.agent-apm-ns-grid label { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.agent-apm-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.agent-apm-filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; }
+.agent-apm-restart-all { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.agent-apm-progress { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--text-primary); white-space: nowrap; }
+.agent-apm-progress.is-muted { color: var(--text-secondary); }
+.agent-apm-failed { display: inline-grid; justify-items: end; gap: 4px; max-width: 280px; text-align: right; }
+.agent-apm-failed small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--red-700); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.agent-apm-failed-head { display: inline-flex; align-items: center; gap: 8px; }
+.agent-apm-restart-list { margin: 0 0 8px; padding: 0; list-style: none; display: grid; gap: 4px; }
+.agent-apm-filter input { width: min(320px, 100%); }
+.agent-apm-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.agent-apm td select { max-width: 140px; }
+
+.obs-registry-workspace { transition: box-shadow .3s ease, border-color .3s ease; }
+.obs-registry-workspace.is-new { border-color: var(--accent-color); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 25%, transparent); }
+@media (prefers-reduced-motion: reduce) { .obs-registry-workspace { transition: none; } }
+.obs-registry-hint { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: var(--text-secondary); font-size: 13px; }
+.obs-registry-hint svg { flex: none; width: 14px; height: 14px; }
+
+/* Manage Observability › Setup */
+.obs-setup { display: grid; gap: 18px; }
+.obs-setup-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+.obs-setup-head > div { flex: 1 1 320px; min-width: 0; }
+.obs-setup-head h2 { margin: 0 0 4px; }
+.obs-setup-head p { margin: 0; }
+.obs-setup-head .obs-inline-label { flex: 0 1 280px; }
+.obs-setup-group h3 { margin: 0 0 8px; font-size: var(--text-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+.obs-setup-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+.obs-setup-card { display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 14px; border: 1px solid var(--border-color); border-left: 3px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-card); color: inherit; font: inherit; cursor: pointer; min-width: 0; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.obs-setup-card:hover { border-color: var(--accent-color); box-shadow: 0 2px 10px color-mix(in srgb, var(--accent-color) 12%, transparent); transform: translateY(-1px); }
+.obs-setup-card:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.obs-setup-card.is-ok { border-left-color: var(--green-600, #16a34a); }
+.obs-setup-card.is-warn { border-left-color: var(--amber-600, #d97706); }
+.obs-setup-card-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--radius-sm); background: var(--accent-tint); color: var(--accent-color-strong); }
+.obs-setup-card-body { display: grid; gap: 4px; min-width: 0; }
+.obs-setup-card-body .agent-install-state { justify-self: start; margin-top: 4px; }
+.obs-setup-flow { display: grid; gap: 18px; min-width: 0; }
+.obs-setup-step { display: grid; gap: 10px; min-width: 0; }
+.obs-setup-step + .obs-setup-step { padding-top: 16px; border-top: 1px solid var(--border-color); }
+.obs-setup-step h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
+.obs-setup-step > .btn, .obs-setup-step > p > .btn { justify-self: start; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.obs-setup-pick { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.obs-setup-next { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.obs-setup-flow .obs-instrument { padding: 0; }
+@media (prefers-reduced-motion: reduce) { .obs-setup-card { transition: none; } .obs-setup-card:hover { transform: none; } }
+
+/* Manage Observability › Workspaces: projects by namespace */
+.obs-ns-count { display: block; margin-top: 2px; }
+.obs-ns-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
+.obs-ns-chip { display: inline-flex; align-items: baseline; gap: 4px; max-width: 100%; padding: 2px 8px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--bg-card); font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; overflow-wrap: anywhere; }
+.obs-ns-chip small { font-family: var(--font-sans, inherit); color: var(--text-secondary); font-size: 11px; }
+.obs-ns-chip.is-label { border-style: dashed; }
+.obs-ns-chip.is-default { color: var(--text-secondary); }
+.obs-cluster-tree + .obs-cluster-tree { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-color); }
+.obs-cluster-tree h4 { display: flex; align-items: center; gap: 8px; margin: 12px 0 8px; font-size: 14px; }
+.obs-cluster-tree h4 svg { width: 16px; height: 16px; flex: none; }
+.obs-cluster-tree h4 small { font-weight: 400; font-size: 12px; }
+/* One row per project: name, counts, Edit; its namespaces in a line below. */
+.obs-cluster-projects { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border-color); border-radius: var(--radius-md); overflow: hidden; background: var(--bg-card); }
+.obs-cluster-projects > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 16px; padding: 10px 14px; }
+.obs-cluster-projects > li + li { border-top: 1px solid var(--border-color); }
+.obs-cluster-project-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
+.obs-cluster-project-head code { font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.obs-cluster-project-count { font-size: 12px; white-space: nowrap; }
+.obs-ns-line { grid-column: 1 / -1; min-width: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.obs-ns-line small { font-size: 11px; }
+details.obs-ns-line summary { cursor: pointer; list-style: none; color: var(--text-secondary); font-weight: 400; }
+details.obs-ns-line summary::-webkit-details-marker { display: none; }
+.obs-ns-more { color: var(--accent-color); white-space: nowrap; }
+details.obs-ns-line[open] .obs-ns-more { display: none; }
+details.obs-ns-line[open] summary::after { content: ","; }
+@media (max-width: 640px) {
+  .obs-cluster-projects > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .obs-cluster-project-count { grid-column: 1; grid-row: 2; }
+}
+/* A cluster's namespaces: [send] name, pods, project. */
+.obs-ns-assign li { grid-template-columns: minmax(0, 1fr) auto minmax(9rem, 12rem); }
+.obs-ns-assign.has-send li { grid-template-columns: auto minmax(0, 1fr) auto minmax(9rem, 12rem); }
+.obs-ns-assign select { width: 100%; min-width: 0; }
+.obs-ns-assign .agent-ns-name { overflow-wrap: anywhere; }
+.obs-ns-unsent { display: flex; gap: var(--space-3); align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.obs-cluster-projects > li.is-off { background: var(--bg-secondary); }
+.obs-cluster-projects > li.is-off strong { color: var(--text-secondary); }
+.obs-ns-off { color: var(--text-primary); font-weight: 600; }
+/* APM workloads: fixed columns, so a refresh that changes a cell does not resize the table. */
+.agent-apm-table { table-layout: fixed; width: 100%; min-width: 1040px; }
+.agent-apm-table col.is-workload { width: 22%; }
+.agent-apm-table col.is-detected { width: 8.5rem; }
+.agent-apm-table col.is-language { width: 9.5rem; }
+.agent-apm-table col.is-pods { width: 9.5rem; }
+.agent-apm-table col.is-traces { width: 8.5rem; }
+.agent-apm-table col.is-actions { width: 11rem; }
+.agent-apm-table td { overflow-wrap: anywhere; vertical-align: middle; }
+.agent-apm-table select { width: 100%; min-width: 0; }
+.agent-apm-table .agent-apm-failed { max-width: 100%; }
+.agent-apm-table .btn, .agent-apm-table .obs-chip, .agent-apm-table .agent-apm-progress { white-space: nowrap; }
+.agent-apm-crashing summary { cursor: pointer; font-weight: 600; }
+.agent-apm-crashing p { margin: 6px 0 0; font-weight: 400; }
+
+/* Manage Observability › Hosts: one card per host group. */
+.agent-host-group { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-color); }
+.agent-host-group h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 4px; }
+
+.agent-clusters-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+/* Setup › VMs and Windows Servers */
+.obs-host-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; }
+.obs-host-choice { display: grid; grid-template-rows: auto 1fr auto auto; gap: 8px; min-width: 0; padding: 14px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-card); }
+.obs-host-choice-head { display: flex; align-items: center; gap: 10px; }
+.obs-host-choice-head strong { font-size: 15px; color: var(--text-primary); }
+.obs-host-choice p { margin: 0; font-size: 13px; line-height: 1.5; }
+.obs-host-choice-run small { color: var(--text-muted); }
+.obs-host-choice .btn { justify-self: start; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.obs-host-projects { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border-color); border-radius: var(--radius-md); overflow: hidden; background: var(--bg-card); }
+.obs-host-projects > li { display: grid; gap: 8px; padding: 12px 14px; min-width: 0; }
+.obs-host-projects > li + li { border-top: 1px solid var(--border-color); }
+.obs-host-project-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.obs-host-project-head strong { color: var(--text-primary); overflow-wrap: anywhere; }
+.obs-host-project-head .muted { font-size: 13px; }
+.obs-host-project-head .agent-install-state { margin-left: auto; }
+.obs-host-project-hosts { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; }
+.obs-host-project-hosts span { display: inline-flex; align-items: baseline; gap: 2px; padding: 2px 8px; border: 1px solid var(--border-color); border-radius: 999px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; overflow-wrap: anywhere; }
+.obs-host-project-hosts span::before { content: ""; align-self: center; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--text-muted); }
+.obs-host-project-hosts span.is-live::before { background: var(--green-600, #16a34a); }
+.obs-host-project-hosts small { font-family: var(--font-sans, inherit); color: var(--text-secondary); font-size: 11px; }
+.obs-host-project-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.obs-host-project-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+.agent-install-features label.agent-install-apm-units { display: grid; gap: 6px; }
+.agent-install-apm-units input { width: 100%; min-width: 0; font: inherit; }
+.agent-install-features .obs-field-error { color: var(--red-700); }
+.modal-body .agent-install-command { white-space: pre-wrap; overflow-wrap: anywhere; }
+.obs-host-apm { display: grid; gap: 12px; min-width: 0; }
+.obs-host-apm > p { margin: 0; }
+.obs-host-apm-group { display: grid; gap: 8px; min-width: 0; }
+.obs-host-apm-group h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 0; font-size: 14px; }
+.obs-host-apm-group h4 small { font-weight: 400; font-size: 12px; }
+.obs-host-apm-group .notice { margin: 0; }
+.obs-host-apm-table td { vertical-align: middle; overflow-wrap: anywhere; }
+.obs-host-apm-table .btn { white-space: nowrap; }
+.obs-host-apm-error { display: block; margin-top: 2px; color: var(--red-700); font-size: 12px; }
+.obs-host-apm-manual summary { cursor: pointer; color: var(--text-secondary); }
+.obs-host-apm-manual[open] { display: grid; gap: 10px; }
+.obs-host-apm-manual p { margin: 0; }
+.obs-host-apm-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.obs-host-apm-search, .obs-host-apm-sort { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+.obs-host-apm-search { flex: 1 1 260px; max-width: 420px; }
+.obs-host-apm-sort { flex: 0 1 260px; }
+.obs-host-apm-search input, .obs-host-apm-sort select { width: 100%; min-width: 0; font: inherit; font-weight: 400; }
+.obs-host-apm-pager { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; font-size: 13px; }
+.obs-host-apm-pager label { display: flex; gap: 6px; align-items: center; }
+.obs-host-apm-pages { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-left: auto; }
+.obs-host-apm-pages .btn { min-width: 36px; min-height: 36px; padding: 4px 10px; }
+.obs-host-apm-table { table-layout: fixed; min-width: 640px; }
+.obs-host-apm-table th:nth-child(2) { width: 110px; }
+.obs-host-apm-table th:nth-child(3) { width: 140px; }
+.obs-host-apm-table th:nth-child(4) { width: 190px; }
+.obs-host-apm-table th:nth-child(5) { width: 120px; }
+.obs-host-apm-table td:first-child strong { overflow-wrap: anywhere; }
+
+/* Setup › Azure: the checklist of Azure resources a workspace monitors */
+.obs-azure-pick-filters .obs-filter { flex: 1 1 200px; }
+.obs-azure-pick-filters .obs-setup-pick { display: inline-flex; flex-direction: row; align-items: center; min-height: 36px; font-size: var(--text-sm); color: var(--text-primary); }
+.obs-azure-pick { max-height: 460px; overflow: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); }
+.obs-azure-pick table { width: 100%; }
+.obs-azure-pick thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-card); }
+.obs-azure-pick-check { width: 44px; text-align: center; }
+.obs-azure-pick-check input { width: 18px; height: 18px; margin: 0; cursor: pointer; }
+.obs-azure-pick tr.is-selected td { background: var(--bg-selected, rgba(59, 91, 219, 0.06)); }
+.obs-azure-pick-name { cursor: pointer; color: var(--text-primary); font-weight: 500; }
+.obs-azure-pick-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-card); box-shadow: 0 -4px 12px rgba(15, 23, 42, 0.06); }
+.obs-azure-check-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.obs-azure-check-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border-color); }

@@ -1,0 +1,134 @@
+{
+  "colima": {
+    "without_capabilities_rejected": true,
+    "kernel": {
+      "attachment": "fentry/ip{,6}_send_skb,__udp_enqueue_schedule_skb",
+      "btf_readable": true,
+      "cap_bpf": true,
+      "cap_perfmon": true,
+      "kernel": "6.8.0-117-generic",
+      "load_attach_tested": true,
+      "perf_event_paranoid": "4",
+      "pidfd_available": true,
+      "platform": "linux",
+      "preflight_only": false,
+      "unprivileged_bpf_disabled": "2"
+    },
+    "ipv4_ipv6_rcode_and_tc": true,
+    "pid_decoy_and_cgroup_child": true,
+    "wrong_peer_and_transaction_rejected": true,
+    "duplicate_queries": 1,
+    "late_responses": 1,
+    "pending_drops": 2,
+    "pending_at_stop": 1,
+    "userspace_drops": 2,
+    "kernel_ring_drops": 29,
+    "post_attach_capabilities": 0
+  },
+  "flatcar_qemu": [
+    {
+      "kernel": {
+        "attachment": "fentry/ip{,6}_send_skb,__udp_enqueue_schedule_skb",
+        "btf_readable": true,
+        "cap_bpf": true,
+        "cap_perfmon": true,
+        "kernel": "6.12.114-flatcar",
+        "load_attach_tested": true,
+        "perf_event_paranoid": "2",
+        "pidfd_available": true,
+        "platform": "linux",
+        "preflight_only": false,
+        "unprivileged_bpf_disabled": "2"
+      },
+      "counters": {
+        "ambiguous_responses": 0,
+        "duplicate_queries": 0,
+        "emitted": 1,
+        "late_responses": 0,
+        "namespace_misses": 0,
+        "pending_drops": 0,
+        "queries": 1,
+        "ring_drops": 0
+      },
+      "target_exited": true,
+      "incomplete": false,
+      "collector_cap_eff": 0,
+      "responses": [
+        {
+          "resolver_ip": "127.0.0.1",
+          "resolver_port": 15354,
+          "rcode": 0,
+          "duration_ns": 37929
+        }
+      ]
+    },
+    {
+      "kernel": {
+        "attachment": "fentry/ip{,6}_send_skb,__udp_enqueue_schedule_skb",
+        "btf_readable": true,
+        "cap_bpf": true,
+        "cap_perfmon": true,
+        "kernel": "6.12.114-flatcar",
+        "load_attach_tested": true,
+        "perf_event_paranoid": "2",
+        "pidfd_available": true,
+        "platform": "linux",
+        "preflight_only": false,
+        "unprivileged_bpf_disabled": "2"
+      },
+      "counters": {
+        "ambiguous_responses": 0,
+        "duplicate_queries": 0,
+        "emitted": 1,
+        "late_responses": 0,
+        "namespace_misses": 0,
+        "pending_drops": 0,
+        "queries": 1,
+        "ring_drops": 0
+      },
+      "target_exited": true,
+      "incomplete": false,
+      "collector_cap_eff": 0,
+      "responses": [
+        {
+          "resolver_ip": "::1",
+          "resolver_port": 15355,
+          "rcode": 3,
+          "duration_ns": 36472
+        }
+      ]
+    }
+  ],
+  "flatcar_qemu_amd64": {
+    "kernel": {
+      "attachment": "fentry/ip{,6}_send_skb,__udp_enqueue_schedule_skb",
+      "btf_readable": true,
+      "cap_bpf": true,
+      "cap_perfmon": true,
+      "kernel": "6.12.114-flatcar",
+      "load_attach_tested": true,
+      "perf_event_paranoid": "2",
+      "pidfd_available": true,
+      "platform": "linux",
+      "preflight_only": false,
+      "unprivileged_bpf_disabled": "2"
+    },
+    "arch": "x86_64",
+    "execution": "QEMU TCG",
+    "responses": [
+      {
+        "resolver_ip": "127.0.0.1",
+        "resolver_port": 15354,
+        "rcode": 0,
+        "duration_ns": 990005
+      },
+      {
+        "resolver_ip": "::1",
+        "resolver_port": 15355,
+        "rcode": 3,
+        "duration_ns": 1182006
+      }
+    ],
+    "collector_cap_eff": 0
+  }
+}

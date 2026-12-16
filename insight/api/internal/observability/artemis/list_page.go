@@ -1,0 +1,132 @@
+package artemis
+
+import (
+	"context"
+	"sync"
+	"time"
+)
+
+// ListPage says which part of the range a newest-first list covers, so the
+// page can ask for the next, older part (Before) until the range's start.
+type ListPage struct {
+	// RangeStart is where the range begins: the list is complete once From reaches it.
+	RangeStart time.Time `json:"range_start"`
+	// From is the oldest item listed; the next page asks for items before it.
+	From *time.Time `json:"from,omitempty"`
+	// Older: the page was full, so older items may remain in the range.
+	Older bool `json:"older"`
+}
+
+// pageBounds is the window one page reads: the range, ending at the cursor
+// when one is given inside it. A cursor outside the range is ignored.
+func pageBounds(start, end, before time.Time) (time.Time, time.Time) {
+	if !before.IsZero() && before.After(start) && before.Before(end) {
+		return start, before
+	}
+	return start, end
+}
+
+// tempoEnd: Tempo takes whole seconds, so a cursor is rounded up and the
+// items at or after it are dropped by the caller.
+func tempoEnd(end time.Time) time.Time {
+	if t := end.Truncate(time.Second); t.Before(end) {
+		return t.Add(time.Second)
+	}
+	return end
+}
+
+func newListPage(start time.Time, oldest time.Time, full bool) ListPage {
+	p := ListPage{RangeStart: start.UTC(), Older: full}
+	if !oldest.IsZero() {
+		t := oldest.UTC()
+		p.From = &t
+	}
+	return p
+}
+
+// TraceSample says how a trace or span list was read. The hub's trace store
+// (Artemis) answers a search with the first matches its scan meets, from the
+// start of the window, and one search takes a second or more: asking the
+// whole range for the newest 50 listed a few seconds of traces from minutes
+// ago (2026-12-07). The range is read in slices at once instead, each giving
+// up to spreadPerSlice, so the list spans it. A slice that comes back short
+// holds every match.
+type TraceSample struct {
+	// Sampled: at least one slice held more matches than were listed.
+	Sampled bool `json:"sampled"`
+	// Round is how finely this page cut the range (0: spreadSlices parts).
+	Round int `json:"round"`
+	// Slices is how many parts this page read.
+	Slices int `json:"slices"`
+	// Finer: Round+1 reads more parts (a denser sample), until maxSpreadRound.
+	Finer bool `json:"finer"`
+}
+
+const (
+	spreadSlices   = 20
+	spreadPerSlice = 10
+	spreadWorkers  = 10
+	// maxSpreadRound bounds Load more: 20, 40, then 80 slices.
+	maxSpreadRound = 2
+)
+
+// spreadPage reads [start, end) in spreadSlices<<round slices at once, at most
+// spreadWorkers at a time, so the list spans the whole range and not only its
+// last minutes. Bounds are whole seconds, as Tempo's are.
+func spreadPage[T any](ctx context.Context, start, end time.Time, round int, read func(ctx context.Context, from, to time.Time, limit int) ([]T, error), at func(T) time.Time) ([]T, TraceSample, error) {
+	if round < 0 {
+		round = 0
+	}
+	if round > maxSpreadRound {
+		round = maxSpreadRound
+	}
+	n := spreadSlices << round
+	if secs := int(end.Sub(start) / time.Second); secs < n {
+		n = max(secs, 1)
+	}
+	step := end.Sub(start) / time.Duration(n)
+	got := make([][]T, n)
+	full := make([]bool, n)
+	errs := make([]error, n)
+	slots := make(chan struct{}, spreadWorkers)
+	var wait sync.WaitGroup
+	for i := 0; i < n; i++ {
+		to := end.Add(-time.Duration(i) * step)
+		from := to.Add(-step)
+		if i == n-1 {
+			from = start
+		}
+		wait.Add(1)
+		slots <- struct{}{}
+		go func(i int, from, to time.Time) {
+			defer wait.Done()
+			defer func() { <-slots }()
+			list, err := read(ctx, from.Truncate(time.Second), tempoEnd(to), spreadPerSlice)
+			if err != nil {
+				errs[i] = err
+				return
+			}
+			full[i] = len(list) >= spreadPerSlice
+			for _, item := range list {
+				// The store matches spans that overlap the window, so a trace
+				// may start a moment before the slice: it is kept while it is
+				// in the range (callers drop one listed twice).
+				if t := at(item); !t.Before(start) && t.Before(end) {
+					got[i] = append(got[i], item)
+				}
+			}
+		}(i, from, to)
+	}
+	wait.Wait()
+	sample := TraceSample{Round: round, Slices: n}
+	items := []T{}
+	for i := range got {
+		if errs[i] != nil {
+			return nil, sample, errs[i]
+		}
+		sample.Sampled = sample.Sampled || full[i]
+		items = append(items, got[i]...)
+	}
+	sample.Finer = sample.Sampled && round < maxSpreadRound && n == spreadSlices<<round
+	return items, sample, nil
+}

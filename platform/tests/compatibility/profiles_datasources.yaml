@@ -1,0 +1,20 @@
+apiVersion: 1
+datasources:
+  - name: Artemis Profiles Alpha
+    uid: artemis-profiles-alpha
+    type: grafana-pyroscope-datasource
+    access: proxy
+    url: http://profiles:9015
+    jsonData:
+      httpHeaderName1: Authorization
+    secureJsonData:
+      httpHeaderValue1: Bearer bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  - name: Artemis Profiles Beta
+    uid: artemis-profiles-beta
+    type: grafana-pyroscope-datasource
+    access: proxy
+    url: http://profiles:9015
+    jsonData:
+      httpHeaderName1: Authorization
+    secureJsonData:
+      httpHeaderValue1: Bearer ccccccccccccccccccccccccccccccccccccccccccc

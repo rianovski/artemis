@@ -1,0 +1,4073 @@
+{
+  "engine": "victoria",
+  "phase": "query",
+  "measured": {
+    "wall_ns": 131601167,
+    "process_cpu_seconds": 0.08,
+    "peak_sampled_rss_bytes": 48058368,
+    "samples": 12,
+    "before": {
+      "cpu_ticks": 43,
+      "start_ticks": 185571,
+      "rss_bytes": 48058368,
+      "lifetime_hwm_bytes": 50733056,
+      "threads": 11,
+      "io": {
+        "rchar": 4401856,
+        "wchar": 1774917,
+        "syscr": 4650,
+        "syscw": 3294,
+        "read_bytes": 606208,
+        "write_bytes": 5349376,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "after": {
+      "cpu_ticks": 51,
+      "start_ticks": 185571,
+      "rss_bytes": 34992128,
+      "lifetime_hwm_bytes": 50733056,
+      "threads": 11,
+      "io": {
+        "rchar": 4664875,
+        "wchar": 2347846,
+        "syscr": 7616,
+        "syscw": 4591,
+        "read_bytes": 606208,
+        "write_bytes": 5349376,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "process_io_delta": {
+      "rchar": 263019,
+      "wchar": 572929,
+      "syscr": 2966,
+      "syscw": 1297,
+      "read_bytes": 0,
+      "write_bytes": 0,
+      "cancelled_write_bytes": 0
+    }
+  },
+  "queries": [
+    {
+      "family": 0,
+      "latency_ns": 1460720
+    },
+    {
+      "family": 1,
+      "latency_ns": 709756
+    },
+    {
+      "family": 2,
+      "latency_ns": 1084466
+    },
+    {
+      "family": 0,
+      "latency_ns": 525879
+    },
+    {
+      "family": 1,
+      "latency_ns": 536838
+    },
+    {
+      "family": 2,
+      "latency_ns": 528170
+    },
+    {
+      "family": 0,
+      "latency_ns": 357003
+    },
+    {
+      "family": 1,
+      "latency_ns": 262127
+    },
+    {
+      "family": 2,
+      "latency_ns": 224835
+    },
+    {
+      "family": 0,
+      "latency_ns": 171710
+    },
+    {
+      "family": 1,
+      "latency_ns": 192460
+    },
+    {
+      "family": 2,
+      "latency_ns": 267502
+    },
+    {
+      "family": 0,
+      "latency_ns": 167668
+    },
+    {
+      "family": 1,
+      "latency_ns": 230585
+    },
+    {
+      "family": 2,
+      "latency_ns": 274419
+    },
+    {
+      "family": 0,
+      "latency_ns": 200627
+    },
+    {
+      "family": 1,
+      "latency_ns": 247794
+    },
+    {
+      "family": 2,
+      "latency_ns": 238377
+    },
+    {
+      "family": 0,
+      "latency_ns": 167043
+    },
+    {
+      "family": 1,
+      "latency_ns": 214001
+    },
+    {
+      "family": 2,
+      "latency_ns": 203668
+    },
+    {
+      "family": 0,
+      "latency_ns": 202210
+    },
+    {
+      "family": 1,
+      "latency_ns": 225627
+    },
+    {
+      "family": 2,
+      "latency_ns": 357836
+    },
+    {
+      "family": 0,
+      "latency_ns": 258752
+    },
+    {
+      "family": 1,
+      "latency_ns": 228710
+    },
+    {
+      "family": 2,
+      "latency_ns": 237668
+    },
+    {
+      "family": 0,
+      "latency_ns": 220710
+    },
+    {
+      "family": 1,
+      "latency_ns": 233168
+    },
+    {
+      "family": 2,
+      "latency_ns": 227960
+    },
+    {
+      "family": 0,
+      "latency_ns": 158918
+    },
+    {
+      "family": 1,
+      "latency_ns": 307044
+    },
+    {
+      "family": 2,
+      "latency_ns": 213335
+    },
+    {
+      "family": 0,
+      "latency_ns": 153168
+    },
+    {
+      "family": 1,
+      "latency_ns": 168502
+    },
+    {
+      "family": 2,
+      "latency_ns": 178460
+    },
+    {
+      "family": 0,
+      "latency_ns": 142709
+    },
+    {
+      "family": 1,
+      "latency_ns": 162710
+    },
+    {
+      "family": 2,
+      "latency_ns": 208251
+    },
+    {
+      "family": 0,
+      "latency_ns": 160877
+    },
+    {
+      "family": 1,
+      "latency_ns": 169501
+    },
+    {
+      "family": 2,
+      "latency_ns": 175668
+    },
+    {
+      "family": 0,
+      "latency_ns": 135084
+    },
+    {
+      "family": 1,
+      "latency_ns": 162127
+    },
+    {
+      "family": 2,
+      "latency_ns": 165168
+    },
+    {
+      "family": 0,
+      "latency_ns": 119751
+    },
+    {
+      "family": 1,
+      "latency_ns": 394587
+    },
+    {
+      "family": 2,
+      "latency_ns": 589172
+    },
+    {
+      "family": 0,
+      "latency_ns": 334419
+    },
+    {
+      "family": 1,
+      "latency_ns": 288418
+    },
+    {
+      "family": 2,
+      "latency_ns": 323545
+    },
+    {
+      "family": 0,
+      "latency_ns": 195460
+    },
+    {
+      "family": 1,
+      "latency_ns": 225627
+    },
+    {
+      "family": 2,
+      "latency_ns": 253043
+    },
+    {
+      "family": 0,
+      "latency_ns": 157834
+    },
+    {
+      "family": 1,
+      "latency_ns": 260419
+    },
+    {
+      "family": 2,
+      "latency_ns": 265543
+    },
+    {
+      "family": 0,
+      "latency_ns": 167335
+    },
+    {
+      "family": 1,
+      "latency_ns": 209043
+    },
+    {
+      "family": 2,
+      "latency_ns": 212126
+    },
+    {
+      "family": 0,
+      "latency_ns": 188918
+    },
+    {
+      "family": 1,
+      "latency_ns": 206419
+    },
+    {
+      "family": 2,
+      "latency_ns": 225835
+    },
+    {
+      "family": 0,
+      "latency_ns": 171501
+    },
+    {
+      "family": 1,
+      "latency_ns": 294503
+    },
+    {
+      "family": 2,
+      "latency_ns": 246335
+    },
+    {
+      "family": 0,
+      "latency_ns": 189793
+    },
+    {
+      "family": 1,
+      "latency_ns": 210044
+    },
+    {
+      "family": 2,
+      "latency_ns": 242960
+    },
+    {
+      "family": 0,
+      "latency_ns": 173876
+    },
+    {
+      "family": 1,
+      "latency_ns": 192251
+    },
+    {
+      "family": 2,
+      "latency_ns": 206084
+    },
+    {
+      "family": 0,
+      "latency_ns": 170710
+    },
+    {
+      "family": 1,
+      "latency_ns": 194084
+    },
+    {
+      "family": 2,
+      "latency_ns": 185960
+    },
+    {
+      "family": 0,
+      "latency_ns": 139584
+    },
+    {
+      "family": 1,
+      "latency_ns": 174377
+    },
+    {
+      "family": 2,
+      "latency_ns": 200668
+    },
+    {
+      "family": 0,
+      "latency_ns": 174376
+    },
+    {
+      "family": 1,
+      "latency_ns": 196085
+    },
+    {
+      "family": 2,
+      "latency_ns": 215668
+    },
+    {
+      "family": 0,
+      "latency_ns": 173876
+    },
+    {
+      "family": 1,
+      "latency_ns": 342836
+    },
+    {
+      "family": 2,
+      "latency_ns": 195960
+    },
+    {
+      "family": 0,
+      "latency_ns": 128209
+    },
+    {
+      "family": 1,
+      "latency_ns": 153626
+    },
+    {
+      "family": 2,
+      "latency_ns": 202668
+    },
+    {
+      "family": 0,
+      "latency_ns": 149001
+    },
+    {
+      "family": 1,
+      "latency_ns": 158792
+    },
+    {
+      "family": 2,
+      "latency_ns": 172126
+    },
+    {
+      "family": 0,
+      "latency_ns": 147168
+    },
+    {
+      "family": 1,
+      "latency_ns": 163627
+    },
+    {
+      "family": 2,
+      "latency_ns": 168418
+    },
+    {
+      "family": 0,
+      "latency_ns": 134501
+    },
+    {
+      "family": 1,
+      "latency_ns": 170376
+    },
+    {
+      "family": 2,
+      "latency_ns": 152876
+    },
+    {
+      "family": 0,
+      "latency_ns": 139460
+    },
+    {
+      "family": 1,
+      "latency_ns": 147709
+    },
+    {
+      "family": 2,
+      "latency_ns": 158251
+    },
+    {
+      "family": 0,
+      "latency_ns": 152292
+    },
+    {
+      "family": 1,
+      "latency_ns": 164834
+    },
+    {
+      "family": 2,
+      "latency_ns": 157459
+    },
+    {
+      "family": 0,
+      "latency_ns": 116334
+    },
+    {
+      "family": 1,
+      "latency_ns": 167376
+    },
+    {
+      "family": 2,
+      "latency_ns": 150460
+    },
+    {
+      "family": 0,
+      "latency_ns": 114751
+    },
+    {
+      "family": 1,
+      "latency_ns": 152918
+    },
+    {
+      "family": 2,
+      "latency_ns": 152918
+    },
+    {
+      "family": 0,
+      "latency_ns": 130876
+    },
+    {
+      "family": 1,
+      "latency_ns": 143835
+    },
+    {
+      "family": 2,
+      "latency_ns": 161918
+    },
+    {
+      "family": 0,
+      "latency_ns": 131209
+    },
+    {
+      "family": 1,
+      "latency_ns": 145043
+    },
+    {
+      "family": 2,
+      "latency_ns": 143251
+    },
+    {
+      "family": 0,
+      "latency_ns": 117709
+    },
+    {
+      "family": 1,
+      "latency_ns": 178835
+    },
+    {
+      "family": 2,
+      "latency_ns": 154543
+    },
+    {
+      "family": 0,
+      "latency_ns": 123960
+    },
+    {
+      "family": 1,
+      "latency_ns": 133293
+    },
+    {
+      "family": 2,
+      "latency_ns": 149251
+    },
+    {
+      "family": 0,
+      "latency_ns": 148251
+    },
+    {
+      "family": 1,
+      "latency_ns": 204002
+    },
+    {
+      "family": 2,
+      "latency_ns": 161501
+    },
+    {
+      "family": 0,
+      "latency_ns": 119334
+    },
+    {
+      "family": 1,
+      "latency_ns": 132168
+    },
+    {
+      "family": 2,
+      "latency_ns": 159293
+    },
+    {
+      "family": 0,
+      "latency_ns": 109750
+    },
+    {
+      "family": 1,
+      "latency_ns": 128209
+    },
+    {
+      "family": 2,
+      "latency_ns": 142084
+    },
+    {
+      "family": 0,
+      "latency_ns": 107376
+    },
+    {
+      "family": 1,
+      "latency_ns": 152918
+    },
+    {
+      "family": 2,
+      "latency_ns": 154501
+    },
+    {
+      "family": 0,
+      "latency_ns": 128918
+    },
+    {
+      "family": 1,
+      "latency_ns": 132168
+    },
+    {
+      "family": 2,
+      "latency_ns": 165502
+    },
+    {
+      "family": 0,
+      "latency_ns": 133460
+    },
+    {
+      "family": 1,
+      "latency_ns": 152543
+    },
+    {
+      "family": 2,
+      "latency_ns": 141834
+    },
+    {
+      "family": 0,
+      "latency_ns": 114334
+    },
+    {
+      "family": 1,
+      "latency_ns": 137959
+    },
+    {
+      "family": 2,
+      "latency_ns": 133126
+    },
+    {
+      "family": 0,
+      "latency_ns": 114501
+    },
+    {
+      "family": 1,
+      "latency_ns": 142959
+    },
+    {
+      "family": 2,
+      "latency_ns": 142251
+    },
+    {
+      "family": 0,
+      "latency_ns": 103418
+    },
+    {
+      "family": 1,
+      "latency_ns": 124959
+    },
+    {
+      "family": 2,
+      "latency_ns": 127667
+    },
+    {
+      "family": 0,
+      "latency_ns": 111001
+    },
+    {
+      "family": 1,
+      "latency_ns": 143460
+    },
+    {
+      "family": 2,
+      "latency_ns": 146793
+    },
+    {
+      "family": 0,
+      "latency_ns": 111501
+    },
+    {
+      "family": 1,
+      "latency_ns": 141126
+    },
+    {
+      "family": 2,
+      "latency_ns": 135293
+    },
+    {
+      "family": 0,
+      "latency_ns": 124084
+    },
+    {
+      "family": 1,
+      "latency_ns": 150252
+    },
+    {
+      "family": 2,
+      "latency_ns": 148877
+    },
+    {
+      "family": 0,
+      "latency_ns": 99126
+    },
+    {
+      "family": 1,
+      "latency_ns": 116750
+    },
+    {
+      "family": 2,
+      "latency_ns": 126292
+    },
+    {
+      "family": 0,
+      "latency_ns": 96917
+    },
+    {
+      "family": 1,
+      "latency_ns": 127251
+    },
+    {
+      "family": 2,
+      "latency_ns": 124418
+    },
+    {
+      "family": 0,
+      "latency_ns": 92667
+    },
+    {
+      "family": 1,
+      "latency_ns": 113751
+    },
+    {
+      "family": 2,
+      "latency_ns": 135835
+    },
+    {
+      "family": 0,
+      "latency_ns": 92209
+    },
+    {
+      "family": 1,
+      "latency_ns": 111626
+    },
+    {
+      "family": 2,
+      "latency_ns": 116210
+    },
+    {
+      "family": 0,
+      "latency_ns": 97209
+    },
+    {
+      "family": 1,
+      "latency_ns": 113417
+    },
+    {
+      "family": 2,
+      "latency_ns": 128042
+    },
+    {
+      "family": 0,
+      "latency_ns": 88750
+    },
+    {
+      "family": 1,
+      "latency_ns": 118084
+    },
+    {
+      "family": 2,
+      "latency_ns": 129334
+    },
+    {
+      "family": 0,
+      "latency_ns": 92959
+    },
+    {
+      "family": 1,
+      "latency_ns": 107750
+    },
+    {
+      "family": 2,
+      "latency_ns": 105084
+    },
+    {
+      "family": 0,
+      "latency_ns": 88876
+    },
+    {
+      "family": 1,
+      "latency_ns": 116292
+    },
+    {
+      "family": 2,
+      "latency_ns": 121084
+    },
+    {
+      "family": 0,
+      "latency_ns": 90584
+    },
+    {
+      "family": 1,
+      "latency_ns": 111834
+    },
+    {
+      "family": 2,
+      "latency_ns": 108293
+    },
+    {
+      "family": 0,
+      "latency_ns": 120710
+    },
+    {
+      "family": 1,
+      "latency_ns": 159584
+    },
+    {
+      "family": 2,
+      "latency_ns": 139792
+    },
+    {
+      "family": 0,
+      "latency_ns": 97376
+    },
+    {
+      "family": 1,
+      "latency_ns": 117709
+    },
+    {
+      "family": 2,
+      "latency_ns": 119167
+    },
+    {
+      "family": 0,
+      "latency_ns": 100334
+    },
+    {
+      "family": 1,
+      "latency_ns": 128293
+    },
+    {
+      "family": 2,
+      "latency_ns": 135792
+    },
+    {
+      "family": 0,
+      "latency_ns": 185335
+    },
+    {
+      "family": 1,
+      "latency_ns": 143834
+    },
+    {
+      "family": 2,
+      "latency_ns": 132293
+    },
+    {
+      "family": 0,
+      "latency_ns": 105043
+    },
+    {
+      "family": 1,
+      "latency_ns": 119043
+    },
+    {
+      "family": 2,
+      "latency_ns": 132751
+    },
+    {
+      "family": 0,
+      "latency_ns": 92417
+    },
+    {
+      "family": 1,
+      "latency_ns": 115668
+    },
+    {
+      "family": 2,
+      "latency_ns": 111750
+    },
+    {
+      "family": 0,
+      "latency_ns": 82876
+    },
+    {
+      "family": 1,
+      "latency_ns": 108126
+    },
+    {
+      "family": 2,
+      "latency_ns": 119293
+    },
+    {
+      "family": 0,
+      "latency_ns": 81209
+    },
+    {
+      "family": 1,
+      "latency_ns": 112834
+    },
+    {
+      "family": 2,
+      "latency_ns": 118668
+    },
+    {
+      "family": 0,
+      "latency_ns": 93751
+    },
+    {
+      "family": 1,
+      "latency_ns": 119334
+    },
+    {
+      "family": 2,
+      "latency_ns": 120335
+    },
+    {
+      "family": 0,
+      "latency_ns": 91125
+    },
+    {
+      "family": 1,
+      "latency_ns": 123418
+    },
+    {
+      "family": 2,
+      "latency_ns": 118209
+    },
+    {
+      "family": 0,
+      "latency_ns": 91834
+    },
+    {
+      "family": 1,
+      "latency_ns": 118001
+    },
+    {
+      "family": 2,
+      "latency_ns": 116751
+    },
+    {
+      "family": 0,
+      "latency_ns": 85793
+    },
+    {
+      "family": 1,
+      "latency_ns": 102168
+    },
+    {
+      "family": 2,
+      "latency_ns": 118126
+    },
+    {
+      "family": 0,
+      "latency_ns": 86668
+    },
+    {
+      "family": 1,
+      "latency_ns": 101293
+    },
+    {
+      "family": 2,
+      "latency_ns": 118084
+    },
+    {
+      "family": 0,
+      "latency_ns": 90625
+    },
+    {
+      "family": 1,
+      "latency_ns": 115417
+    },
+    {
+      "family": 2,
+      "latency_ns": 129959
+    },
+    {
+      "family": 0,
+      "latency_ns": 93292
+    },
+    {
+      "family": 1,
+      "latency_ns": 109959
+    },
+    {
+      "family": 2,
+      "latency_ns": 131418
+    },
+    {
+      "family": 0,
+      "latency_ns": 92501
+    },
+    {
+      "family": 1,
+      "latency_ns": 104959
+    },
+    {
+      "family": 2,
+      "latency_ns": 120209
+    },
+    {
+      "family": 0,
+      "latency_ns": 89459
+    },
+    {
+      "family": 1,
+      "latency_ns": 124626
+    },
+    {
+      "family": 2,
+      "latency_ns": 138001
+    },
+    {
+      "family": 0,
+      "latency_ns": 96293
+    },
+    {
+      "family": 1,
+      "latency_ns": 112460
+    },
+    {
+      "family": 2,
+      "latency_ns": 116710
+    },
+    {
+      "family": 0,
+      "latency_ns": 85542
+    },
+    {
+      "family": 1,
+      "latency_ns": 118126
+    },
+    {
+      "family": 2,
+      "latency_ns": 113459
+    },
+    {
+      "family": 0,
+      "latency_ns": 88500
+    },
+    {
+      "family": 1,
+      "latency_ns": 107626
+    },
+    {
+      "family": 2,
+      "latency_ns": 125293
+    },
+    {
+      "family": 0,
+      "latency_ns": 107751
+    },
+    {
+      "family": 1,
+      "latency_ns": 116084
+    },
+    {
+      "family": 2,
+      "latency_ns": 118334
+    },
+    {
+      "family": 0,
+      "latency_ns": 92709
+    },
+    {
+      "family": 1,
+      "latency_ns": 114167
+    },
+    {
+      "family": 2,
+      "latency_ns": 110126
+    },
+    {
+      "family": 0,
+      "latency_ns": 90084
+    },
+    {
+      "family": 1,
+      "latency_ns": 122376
+    },
+    {
+      "family": 2,
+      "latency_ns": 132043
+    },
+    {
+      "family": 0,
+      "latency_ns": 85876
+    },
+    {
+      "family": 1,
+      "latency_ns": 102667
+    },
+    {
+      "family": 2,
+      "latency_ns": 103376
+    },
+    {
+      "family": 0,
+      "latency_ns": 80459
+    },
+    {
+      "family": 1,
+      "latency_ns": 117459
+    },
+    {
+      "family": 2,
+      "latency_ns": 116376
+    },
+    {
+      "family": 0,
+      "latency_ns": 93793
+    },
+    {
+      "family": 1,
+      "latency_ns": 110750
+    },
+    {
+      "family": 2,
+      "latency_ns": 113126
+    },
+    {
+      "family": 0,
+      "latency_ns": 88709
+    },
+    {
+      "family": 1,
+      "latency_ns": 103834
+    },
+    {
+      "family": 2,
+      "latency_ns": 125876
+    },
+    {
+      "family": 0,
+      "latency_ns": 95376
+    },
+    {
+      "family": 1,
+      "latency_ns": 106875
+    },
+    {
+      "family": 2,
+      "latency_ns": 98917
+    },
+    {
+      "family": 0,
+      "latency_ns": 81375
+    },
+    {
+      "family": 1,
+      "latency_ns": 104084
+    },
+    {
+      "family": 2,
+      "latency_ns": 117126
+    },
+    {
+      "family": 0,
+      "latency_ns": 83126
+    },
+    {
+      "family": 1,
+      "latency_ns": 96376
+    },
+    {
+      "family": 2,
+      "latency_ns": 105292
+    },
+    {
+      "family": 0,
+      "latency_ns": 78376
+    },
+    {
+      "family": 1,
+      "latency_ns": 96750
+    },
+    {
+      "family": 2,
+      "latency_ns": 134876
+    },
+    {
+      "family": 0,
+      "latency_ns": 91626
+    },
+    {
+      "family": 1,
+      "latency_ns": 101667
+    },
+    {
+      "family": 2,
+      "latency_ns": 110459
+    },
+    {
+      "family": 0,
+      "latency_ns": 93750
+    },
+    {
+      "family": 1,
+      "latency_ns": 106543
+    },
+    {
+      "family": 2,
+      "latency_ns": 111085
+    },
+    {
+      "family": 0,
+      "latency_ns": 84667
+    },
+    {
+      "family": 1,
+      "latency_ns": 107918
+    },
+    {
+      "family": 2,
+      "latency_ns": 116793
+    },
+    {
+      "family": 0,
+      "latency_ns": 106460
+    },
+    {
+      "family": 1,
+      "latency_ns": 101126
+    },
+    {
+      "family": 2,
+      "latency_ns": 112167
+    },
+    {
+      "family": 0,
+      "latency_ns": 84167
+    },
+    {
+      "family": 1,
+      "latency_ns": 103168
+    },
+    {
+      "family": 2,
+      "latency_ns": 105876
+    },
+    {
+      "family": 0,
+      "latency_ns": 80626
+    },
+    {
+      "family": 1,
+      "latency_ns": 100543
+    },
+    {
+      "family": 2,
+      "latency_ns": 128626
+    },
+    {
+      "family": 0,
+      "latency_ns": 98500
+    },
+    {
+      "family": 1,
+      "latency_ns": 106126
+    },
+    {
+      "family": 2,
+      "latency_ns": 91334
+    },
+    {
+      "family": 0,
+      "latency_ns": 82001
+    },
+    {
+      "family": 1,
+      "latency_ns": 106501
+    },
+    {
+      "family": 2,
+      "latency_ns": 102125
+    },
+    {
+      "family": 0,
+      "latency_ns": 74917
+    },
+    {
+      "family": 1,
+      "latency_ns": 85459
+    },
+    {
+      "family": 2,
+      "latency_ns": 114542
+    },
+    {
+      "family": 0,
+      "latency_ns": 81167
+    },
+    {
+      "family": 1,
+      "latency_ns": 101584
+    },
+    {
+      "family": 2,
+      "latency_ns": 101209
+    },
+    {
+      "family": 0,
+      "latency_ns": 76251
+    },
+    {
+      "family": 1,
+      "latency_ns": 95417
+    },
+    {
+      "family": 2,
+      "latency_ns": 102917
+    },
+    {
+      "family": 0,
+      "latency_ns": 86459
+    },
+    {
+      "family": 1,
+      "latency_ns": 97084
+    },
+    {
+      "family": 2,
+      "latency_ns": 113501
+    },
+    {
+      "family": 0,
+      "latency_ns": 88917
+    },
+    {
+      "family": 1,
+      "latency_ns": 94210
+    },
+    {
+      "family": 2,
+      "latency_ns": 106043
+    },
+    {
+      "family": 0,
+      "latency_ns": 75792
+    },
+    {
+      "family": 1,
+      "latency_ns": 82876
+    },
+    {
+      "family": 2,
+      "latency_ns": 93501
+    },
+    {
+      "family": 0,
+      "latency_ns": 82626
+    },
+    {
+      "family": 1,
+      "latency_ns": 97417
+    },
+    {
+      "family": 2,
+      "latency_ns": 98501
+    },
+    {
+      "family": 0,
+      "latency_ns": 77209
+    },
+    {
+      "family": 1,
+      "latency_ns": 121751
+    },
+    {
+      "family": 2,
+      "latency_ns": 112084
+    },
+    {
+      "family": 0,
+      "latency_ns": 74209
+    },
+    {
+      "family": 1,
+      "latency_ns": 99876
+    },
+    {
+      "family": 2,
+      "latency_ns": 109043
+    },
+    {
+      "family": 0,
+      "latency_ns": 76168
+    },
+    {
+      "family": 1,
+      "latency_ns": 100043
+    },
+    {
+      "family": 2,
+      "latency_ns": 91000
+    },
+    {
+      "family": 0,
+      "latency_ns": 82584
+    },
+    {
+      "family": 1,
+      "latency_ns": 97125
+    },
+    {
+      "family": 2,
+      "latency_ns": 104751
+    },
+    {
+      "family": 0,
+      "latency_ns": 85792
+    },
+    {
+      "family": 1,
+      "latency_ns": 105876
+    },
+    {
+      "family": 2,
+      "latency_ns": 108292
+    },
+    {
+      "family": 0,
+      "latency_ns": 86250
+    },
+    {
+      "family": 1,
+      "latency_ns": 100167
+    },
+    {
+      "family": 2,
+      "latency_ns": 104542
+    },
+    {
+      "family": 0,
+      "latency_ns": 81001
+    },
+    {
+      "family": 1,
+      "latency_ns": 92626
+    },
+    {
+      "family": 2,
+      "latency_ns": 103417
+    },
+    {
+      "family": 0,
+      "latency_ns": 80584
+    },
+    {
+      "family": 1,
+      "latency_ns": 96834
+    },
+    {
+      "family": 2,
+      "latency_ns": 97751
+    },
+    {
+      "family": 0,
+      "latency_ns": 80292
+    },
+    {
+      "family": 1,
+      "latency_ns": 104292
+    },
+    {
+      "family": 2,
+      "latency_ns": 95751
+    },
+    {
+      "family": 0,
+      "latency_ns": 106709
+    },
+    {
+      "family": 1,
+      "latency_ns": 108751
+    },
+    {
+      "family": 2,
+      "latency_ns": 101001
+    },
+    {
+      "family": 0,
+      "latency_ns": 75500
+    },
+    {
+      "family": 1,
+      "latency_ns": 94834
+    },
+    {
+      "family": 2,
+      "latency_ns": 97209
+    },
+    {
+      "family": 0,
+      "latency_ns": 79001
+    },
+    {
+      "family": 1,
+      "latency_ns": 110084
+    },
+    {
+      "family": 2,
+      "latency_ns": 106501
+    },
+    {
+      "family": 0,
+      "latency_ns": 86667
+    },
+    {
+      "family": 1,
+      "latency_ns": 109126
+    },
+    {
+      "family": 2,
+      "latency_ns": 102876
+    },
+    {
+      "family": 0,
+      "latency_ns": 78417
+    },
+    {
+      "family": 1,
+      "latency_ns": 105542
+    },
+    {
+      "family": 2,
+      "latency_ns": 99792
+    },
+    {
+      "family": 0,
+      "latency_ns": 88459
+    },
+    {
+      "family": 1,
+      "latency_ns": 90376
+    },
+    {
+      "family": 2,
+      "latency_ns": 90668
+    },
+    {
+      "family": 0,
+      "latency_ns": 95917
+    },
+    {
+      "family": 1,
+      "latency_ns": 91459
+    },
+    {
+      "family": 2,
+      "latency_ns": 84293
+    },
+    {
+      "family": 0,
+      "latency_ns": 73126
+    },
+    {
+      "family": 1,
+      "latency_ns": 99584
+    },
+    {
+      "family": 2,
+      "latency_ns": 90626
+    },
+    {
+      "family": 0,
+      "latency_ns": 76209
+    },
+    {
+      "family": 1,
+      "latency_ns": 78375
+    },
+    {
+      "family": 2,
+      "latency_ns": 88876
+    },
+    {
+      "family": 0,
+      "latency_ns": 77917
+    },
+    {
+      "family": 1,
+      "latency_ns": 103626
+    },
+    {
+      "family": 2,
+      "latency_ns": 100334
+    },
+    {
+      "family": 0,
+      "latency_ns": 71793
+    },
+    {
+      "family": 1,
+      "latency_ns": 99917
+    },
+    {
+      "family": 2,
+      "latency_ns": 103250
+    },
+    {
+      "family": 0,
+      "latency_ns": 73334
+    },
+    {
+      "family": 1,
+      "latency_ns": 104001
+    },
+    {
+      "family": 2,
+      "latency_ns": 100125
+    },
+    {
+      "family": 0,
+      "latency_ns": 78625
+    },
+    {
+      "family": 1,
+      "latency_ns": 91709
+    },
+    {
+      "family": 2,
+      "latency_ns": 97125
+    },
+    {
+      "family": 0,
+      "latency_ns": 79417
+    },
+    {
+      "family": 1,
+      "latency_ns": 97209
+    },
+    {
+      "family": 2,
+      "latency_ns": 93334
+    },
+    {
+      "family": 0,
+      "latency_ns": 71667
+    },
+    {
+      "family": 1,
+      "latency_ns": 79500
+    },
+    {
+      "family": 2,
+      "latency_ns": 83292
+    },
+    {
+      "family": 0,
+      "latency_ns": 80251
+    },
+    {
+      "family": 1,
+      "latency_ns": 95376
+    },
+    {
+      "family": 2,
+      "latency_ns": 104000
+    },
+    {
+      "family": 0,
+      "latency_ns": 86168
+    },
+    {
+      "family": 1,
+      "latency_ns": 88751
+    },
+    {
+      "family": 2,
+      "latency_ns": 96001
+    },
+    {
+      "family": 0,
+      "latency_ns": 67625
+    },
+    {
+      "family": 1,
+      "latency_ns": 85833
+    },
+    {
+      "family": 2,
+      "latency_ns": 99375
+    },
+    {
+      "family": 0,
+      "latency_ns": 78334
+    },
+    {
+      "family": 1,
+      "latency_ns": 90084
+    },
+    {
+      "family": 2,
+      "latency_ns": 88334
+    },
+    {
+      "family": 0,
+      "latency_ns": 72626
+    },
+    {
+      "family": 1,
+      "latency_ns": 103334
+    },
+    {
+      "family": 2,
+      "latency_ns": 104251
+    },
+    {
+      "family": 0,
+      "latency_ns": 84334
+    },
+    {
+      "family": 1,
+      "latency_ns": 98209
+    },
+    {
+      "family": 2,
+      "latency_ns": 99668
+    },
+    {
+      "family": 0,
+      "latency_ns": 82042
+    },
+    {
+      "family": 1,
+      "latency_ns": 100209
+    },
+    {
+      "family": 2,
+      "latency_ns": 102751
+    },
+    {
+      "family": 0,
+      "latency_ns": 108126
+    },
+    {
+      "family": 1,
+      "latency_ns": 119167
+    },
+    {
+      "family": 2,
+      "latency_ns": 106793
+    },
+    {
+      "family": 0,
+      "latency_ns": 75708
+    },
+    {
+      "family": 1,
+      "latency_ns": 105542
+    },
+    {
+      "family": 2,
+      "latency_ns": 98875
+    },
+    {
+      "family": 0,
+      "latency_ns": 84084
+    },
+    {
+      "family": 1,
+      "latency_ns": 87917
+    },
+    {
+      "family": 2,
+      "latency_ns": 111918
+    },
+    {
+      "family": 0,
+      "latency_ns": 89418
+    },
+    {
+      "family": 1,
+      "latency_ns": 98293
+    },
+    {
+      "family": 2,
+      "latency_ns": 95959
+    },
+    {
+      "family": 0,
+      "latency_ns": 74167
+    },
+    {
+      "family": 1,
+      "latency_ns": 87292
+    },
+    {
+      "family": 2,
+      "latency_ns": 89251
+    },
+    {
+      "family": 0,
+      "latency_ns": 83751
+    },
+    {
+      "family": 1,
+      "latency_ns": 96501
+    },
+    {
+      "family": 2,
+      "latency_ns": 99084
+    },
+    {
+      "family": 0,
+      "latency_ns": 79209
+    },
+    {
+      "family": 1,
+      "latency_ns": 102876
+    },
+    {
+      "family": 2,
+      "latency_ns": 87792
+    },
+    {
+      "family": 0,
+      "latency_ns": 80167
+    },
+    {
+      "family": 1,
+      "latency_ns": 85293
+    },
+    {
+      "family": 2,
+      "latency_ns": 85751
+    },
+    {
+      "family": 0,
+      "latency_ns": 71251
+    },
+    {
+      "family": 1,
+      "latency_ns": 105876
+    },
+    {
+      "family": 2,
+      "latency_ns": 100042
+    },
+    {
+      "family": 0,
+      "latency_ns": 83418
+    },
+    {
+      "family": 1,
+      "latency_ns": 96376
+    },
+    {
+      "family": 2,
+      "latency_ns": 104751
+    },
+    {
+      "family": 0,
+      "latency_ns": 93417
+    },
+    {
+      "family": 1,
+      "latency_ns": 111584
+    },
+    {
+      "family": 2,
+      "latency_ns": 107418
+    },
+    {
+      "family": 0,
+      "latency_ns": 78250
+    },
+    {
+      "family": 1,
+      "latency_ns": 82417
+    },
+    {
+      "family": 2,
+      "latency_ns": 91293
+    },
+    {
+      "family": 0,
+      "latency_ns": 66626
+    },
+    {
+      "family": 1,
+      "latency_ns": 83376
+    },
+    {
+      "family": 2,
+      "latency_ns": 103918
+    },
+    {
+      "family": 0,
+      "latency_ns": 83000
+    },
+    {
+      "family": 1,
+      "latency_ns": 103750
+    },
+    {
+      "family": 2,
+      "latency_ns": 112125
+    },
+    {
+      "family": 0,
+      "latency_ns": 72250
+    },
+    {
+      "family": 1,
+      "latency_ns": 96834
+    },
+    {
+      "family": 2,
+      "latency_ns": 109126
+    },
+    {
+      "family": 0,
+      "latency_ns": 85000
+    },
+    {
+      "family": 1,
+      "latency_ns": 113167
+    },
+    {
+      "family": 2,
+      "latency_ns": 102209
+    },
+    {
+      "family": 0,
+      "latency_ns": 93167
+    },
+    {
+      "family": 1,
+      "latency_ns": 113959
+    },
+    {
+      "family": 2,
+      "latency_ns": 91500
+    },
+    {
+      "family": 0,
+      "latency_ns": 80709
+    },
+    {
+      "family": 1,
+      "latency_ns": 90543
+    },
+    {
+      "family": 2,
+      "latency_ns": 100626
+    },
+    {
+      "family": 0,
+      "latency_ns": 97001
+    },
+    {
+      "family": 1,
+      "latency_ns": 90917
+    },
+    {
+      "family": 2,
+      "latency_ns": 113501
+    },
+    {
+      "family": 0,
+      "latency_ns": 88959
+    },
+    {
+      "family": 1,
+      "latency_ns": 103918
+    },
+    {
+      "family": 2,
+      "latency_ns": 112168
+    },
+    {
+      "family": 0,
+      "latency_ns": 84043
+    },
+    {
+      "family": 1,
+      "latency_ns": 89334
+    },
+    {
+      "family": 2,
+      "latency_ns": 97167
+    },
+    {
+      "family": 0,
+      "latency_ns": 78209
+    },
+    {
+      "family": 1,
+      "latency_ns": 106542
+    },
+    {
+      "family": 2,
+      "latency_ns": 111876
+    },
+    {
+      "family": 0,
+      "latency_ns": 92209
+    },
+    {
+      "family": 1,
+      "latency_ns": 84792
+    },
+    {
+      "family": 2,
+      "latency_ns": 82668
+    },
+    {
+      "family": 0,
+      "latency_ns": 72626
+    },
+    {
+      "family": 1,
+      "latency_ns": 86584
+    },
+    {
+      "family": 2,
+      "latency_ns": 88042
+    },
+    {
+      "family": 0,
+      "latency_ns": 71709
+    },
+    {
+      "family": 1,
+      "latency_ns": 107709
+    },
+    {
+      "family": 2,
+      "latency_ns": 97709
+    },
+    {
+      "family": 0,
+      "latency_ns": 68667
+    },
+    {
+      "family": 1,
+      "latency_ns": 78418
+    },
+    {
+      "family": 2,
+      "latency_ns": 107167
+    },
+    {
+      "family": 0,
+      "latency_ns": 86668
+    },
+    {
+      "family": 1,
+      "latency_ns": 111376
+    },
+    {
+      "family": 2,
+      "latency_ns": 92917
+    },
+    {
+      "family": 0,
+      "latency_ns": 79417
+    },
+    {
+      "family": 1,
+      "latency_ns": 85959
+    },
+    {
+      "family": 2,
+      "latency_ns": 111001
+    },
+    {
+      "family": 0,
+      "latency_ns": 84375
+    },
+    {
+      "family": 1,
+      "latency_ns": 82042
+    },
+    {
+      "family": 2,
+      "latency_ns": 92667
+    },
+    {
+      "family": 0,
+      "latency_ns": 72709
+    },
+    {
+      "family": 1,
+      "latency_ns": 102793
+    },
+    {
+      "family": 2,
+      "latency_ns": 104167
+    },
+    {
+      "family": 0,
+      "latency_ns": 87667
+    },
+    {
+      "family": 1,
+      "latency_ns": 91626
+    },
+    {
+      "family": 2,
+      "latency_ns": 87584
+    },
+    {
+      "family": 0,
+      "latency_ns": 81084
+    },
+    {
+      "family": 1,
+      "latency_ns": 102709
+    },
+    {
+      "family": 2,
+      "latency_ns": 103418
+    },
+    {
+      "family": 0,
+      "latency_ns": 71667
+    },
+    {
+      "family": 1,
+      "latency_ns": 111543
+    },
+    {
+      "family": 2,
+      "latency_ns": 114501
+    },
+    {
+      "family": 0,
+      "latency_ns": 93042
+    },
+    {
+      "family": 1,
+      "latency_ns": 119459
+    },
+    {
+      "family": 2,
+      "latency_ns": 113168
+    },
+    {
+      "family": 0,
+      "latency_ns": 87375
+    },
+    {
+      "family": 1,
+      "latency_ns": 90376
+    },
+    {
+      "family": 2,
+      "latency_ns": 84542
+    },
+    {
+      "family": 0,
+      "latency_ns": 85959
+    },
+    {
+      "family": 1,
+      "latency_ns": 89209
+    },
+    {
+      "family": 2,
+      "latency_ns": 120709
+    },
+    {
+      "family": 0,
+      "latency_ns": 72333
+    },
+    {
+      "family": 1,
+      "latency_ns": 97084
+    },
+    {
+      "family": 2,
+      "latency_ns": 93917
+    },
+    {
+      "family": 0,
+      "latency_ns": 76459
+    },
+    {
+      "family": 1,
+      "latency_ns": 103793
+    },
+    {
+      "family": 2,
+      "latency_ns": 101043
+    },
+    {
+      "family": 0,
+      "latency_ns": 79501
+    },
+    {
+      "family": 1,
+      "latency_ns": 84001
+    },
+    {
+      "family": 2,
+      "latency_ns": 94459
+    },
+    {
+      "family": 0,
+      "latency_ns": 71583
+    },
+    {
+      "family": 1,
+      "latency_ns": 82958
+    },
+    {
+      "family": 2,
+      "latency_ns": 89251
+    },
+    {
+      "family": 0,
+      "latency_ns": 64292
+    },
+    {
+      "family": 1,
+      "latency_ns": 93126
+    },
+    {
+      "family": 2,
+      "latency_ns": 94250
+    },
+    {
+      "family": 0,
+      "latency_ns": 74876
+    },
+    {
+      "family": 1,
+      "latency_ns": 90500
+    },
+    {
+      "family": 2,
+      "latency_ns": 92292
+    },
+    {
+      "family": 0,
+      "latency_ns": 87959
+    },
+    {
+      "family": 1,
+      "latency_ns": 108459
+    },
+    {
+      "family": 2,
+      "latency_ns": 94875
+    },
+    {
+      "family": 0,
+      "latency_ns": 64959
+    },
+    {
+      "family": 1,
+      "latency_ns": 86168
+    },
+    {
+      "family": 2,
+      "latency_ns": 108751
+    },
+    {
+      "family": 0,
+      "latency_ns": 104584
+    },
+    {
+      "family": 1,
+      "latency_ns": 95376
+    },
+    {
+      "family": 2,
+      "latency_ns": 101334
+    },
+    {
+      "family": 0,
+      "latency_ns": 79292
+    },
+    {
+      "family": 1,
+      "latency_ns": 94126
+    },
+    {
+      "family": 2,
+      "latency_ns": 90709
+    },
+    {
+      "family": 0,
+      "latency_ns": 77251
+    },
+    {
+      "family": 1,
+      "latency_ns": 81126
+    },
+    {
+      "family": 2,
+      "latency_ns": 106792
+    },
+    {
+      "family": 0,
+      "latency_ns": 81959
+    },
+    {
+      "family": 1,
+      "latency_ns": 88668
+    },
+    {
+      "family": 2,
+      "latency_ns": 108001
+    },
+    {
+      "family": 0,
+      "latency_ns": 78292
+    },
+    {
+      "family": 1,
+      "latency_ns": 110751
+    },
+    {
+      "family": 2,
+      "latency_ns": 149085
+    },
+    {
+      "family": 0,
+      "latency_ns": 85417
+    },
+    {
+      "family": 1,
+      "latency_ns": 102668
+    },
+    {
+      "family": 2,
+      "latency_ns": 96167
+    },
+    {
+      "family": 0,
+      "latency_ns": 68917
+    },
+    {
+      "family": 1,
+      "latency_ns": 91625
+    },
+    {
+      "family": 2,
+      "latency_ns": 93543
+    },
+    {
+      "family": 0,
+      "latency_ns": 77292
+    },
+    {
+      "family": 1,
+      "latency_ns": 100792
+    },
+    {
+      "family": 2,
+      "latency_ns": 90001
+    },
+    {
+      "family": 0,
+      "latency_ns": 76126
+    },
+    {
+      "family": 1,
+      "latency_ns": 114210
+    },
+    {
+      "family": 2,
+      "latency_ns": 101459
+    },
+    {
+      "family": 0,
+      "latency_ns": 70709
+    },
+    {
+      "family": 1,
+      "latency_ns": 103167
+    },
+    {
+      "family": 2,
+      "latency_ns": 107584
+    },
+    {
+      "family": 0,
+      "latency_ns": 91709
+    },
+    {
+      "family": 1,
+      "latency_ns": 104793
+    },
+    {
+      "family": 2,
+      "latency_ns": 91834
+    },
+    {
+      "family": 0,
+      "latency_ns": 84125
+    },
+    {
+      "family": 1,
+      "latency_ns": 112543
+    },
+    {
+      "family": 2,
+      "latency_ns": 98417
+    },
+    {
+      "family": 0,
+      "latency_ns": 81584
+    },
+    {
+      "family": 1,
+      "latency_ns": 91584
+    },
+    {
+      "family": 2,
+      "latency_ns": 95959
+    },
+    {
+      "family": 0,
+      "latency_ns": 68251
+    },
+    {
+      "family": 1,
+      "latency_ns": 79376
+    },
+    {
+      "family": 2,
+      "latency_ns": 89585
+    },
+    {
+      "family": 0,
+      "latency_ns": 78500
+    },
+    {
+      "family": 1,
+      "latency_ns": 101959
+    },
+    {
+      "family": 2,
+      "latency_ns": 97418
+    },
+    {
+      "family": 0,
+      "latency_ns": 85417
+    },
+    {
+      "family": 1,
+      "latency_ns": 94126
+    },
+    {
+      "family": 2,
+      "latency_ns": 102792
+    },
+    {
+      "family": 0,
+      "latency_ns": 221502
+    },
+    {
+      "family": 1,
+      "latency_ns": 167668
+    },
+    {
+      "family": 2,
+      "latency_ns": 251668
+    },
+    {
+      "family": 0,
+      "latency_ns": 155334
+    },
+    {
+      "family": 1,
+      "latency_ns": 331252
+    },
+    {
+      "family": 2,
+      "latency_ns": 114584
+    },
+    {
+      "family": 0,
+      "latency_ns": 87250
+    },
+    {
+      "family": 1,
+      "latency_ns": 110084
+    },
+    {
+      "family": 2,
+      "latency_ns": 104375
+    },
+    {
+      "family": 0,
+      "latency_ns": 86709
+    },
+    {
+      "family": 1,
+      "latency_ns": 99167
+    },
+    {
+      "family": 2,
+      "latency_ns": 96667
+    },
+    {
+      "family": 0,
+      "latency_ns": 103417
+    },
+    {
+      "family": 1,
+      "latency_ns": 111501
+    },
+    {
+      "family": 2,
+      "latency_ns": 101667
+    },
+    {
+      "family": 0,
+      "latency_ns": 78500
+    },
+    {
+      "family": 1,
+      "latency_ns": 100792
+    },
+    {
+      "family": 2,
+      "latency_ns": 92709
+    },
+    {
+      "family": 0,
+      "latency_ns": 87000
+    },
+    {
+      "family": 1,
+      "latency_ns": 105709
+    },
+    {
+      "family": 2,
+      "latency_ns": 90501
+    },
+    {
+      "family": 0,
+      "latency_ns": 83584
+    },
+    {
+      "family": 1,
+      "latency_ns": 99876
+    },
+    {
+      "family": 2,
+      "latency_ns": 94209
+    },
+    {
+      "family": 0,
+      "latency_ns": 93375
+    },
+    {
+      "family": 1,
+      "latency_ns": 99917
+    },
+    {
+      "family": 2,
+      "latency_ns": 91459
+    },
+    {
+      "family": 0,
+      "latency_ns": 84959
+    },
+    {
+      "family": 1,
+      "latency_ns": 98709
+    },
+    {
+      "family": 2,
+      "latency_ns": 108918
+    },
+    {
+      "family": 0,
+      "latency_ns": 88959
+    },
+    {
+      "family": 1,
+      "latency_ns": 114417
+    },
+    {
+      "family": 2,
+      "latency_ns": 117209
+    },
+    {
+      "family": 0,
+      "latency_ns": 104334
+    },
+    {
+      "family": 1,
+      "latency_ns": 94710
+    },
+    {
+      "family": 2,
+      "latency_ns": 98876
+    },
+    {
+      "family": 0,
+      "latency_ns": 77833
+    },
+    {
+      "family": 1,
+      "latency_ns": 102751
+    },
+    {
+      "family": 2,
+      "latency_ns": 92584
+    },
+    {
+      "family": 0,
+      "latency_ns": 79459
+    },
+    {
+      "family": 1,
+      "latency_ns": 90126
+    },
+    {
+      "family": 2,
+      "latency_ns": 89043
+    },
+    {
+      "family": 0,
+      "latency_ns": 80084
+    },
+    {
+      "family": 1,
+      "latency_ns": 91209
+    },
+    {
+      "family": 2,
+      "latency_ns": 97126
+    },
+    {
+      "family": 0,
+      "latency_ns": 65875
+    },
+    {
+      "family": 1,
+      "latency_ns": 93834
+    },
+    {
+      "family": 2,
+      "latency_ns": 100167
+    },
+    {
+      "family": 0,
+      "latency_ns": 87875
+    },
+    {
+      "family": 1,
+      "latency_ns": 88084
+    },
+    {
+      "family": 2,
+      "latency_ns": 102792
+    },
+    {
+      "family": 0,
+      "latency_ns": 90876
+    },
+    {
+      "family": 1,
+      "latency_ns": 129001
+    },
+    {
+      "family": 2,
+      "latency_ns": 129792
+    },
+    {
+      "family": 0,
+      "latency_ns": 100876
+    },
+    {
+      "family": 1,
+      "latency_ns": 117876
+    },
+    {
+      "family": 2,
+      "latency_ns": 92959
+    },
+    {
+      "family": 0,
+      "latency_ns": 84334
+    },
+    {
+      "family": 1,
+      "latency_ns": 123417
+    },
+    {
+      "family": 2,
+      "latency_ns": 102792
+    },
+    {
+      "family": 0,
+      "latency_ns": 85876
+    },
+    {
+      "family": 1,
+      "latency_ns": 89042
+    },
+    {
+      "family": 2,
+      "latency_ns": 99793
+    },
+    {
+      "family": 0,
+      "latency_ns": 82500
+    },
+    {
+      "family": 1,
+      "latency_ns": 98417
+    },
+    {
+      "family": 2,
+      "latency_ns": 94334
+    },
+    {
+      "family": 0,
+      "latency_ns": 85709
+    },
+    {
+      "family": 1,
+      "latency_ns": 94209
+    },
+    {
+      "family": 2,
+      "latency_ns": 101126
+    },
+    {
+      "family": 0,
+      "latency_ns": 75167
+    },
+    {
+      "family": 1,
+      "latency_ns": 103168
+    },
+    {
+      "family": 2,
+      "latency_ns": 91876
+    },
+    {
+      "family": 0,
+      "latency_ns": 76918
+    },
+    {
+      "family": 1,
+      "latency_ns": 95084
+    },
+    {
+      "family": 2,
+      "latency_ns": 106501
+    },
+    {
+      "family": 0,
+      "latency_ns": 77667
+    },
+    {
+      "family": 1,
+      "latency_ns": 79875
+    },
+    {
+      "family": 2,
+      "latency_ns": 87043
+    },
+    {
+      "family": 0,
+      "latency_ns": 76376
+    },
+    {
+      "family": 1,
+      "latency_ns": 97668
+    },
+    {
+      "family": 2,
+      "latency_ns": 96751
+    },
+    {
+      "family": 0,
+      "latency_ns": 63292
+    },
+    {
+      "family": 1,
+      "latency_ns": 74459
+    },
+    {
+      "family": 2,
+      "latency_ns": 90167
+    },
+    {
+      "family": 0,
+      "latency_ns": 72793
+    },
+    {
+      "family": 1,
+      "latency_ns": 87167
+    },
+    {
+      "family": 2,
+      "latency_ns": 104418
+    },
+    {
+      "family": 0,
+      "latency_ns": 87375
+    },
+    {
+      "family": 1,
+      "latency_ns": 92043
+    },
+    {
+      "family": 2,
+      "latency_ns": 90043
+    },
+    {
+      "family": 0,
+      "latency_ns": 61709
+    },
+    {
+      "family": 1,
+      "latency_ns": 79334
+    },
+    {
+      "family": 2,
+      "latency_ns": 104543
+    },
+    {
+      "family": 0,
+      "latency_ns": 107751
+    },
+    {
+      "family": 1,
+      "latency_ns": 106959
+    },
+    {
+      "family": 2,
+      "latency_ns": 97584
+    },
+    {
+      "family": 0,
+      "latency_ns": 95210
+    },
+    {
+      "family": 1,
+      "latency_ns": 103375
+    },
+    {
+      "family": 2,
+      "latency_ns": 120792
+    },
+    {
+      "family": 0,
+      "latency_ns": 99084
+    },
+    {
+      "family": 1,
+      "latency_ns": 100417
+    },
+    {
+      "family": 2,
+      "latency_ns": 106334
+    },
+    {
+      "family": 0,
+      "latency_ns": 85292
+    },
+    {
+      "family": 1,
+      "latency_ns": 97459
+    },
+    {
+      "family": 2,
+      "latency_ns": 101376
+    },
+    {
+      "family": 0,
+      "latency_ns": 83917
+    },
+    {
+      "family": 1,
+      "latency_ns": 100293
+    },
+    {
+      "family": 2,
+      "latency_ns": 98834
+    },
+    {
+      "family": 0,
+      "latency_ns": 75834
+    },
+    {
+      "family": 1,
+      "latency_ns": 106834
+    },
+    {
+      "family": 2,
+      "latency_ns": 101125
+    },
+    {
+      "family": 0,
+      "latency_ns": 81459
+    },
+    {
+      "family": 1,
+      "latency_ns": 92417
+    },
+    {
+      "family": 2,
+      "latency_ns": 94417
+    },
+    {
+      "family": 0,
+      "latency_ns": 81751
+    },
+    {
+      "family": 1,
+      "latency_ns": 96084
+    },
+    {
+      "family": 2,
+      "latency_ns": 97417
+    },
+    {
+      "family": 0,
+      "latency_ns": 83834
+    },
+    {
+      "family": 1,
+      "latency_ns": 88292
+    },
+    {
+      "family": 2,
+      "latency_ns": 94209
+    },
+    {
+      "family": 0,
+      "latency_ns": 80959
+    },
+    {
+      "family": 1,
+      "latency_ns": 104251
+    },
+    {
+      "family": 2,
+      "latency_ns": 96792
+    },
+    {
+      "family": 0,
+      "latency_ns": 94917
+    },
+    {
+      "family": 1,
+      "latency_ns": 98542
+    },
+    {
+      "family": 2,
+      "latency_ns": 84251
+    },
+    {
+      "family": 0,
+      "latency_ns": 67209
+    },
+    {
+      "family": 1,
+      "latency_ns": 89501
+    },
+    {
+      "family": 2,
+      "latency_ns": 87500
+    },
+    {
+      "family": 0,
+      "latency_ns": 70167
+    },
+    {
+      "family": 1,
+      "latency_ns": 79959
+    },
+    {
+      "family": 2,
+      "latency_ns": 104709
+    },
+    {
+      "family": 0,
+      "latency_ns": 65709
+    },
+    {
+      "family": 1,
+      "latency_ns": 109460
+    },
+    {
+      "family": 2,
+      "latency_ns": 93667
+    },
+    {
+      "family": 0,
+      "latency_ns": 72876
+    },
+    {
+      "family": 1,
+      "latency_ns": 93418
+    },
+    {
+      "family": 2,
+      "latency_ns": 95125
+    },
+    {
+      "family": 0,
+      "latency_ns": 82375
+    },
+    {
+      "family": 1,
+      "latency_ns": 87459
+    },
+    {
+      "family": 2,
+      "latency_ns": 98959
+    },
+    {
+      "family": 0,
+      "latency_ns": 84251
+    },
+    {
+      "family": 1,
+      "latency_ns": 95542
+    },
+    {
+      "family": 2,
+      "latency_ns": 109251
+    },
+    {
+      "family": 0,
+      "latency_ns": 89042
+    },
+    {
+      "family": 1,
+      "latency_ns": 95251
+    },
+    {
+      "family": 2,
+      "latency_ns": 119709
+    },
+    {
+      "family": 0,
+      "latency_ns": 76750
+    },
+    {
+      "family": 1,
+      "latency_ns": 83250
+    },
+    {
+      "family": 2,
+      "latency_ns": 82834
+    },
+    {
+      "family": 0,
+      "latency_ns": 71625
+    },
+    {
+      "family": 1,
+      "latency_ns": 106834
+    },
+    {
+      "family": 2,
+      "latency_ns": 99750
+    },
+    {
+      "family": 0,
+      "latency_ns": 113667
+    },
+    {
+      "family": 1,
+      "latency_ns": 93042
+    },
+    {
+      "family": 2,
+      "latency_ns": 93334
+    },
+    {
+      "family": 0,
+      "latency_ns": 70209
+    },
+    {
+      "family": 1,
+      "latency_ns": 98709
+    },
+    {
+      "family": 2,
+      "latency_ns": 99168
+    },
+    {
+      "family": 0,
+      "latency_ns": 82542
+    },
+    {
+      "family": 1,
+      "latency_ns": 107501
+    },
+    {
+      "family": 2,
+      "latency_ns": 105876
+    },
+    {
+      "family": 0,
+      "latency_ns": 100876
+    },
+    {
+      "family": 1,
+      "latency_ns": 104459
+    },
+    {
+      "family": 2,
+      "latency_ns": 108209
+    },
+    {
+      "family": 0,
+      "latency_ns": 96917
+    },
+    {
+      "family": 1,
+      "latency_ns": 103084
+    },
+    {
+      "family": 2,
+      "latency_ns": 110709
+    },
+    {
+      "family": 0,
+      "latency_ns": 93459
+    },
+    {
+      "family": 1,
+      "latency_ns": 102834
+    },
+    {
+      "family": 2,
+      "latency_ns": 100543
+    },
+    {
+      "family": 0,
+      "latency_ns": 93542
+    },
+    {
+      "family": 1,
+      "latency_ns": 95834
+    },
+    {
+      "family": 2,
+      "latency_ns": 115751
+    },
+    {
+      "family": 0,
+      "latency_ns": 92667
+    },
+    {
+      "family": 1,
+      "latency_ns": 82876
+    },
+    {
+      "family": 2,
+      "latency_ns": 99250
+    },
+    {
+      "family": 0,
+      "latency_ns": 84542
+    },
+    {
+      "family": 1,
+      "latency_ns": 98459
+    },
+    {
+      "family": 2,
+      "latency_ns": 107668
+    },
+    {
+      "family": 0,
+      "latency_ns": 101459
+    },
+    {
+      "family": 1,
+      "latency_ns": 93626
+    },
+    {
+      "family": 2,
+      "latency_ns": 96750
+    },
+    {
+      "family": 0,
+      "latency_ns": 93793
+    },
+    {
+      "family": 1,
+      "latency_ns": 97709
+    },
+    {
+      "family": 2,
+      "latency_ns": 96293
+    },
+    {
+      "family": 0,
+      "latency_ns": 81918
+    },
+    {
+      "family": 1,
+      "latency_ns": 92293
+    },
+    {
+      "family": 2,
+      "latency_ns": 89500
+    },
+    {
+      "family": 0,
+      "latency_ns": 87292
+    },
+    {
+      "family": 1,
+      "latency_ns": 98334
+    },
+    {
+      "family": 2,
+      "latency_ns": 110375
+    },
+    {
+      "family": 0,
+      "latency_ns": 95459
+    },
+    {
+      "family": 1,
+      "latency_ns": 97334
+    },
+    {
+      "family": 2,
+      "latency_ns": 94459
+    },
+    {
+      "family": 0,
+      "latency_ns": 81084
+    },
+    {
+      "family": 1,
+      "latency_ns": 89501
+    },
+    {
+      "family": 2,
+      "latency_ns": 95542
+    },
+    {
+      "family": 0,
+      "latency_ns": 82293
+    },
+    {
+      "family": 1,
+      "latency_ns": 100668
+    },
+    {
+      "family": 2,
+      "latency_ns": 90751
+    },
+    {
+      "family": 0,
+      "latency_ns": 68667
+    },
+    {
+      "family": 1,
+      "latency_ns": 83626
+    },
+    {
+      "family": 2,
+      "latency_ns": 97167
+    },
+    {
+      "family": 0,
+      "latency_ns": 84376
+    },
+    {
+      "family": 1,
+      "latency_ns": 99459
+    },
+    {
+      "family": 2,
+      "latency_ns": 103459
+    },
+    {
+      "family": 0,
+      "latency_ns": 98917
+    },
+    {
+      "family": 1,
+      "latency_ns": 93084
+    },
+    {
+      "family": 2,
+      "latency_ns": 108709
+    },
+    {
+      "family": 0,
+      "latency_ns": 90375
+    },
+    {
+      "family": 1,
+      "latency_ns": 79875
+    },
+    {
+      "family": 2,
+      "latency_ns": 98417
+    },
+    {
+      "family": 0,
+      "latency_ns": 85584
+    },
+    {
+      "family": 1,
+      "latency_ns": 90459
+    },
+    {
+      "family": 2,
+      "latency_ns": 104459
+    },
+    {
+      "family": 0,
+      "latency_ns": 86543
+    },
+    {
+      "family": 1,
+      "latency_ns": 92376
+    },
+    {
+      "family": 2,
+      "latency_ns": 101917
+    },
+    {
+      "family": 0,
+      "latency_ns": 91459
+    },
+    {
+      "family": 1,
+      "latency_ns": 110584
+    },
+    {
+      "family": 2,
+      "latency_ns": 110459
+    },
+    {
+      "family": 0,
+      "latency_ns": 81459
+    },
+    {
+      "family": 1,
+      "latency_ns": 95459
+    },
+    {
+      "family": 2,
+      "latency_ns": 109918
+    },
+    {
+      "family": 0,
+      "latency_ns": 96668
+    },
+    {
+      "family": 1,
+      "latency_ns": 102459
+    },
+    {
+      "family": 2,
+      "latency_ns": 112543
+    },
+    {
+      "family": 0,
+      "latency_ns": 92292
+    },
+    {
+      "family": 1,
+      "latency_ns": 102292
+    },
+    {
+      "family": 2,
+      "latency_ns": 114585
+    },
+    {
+      "family": 0,
+      "latency_ns": 102126
+    },
+    {
+      "family": 1,
+      "latency_ns": 96084
+    },
+    {
+      "family": 2,
+      "latency_ns": 87625
+    },
+    {
+      "family": 0,
+      "latency_ns": 70834
+    },
+    {
+      "family": 1,
+      "latency_ns": 94959
+    },
+    {
+      "family": 2,
+      "latency_ns": 101918
+    },
+    {
+      "family": 0,
+      "latency_ns": 75917
+    },
+    {
+      "family": 1,
+      "latency_ns": 98125
+    },
+    {
+      "family": 2,
+      "latency_ns": 104001
+    },
+    {
+      "family": 0,
+      "latency_ns": 88751
+    },
+    {
+      "family": 1,
+      "latency_ns": 102418
+    },
+    {
+      "family": 2,
+      "latency_ns": 99000
+    },
+    {
+      "family": 0,
+      "latency_ns": 70709
+    },
+    {
+      "family": 1,
+      "latency_ns": 94167
+    },
+    {
+      "family": 2,
+      "latency_ns": 129334
+    },
+    {
+      "family": 0,
+      "latency_ns": 92834
+    },
+    {
+      "family": 1,
+      "latency_ns": 104792
+    },
+    {
+      "family": 2,
+      "latency_ns": 103918
+    },
+    {
+      "family": 0,
+      "latency_ns": 97543
+    },
+    {
+      "family": 1,
+      "latency_ns": 100626
+    },
+    {
+      "family": 2,
+      "latency_ns": 116335
+    },
+    {
+      "family": 0,
+      "latency_ns": 81834
+    },
+    {
+      "family": 1,
+      "latency_ns": 91792
+    },
+    {
+      "family": 2,
+      "latency_ns": 106543
+    },
+    {
+      "family": 0,
+      "latency_ns": 80875
+    },
+    {
+      "family": 1,
+      "latency_ns": 103001
+    },
+    {
+      "family": 2,
+      "latency_ns": 111043
+    },
+    {
+      "family": 0,
+      "latency_ns": 95376
+    },
+    {
+      "family": 1,
+      "latency_ns": 102209
+    },
+    {
+      "family": 2,
+      "latency_ns": 101792
+    },
+    {
+      "family": 0,
+      "latency_ns": 93209
+    },
+    {
+      "family": 1,
+      "latency_ns": 95334
+    },
+    {
+      "family": 2,
+      "latency_ns": 93126
+    },
+    {
+      "family": 0,
+      "latency_ns": 97751
+    },
+    {
+      "family": 1,
+      "latency_ns": 111792
+    },
+    {
+      "family": 2,
+      "latency_ns": 102959
+    },
+    {
+      "family": 0,
+      "latency_ns": 96875
+    },
+    {
+      "family": 1,
+      "latency_ns": 101543
+    },
+    {
+      "family": 2,
+      "latency_ns": 98334
+    },
+    {
+      "family": 0,
+      "latency_ns": 81793
+    },
+    {
+      "family": 1,
+      "latency_ns": 100000
+    },
+    {
+      "family": 2,
+      "latency_ns": 91668
+    },
+    {
+      "family": 0,
+      "latency_ns": 78750
+    },
+    {
+      "family": 1,
+      "latency_ns": 82376
+    },
+    {
+      "family": 2,
+      "latency_ns": 96834
+    },
+    {
+      "family": 0,
+      "latency_ns": 81334
+    },
+    {
+      "family": 1,
+      "latency_ns": 104376
+    },
+    {
+      "family": 2,
+      "latency_ns": 110251
+    },
+    {
+      "family": 0,
+      "latency_ns": 79626
+    },
+    {
+      "family": 1,
+      "latency_ns": 102710
+    },
+    {
+      "family": 2,
+      "latency_ns": 102293
+    },
+    {
+      "family": 0,
+      "latency_ns": 79418
+    },
+    {
+      "family": 1,
+      "latency_ns": 85251
+    },
+    {
+      "family": 2,
+      "latency_ns": 106126
+    },
+    {
+      "family": 0,
+      "latency_ns": 87875
+    },
+    {
+      "family": 1,
+      "latency_ns": 97584
+    },
+    {
+      "family": 2,
+      "latency_ns": 99084
+    },
+    {
+      "family": 0,
+      "latency_ns": 88417
+    },
+    {
+      "family": 1,
+      "latency_ns": 97751
+    },
+    {
+      "family": 2,
+      "latency_ns": 90917
+    },
+    {
+      "family": 0,
+      "latency_ns": 77001
+    },
+    {
+      "family": 1,
+      "latency_ns": 84959
+    },
+    {
+      "family": 2,
+      "latency_ns": 101668
+    },
+    {
+      "family": 0,
+      "latency_ns": 84208
+    },
+    {
+      "family": 1,
+      "latency_ns": 95792
+    },
+    {
+      "family": 2,
+      "latency_ns": 96459
+    },
+    {
+      "family": 0,
+      "latency_ns": 74750
+    },
+    {
+      "family": 1,
+      "latency_ns": 96584
+    },
+    {
+      "family": 2,
+      "latency_ns": 101417
+    },
+    {
+      "family": 0,
+      "latency_ns": 88667
+    },
+    {
+      "family": 1,
+      "latency_ns": 93626
+    },
+    {
+      "family": 2,
+      "latency_ns": 98376
+    },
+    {
+      "family": 0,
+      "latency_ns": 86876
+    },
+    {
+      "family": 1,
+      "latency_ns": 108584
+    },
+    {
+      "family": 2,
+      "latency_ns": 114751
+    },
+    {
+      "family": 0,
+      "latency_ns": 83834
+    },
+    {
+      "family": 1,
+      "latency_ns": 87209
+    },
+    {
+      "family": 2,
+      "latency_ns": 87334
+    },
+    {
+      "family": 0,
+      "latency_ns": 73917
+    },
+    {
+      "family": 1,
+      "latency_ns": 102709
+    },
+    {
+      "family": 2,
+      "latency_ns": 92126
+    },
+    {
+      "family": 0,
+      "latency_ns": 78543
+    },
+    {
+      "family": 1,
+      "latency_ns": 96251
+    },
+    {
+      "family": 2,
+      "latency_ns": 93876
+    },
+    {
+      "family": 0,
+      "latency_ns": 82875
+    },
+    {
+      "family": 1,
+      "latency_ns": 92418
+    },
+    {
+      "family": 2,
+      "latency_ns": 102000
+    },
+    {
+      "family": 0,
+      "latency_ns": 74376
+    },
+    {
+      "family": 1,
+      "latency_ns": 101750
+    },
+    {
+      "family": 2,
+      "latency_ns": 103918
+    },
+    {
+      "family": 0,
+      "latency_ns": 86625
+    },
+    {
+      "family": 1,
+      "latency_ns": 100001
+    },
+    {
+      "family": 2,
+      "latency_ns": 101417
+    },
+    {
+      "family": 0,
+      "latency_ns": 73292
+    },
+    {
+      "family": 1,
+      "latency_ns": 79418
+    },
+    {
+      "family": 2,
+      "latency_ns": 105001
+    },
+    {
+      "family": 0,
+      "latency_ns": 80293
+    },
+    {
+      "family": 1,
+      "latency_ns": 91293
+    },
+    {
+      "family": 2,
+      "latency_ns": 120668
+    },
+    {
+      "family": 0,
+      "latency_ns": 86917
+    },
+    {
+      "family": 1,
+      "latency_ns": 107876
+    },
+    {
+      "family": 2,
+      "latency_ns": 100417
+    },
+    {
+      "family": 0,
+      "latency_ns": 83667
+    },
+    {
+      "family": 1,
+      "latency_ns": 95543
+    },
+    {
+      "family": 2,
+      "latency_ns": 108792
+    },
+    {
+      "family": 0,
+      "latency_ns": 83500
+    },
+    {
+      "family": 1,
+      "latency_ns": 100917
+    },
+    {
+      "family": 2,
+      "latency_ns": 92500
+    },
+    {
+      "family": 0,
+      "latency_ns": 77209
+    },
+    {
+      "family": 1,
+      "latency_ns": 114584
+    },
+    {
+      "family": 2,
+      "latency_ns": 105417
+    },
+    {
+      "family": 0,
+      "latency_ns": 80459
+    },
+    {
+      "family": 1,
+      "latency_ns": 112126
+    },
+    {
+      "family": 2,
+      "latency_ns": 101250
+    },
+    {
+      "family": 0,
+      "latency_ns": 76042
+    },
+    {
+      "family": 1,
+      "latency_ns": 103209
+    },
+    {
+      "family": 2,
+      "latency_ns": 89209
+    },
+    {
+      "family": 0,
+      "latency_ns": 79709
+    },
+    {
+      "family": 1,
+      "latency_ns": 81709
+    },
+    {
+      "family": 2,
+      "latency_ns": 98125
+    },
+    {
+      "family": 0,
+      "latency_ns": 89084
+    },
+    {
+      "family": 1,
+      "latency_ns": 97917
+    },
+    {
+      "family": 2,
+      "latency_ns": 91792
+    },
+    {
+      "family": 0,
+      "latency_ns": 80126
+    },
+    {
+      "family": 1,
+      "latency_ns": 92042
+    },
+    {
+      "family": 2,
+      "latency_ns": 100084
+    },
+    {
+      "family": 0,
+      "latency_ns": 85501
+    },
+    {
+      "family": 1,
+      "latency_ns": 92751
+    },
+    {
+      "family": 2,
+      "latency_ns": 106084
+    },
+    {
+      "family": 0,
+      "latency_ns": 82917
+    },
+    {
+      "family": 1,
+      "latency_ns": 103543
+    },
+    {
+      "family": 2,
+      "latency_ns": 107792
+    },
+    {
+      "family": 0,
+      "latency_ns": 84418
+    },
+    {
+      "family": 1,
+      "latency_ns": 86876
+    },
+    {
+      "family": 2,
+      "latency_ns": 95792
+    },
+    {
+      "family": 0,
+      "latency_ns": 74417
+    },
+    {
+      "family": 1,
+      "latency_ns": 94292
+    },
+    {
+      "family": 2,
+      "latency_ns": 95792
+    },
+    {
+      "family": 0,
+      "latency_ns": 87209
+    },
+    {
+      "family": 1,
+      "latency_ns": 93751
+    },
+    {
+      "family": 2,
+      "latency_ns": 100626
+    },
+    {
+      "family": 0,
+      "latency_ns": 86084
+    },
+    {
+      "family": 1,
+      "latency_ns": 90042
+    },
+    {
+      "family": 2,
+      "latency_ns": 95501
+    },
+    {
+      "family": 0,
+      "latency_ns": 86167
+    },
+    {
+      "family": 1,
+      "latency_ns": 108292
+    },
+    {
+      "family": 2,
+      "latency_ns": 101792
+    },
+    {
+      "family": 0,
+      "latency_ns": 91834
+    },
+    {
+      "family": 1,
+      "latency_ns": 106959
+    },
+    {
+      "family": 2,
+      "latency_ns": 110251
+    },
+    {
+      "family": 0,
+      "latency_ns": 77625
+    },
+    {
+      "family": 1,
+      "latency_ns": 89667
+    },
+    {
+      "family": 2,
+      "latency_ns": 91709
+    },
+    {
+      "family": 0,
+      "latency_ns": 68543
+    },
+    {
+      "family": 1,
+      "latency_ns": 103168
+    },
+    {
+      "family": 2,
+      "latency_ns": 103334
+    },
+    {
+      "family": 0,
+      "latency_ns": 85292
+    },
+    {
+      "family": 1,
+      "latency_ns": 104084
+    },
+    {
+      "family": 2,
+      "latency_ns": 98500
+    },
+    {
+      "family": 0,
+      "latency_ns": 86668
+    },
+    {
+      "family": 1,
+      "latency_ns": 86667
+    },
+    {
+      "family": 2,
+      "latency_ns": 91293
+    },
+    {
+      "family": 0,
+      "latency_ns": 77001
+    },
+    {
+      "family": 1,
+      "latency_ns": 85584
+    },
+    {
+      "family": 2,
+      "latency_ns": 105001
+    },
+    {
+      "family": 0,
+      "latency_ns": 91209
+    },
+    {
+      "family": 1,
+      "latency_ns": 92459
+    },
+    {
+      "family": 2,
+      "latency_ns": 94042
+    },
+    {
+      "family": 0,
+      "latency_ns": 75459
+    },
+    {
+      "family": 1,
+      "latency_ns": 93168
+    },
+    {
+      "family": 2,
+      "latency_ns": 101251
+    },
+    {
+      "family": 0,
+      "latency_ns": 85334
+    },
+    {
+      "family": 1,
+      "latency_ns": 98167
+    },
+    {
+      "family": 2,
+      "latency_ns": 96543
+    },
+    {
+      "family": 0,
+      "latency_ns": 79959
+    }
+  ],
+  "allocation_delta": {
+    "go_memstats_alloc_bytes_total": 12761136.0,
+    "go_memstats_mallocs_total": 174359.0
+  },
+  "allocation_before": {
+    "values": {
+      "go_memstats_alloc_bytes_total": 1183912592.0,
+      "go_memstats_mallocs_total": 287673.0
+    },
+    "observed_ns": 1864334897588
+  },
+  "allocation_after": {
+    "values": {
+      "go_memstats_alloc_bytes_total": 1196673728.0,
+      "go_memstats_mallocs_total": 462032.0
+    },
+    "observed_ns": 1865575362647
+  },
+  "query_cache": "disabled",
+  "filesystem_cache": "not dropped; memory-resident after correctness verification"
+}

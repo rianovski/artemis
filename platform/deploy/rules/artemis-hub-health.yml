@@ -1,0 +1,251 @@
+# Artemis' own health, the counterpart of the Artemis hub's `artemis-hub-health`
+# and `unified-backends` groups (tests/hub-corpus/vmalert). vmalert evaluates
+# them against artemis-metrics and writes them as ALERTS like the hub's.
+#
+# Each store is scraped on its admin port's /metrics by a job named
+# `artemis-<store>` that sets the label `store` to metrics, logs, traces or
+# profiles (see deploy/rules/README.md); every selector names those four jobs,
+# so copies of the same families under other jobs (the hub's OTel path,
+# job="unified-agent") and the ruler's own job are left out. The two numbers
+# that depend on the deployment are marked LIMIT: a store's memory limit and
+# CPU limit.
+#
+# A store run as a cluster (ingesters, distributors, queriers) is scraped by
+# the same job, one target per pod, with two more labels: `role` (ingester,
+# distributor or querier) and `pod`. The per-pod rules below group by
+# (store, role, pod), so a single store keeps the labels and summaries it had
+# and a cluster pod is named; the group `artemis-cluster-health` covers what
+# only a cluster has. LIMIT applies to targets without `pod` only: a store
+# run in Kubernetes (cluster or single, then with `pod` alone) is compared
+# with its container's memory limit instead (ArtemisPodMemory, cAdvisor; see
+# README.md), and its CPU is not covered.
+#
+# Hub alerts with no counterpart here, and why:
+# - ArtemisHubDiskGuardDown: the guard runs inside each store's maintenance,
+#   so a guard that stopped is ArtemisMaintenanceFailing / ArtemisStoreDown.
+# - ArtemisHubTraceReadersAtMax: Tempo's readers scale out; an Artemis store
+#   is one process, so this is ArtemisStoreCPUSaturated.
+# - ArtemisHubTraceCompactorBehind, ArtemisHubTraceBlocklistFailing: merges and
+#   block listing run in maintenance: ArtemisMaintenanceFailing.
+# - ArtemisHubObjectStore*, ArtemisHubTraceBucketGrowing: Artemis keeps blocks on
+#   its volume, not in an object store; the volume rules cover the disk.
+# - UnifiedCollectorConfigLoadFailed, UnifiedBackendVolumeDegraded: about
+#   Alloy and Longhorn, not the stores; they stay as they are.
+# - UnifiedBackupFailed, UnifiedBackupMissing: their counterparts are
+#   ArtemisSnapshotFailed and ArtemisSnapshotMissing, about the online
+#   snapshots a schedule asks each store for (`POST /snapshots`, every 6h like
+#   the hub's backups). The Longhorn rules stay while Longhorn backs volumes up.
+groups:
+- name: artemis-hub-health
+  interval: 1m
+  rules:
+  # Volumes: the hub's kubelet rules work unchanged for Artemis' PVCs. These
+  # read the stores' own view of the filesystem their data is on.
+  - alert: ArtemisVolumeFilling
+    expr: max by (store, role, pod) ({__name__=~"artemis_[a-z]+_disk_used_percent",job=~"artemis-(metrics|logs|traces|profiles)"}) > 80
+    for: 15m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: 'The {{ $labels.store }} store volume{{ with $labels.pod }} on {{ . }}{{ end }} is {{ $value | humanize }}% full'
+  - alert: ArtemisVolumeFull
+    expr: max by (store, role, pod) ({__name__=~"artemis_[a-z]+_disk_used_percent",job=~"artemis-(metrics|logs|traces|profiles)"}) > 90
+    for: 5m
+    labels: {severity: critical, scope: artemis-hub}
+    annotations:
+      summary: 'The {{ $labels.store }} store volume{{ with $labels.pod }} on {{ . }}{{ end }} is {{ $value | humanize }}% full'
+  - alert: ArtemisDiskGuardPruning
+    expr: max by (store, role, pod) (increase({__name__=~"artemis_[a-z]+_disk_guard_raises_total",job=~"artemis-(metrics|logs|traces|profiles)"}[1h])) > 0
+    labels: {severity: info, scope: artemis-hub}
+    annotations:
+      summary: 'The {{ $labels.store }} store{{ with $labels.pod }} ({{ . }}){{ end }} dropped its oldest data to stay under its disk limit; it now keeps less than its full retention'
+  - alert: ArtemisDiskGuardStuck
+    expr: max by (store, role, pod) ({__name__=~"artemis_[a-z]+_disk_guard_stuck",job=~"artemis-(metrics|logs|traces|profiles)"}) == 1
+    for: 10m
+    labels: {severity: critical, scope: artemis-hub}
+    annotations:
+      summary: 'The {{ $labels.store }} store{{ with $labels.pod }} ({{ . }}){{ end }} is over its disk limit with only the last hour left; grow its volume'
+  - alert: ArtemisStoreDown
+    expr: max by (store) (up{job=~"artemis-(metrics|logs|traces|profiles)"}) == 0 or absent(up{job="artemis-metrics"})
+    for: 5m
+    labels: {severity: critical, scope: artemis-hub}
+    annotations:
+      summary: 'The {{ $labels.store }} store is not answering'
+  - alert: ArtemisStoreReadOnly
+    expr: min by (store, role, pod) ({__name__=~"artemis_[a-z]+_healthy",job=~"artemis-(metrics|logs|traces|profiles)"}) == 0
+    for: 2m
+    labels: {severity: critical, scope: artemis-hub}
+    annotations:
+      summary: 'The {{ $labels.store }} store{{ with $labels.pod }} ({{ . }}){{ end }} refuses new data after a storage failure; it needs a restart'
+  - alert: ArtemisMaintenanceFailing
+    expr: |
+      max by (store, role, pod) (increase({__name__=~"artemis_[a-z]+_maintenance_failures_total",job=~"artemis-(metrics|logs|traces|profiles)"}[15m])) > 0
+      or max by (store, role, pod) (changes({__name__=~"artemis_[a-z]+_maintenance_last_success_timestamp_seconds",job=~"artemis-(metrics|logs|traces|profiles)"}[30m])) == 0
+    for: 30m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: 'The {{ $labels.store }} store{{ with $labels.pod }} ({{ . }}){{ end }} has not finished maintenance (retention, disk guard, merges) for 30 minutes'
+  - alert: ArtemisRequestsFailing
+    expr: |
+      sum by (store, kind) (rate({__name__=~"artemis_[a-z]+_request_server_errors_total",job=~"artemis-(metrics|logs|traces|profiles)"}[5m]))
+        / sum by (store, kind) (rate({__name__=~"artemis_[a-z]+_request_duration_seconds_count",job=~"artemis-(metrics|logs|traces|profiles)"}[5m])) > 0.05
+    for: 10m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: 'The {{ $labels.store }} store answers {{ $value | humanizePercentage }} of {{ $labels.kind }} requests with a server error'
+  - alert: ArtemisQueriesSlow
+    expr: |
+      histogram_quantile(0.95, sum by (store, le) (rate({__name__=~"artemis_[a-z]+_request_duration_seconds_bucket",job=~"artemis-(metrics|logs|traces|profiles)",kind="query"}[15m]))) > 20
+    for: 30m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: '{{ $labels.store }} queries are slow: 95% take up to {{ $value | humanizeDuration }}'
+  - alert: ArtemisStoreMemory
+    # LIMIT: 0.85 of the store's memory limit (here 2 GiB, as the hub's ingester).
+    # Targets with `pod`: ArtemisPodMemory.
+    expr: max by (store) (process_resident_memory_bytes{job=~"artemis-(metrics|logs|traces|profiles)",pod=""}) > 0.85 * 2147483648
+    for: 15m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: 'The {{ $labels.store }} store is at {{ $value | humanize1024 }}B, near its memory limit'
+  - alert: ArtemisStoreCPUSaturated
+    # LIMIT: 0.9 of the store's CPU limit in cores (here 2). Not for targets with `pod`.
+    expr: max by (store) (rate(process_cpu_seconds_total{job=~"artemis-(metrics|logs|traces|profiles)",pod=""}[10m])) > 0.9 * 2
+    for: 30m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: 'The {{ $labels.store }} store has used its whole CPU limit for 30 minutes'
+  # A store in Kubernetes (target label `pod`): memory against its own
+  # container's limit, from the kubelet's cAdvisor
+  # (container_spec_memory_limit_bytes with namespace and pod).
+  - alert: ArtemisPodMemory
+    expr: |
+      max by (store, role, pod) (process_resident_memory_bytes{job=~"artemis-(metrics|logs|traces|profiles)",pod!=""})
+        / on (pod) group_left
+      max by (pod) (container_spec_memory_limit_bytes{namespace="artemis",container!=""} > 0)
+      > 0.85
+    for: 15m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: 'The {{ $labels.store }}{{ with $labels.role }} {{ . }}{{ end }} pod {{ $labels.pod }} uses {{ $value | humanizePercentage }} of its memory limit'
+  # Online snapshots: the counterparts of UnifiedBackupFailed/Missing.
+  - alert: ArtemisSnapshotFailed
+    expr: max by (store, role, pod) (increase({__name__=~"artemis_[a-z]+_snapshot_failures_total",job=~"artemis-(metrics|logs|traces|profiles)"}[1h])) > 0
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: 'An online snapshot of the {{ $labels.store }} store{{ with $labels.pod }} ({{ . }}){{ end }} failed'
+  - alert: ArtemisSnapshotMissing
+    # A restart resets the last-success time to 0, which counts as a change,
+    # so a restart delays this alert by at most one window instead of firing.
+    # Distributors and queriers hold no data of their own to snapshot.
+    expr: max by (store, role, pod) (changes({__name__=~"artemis_[a-z]+_snapshot_last_success_timestamp_seconds",job=~"artemis-(metrics|logs|traces|profiles)",role=~"|ingester"}[7h])) == 0
+    for: 10m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: 'The {{ $labels.store }} store{{ with $labels.pod }} ({{ . }}){{ end }} has taken no online snapshot for 7 hours (scheduled every 6h)'
+  # Ingest: the counterparts of Tempo's, Loki's and VictoriaMetrics' own counters.
+  - alert: ArtemisTracesNotStored
+    expr: sum(rate(artemis_traces_persisted_spans_total{job=~"artemis-(metrics|logs|traces|profiles)"}[10m])) == 0 or absent(artemis_traces_persisted_spans_total{job=~"artemis-(metrics|logs|traces|profiles)"})
+    for: 10m
+    labels: {severity: critical, scope: artemis-hub}
+    annotations:
+      summary: No traces are being stored
+  - alert: ArtemisTraceIngestionDiscards
+    expr: sum(rate(artemis_traces_rejected_requests_total{job=~"artemis-(metrics|logs|traces|profiles)"}[5m])) > 0
+    for: 5m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: The trace store is refusing span batches (limits, size or authentication)
+  - alert: ArtemisSpanMetricsFailing
+    expr: sum(increase(artemis_traces_apm_export_failures_total{job=~"artemis-(metrics|logs|traces|profiles)"}[15m])) > 0
+    for: 15m
+    labels: {severity: critical, scope: artemis-hub}
+    annotations:
+      summary: Request rate, error and latency metrics from traces are not reaching the metric store
+  - alert: ArtemisLogIngestionStalled
+    expr: sum(rate(artemis_logs_accepted_total{job=~"artemis-(metrics|logs|traces|profiles)"}[15m])) == 0
+    for: 10m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: The log store has not received log lines for 15 minutes
+  - alert: ArtemisLogIngestionDiscards
+    expr: sum(rate(artemis_logs_rejected_requests_total{job=~"artemis-(metrics|logs|traces|profiles)"}[5m])) > 0
+    for: 5m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: The log store is refusing push requests (limits, size or authentication)
+  - alert: ArtemisMetricIngestionStalled
+    expr: absent(sum(rate(artemis_metrics_accepted_samples_total{job=~"artemis-(metrics|logs|traces|profiles)"}[5m])) > 0)
+    for: 10m
+    labels: {severity: critical, scope: artemis-hub}
+    annotations:
+      summary: The metric store has not accepted samples for 5 minutes
+  - alert: ArtemisProfileIngestionStalled
+    expr: sum(rate(artemis_profiles_stored_total{job=~"artemis-(metrics|logs|traces|profiles)"}[30m])) == 0
+    for: 30m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: The profile store has not stored a profile for 30 minutes
+
+# Stores run as a cluster: what a single store does not have. Pods carry
+# `role` and `pod` (see the header).
+- name: artemis-cluster-health
+  interval: 1m
+  rules:
+  # Ingesters each hold a share of the series/streams (two copies at
+  # replication 2). Expected: the ingesters the distributors write to, or,
+  # with no distributor scraped, the ingesters seen in the last hour.
+  - alert: ArtemisIngestersMissing
+    expr: |
+      (count by (store) (count by (store, ingester) ({__name__=~"artemis_([a-z]+_)?distributor_spool_bytes",job=~"artemis-(metrics|logs|traces|profiles)"}))
+        or count by (store) (max_over_time(up{job=~"artemis-(metrics|logs|traces|profiles)",role="ingester"}[1h])))
+      - (count by (store) (up{job=~"artemis-(metrics|logs|traces|profiles)",role="ingester"} == 1)
+        or (count by (store) (count by (store, ingester) ({__name__=~"artemis_([a-z]+_)?distributor_spool_bytes",job=~"artemis-(metrics|logs|traces|profiles)"}))
+        or count by (store) (max_over_time(up{job=~"artemis-(metrics|logs|traces|profiles)",role="ingester"}[1h]))) * 0)
+      > 0
+    for: 5m
+    labels: {severity: critical, scope: artemis-hub}
+    annotations:
+      summary: '{{ $value }} {{ $labels.store }} ingester(s) not answering; at replication 1 their share of the data can be neither written nor read'
+  - alert: ArtemisDistributorsDown
+    expr: |
+      count by (store) (max_over_time(up{job=~"artemis-(metrics|logs|traces|profiles)",role="distributor"}[1h]))
+      unless on (store) (up{job=~"artemis-(metrics|logs|traces|profiles)",role="distributor"} == 1)
+    for: 2m
+    labels: {severity: critical, scope: artemis-hub}
+    annotations:
+      summary: 'No {{ $labels.store }} distributor is answering: the store takes no writes'
+  - alert: ArtemisQueriersDown
+    expr: |
+      count by (store) (max_over_time(up{job=~"artemis-(metrics|logs|traces|profiles)",role="querier"}[1h]))
+      unless on (store) (up{job=~"artemis-(metrics|logs|traces|profiles)",role="querier"} == 1)
+    for: 2m
+    labels: {severity: critical, scope: artemis-hub}
+    annotations:
+      summary: 'No {{ $labels.store }} querier is answering: the store answers no queries'
+  # One distributor or querier of several: the others carry on.
+  - alert: ArtemisClusterPodDown
+    expr: up{job=~"artemis-(metrics|logs|traces|profiles)",role=~"distributor|querier"} == 0
+    for: 5m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: 'The {{ $labels.store }} {{ $labels.role }} {{ $labels.pod }} is not answering'
+  # Distributors spool each ingester's writes and drop them only when that
+  # spool is full or cannot be written: data lost.
+  - alert: ArtemisDistributorDropping
+    expr: sum by (store, pod, ingester) (increase({__name__=~"artemis_([a-z]+_)?distributor_dropped(_series)?_total",job=~"artemis-(metrics|logs|traces|profiles)"}[10m])) > 0
+    labels: {severity: critical, scope: artemis-hub}
+    annotations:
+      summary: 'The {{ $labels.store }} distributor {{ $labels.pod }} dropped writes for {{ $labels.ingester }}: its spool for that ingester is full or failing'
+  - alert: ArtemisDistributorRefused
+    expr: sum by (store, pod, ingester) (increase({__name__=~"artemis_([a-z]+_)?distributor_refused_records_total",job=~"artemis-(metrics|logs|traces|profiles)"}[10m])) > 0
+    for: 10m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: '{{ $labels.ingester }} refuses writes from the {{ $labels.store }} distributor {{ $labels.pod }} as invalid; they are not retried'
+  - alert: ArtemisDistributorBacklog
+    # LIMIT: 256 MiB waiting for one ingester for 30 minutes, well under the
+    # hub's spool_max_bytes (4-5 GiB per ingester).
+    expr: max by (store, pod, ingester) (min_over_time({__name__=~"artemis_([a-z]+_)?distributor_spool_bytes",job=~"artemis-(metrics|logs|traces|profiles)"}[30m])) > 268435456
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: 'The {{ $labels.store }} distributor {{ $labels.pod }} has had {{ $value | humanize1024 }}B or more waiting for {{ $labels.ingester }} for 30 minutes'

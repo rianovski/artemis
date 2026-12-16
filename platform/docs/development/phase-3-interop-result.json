@@ -1,0 +1,70 @@
+{
+  "date": "2026-11-04",
+  "platform": "Linux arm64, Colima on Apple M5",
+  "rust_tests": 97,
+  "format": "passed",
+  "clippy_deny_warnings": "passed",
+  "process_cases": [
+    {
+      "service": "artemis-metrics",
+      "sigkill_cycles": 3,
+      "acknowledged_samples": 300,
+      "torn_tail_recovered": true,
+      "enospc_verified": false,
+      "checkpoint_failure_verified": false
+    },
+    {
+      "service": "artemis-metrics",
+      "sigkill_cycles": 3,
+      "acknowledged_samples": 460,
+      "torn_tail_recovered": true,
+      "enospc_verified": true,
+      "checkpoint_failure_verified": false
+    },
+    {
+      "service": "artemis-metrics",
+      "sigkill_cycles": 3,
+      "acknowledged_samples": 332,
+      "torn_tail_recovered": true,
+      "enospc_verified": true,
+      "checkpoint_failure_verified": true
+    }
+  ],
+  "interoperability": {
+    "prometheus": "3.15.1",
+    "grafana": "13.3.0",
+    "otel_sdk": "1.45.2",
+    "instant_reference_expressions": 22,
+    "range_reference_expressions": 3,
+    "actual_remote_write": true,
+    "sdk_gateway_backend_tenants": 2,
+    "grafana_datasource_health": 2,
+    "grafana_backend_frames": true,
+    "tenant_isolation": true
+  },
+  "grafana_bundled_prometheus_plugin": "13.2.4",
+  "grafana_optional_buildinfo": "unsupported endpoint; heuristic fallback warning; actual health/query pass",
+  "runtime": {
+    "image_id": "sha256:cf3eb286a9787d6787c96f6664688b09e8fdb92eaa66a633ea0902e31da1619e",
+    "uid": "65532:65532",
+    "read_only_root": true,
+    "capabilities": [],
+    "volume_sigkill_recovery": true,
+    "clean_stop": true
+  },
+  "agent_collector_regression": "passed, SDK 1.45.2 / Collector 0.164.0",
+  "gateway_two_collector_regression": "passed",
+  "snapshot_format": "v1/v2 reader, Zstandard level 3 default, raw fallback, uncompressed fsynced WAL",
+  "query_cache": "bounded per tenant/global, tenant/generation keys, dynamic-time bypass",
+  "codec_results": "benchmarks/results/phase3-codecs-linux-arm64-20261104/",
+  "cargo_lock_sha256": "352894b609e0ba90010f38e26ef60585d3a11deb98ea09e3042518f6f78b1641",
+  "not_proven": [
+    "full PromQL/Grafana feature set",
+    "equivalent-durability VictoriaMetrics/service benchmarks",
+    "production readiness",
+    "amd64",
+    "hosted CI",
+    "physical power loss",
+    "later project phases"
+  ]
+}

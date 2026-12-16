@@ -1,0 +1,79 @@
+name: artemis-profiles-test
+
+x-isolation: &isolation
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 128
+  cpus: 1
+
+services:
+  profiles:
+    <<: *isolation
+    image: artemis-profiles:phase7
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: profiles-runtime
+    mem_limit: 512m
+    volumes:
+      - ../../tests/compatibility/profiles_backend.toml:/etc/artemis/profiles.toml:ro
+    tmpfs:
+      - /var/lib/artemis:uid=65532,gid=65532,mode=0700,size=128m
+  pyroscope:
+    <<: *isolation
+    image: grafana/pyroscope:2.4.3@sha256:bf667534cd403320573063894e3faba20a5a5d1bfb92eddaecfabeb2446c502b
+    user: "10001:10001"
+    working_dir: /tmp
+    mem_limit: 768m
+    command: [-config.file=/etc/pyroscope/reference.yaml, -write-path=ingester, -ingester.min-ready-duration=0]
+    volumes:
+      - ../../tests/compatibility/profiles_pyroscope.yaml:/etc/pyroscope/reference.yaml:ro
+    tmpfs:
+      - /tmp:uid=10001,gid=10001,mode=0700,size=256m
+  grafana:
+    <<: *isolation
+    image: grafana/grafana:13.3.0@sha256:488984b716c0862639f91a698adbe2862677a5a07bad42da5f03f3030883b205
+    environment:
+      GF_SECURITY_ADMIN_USER: validation
+      GF_SECURITY_ADMIN_PASSWORD: local-ephemeral-test-only
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_PLUGINS_DISABLE_PLUGINS: cloudwatch,elasticsearch,grafana-postgresql-datasource,influxdb,jaeger,loki,mssql,mysql,opentsdb,stackdriver,tempo,zipkin,azuremonitor,prometheus
+    volumes:
+      - ../../tests/compatibility/profiles_datasources.yaml:/etc/grafana/provisioning/datasources/artemis.yaml:ro
+    tmpfs:
+      - /var/lib/grafana:uid=472,gid=0,mode=0700,size=128m
+      - /var/log/grafana:uid=472,gid=0,mode=0700,size=16m
+      - /tmp:mode=1777,size=32m
+    mem_limit: 512m
+    depends_on:
+      profiles:
+        condition: service_healthy
+  test:
+    <<: *isolation
+    image: artemis-profiles-fixture:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: development
+    user: "65532:65532"
+    mem_limit: 256m
+    command: [python3, /test/profiles_e2e.py, /fixtures]
+    volumes:
+      - ../../tests/compatibility/profiles_e2e.py:/test/profiles_e2e.py:ro
+      - ${ARTEMIS_PROFILES_FIXTURES:?set ARTEMIS_PROFILES_FIXTURES}:/fixtures:ro
+    depends_on:
+      profiles:
+        condition: service_healthy
+      pyroscope:
+        condition: service_started
+      grafana:
+        condition: service_started
+
+networks:
+  default:
+    internal: true

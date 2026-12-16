@@ -1,0 +1,196 @@
+# The Rust agent with its modules (phase 4), in shadow mode on the node
+# where today's agent runs, so artemis-compare checks both side by side.
+# Modules are containers beside the agent, each with its own memory limit;
+# the agent reads their metrics, writes the profiler's targets and reads
+# Tetragon's events. Every port and the BPF pin directory differ from
+# today's agent's, which runs on the same node.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: artemis-sensor-next-tetragon
+  namespace: unified-agent
+  labels: {app.kubernetes.io/name: artemis-sensor-next, app.kubernetes.io/managed-by: artemis-sensor}
+data:
+  bpf-dir: "tetragon-next"
+  cluster-name: "lab-k3s-next"
+  debug: "false"
+  enable-ancestors: ""
+  enable-cgidmap: "false"
+  enable-cri: "false"
+  enable-k8s-api: "true"
+  enable-pod-annotations: "false"
+  enable-pod-info: "false"
+  enable-policy-filter: "false"
+  enable-process-cred: "false"
+  enable-process-ns: "false"
+  enable-tracing-policy-crd: "false"
+  event-cache-retries: "15"
+  event-cache-retry-delay: "2"
+  export-allowlist: "{\"event_set\":[\"PROCESS_EXEC\", \"PROCESS_EXIT\", \"PROCESS_KPROBE\", \"PROCESS_UPROBE\", \"PROCESS_TRACEPOINT\", \"PROCESS_LSM\"]}"
+  export-denylist: "{\"health_check\":true}\n{\"namespace\":[\"\", \"cilium\", \"kube-system\"]}"
+  export-file-compress: "false"
+  export-file-max-backups: "5"
+  export-file-max-size-mb: "10"
+  export-file-perm: "600"
+  export-filename: "/var/run/cilium/tetragon/tetragon.log"
+  export-rate-limit: "1000"
+  field-filters: ""
+  gops-address: "localhost:28118"
+  health-server-address: ":26789"
+  health-server-interval: "10"
+  metrics-label-filter: "namespace,workload"
+  metrics-server: "127.0.0.1:29112"
+  process-cache-gc-interval: "30s"
+  process-cache-size: "65536"
+  procfs: "/procRoot"
+  redaction-filters: ""
+  server-address: "unix:///var/run/tetragon/tetragon.sock"
+  use-perf-ring-buffer: "false"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: artemis-sensor-next-profiler
+  namespace: unified-agent
+  labels: {app.kubernetes.io/name: artemis-sensor-next, app.kubernetes.io/managed-by: artemis-sensor}
+data:
+  # Today's profiler, trimmed: its targets come from the agent (this node's
+  # containers, named as logs and traces name them), so it needs no access
+  # to the Kubernetes API.
+  profiler.alloy: |
+    logging { level = "warn" }
+    discovery.file "containers" {
+      files = ["/run/artemis/profile-targets.json"]
+      refresh_interval = "30s"
+    }
+    pyroscope.ebpf "local_pods" {
+      targets = discovery.file.containers.targets
+      forward_to = [pyroscope.write.hub.receiver]
+      sample_rate = 19
+    }
+    pyroscope.write "hub" {
+      endpoint {
+        url = "https://platform.example.com/agent/profiles"
+        tls_config {
+          ca_file = "/certs/trust-bundle.crt"
+          cert_file = "/certs/collector.crt"
+          key_file = "/certs/collector.key"
+        }
+      }
+      external_labels = {
+        cluster = sys.env("ARTEMIS_CLUSTER"),
+        node = sys.env("NODE_NAME"),
+      }
+    }
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: artemis-sensor-next-modules
+  namespace: unified-agent
+  labels: {app.kubernetes.io/name: artemis-sensor-next-modules, app.kubernetes.io/managed-by: artemis-sensor}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: artemis-sensor-next-modules}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: artemis-sensor-next-modules}
+    spec:
+      serviceAccountName: artemis-sensor-next
+      imagePullSecrets: [{name: unified-registry}]
+      hostNetwork: true
+      hostPID: true
+      dnsPolicy: ClusterFirstWithHostNet
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: [node-drsmoke01]
+      tolerations: [{operator: Exists}]
+      containers:
+      - name: agent
+        image: registry.example.com/platform/artemis-sensor:v0.1.0-shadow.65@sha256:7854412b212663122af7ad5d29308f42be5bbdeca008f9f986a52e2acc23a2e9
+        env:
+        - {name: ARTEMIS_CLUSTER, value: lab-k3s-next}
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        - name: POD_UID
+          valueFrom: {fieldRef: {fieldPath: metadata.uid}}
+        - name: HOST_IP
+          valueFrom: {fieldRef: {fieldPath: status.hostIP}}
+        - {name: ARTEMIS_INTAKE_GRPC_PORT, value: "44317"}
+        - {name: ARTEMIS_INTAKE_HTTP_PORT, value: "44318"}
+        - {name: ARTEMIS_MODULES, value: "security=127.0.0.1:29112,profiling=127.0.0.1:29347"}
+        - {name: ARTEMIS_RUNTIME_EVENTS, value: /run/artemis/tetragon/tetragon.log}
+        - {name: ARTEMIS_PROFILE_TARGETS, value: /run/artemis/profile-targets.json}
+        resources: {requests: {cpu: 10m, memory: 40Mi}, limits: {memory: 128Mi}}
+        securityContext:
+          runAsUser: 0
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL], add: [DAC_READ_SEARCH, BPF, PERFMON, SYS_RESOURCE, SYS_ADMIN, IPC_LOCK]}
+        volumeMounts:
+        - {name: host, mountPath: /host, readOnly: true, mountPropagation: HostToContainer}
+        - {name: certs, mountPath: /certs, readOnly: true}
+        - {name: state, mountPath: /var/lib/artemis-sensor}
+        - {name: tracefs, mountPath: /sys/kernel/tracing, readOnly: true}
+        - {name: modules-run, mountPath: /run/artemis}
+        - {name: tetragon-export, mountPath: /run/artemis/tetragon, readOnly: true}
+      # Runtime security: today's Tetragon and flags, with its own ports and
+      # BPF pin directory.
+      - name: tetragon
+        image: registry.example.com/platform/tetragon:v1.7.1@sha256:255f3d403e615f6a6f557cf4f197a5db3959ace9ad7003309f5e0d4b4300c815
+        args: [--config-dir=/etc/tetragon/tetragon.conf.d/]
+        env:
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 512Mi}}
+        securityContext: {privileged: true}
+        livenessProbe:
+          grpc: {port: 26789, service: liveness}
+          periodSeconds: 10
+          timeoutSeconds: 60
+        volumeMounts:
+        - {name: tetragon-config, mountPath: /etc/tetragon/tetragon.conf.d/, readOnly: true}
+        - {name: bpffs, mountPath: /sys/fs/bpf, mountPropagation: Bidirectional}
+        - {name: tetragon-cilium-run, mountPath: /var/run/cilium}
+        - {name: tetragon-run, mountPath: /var/run/tetragon}
+        - {name: tetragon-export, mountPath: /var/run/cilium/tetragon}
+        - {name: host-proc, mountPath: /procRoot}
+      # Profiling: today's eBPF profiler, fed by the agent.
+      - name: profiler
+        image: registry.example.com/platform/alloy:v1.20.1@sha256:5133c159d34c7acf37a1b6d91682abcb6b28b2a29bae152ff5cf4753296f956c
+        args: [run, --server.http.listen-addr=127.0.0.1:29347, --storage.path=/tmp/alloy, --disable-reporting, /etc/artemis-profiler/profiler.alloy]
+        env:
+        - {name: ARTEMIS_CLUSTER, value: lab-k3s-next}
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 768Mi}}
+        securityContext:
+          privileged: true
+          runAsUser: 0
+          appArmorProfile: {type: Unconfined}
+        volumeMounts:
+        - {name: profiler-config, mountPath: /etc/artemis-profiler, readOnly: true}
+        - {name: certs, mountPath: /certs, readOnly: true}
+        - {name: modules-run, mountPath: /run/artemis, readOnly: true}
+        - {name: tracefs, mountPath: /sys/kernel/tracing, readOnly: true}
+        - {name: bpffs, mountPath: /sys/fs/bpf}
+        - {name: profile-cache, mountPath: /tmp}
+      volumes:
+      - {name: state, hostPath: {path: /var/lib/artemis-sensor-next, type: DirectoryOrCreate}}
+      - {name: tracefs, hostPath: {path: /sys/kernel/tracing, type: Directory}}
+      - {name: host, hostPath: {path: /, type: Directory}}
+      - {name: certs, secret: {secretName: unified-collector-tls, defaultMode: 0400, items: [{key: trust-bundle.crt, path: trust-bundle.crt}, {key: collector.crt, path: collector.crt}, {key: collector.key, path: collector.key}]}}
+      - {name: modules-run, emptyDir: {}}
+      - {name: tetragon-export, emptyDir: {}}
+      - {name: tetragon-cilium-run, emptyDir: {}}
+      - {name: tetragon-run, emptyDir: {}}
+      - {name: tetragon-config, configMap: {name: artemis-sensor-next-tetragon}}
+      - {name: bpffs, hostPath: {path: /sys/fs/bpf, type: DirectoryOrCreate}}
+      - {name: host-proc, hostPath: {path: /proc, type: Directory}}
+      - {name: profiler-config, configMap: {name: artemis-sensor-next-profiler}}
+      - {name: profile-cache, emptyDir: {sizeLimit: 512Mi}}

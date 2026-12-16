@@ -1,0 +1,227 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: artemis-metrics
+  labels:
+    app.kubernetes.io/part-of: artemis
+spec:
+  replicas: 1
+  serviceName: artemis-metrics
+  persistentVolumeClaimRetentionPolicy: {whenDeleted: Retain, whenScaled: Retain}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: artemis-metrics
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: artemis-metrics
+    spec:
+      containers:
+        - name: metrics
+          image: artemis-metrics:phase8
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: data, containerPort: 9009}
+          volumeMounts:
+            - {name: config, mountPath: /etc/artemis/metrics.toml, subPath: metrics.toml, readOnly: true}
+            - {name: data, mountPath: /var/lib/artemis}
+          startupProbe:
+            exec:
+              command: [artemis-metrics, --config, /etc/artemis/metrics.toml, --healthcheck]
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: [artemis-metrics, --config, /etc/artemis/metrics.toml, --healthcheck]
+            periodSeconds: 3
+          livenessProbe:
+            tcpSocket: {port: data}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+      volumes:
+        - name: config
+          secret:
+            secretName: artemis-config
+            defaultMode: 0440
+            items:
+              - {key: metrics.toml, path: metrics.toml}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 1Gi}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: artemis-traces
+  labels:
+    app.kubernetes.io/part-of: artemis
+spec:
+  replicas: 1
+  serviceName: artemis-traces
+  persistentVolumeClaimRetentionPolicy: {whenDeleted: Retain, whenScaled: Retain}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: artemis-traces
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: artemis-traces
+    spec:
+      containers:
+        - name: traces
+          image: artemis-traces:phase8
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: data, containerPort: 9011}
+          volumeMounts:
+            - {name: config, mountPath: /etc/artemis/traces.toml, subPath: traces.toml, readOnly: true}
+            - {name: data, mountPath: /var/lib/artemis}
+          startupProbe:
+            exec:
+              command: [artemis-traces, --config, /etc/artemis/traces.toml, --healthcheck]
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: [artemis-traces, --config, /etc/artemis/traces.toml, --healthcheck]
+            periodSeconds: 3
+          livenessProbe:
+            tcpSocket: {port: data}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+      volumes:
+        - name: config
+          secret:
+            secretName: artemis-config
+            defaultMode: 0440
+            items:
+              - {key: traces.toml, path: traces.toml}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 1Gi}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: artemis-logs
+  labels:
+    app.kubernetes.io/part-of: artemis
+spec:
+  replicas: 1
+  serviceName: artemis-logs
+  persistentVolumeClaimRetentionPolicy: {whenDeleted: Retain, whenScaled: Retain}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: artemis-logs
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: artemis-logs
+    spec:
+      containers:
+        - name: logs
+          image: artemis-logs:phase8
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: data, containerPort: 9013}
+          volumeMounts:
+            - {name: config, mountPath: /etc/artemis/logs.toml, subPath: logs.toml, readOnly: true}
+            - {name: data, mountPath: /var/lib/artemis}
+          startupProbe:
+            exec:
+              command: [artemis-logs, --config, /etc/artemis/logs.toml, --healthcheck]
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: [artemis-logs, --config, /etc/artemis/logs.toml, --healthcheck]
+            periodSeconds: 3
+          livenessProbe:
+            tcpSocket: {port: data}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+      volumes:
+        - name: config
+          secret:
+            secretName: artemis-config
+            defaultMode: 0440
+            items:
+              - {key: logs.toml, path: logs.toml}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 1Gi}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: artemis-profiles
+  labels:
+    app.kubernetes.io/part-of: artemis
+spec:
+  replicas: 1
+  serviceName: artemis-profiles
+  persistentVolumeClaimRetentionPolicy: {whenDeleted: Retain, whenScaled: Retain}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: artemis-profiles
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: artemis-profiles
+    spec:
+      containers:
+        - name: profiles
+          image: artemis-profiles:phase8
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: data, containerPort: 9015}
+          volumeMounts:
+            - {name: config, mountPath: /etc/artemis/profiles.toml, subPath: profiles.toml, readOnly: true}
+            - {name: data, mountPath: /var/lib/artemis}
+          startupProbe:
+            exec:
+              command: [artemis-profiles, --config, /etc/artemis/profiles.toml, --healthcheck]
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: [artemis-profiles, --config, /etc/artemis/profiles.toml, --healthcheck]
+            periodSeconds: 3
+          livenessProbe:
+            tcpSocket: {port: data}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+      volumes:
+        - name: config
+          secret:
+            secretName: artemis-config
+            defaultMode: 0440
+            items:
+              - {key: profiles.toml, path: profiles.toml}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 1Gi}

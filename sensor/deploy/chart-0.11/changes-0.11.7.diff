@@ -1,0 +1,29 @@
+diff -ru ../../artemis-charts-0.11.6/artemis-sensor/Chart.yaml ./Chart.yaml
+--- ../../artemis-charts-0.11.6/artemis-sensor/Chart.yaml	2026-11-02 22:53:11
++++ ./Chart.yaml	2026-11-03 07:37:22
+@@ -1,6 +1,6 @@
+ apiVersion: v2
+ name: artemis-sensor
+-version: 0.11.6
++version: 0.11.7
+ appVersion: 0.8.4
+ type: application
+ kubeVersion: '>=1.28.0-0'
+diff -ru ../../artemis-charts-0.11.6/artemis-sensor/templates/resources.yaml ./templates/resources.yaml
+--- ../../artemis-charts-0.11.6/artemis-sensor/templates/resources.yaml	2026-11-02 22:53:11
++++ ./templates/resources.yaml	2026-11-03 07:37:38
+@@ -56,6 +56,14 @@
+ {{- if and (eq $d.kind "ConfigMap") (eq $d.metadata.name "unified-profile-config") $.Values.agent.rust.offCpuThreshold }}
+ {{- $_ := set $d.data "alloy.profile" (replace "sample_rate = 19" (printf "sample_rate = 19\n  off_cpu_threshold = %v" $.Values.agent.rust.offCpuThreshold) (index $d.data "alloy.profile")) -}}
+ {{- end }}
++{{- if eq $d.kind "ConfigMap" -}}
++{{- /* Same order as the Rust agent: a label a shared chart gives every workload does not name the service, its owner does. */ -}}
++{{- range $key := list "alloy.profile" "alloy.telemetry" -}}
++{{- if hasKey $d.data $key -}}
++{{- $_ := set $d.data $key (replace "\"__meta_kubernetes_pod_label_app_kubernetes_io_name\", \"__tmp_owner\"" "\"__tmp_owner\", \"__meta_kubernetes_pod_label_app_kubernetes_io_name\"" (index $d.data $key)) -}}
++{{- end -}}
++{{- end -}}
++{{- end }}
+ {{- if and (eq $d.kind "ConfigMap") (eq $d.metadata.name "unified-profile-config") $.Values.agent.rust.enabled (eq (toString $.Values.agent.rust.profiler) "native") }}
+ {{- /* profiler "native": the Rust agent profiles every process but interpreters; Alloy keeps only those whose own frames it reads (Python, HotSpot, V8, BEAM, Ruby, PHP, Perl, .NET). The executables match the agent's INTERPRETERS. */ -}}
+ {{- $c := index $d.data "alloy.profile" -}}

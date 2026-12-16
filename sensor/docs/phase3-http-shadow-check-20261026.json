@@ -1,0 +1,277 @@
+{
+  "observed_at_utc": "2026-10-26T07:54:59.355581+00:00",
+  "scope": "single-node lab-k3s-next shadow; Pixie remains active; cluster shadow replicas remain zero",
+  "pods": [
+    {
+      "name": "artemis-sensor-next-57xv2",
+      "started_at": "2026-10-26T07:51:42Z",
+      "image": "registry.example.com/platform/artemis-sensor:v0.1.0-shadow.34@sha256:857380a5f32a9999f6ec02f4e11be483befc847235472d605a56a7e816fc2526",
+      "ready": true,
+      "restarts": 0
+    }
+  ],
+  "validation": {
+    "rust_tests_passed": 72,
+    "native_c_http": "passed",
+    "native_c_tcp_fallback": "passed",
+    "cargo_fmt_check": "passed",
+    "cargo_clippy_all_targets": "passed on macOS",
+    "linux_musl_build": "passed",
+    "linux_bpf_verifier": "passed on kernel 5.15",
+    "tcp_only_fallback": "exercised live before IPC_LOCK was added",
+    "read_only_health_gets": 5
+  },
+  "samples": {
+    "http_events": {
+      "query": "sum by (result) (artemis_sensor_http_events_total{cluster=\"lab-k3s-next\"})",
+      "values": [
+        {
+          "group": "invalid",
+          "value": 14115.0
+        },
+        {
+          "group": "limited",
+          "value": 0.0
+        },
+        {
+          "group": "lost",
+          "value": 8521.0
+        },
+        {
+          "group": "matched",
+          "value": 3557.0
+        },
+        {
+          "group": "received",
+          "value": 29678.0
+        },
+        {
+          "group": "truncated",
+          "value": 13867.0
+        }
+      ]
+    },
+    "http_enabled": {
+      "query": "artemis_sensor_http_capture_enabled{cluster=\"lab-k3s-next\"}",
+      "values": [
+        {
+          "group": "value",
+          "value": 1.0
+        }
+      ]
+    },
+    "server_requests_per_30s": {
+      "query": "sum by (http_status) (unified_pixie_http_requests_30s{cluster=\"lab-k3s-next\",artemis_collector=\"ebpf-flows\"})",
+      "values": [
+        {
+          "group": "200",
+          "value": 42.0
+        },
+        {
+          "group": "500",
+          "value": 0.0
+        },
+        {
+          "group": "402",
+          "value": 1.0
+        }
+      ]
+    },
+    "rss_mib": {
+      "query": "artemis_sensor_memory_rss_bytes{cluster=\"lab-k3s-next\"}/1048576",
+      "values": [
+        {
+          "group": "value",
+          "value": 90.171875
+        }
+      ]
+    },
+    "body_bytes_skipped": {
+      "query": "artemis_sensor_http_body_skipped_bytes_total{cluster=\"lab-k3s-next\"}",
+      "values": [
+        {
+          "group": "value",
+          "value": 20478.0
+        }
+      ]
+    }
+  },
+  "bridge_5m": {
+    "memory_limiter_refusals": 0,
+    "duplicate_label_errors": 1203
+  },
+  "comparison": {
+    "failed": 8,
+    "checks": 18,
+    "window": "10-minute average; spans recent shadow builds",
+    "metrics": [
+      {
+        "name": "unified_pixie_conn_active",
+        "failed": true,
+        "baseline_groups": 81,
+        "candidate_groups": 55,
+        "finding_examples": [
+          "label remote_pod (empty on 35 series)",
+          "label remote_service (empty on 4 series)",
+          "value remote_pod=,remote_service=artemis-demo/demo-inventory,role=client,src_namespace=artemis-demo,src_pod=artemis-demo/demo-orders-66676bcc6b-lwp8f: 0 vs 0.15"
+        ]
+      },
+      {
+        "name": "unified_pixie_conn_bytes_recv_30s",
+        "failed": true,
+        "baseline_groups": 81,
+        "candidate_groups": 55,
+        "finding_examples": [
+          "label remote_pod (empty on 35 series)",
+          "label remote_service (empty on 4 series)",
+          "value remote_pod=,remote_service=artemis-demo/demo-inventory,role=client,src_namespace=artemis-demo,src_pod=artemis-demo/demo-orders-66676bcc6b-lwp8f: 616.6 vs 437.45"
+        ]
+      },
+      {
+        "name": "unified_pixie_conn_bytes_sent_30s",
+        "failed": true,
+        "baseline_groups": 81,
+        "candidate_groups": 55,
+        "finding_examples": [
+          "label remote_pod (empty on 35 series)",
+          "label remote_service (empty on 4 series)",
+          "value remote_pod=,remote_service=artemis-demo/demo-inventory,role=client,src_namespace=artemis-demo,src_pod=artemis-demo/demo-orders-66676bcc6b-lwp8f: 1099.5 vs 867.95"
+        ]
+      },
+      {
+        "name": "unified_pixie_conn_latency_mean_seconds_30s",
+        "failed": true,
+        "baseline_groups": 35,
+        "candidate_groups": 19,
+        "finding_examples": [
+          "label remote_pod (empty on 14 series)",
+          "group missing: remote_pod=,remote_service=kube-system/kube-dns,role=client,src_namespace=artemis-demo,src_pod=artemis-demo/demo-inventory-5c797bb798-zzzth",
+          "group missing: remote_pod=,remote_service=kube-system/kube-dns,role=client,src_namespace=artemis-demo,src_pod=artemis-demo/demo-orders-66676bcc6b-lwp8f"
+        ]
+      },
+      {
+        "name": "unified_pixie_conn_requests_30s",
+        "failed": true,
+        "baseline_groups": 35,
+        "candidate_groups": 19,
+        "finding_examples": [
+          "label remote_pod (empty on 14 series)",
+          "group missing: remote_pod=,remote_service=kube-system/kube-dns,role=client,src_namespace=artemis-demo,src_pod=artemis-demo/demo-inventory-5c797bb798-zzzth",
+          "group missing: remote_pod=,remote_service=kube-system/kube-dns,role=client,src_namespace=artemis-demo,src_pod=artemis-demo/demo-orders-66676bcc6b-lwp8f"
+        ]
+      },
+      {
+        "name": "unified_pixie_flows_query_success",
+        "failed": true,
+        "baseline_groups": 1,
+        "candidate_groups": 1,
+        "finding_examples": [
+          "label namespace (empty on 1 series)",
+          "label pod (empty on 1 series)",
+          "label service (empty on 1 series)"
+        ]
+      },
+      {
+        "name": "unified_pixie_http_latency_mean_seconds_30s",
+        "failed": true,
+        "baseline_groups": 3,
+        "candidate_groups": 3,
+        "finding_examples": [
+          "value http_status=200: 0.7722233458631488 vs 0.08239304770596861",
+          "value http_status=402: 0.0407113583 vs 0.020874359449999998",
+          "value http_status=500: 0.012922958500000001 vs 0.00284064655"
+        ]
+      },
+      {
+        "name": "unified_pixie_http_requests_30s",
+        "failed": true,
+        "baseline_groups": 3,
+        "candidate_groups": 3,
+        "finding_examples": [
+          "value http_status=200: 193.35 vs 38.5",
+          "value http_status=402: 0.8 vs 0.5",
+          "value http_status=500: 1 vs 0.45"
+        ]
+      },
+      {
+        "name": "unified_pixie_conn_active",
+        "failed": false,
+        "baseline_groups": 70,
+        "candidate_groups": 55,
+        "finding_examples": []
+      },
+      {
+        "name": "unified_pixie_conn_bytes_recv_30s",
+        "failed": false,
+        "baseline_groups": 72,
+        "candidate_groups": 55,
+        "finding_examples": []
+      },
+      {
+        "name": "unified_pixie_conn_bytes_sent_30s",
+        "failed": false,
+        "baseline_groups": 71,
+        "candidate_groups": 55,
+        "finding_examples": []
+      },
+      {
+        "name": "unified_pixie_conn_latency_mean_seconds_30s",
+        "failed": false,
+        "baseline_groups": 34,
+        "candidate_groups": 19,
+        "finding_examples": []
+      },
+      {
+        "name": "unified_pixie_conn_requests_30s",
+        "failed": false,
+        "baseline_groups": 34,
+        "candidate_groups": 19,
+        "finding_examples": []
+      },
+      {
+        "name": "unified_pixie_flows_pairs",
+        "failed": false,
+        "baseline_groups": 1,
+        "candidate_groups": 1,
+        "finding_examples": []
+      },
+      {
+        "name": "unified_pixie_flows_query_success",
+        "failed": false,
+        "baseline_groups": 1,
+        "candidate_groups": 1,
+        "finding_examples": []
+      },
+      {
+        "name": "unified_pixie_http_latency_mean_seconds_30s",
+        "failed": false,
+        "baseline_groups": 15,
+        "candidate_groups": 10,
+        "finding_examples": []
+      },
+      {
+        "name": "unified_pixie_http_requests_30s",
+        "failed": false,
+        "baseline_groups": 15,
+        "candidate_groups": 10,
+        "finding_examples": []
+      },
+      {
+        "name": "unified_pixie_conn_retransmits_30s",
+        "failed": false,
+        "baseline_groups": 0,
+        "candidate_groups": 55,
+        "finding_examples": [
+          "extra group: new on the candidate"
+        ]
+      }
+    ]
+  },
+  "limits": [
+    "Early observation, not soak or parity acceptance",
+    "HTTP/1 only: HTTP/2, TLS and other protocol decoders remain outstanding",
+    "Lost events, invalid framing and value/group differences remain release blockers",
+    "Truncated captures can safely skip only already-framed body bytes",
+    "Only the test node kernel was verified by this rollout"
+  ]
+}

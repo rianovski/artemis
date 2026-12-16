@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "collector_version": "0.164.0",
+  "python_sdk_version": "1.45.2",
+  "checked_metric_names": [
+    "fixture_requests_total",
+    "fixture_temperature",
+    "gzip_gauge",
+    "sdk_requests",
+    "sdk_temperature"
+  ],
+  "checks": [
+    "scrape gauge/counter/timestamp/labels",
+    "SDK gauge/counter/resource/scope",
+    "name filtering",
+    "malformed/oversized/unsupported ingress",
+    "gzip expansion bound",
+    "self metrics"
+  ]
+}

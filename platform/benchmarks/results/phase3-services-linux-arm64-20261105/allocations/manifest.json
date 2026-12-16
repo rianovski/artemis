@@ -1,0 +1,21 @@
+{
+  "runs": 5,
+  "series": "64,256,1024",
+  "epochs": 128,
+  "warmup": 4,
+  "queries": 1000,
+  "engines": "artemis",
+  "allocation_profile": true,
+  "artemis_image": "artemis-metrics-allocation:phase3",
+  "victoria_image": "artemis-victoria-benchmark:phase3",
+  "driver_image": "artemis-tsdb-fixture:dev",
+  "base_ms": 1793866539000,
+  "output": "/Users/cstmohfe0105/Research/Artemis/artifacts/metrics-service-allocations-20261105",
+  "durable_completion": "four remote-write requests; VM snapshot/create barrier before epoch commit; Artemis fsync before each HTTP 204; VM snapshot cleanup outside commit latency but inside phase resources",
+  "transport": "separate resource-budgeted driver sharing server loopback network/PID namespace; no published ports",
+  "source_sha256": {
+    "benchmarks/metrics_service.py": "e28fadf0df076e10c5b0bacf4167f8ec02e31d474987aae617af5be0689aa0d1",
+    "benchmarks/metrics_service_driver.py": "857e37d76cef9adac947427445b7558e4c76f8da5d5931f0229a50d5e2186933",
+    "Cargo.lock": "c5aeaba79547fd17a67012b76ea4aae6dadbe01ba3e87c543e2a75f598cf044c"
+  }
+}

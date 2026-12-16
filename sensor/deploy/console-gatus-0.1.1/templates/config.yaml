@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: gatus-config, namespace: {{ .Release.Namespace }}}
+data:
+  config.yaml: |
+    metrics: true
+    storage:
+      type: postgres
+      path: "${GATUS_STORAGE_PATH}"
+    web: {port: 8080}
+    ui: {title: Artemis Insight synthetics}
+    {{- $endpoints := list }}
+    {{- range .Values.endpoints }}
+    {{- $e := omit . "external" }}
+    {{- if .external }}{{ $_ := set $e "client" (merge (dict "proxy-url" $.Values.proxyUrl) (.client | default dict)) }}{{ end }}
+    {{- $endpoints = append $endpoints $e }}
+    {{- end }}
+    endpoints: {{ toYaml $endpoints | nindent 4 }}

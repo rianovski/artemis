@@ -1,0 +1,24 @@
+--- /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.9.6/artemis-sensor/values.yaml	2026-10-15 14:12:55
++++ /Users/cstmohfe0105/Documents/Codex/2026-10-08/bro/work/artemis-charts-0.10.0/artemis-sensor/values.yaml	2026-10-27 03:20:23
+@@ -45,6 +45,21 @@
+     podTags: true
+     clusterState: true
+     integrations: false
++  # The Rust agent (artemis-sensor) in place of the Alloy collectors. On: the DaemonSet's agent-alloy,
++  # agent-telemetry and pod-tags containers become one "artemis-sensor" container, and
++  # artemis-cluster-state + artemis-integrations become one artemis-sensor-cluster Deployment
++  # (templates/artemis-rust.yaml). Pixie, Tetragon, the profiler and Kubescape are unchanged.
++  # Pixie keeps network flows (TLS), so the agent's own flows stay off.
++  rust:
++    enabled: false
++    image: registry.example.com/platform/artemis-sensor:v0.1.0-shadow.66@sha256:285dfebb08d18edf5ee9a06b8dfd020ebb65d9f9343e228d677cbb7d92ce41f6
++    flows: "off"
++    resources:
++      requests: {cpu: 10m, memory: 40Mi}
++      limits: {memory: 128Mi}
++    clusterResources:
++      requests: {cpu: 10m, memory: 64Mi}
++      limits: {memory: 192Mi}
+   integrations:
+     nodeSelector: {}
+     secret: artemis-integrations

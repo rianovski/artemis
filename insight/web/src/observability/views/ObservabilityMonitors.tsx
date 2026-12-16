@@ -1,0 +1,248 @@
+import { Fragment, useState, type FormEvent } from "react";
+import { explainMonitor } from "../domain/observabilityExplain.ts";
+import { ExplainCard } from "./observabilityErrorParts.tsx";
+import { Dialog } from "../components/Dialog.tsx";
+import { Skeleton } from "../components/Skeleton.tsx";
+import type { ObsMonitor, ObsMonitorInput, ObsMonitorStatus, ObsMonitorTemplate, ObservabilityApi, ObsWorkspace } from "../api/observability.ts";
+import { EmptyCard, Stat, usePageData, LoadError } from "./observabilityShared.tsx";
+import { NotifySection } from "./ObservabilityNotify.tsx";
+import { Paged } from "../components/Pager.tsx";
+
+// Monitors: a threshold on a fixed template, evaluated every minute by core-api.
+// Notifications to Teams are off until an administrator turns them on (see NotifySection).
+
+const STATUS_LABEL: Record<ObsMonitorStatus, string> = { ok: "OK", warn: "Warn", critical: "Critical", no_data: "No data" };
+const STATUS_CLASS: Record<ObsMonitorStatus, string> = { ok: "is-ok", warn: "is-warn", critical: "is-bad", no_data: "" };
+const clock = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+
+function withUnit(unit: string, value: number): string {
+  const text = value.toLocaleString("en-GB", { maximumFractionDigits: unit === "count" || unit === "failing" ? 0 : 1 });
+  if (unit === "percent") return `${text}%`;
+  if (unit === "ms") return `${text} ms`;
+  if (unit === "minutes") return `${text} min`;
+  if (unit === "MB") return `${text} MB`;
+  if (unit === "times") return `${text}×`;
+  return text;
+}
+
+function Status({ status }: { status: ObsMonitorStatus }) {
+  return <span className={`obs-chip ${STATUS_CLASS[status]}`}>{STATUS_LABEL[status]}</span>;
+}
+
+function MonitorEditor({ templates, initial, onSave, onClose }: {
+  templates: ObsMonitorTemplate[]; initial: ObsMonitor | null; onSave: (m: ObsMonitorInput) => Promise<void>; onClose: () => void;
+}) {
+  const [template, setTemplate] = useState(initial?.template ?? templates[0].key);
+  const chosen = templates.find((t) => t.key === template) ?? templates[0];
+  const [name, setName] = useState(initial?.name ?? "");
+  const [service, setService] = useState(initial?.service ?? "");
+  const [pattern, setPattern] = useState(initial?.pattern ?? "");
+  const [warn, setWarn] = useState(initial ? (initial.warn === null ? "" : String(initial.warn)) : chosen.default_warn === undefined ? "" : String(chosen.default_warn));
+  const [critical, setCritical] = useState(String(initial?.critical ?? chosen.default_critical));
+  const [hold, setHold] = useState(String(initial?.for_minutes ?? chosen.default_for_minutes));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  function chooseTemplate(key: string) {
+    const next = templates.find((t) => t.key === key) ?? templates[0];
+    setTemplate(next.key);
+    setWarn(next.default_warn === undefined ? "" : String(next.default_warn));
+    setCritical(String(next.default_critical));
+    setHold(String(next.default_for_minutes));
+    if (!next.service) setService("");
+    if (!next.pattern) setPattern("");
+  }
+
+  const warnValue = warn.trim() === "" ? null : Number(warn);
+  const criticalValue = Number(critical);
+  const orderWrong = warnValue !== null && warnValue >= criticalValue;
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true); setError("");
+    try {
+      await onSave({ name: name.trim(), template, service: service.trim(), pattern: pattern.trim(), warn: warnValue, critical: criticalValue, for_minutes: Number(hold), enabled: initial?.enabled ?? true });
+    } catch (err) { setError((err as Error).message); setBusy(false); }
+  }
+
+  return <Dialog label={initial ? "Edit monitor" : "New monitor"} className="obs-incident-dialog" onClose={() => { if (!busy) onClose(); }}>
+    <h3>{initial ? "Edit monitor" : "New monitor"}</h3>
+    <form onSubmit={submit}>
+      <fieldset disabled={busy} className="obs-page obs-editor">
+        <label><span>Name</span><input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label><span>What to watch</span>
+          <select aria-label="What to watch" value={template} onChange={(e) => chooseTemplate(e.target.value)}>{templates.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select>
+          <small className="muted">One alert per {chosen.grouped_by}.</small>
+        </label>
+        {chosen.service && <label><span>{chosen.key.startsWith("azure_") ? "Azure resource name (optional)" : "Service (optional)"}</span><input maxLength={253} placeholder={chosen.key.startsWith("azure_") ? "Every checked resource" : "Every service"} value={service} onChange={(e) => setService(e.target.value)} /></label>}
+        {chosen.pattern && <label><span>Log text</span><input required maxLength={200} value={pattern} onChange={(e) => setPattern(e.target.value)} /></label>}
+        <div className="obs-monitor-thresholds">
+          <label><span>Warn at ({chosen.unit})</span><input type="number" min="0" step="any" value={warn} onChange={(e) => setWarn(e.target.value)} /></label>
+          <label><span>Critical at ({chosen.unit})</span><input required type="number" min="0" step="any" value={critical} onChange={(e) => setCritical(e.target.value)} /></label>
+          <label><span>Lasting (minutes)</span><input required type="number" min="0" max="1440" step="1" value={hold} onChange={(e) => setHold(e.target.value)} /></label>
+        </div>
+        {orderWrong && <div className="notice error" role="alert">Warn must be below critical.</div>}
+        {error && <div className="notice error" role="alert">{error}</div>}
+        <div className="button-row">
+          <button type="submit" className="btn btn-primary" disabled={!name.trim() || !(criticalValue > 0) || orderWrong}>Save monitor</button>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
+        </div>
+      </fieldset>
+    </form>
+  </Dialog>;
+}
+
+// What most workspaces want watched first; each one covers every service, host or pod at once.
+const SUGGESTED: Array<{ template: string; name: string; why: string }> = [
+  // An Azure application's (only these are offered to it).
+  { template: "azure_appservice_5xx_rate", name: "App Service 5xx error rate", why: "Any checked App Service whose requests start failing." },
+  { template: "azure_appservice_response", name: "App Service slow responses", why: "Any checked App Service whose average response time climbs." },
+  { template: "azure_appservice_memory", name: "App Service memory", why: "App Services growing toward their plan's memory." },
+  { template: "azure_cpu", name: "Azure resource CPU", why: "VMs, plans, AKS nodes, databases and caches running hot." },
+  { template: "azure_storage", name: "Azure database storage", why: "Databases and AKS node disks filling up." },
+  { template: "service_error_rate", name: "Service error rate", why: "Any service whose requests start failing." },
+  { template: "service_latency_p95", name: "Service latency p95", why: "Any service that slows down for most callers." },
+  { template: "endpoint_error_rate", name: "Endpoint error rate", why: "One route failing while the service as a whole looks fine." },
+  { template: "service_apdex", name: "Apdex below target", why: "Services where too many requests are slow." },
+  { template: "faulty_deployment", name: "Deployment that got worse", why: "A new version with more errors or slower requests." },
+  { template: "pod_restarts", name: "Pods restarting", why: "Crash loops and out-of-memory kills." },
+  { template: "container_oom_kills", name: "Processes killed for memory", why: "Workers killed inside containers that keep running." },
+  { template: "host_memory", name: "Host memory", why: "Nodes about to evict pods." },
+  { template: "host_disk", name: "Host disk", why: "Nodes running out of disk." },
+  { template: "pvc_full", name: "Persistent volume filling up", why: "Databases and queues that will stop writing." },
+  { template: "host_cpu", name: "Host CPU", why: "Nodes saturated for minutes at a time." },
+  { template: "agent_silent", name: "Agent stopped reporting", why: "A gap in monitoring itself." },
+  { template: "threat_signal", name: "Threat signal", why: "A shell, miner or program from a temporary directory in a pod." },
+  { template: "critical_vulnerabilities", name: "Critical image vulnerabilities", why: "Images that need a rebuild." },
+];
+
+function MonitorSuggestions({ templates, used, canEdit, onCreate }: { templates: ObsMonitorTemplate[]; used: Set<string>; canEdit: boolean; onCreate: (m: ObsMonitorInput) => Promise<void> }) {
+  const [busy, setBusy] = useState("");
+  const list = SUGGESTED.filter((s) => !used.has(s.template)).flatMap((s) => {
+    const t = templates.find((x) => x.key === s.template);
+    return t ? [{ ...s, t }] : [];
+  });
+  if (!list.length) return null;
+  async function create(s: (typeof list)[number]) {
+    setBusy(s.template);
+    try { await onCreate({ name: s.name, template: s.template, service: "", pattern: "", warn: s.t.default_warn ?? null, critical: s.t.default_critical, for_minutes: s.t.default_for_minutes, enabled: true }); }
+    finally { setBusy(""); }
+  }
+  return <section className="obs-suggested" aria-label="Suggested monitors">
+    <h4>Suggested monitors</h4>
+    <p className="muted">{canEdit ? "Each one watches the whole workspace with the usual thresholds; adjust them afterwards from the table." : "Someone with staff access can add these."}</p>
+    <div className="obs-suggested-grid">{list.map((s) => <article key={s.template} className="obs-suggested-card">
+      <strong>{s.name}</strong>
+      <small className="muted">{s.why}</small>
+      <small>{s.t.default_warn !== undefined && <>Warn {withUnit(s.t.unit, s.t.default_warn)} · </>}Critical {withUnit(s.t.unit, s.t.default_critical)} · for {s.t.default_for_minutes}m</small>
+      {canEdit && <button type="button" className="btn btn-secondary" disabled={!!busy} onClick={() => void create(s)}>{busy === s.template ? "Creating…" : "Create"}</button>}
+    </article>)}</div>
+  </section>;
+}
+
+export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }: { api: ObservabilityApi; workspace: ObsWorkspace; tick: number; showToast: (m: string) => void; isAdmin?: boolean }) {
+  const [reload, setReload] = useState(0);
+  const { data, error } = usePageData(() => api.monitors(workspace.cluster, workspace.project), [api, workspace.cluster, workspace.project, tick, reload]);
+  const [editing, setEditing] = useState<ObsMonitor | "new" | null>(null);
+  const [open, setOpen] = useState<number | null>(null);
+  if (error) return <LoadError message={error} />;
+  if (!data) return <Skeleton lines={6} />;
+  const { monitors, events, templates, can_edit } = data;
+  const templateOf = (key: string) => templates.find((t) => t.key === key);
+  const firing = (status: ObsMonitorStatus) => monitors.filter((m) => m.enabled && (m.evaluated_at || m.groups.length) && m.status === status).length;
+
+  async function save(monitor: ObsMonitorInput, id?: number) {
+    await api.saveMonitor(workspace.cluster, workspace.project, monitor, id);
+    setEditing(null);
+    setReload((v) => v + 1);
+    showToast("Monitor saved");
+  }
+  async function remove(m: ObsMonitor) {
+    if (!window.confirm(`Delete monitor "${m.name}" and its history?`)) return;
+    try { await api.deleteMonitor(workspace.cluster, workspace.project, m.id); setReload((v) => v + 1); showToast("Monitor deleted"); }
+    catch (err) { showToast((err as Error).message); }
+  }
+  async function toggle(m: ObsMonitor) {
+    const { name, template, service, pattern, warn, critical, for_minutes } = m;
+    try { await api.saveMonitor(workspace.cluster, workspace.project, { name, template, service, pattern, warn, critical, for_minutes, enabled: !m.enabled }, m.id); setReload((v) => v + 1); }
+    catch (err) { showToast((err as Error).message); }
+  }
+
+  return <div className="obs-page">
+    <div className="obs-dash-head">
+      <p className="muted">Checked every minute. Use this page to see what would fire and tune the thresholds; alerts reach Teams only when an administrator has turned notifications on.</p>
+      {can_edit && <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>New monitor</button>}
+    </div>
+    {!monitors.length && <EmptyCard icon="bell" title="No monitors yet">
+      <small className="muted obs-block">{can_edit ? "Start from a suggestion below, or create one to watch a service, a host, a pod, a synthetic check or a log pattern." : "Someone on your team with staff access can create the first one."}</small>
+    </EmptyCard>}
+    {!monitors.length && <MonitorSuggestions templates={templates} used={new Set(monitors.map((m) => m.template))} canEdit={can_edit} onCreate={save} />}
+    {monitors.length > 0 && <>
+      <div className="card-grid obs-stats">
+        <Stat label="Critical" value={String(firing("critical"))} state={firing("critical") ? "bad" : undefined} />
+        <Stat label="Warn" value={String(firing("warn"))} state={firing("warn") ? "warn" : undefined} />
+        <Stat label="No data" value={String(firing("no_data"))} />
+        <Stat label="OK" value={String(firing("ok"))} />
+      </div>
+      <div className="table-wrap aira-analytics-table-shell obs-phone-cards-wrap">
+        <table className="aira-analytics-table obs-table obs-phone-cards">
+          <thead><tr><th>Status</th><th>Monitor</th><th>Watching</th><th className="num">Warn</th><th className="num">Critical</th><th className="num">Lasting</th><th className="num">Affected</th><th>Checked</th></tr></thead>
+          <tbody>{monitors.map((m) => {
+            const t = templateOf(m.template);
+            const unit = t?.unit ?? "";
+            const affected = m.groups.filter((g) => g.status !== "ok");
+            return <Fragment key={m.id}>
+              <tr className={m.enabled && m.status !== "ok" ? `obs-event-row ${STATUS_CLASS[m.status]}` : undefined}>
+                <td>{!m.enabled ? <span className="obs-chip">Off</span> : m.evaluated_at || m.groups.length ? <Status status={m.status} /> : <span className="obs-chip">Not read yet</span>}</td>
+                <td className="obs-phone-cards-wide"><button type="button" className="obs-link" aria-expanded={open === m.id} onClick={() => setOpen(open === m.id ? null : m.id)}>{m.name}</button></td>
+                <td className="obs-phone-cards-wide" data-label="Watching">{t?.label ?? m.template}{m.service && <small className="muted obs-block">{m.service}</small>}{m.pattern && <small className="muted obs-block">"{m.pattern}"</small>}</td>
+                <td className="num" data-label="Warn">{m.warn === null ? "-" : withUnit(unit, m.warn)}</td>
+                <td className="num" data-label="Critical">{withUnit(unit, m.critical)}</td>
+                <td className="num" data-label="Lasting">{m.for_minutes ? `${m.for_minutes} min` : "At once"}</td>
+                <td className="num" data-label="Affected">{affected.length} of {m.groups.length}</td>
+                <td data-label="Checked">{m.evaluation_failed ? <span className="obs-chip is-warn">Could not check</span> : m.evaluated_at ? clock(m.evaluated_at) : "Waiting"}</td>
+              </tr>
+              {open === m.id && <tr><td colSpan={8}>
+                {can_edit && <div className="button-row obs-monitor-actions">
+                  <button type="button" className="btn btn-secondary" onClick={() => setEditing(m)}>Edit</button>
+                  <button type="button" className="btn btn-secondary" onClick={() => void toggle(m)}>{m.enabled ? "Turn off" : "Turn on"}</button>
+                  <button type="button" className="btn btn-secondary" onClick={() => void remove(m)}>Delete</button>
+                </div>}
+                {affected.length > 0 && <ExplainCard x={explainMonitor(m.template, m.groups)} />}
+                {!m.groups.length ? <p className="muted obs-empty">Nothing read for this monitor yet.</p> :
+                  <table className="aira-analytics-table obs-table obs-phone-cards">
+                    <thead><tr><th>{t ? t.grouped_by[0].toUpperCase() + t.grouped_by.slice(1) : "Group"}</th><th>Status</th><th className="num">Value</th><th>Since</th><th>Heading to</th></tr></thead>
+                    <tbody>{m.groups.map((g) => <tr key={g.group}>
+                      <td>{g.group}</td><td data-label="Status"><Status status={g.status} /></td>
+                      <td className="num" data-label="Value">{g.value === null ? "-" : withUnit(unit, g.value)}</td>
+                      <td data-label="Since">{clock(g.since)}</td>
+                      <td data-label="Heading to">{g.pending ? STATUS_LABEL[g.pending] : "-"}</td>
+                    </tr>)}</tbody>
+                  </table>}
+              </td></tr>}
+            </Fragment>;
+          })}</tbody>
+        </table>
+      </div>
+      <div className="obs-section-head"><h3>History</h3><span className="muted">Latest status changes, kept for 90 days</span></div>
+      {!events.length ? <p className="muted obs-empty">No status changes yet.</p> :
+        <Paged rows={events} reset={null}>{(page, pager) => <><div className="table-wrap aira-analytics-table-shell obs-phone-cards-wrap">
+          <table className="aira-analytics-table obs-table obs-phone-cards">
+            <thead><tr><th>When</th><th>Monitor</th><th>Affected</th><th>Change</th><th className="num">Value</th></tr></thead>
+            <tbody>{page.map((e, index) => {
+              const unit = templateOf(monitors.find((m) => m.id === e.monitor_id)?.template ?? "")?.unit ?? "";
+              return <tr key={index}>
+                <td>{clock(e.at)}</td><td data-label="Monitor">{e.monitor}</td><td data-label="Affected">{e.group}</td>
+                <td data-label="Change"><Status status={e.from} /> → <Status status={e.to} /></td>
+                <td className="num" data-label="Value">{e.value === null ? "-" : withUnit(unit, e.value)}</td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>{pager}</>}</Paged>}
+    </>}
+    {monitors.length > 0 && <MonitorSuggestions templates={templates} used={new Set(monitors.map((m) => m.template))} canEdit={can_edit} onCreate={save} />}
+    {isAdmin && <NotifySection api={api} showToast={showToast} />}
+    {editing && <MonitorEditor templates={templates} initial={editing === "new" ? null : editing}
+      onSave={(m) => save(m, editing === "new" ? undefined : editing.id)} onClose={() => setEditing(null)} />}
+  </div>;
+}

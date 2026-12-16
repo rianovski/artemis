@@ -1,0 +1,31 @@
+{
+  "colima_otel_http": {
+    "sigkill_replay": true,
+    "torn_tail": true,
+    "sigterm_replay": true,
+    "fifo_and_inflight_budget": true,
+    "single_writer_and_route_identity": true,
+    "partial_and_terminal_not_retried": true,
+    "retry_after_verified": true,
+    "enospc_verified": true
+  },
+  "prometheus_remote_write": {
+    "prometheus_remote_write": true,
+    "explicit_timestamp_ms": 1794307072606,
+    "value": 7,
+    "relabel_verified": true,
+    "otlp_ingress_disabled": true,
+    "identical_payload_retried_after_503": true,
+    "persisted_across_sigkill": true,
+    "agent_clean_stop": true
+  },
+  "flatcar_qemu_arm64": {
+    "flatcar": "4757.2.3",
+    "kernel": "6.12.114-flatcar",
+    "archive_sha256": "b60aa0a0d73525148907724471b8eef35e58595593f84592cf6c3a2127afca19",
+    "accepted_before_reboot": 1,
+    "recovered_after_reboot": 1,
+    "exported_through_tls": 1,
+    "recovered_after_acknowledged_restart": 0
+  }
+}

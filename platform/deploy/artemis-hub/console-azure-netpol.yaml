@@ -1,0 +1,25 @@
+# Artemis Insight API writes the Azure Monitor metrics of the resources workspaces
+# check under Setup › Azure (2026-12-16, replacing artemis-hub's artemis-azure
+# exporter). The distributors otherwise only accept the artemis-hub namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: artemis-metrics-distributor-from-console
+  namespace: artemis
+spec:
+  podSelector:
+    matchLabels:
+      app: artemis-metrics-cluster
+      component: distributor
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: console
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: console
+              app.kubernetes.io/component: api
+      ports:
+        - {port: 9009, protocol: TCP}

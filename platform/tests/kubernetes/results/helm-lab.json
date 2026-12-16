@@ -1,0 +1,103 @@
+{
+ "k3s": "rancher/k3s:v1.31.4-k3s1",
+ "chart": "deploy/helm/artemis",
+ "install": {
+  "metric": [
+   "42"
+  ],
+  "log_lines": [
+   "chart line"
+  ],
+  "trace_status": 200,
+  "profiles": 1
+ },
+ "upgrade": {
+  "pods_restarted": 4,
+  "records": {
+   "metric": [
+    "42"
+   ],
+   "log_lines": [
+    "chart line"
+   ],
+   "trace_status": 200,
+   "profiles": 1
+  },
+  "retention_secs": 172800
+ },
+ "rollback": {
+  "records": {
+   "metric": [
+    "42"
+   ],
+   "log_lines": [
+    "chart line"
+   ],
+   "trace_status": 200,
+   "profiles": 1
+  },
+  "retention_secs": 86400,
+  "revisions": [
+   [
+    1,
+    "superseded",
+    "Install complete"
+   ],
+   [
+    2,
+    "superseded",
+    "Upgrade complete"
+   ],
+   [
+    3,
+    "deployed",
+    "Rollback to 1"
+   ]
+  ]
+ },
+ "snapshots": {
+  "runs": [
+   [
+    "snapshot of lab-logs-admin:9014 taken; 1 kept before pruning to 1",
+    "snapshot of lab-metrics-admin:9010 taken; 1 kept before pruning to 1",
+    "snapshot of lab-profiles-admin:9016 taken; 1 kept before pruning to 1",
+    "snapshot of lab-traces-admin:9012 taken; 1 kept before pruning to 1"
+   ],
+   [
+    "snapshot of lab-logs-admin:9014 taken; 2 kept before pruning to 1",
+    "snapshot of lab-metrics-admin:9010 taken; 2 kept before pruning to 1",
+    "snapshot of lab-profiles-admin:9016 taken; 2 kept before pruning to 1",
+    "snapshot of lab-traces-admin:9012 taken; 2 kept before pruning to 1"
+   ]
+  ],
+  "kept_per_store": {
+   "metrics": [
+    "20261125T234817Z"
+   ],
+   "logs": [
+    "20261125T234817Z"
+   ],
+   "traces": [
+    "20261125T234817Z"
+   ],
+   "profiles": [
+    "20261125T234817Z"
+   ]
+  }
+ },
+ "network_policy": {
+  "client_to_data": "401",
+  "other_to_data": "blocked",
+  "client_to_admin": "blocked",
+  "scraper_to_admin": "200"
+ },
+ "uninstall": {
+  "pvcs_kept": [
+   "data-lab-logs-0",
+   "data-lab-metrics-0",
+   "data-lab-profiles-0",
+   "data-lab-traces-0"
+  ]
+ },
+ "ok": true
+}

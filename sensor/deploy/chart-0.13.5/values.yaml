@@ -1,0 +1,306 @@
+# artemis-sensor values. Required: agent.clusterName.
+# hub.* is only read when pixie/kubescape/hubTarget are enabled on the hub's single target cluster.
+role: agent
+tenantIsolation:
+  enabled: false
+  existingSecret: ''
+  image: ''
+  configRevision: ''
+gateway:
+  domain: platform.example.com
+  nodePortEnabled: true
+  httpsNodePort: 30443
+  natsNodePort: 30422
+  tlsSecret: unified-hub-tls
+  loadBalancer:
+    enabled: false
+    httpsPort: 8444
+    natsPort: 4222
+    pool: ''
+  ip: 10.0.1.11
+  registryHost: registry.example.com
+  registryIP: 10.0.1.12
+agent:
+  clusterName: ''
+  # Default env and project of pods without artemis.example.com/env or /project; project '' = clusterName.
+  environment: default
+  project: ''
+  contextPropagation: headers
+  # How often the agent sends metrics and scrapes cluster state, in seconds (minimum 5).
+  intervalSeconds: 5
+  localPorts:
+    alloy: 12345
+    profiler: 12347
+    telemetry: 12348
+    tetragonMetrics: 2112
+    podTags: 12349
+    podTagsTelemetry: 12350
+  # Beyla. Off by default: an EDR such as Cortex XDR kills it on some nodes.
+  ebpfApm: false
+  # Spans from the Rust agent's own capture (needs flows). Beyla is gone from agent.rust mode.
+  nativeSpans: true
+  sdkIntake:
+    authSecret: ''
+  modules:
+    pixie: false
+    kubescape: false
+    tetragon: true
+    profiling: true
+    apmLogs: true
+    hubTarget: false
+    podTags: true
+    clusterState: true
+    integrations: false
+  # The Rust agent (artemis-sensor) in place of the Alloy collectors. On: the DaemonSet's agent-alloy,
+  # agent-telemetry and pod-tags containers become one "artemis-sensor" container, and
+  # artemis-cluster-state + artemis-integrations become one artemis-sensor-cluster Deployment
+  # (templates/artemis-rust.yaml).
+  rust:
+    enabled: true
+    image: registry.example.com/artemis/artemis-sensor:v0.13.5@sha256:98d17fd078b550dc5640a354ea4a2c0c85016d8212cbd5c4cb2eaf4a262ea16f
+    flows: "on"
+    # "native": exec/exit events and the tetragon_* series from the agent's own eBPF probe,
+    # without the tetragon-agent container. "tetragon": keep Tetragon (agent.modules.tetragon).
+    runtime: native
+    # "native": CPU profiles of every process but interpreters from the agent itself; the
+    # agent-profiler container (agent.modules.profiling) keeps only interpreter processes.
+    # "module": agent-profiler profiles everything, as before. With "native", give the agent
+    # limits.memory: 256Mi: the profiled binaries' pages count against it (reclaimable).
+    profiler: native
+    # Probability (0-1) that agent-profiler records one off-CPU wait; 0 is off. Measures where
+    # interpreted processes wait, as profile type offcpu. Adds probes on the scheduler: canary first.
+    offCpuThreshold: 0.01
+    # "remote": metrics go straight into the hub's Prometheus (remote write 2.0, gateway
+    # /agent/prom/write; the hub needs prometheus.remoteWriteReceiver). "otlp": OTLP to
+    # the hub's collector (metrics-bridge, or hub Alloy once the bridge is gone).
+    metricsWrite: remote
+    resources:
+      requests: {cpu: 10m, memory: 64Mi}
+      limits: {memory: 512Mi}
+    clusterResources:
+      requests: {cpu: 10m, memory: 64Mi}
+      limits: {memory: 192Mi}
+    # eBPF APM beside the Rust agent (agent.ebpfApm), templates/artemis-beyla.yaml: its own
+    # DaemonSet, spans to the agent's OTLP intake. nodes: limit to these node names (a canary);
+    # empty = every node. port: Alloy's local HTTP server (127.0.0.1, host network).
+    beyla:
+      nodes: []
+      # Beyla's context propagation beside the Rust agent; '' follows agent.contextPropagation.
+      # "headers" attaches sock_ops/sk_msg to every socket on the node: sends then go through
+      # tcp_bpf_sendmsg, past the agent's tcp_sendmsg probe, and the agent's own HTTP capture
+      # (Universal Services) loses most client requests there. Off by default; Beyla traces
+      # then do not join across services.
+      contextPropagation: disabled
+      port: 12351
+      resources:
+        requests: {cpu: 25m, memory: 192Mi}
+        limits: {cpu: 500m, memory: 768Mi}
+  integrations:
+    nodeSelector: {}
+    secret: artemis-integrations
+    dropMetrics: go_.*|process_.*|promhttp_.*|erlang_vm_.*|kafka_exporter_build_info|kubescape_vulnerabilities_relevant_.*|kubescape_.*_unknown|kubescape_controls_total_workload_(low|medium)
+    resources:
+      requests:
+        cpu: 30m
+        memory: 96Mi
+      limits:
+        memory: 384Mi
+    synthetics:
+      interval: 30s
+      targets: []
+    # Databases inside or outside the cluster. A managed server (Azure
+    # Database for PostgreSQL, Amazon RDS, ...) takes TLS: sslmode=require (or
+    # verify-full) in the DSN; Redis (Azure Cache on 6380, ElastiCache) takes
+    # tls: true. Certificates and host names are verified against the public
+    # roots, or the PEM bundle in caEnv (RDS: the Amazon RDS CA bundle).
+    # Every *Env names a key of the integrations secret.
+    #   postgres: [{name: orders, dsnEnv: ORDERS_PG_DSN, caEnv: RDS_CA}]
+    #   redis: [{name: cache, address: "x.redis.cache.windows.net:6380", tls: true, passwordEnv: CACHE_REDIS_PASSWORD}]
+    postgres: []
+    redis: []
+    kafka: []
+    rabbitmq: []
+    scrapes: []
+    rum:
+      enabled: false
+      port: 12347
+      corsOrigins: []
+      namespace: ''
+    # Mobile apps' OTLP intake. Each app: {name, keyEnv}, keyEnv naming a variable
+    # in integrations.secret holding that app's key (16 characters or more).
+    mobile:
+      enabled: false
+      port: 12348
+      apps: []
+      namespace: ''
+  updateStrategy: RollingUpdate
+  # Nodes whose agent is replaced at once during an update, and how long a new
+  # agent must stay ready before the next ones go.
+  maxUnavailable: 25%
+  minReadySeconds: 15
+  pemTableStoreMB: 384
+  pemMemoryLimit: 2Gi
+  pemPerfDataBytesPerCPU: 10485760
+  pemPerfControlBytesPerCPU: 1048576
+  # Pins the registry and the edge in each node's /etc/hosts: kubelet resolves image names with the
+  # node's DNS, which on a cloud cluster (Azure 168.63.129.16) does not know internal names.
+  bootstrapNodeDNS: true
+  canaryNode: ''
+  pixieLocal: false
+  apmNamespaces: '*'
+  logNamespaces: '*'
+  # Namespaces never collected, even with logNamespaces '*' (comma or | separated).
+  # A pod opts out with the label or annotation artemis.example.com/logs: "false".
+  logExcludeNamespaces: ''
+  # Namespaces whose requests make no spans (comma or | separated). The hub's own by default:
+  # tracing the pipeline that carries the traces only feeds itself. Add its object store's
+  # namespace where that runs in the same cluster. 'none' traces every namespace.
+  spanExcludeNamespaces: artemis-hub
+hub:
+  targetPaused: false
+  targetKubescape: true
+  targetClusterState: true
+  nodeName: node-drsentry
+  standbyNodes: []
+  targetCluster: demo-prod
+  targetApiHost: demo-aks-dns.hcp.region.azmk8s.io
+  storageClass: longhorn
+  targetMetadataNode: aks-nodepool-12345678-vmss00000i
+  vulnerabilityNamespaces: ''
+  cveScanWlid: ''
+  debugStorage: false
+  metricsBridge: {}
+images:
+  kubeStateMetrics: registry.example.com/platform/kube-state-metrics:v2.17.0@sha256:2bbc915567334b13632bf62c0a97084aff72a36e13c4dabd5f2f11c898c5bacd
+  alloy: registry.example.com/artemis/alloy:v1.20.1@sha256:5133c159d34c7acf37a1b6d91682abcb6b28b2a29bae152ff5cf4753296f956c
+  kafkaExporter: docker.io/danielqsj/kafka-exporter:v1.9.0@sha256:4150e46b2e9697ac30e4be8de03ec1704b4bdc7037577b83b8d35a32be298c16
+  tetragon: quay.io/cilium/tetragon:v1.7.1@sha256:afc9458ba4bc3f2795da3df6b03d88ce50e175ac3903027de8036e2046b84a02
+  pyroscope: docker.io/grafana/pyroscope:1.18.1@sha256:0ad897bb457228c7d1133ce7004f83052e635be9daf4a7cc90364317637e9754
+  bridge: otel/opentelemetry-collector-contrib:0.148.0@sha256:8164eab2e6bca9c9b0837a8d2f118a6618489008a839db7f9d6510e66be3923c
+  gateway: nginx:1.28.2-alpine@sha256:5b4900b042ccfa8b0a73df622c3a60f2322faeb2be800cbee5aa7b44d241649e
+  kubevuln: registry.example.com/platform/kubevuln:v0.3.430-unified.3@sha256:717882f10bbf9ed37c7c2a4d10dd6db30e251d3714ff74efb0efbead52e10058
+  kubescapeExporter: registry.example.com/platform/kubescape-exporter:v0.2.23-unified.3@sha256:35fbf0ba92629b529924f67f35b6de1becf56826f492d2e91291a654cdf2d5c3
+  queryBroker: registry.example.com/platform/pixie-query-broker:v0.14.15-unified.1@sha256:ba5e4078ba84c354539292bf8dfd913c371d6a9991191769ca315cd7c9e0e772
+  cloudProxy: registry.example.com/platform/pixie-cloud-proxy:v0.1.9-unified.1@sha256:6cc4734ecb64119a77f326168c383fed51855ec87e002406213566b5aae63c14
+  scheduler: registry.example.com/platform/scheduler:v0.1.7@sha256:5152b974461ff72c7f439dee207457209da88ea48c9849b941fbf47f761fadf2
+  nats: nats:2.10.4-alpine
+  vizierMetadata: gcr.io/pixie-oss/pixie-prod/vizier-metadata_server_image:0.14.15
+  vizierKelvin: gcr.io/pixie-oss/pixie-prod/vizier-kelvin_image:0.14.15
+  vizierCloudConnector: gcr.io/pixie-oss/pixie-prod/vizier-cloud_connector_server_image:0.14.15
+  operator: registry.example.com/platform/operator:v0.2.169-unified.1@sha256:ca4495947faade8187561d65aa3750011a95528bc7e60b2e45aff659967aa35e
+  tempo: docker.io/grafana/tempo:2.8.3@sha256:9fd2624ecb6191ca8b4310c6161a6f9ac0c615bbb726701deba47a5abeb94c5b
+  loki: docker.io/grafana/loki:3.6.2@sha256:fad94db64eeb0e14544953789c942453df68a860b6f760d867f06c5b31f461ab
+kubescapeOperator:
+  enabled: false
+  clusterName: ''
+  ksNamespace: artemis-kubescape
+  ksLabel: artemis-kubescape
+  defaultFrameworks:
+  - allcontrols
+  - nsa
+  - mitre
+  excludeNamespaces: kube-system,kube-public,kube-node-lease,artemis-kubescape
+  imagePullSecrets: unified-registry
+  configurations:
+    priorityClass:
+      enabled: false
+  customScheduling:
+    nodeSelector: {}
+  capabilities:
+    operator: enable
+    configurationScan: enable
+    continuousScan: disable
+    nodeScan: disable
+    nodeSbomGeneration: disable
+    vulnerabilityScan: enable
+    relevancy: disable
+    runtimeObservability: disable
+    networkPolicyService: disable
+    networkEventsStreaming: disable
+    runtimeDetection: disable
+    malwareDetection: disable
+    nodeProfileService: disable
+    admissionController: disable
+    httpDetection: disable
+    seccompProfileService: disable
+    autoUpgrading: disable
+    prometheusExporter: enable
+  includeNamespaces: ''
+  global:
+    enableClusterWideSecretAccess: false
+    httpsProxy: ''
+    noProxy: ''
+  persistence:
+    storageClass: '-'
+    size:
+      backingStorage: 5Gi
+      kubevuln: 5Gi
+  kubescape:
+    image:
+      repository: registry.example.com/platform/kubescape
+      tag: v4.0.13-unified.1@sha256:84cc7dc76aa4e146e251cc0373090e60e54e0c85030b33d82c4cebfff0d7c6fa
+  operator:
+    image:
+      repository: registry.example.com/platform/operator
+      tag: v0.2.169-unified.1@sha256:ca4495947faade8187561d65aa3750011a95528bc7e60b2e45aff659967aa35e
+  kubevuln:
+    image:
+      repository: registry.example.com/platform/kubevuln
+      tag: v0.3.430-unified.3@sha256:717882f10bbf9ed37c7c2a4d10dd6db30e251d3714ff74efb0efbead52e10058
+  storage:
+    image:
+      repository: registry.example.com/platform/storage
+      tag: v0.0.331-unified.2@sha256:40635ddd19946552cd87fc7f4e5f87307b1c164926174e0442be5242e2e392e6
+  prometheusExporter:
+    enableWorkloadMetrics: true
+    image:
+      repository: registry.example.com/platform/kubescape-exporter
+      tag: v0.2.23-unified.3@sha256:35fbf0ba92629b529924f67f35b6de1becf56826f492d2e91291a654cdf2d5c3
+  kubescapeScheduler:
+    image:
+      repository: registry.example.com/platform/http-request
+      tag: v0.2.23@sha256:367a4f59fb4c9237d906e4582334609592e64b99ee095a67414730d1d6f4e98e
+  kubevulnScheduler:
+    image:
+      repository: registry.example.com/platform/http-request
+      tag: v0.2.23@sha256:367a4f59fb4c9237d906e4582334609592e64b99ee095a67414730d1d6f4e98e
+  registryScanScheduler:
+    image:
+      repository: registry.example.com/platform/http-request
+      tag: v0.2.23@sha256:367a4f59fb4c9237d906e4582334609592e64b99ee095a67414730d1d6f4e98e
+tls:
+  existingSecret: unified-collector-tls
+# The certificate in that Secret. A Job spends enroll.token for it before the
+# agents start, unless the Secret already holds a valid one; a CronJob renews it.
+# Create the token on the Observability Agents tab.
+enroll:
+  token: ''
+  url: ''  # default https://<gateway.domain>
+  renewSchedule: "17 3 * * *"
+# The cluster's remote control (templates/control.yaml): pause, resume, update
+# and uninstall from Artemis Insight › Manage Observability.
+control:
+  enabled: true
+# The agent's images are in a public project, so nothing is needed by default.
+imagePullSecrets: []
+networkPolicy:
+  enabled: true
+  backendPorts:
+  - 4040
+  - 13100
+  - 13101
+  - 13200
+  - 13201
+  - 19090
+  - 19091
+  backendClientNamespaces:
+  - grafana
+  - plc
+priorityClass:
+  create: true
+  names:
+    hub: artemis-hub-critical
+    agent: artemis-sensor-critical
+  values:
+    hub: 900000000
+    agent: 800000000

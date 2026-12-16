@@ -1,0 +1,121 @@
+{
+  "phase": 8,
+  "scope": "Private local validation on Linux arm64 plus macOS integration checks",
+  "kubernetes": {
+    "kind": "0.33.0",
+    "version": "1.37.0",
+    "namespace": "artemis",
+    "checks": [
+      "restricted pods",
+      "unlabeled pod denied after DNS resolution",
+      "agent private CA export",
+      "invalid TLS trust and hostname rejected",
+      "two tenants recovered after StatefulSet replacement",
+      "four retained PVC identities",
+      "metrics outage isolated from traces"
+    ],
+    "evidence_directory": "benchmarks/results/phase8-kubernetes-linux-arm64-20261109",
+    "load_summary": "benchmarks/results/phase8-kubernetes-linux-arm64-20261109/summary.json",
+    "successful_writes": 2560,
+    "throttled_attempts": 2044
+  },
+  "storage": {
+    "backends": [
+      "metrics",
+      "traces",
+      "logs",
+      "profiles"
+    ],
+    "restore_hosts": [
+      "macOS arm64",
+      "Linux arm64"
+    ],
+    "faults": [
+      "SIGKILL",
+      "torn WAL",
+      "append ENOSPC",
+      "checkpoint ENOSPC"
+    ]
+  },
+  "rustsec": {
+    "cargo_lock_sha256": "cdfb42e33310d0fe1fdfd41f12a4acbe732892055c26313872ad9d90e1143b12",
+    "dependencies": 296,
+    "vulnerability_count": 0,
+    "policy_exceptions": [
+      "RUSTSEC-2025-0141"
+    ],
+    "database": {
+      "advisory-count": 1430,
+      "last-commit": "d9cb059f3217db87aeccd190b81eaffe8cc29cb9",
+      "last-updated": "2026-11-09T17:13:08+01:00"
+    }
+  },
+  "runtime_image_review": {
+    "scanner": "Trivy 0.76.2",
+    "database_updated_at": "2026-11-09T13:58:27.621115901Z",
+    "architecture": "linux/arm64",
+    "distroless_base_index": "sha256:cc66d222f0a7ec996b78a99fe76a969bc80b539a5016ad866c14d1949bc6d0ab",
+    "images": {
+      "agent": {
+        "kind_image_id": "sha256:71fc83bdbde5c91a8c5662705284e42ae958ceeec799c5048fc870778b45d04f",
+        "config_digest": "sha256:9cd6cb682722ff722a49567fb1a9bcc347359156d046bfef5c5224fe47cb514e",
+        "os_package_findings": {
+          "CRITICAL": 0,
+          "HIGH": 0,
+          "MEDIUM": 34,
+          "LOW": 12
+        }
+      },
+      "gateway": {
+        "kind_image_id": "sha256:2a9e2a0469d6b01473b70867627a5256af629945ddebf1a4ec39b3339572a9ab",
+        "config_digest": "sha256:376611089df53ea8da30e2fff095046c8fe1a56819bd57f35578740f47d163c3",
+        "os_package_findings": {
+          "CRITICAL": 0,
+          "HIGH": 0,
+          "MEDIUM": 34,
+          "LOW": 12
+        }
+      },
+      "logs": {
+        "kind_image_id": "sha256:f63fa286676b67c65441cd80a2222606bbc468826d77f1cf8047e6dfd2fec7b1",
+        "config_digest": "sha256:b1d86d8b0a9337be7f7e966659a71335fe2a2a3f6db4b0b805f95495b8beeed6",
+        "os_package_findings": {
+          "CRITICAL": 0,
+          "HIGH": 0,
+          "MEDIUM": 34,
+          "LOW": 12
+        }
+      },
+      "metrics": {
+        "kind_image_id": "sha256:0251807fb4e838cbabdd1ac7e6f699400317a55281239fb02655d4b615b5139e",
+        "config_digest": "sha256:51b8a3912b706bf93cbb6e773283c6f348ca2da639ab47fd52c334384347eeb7",
+        "os_package_findings": {
+          "CRITICAL": 0,
+          "HIGH": 0,
+          "MEDIUM": 34,
+          "LOW": 12
+        }
+      },
+      "profiles": {
+        "kind_image_id": "sha256:6750b722ad8c969e1b01213181fb17519db0668ecbdd88aeaebcb51278a3858a",
+        "config_digest": "sha256:20df280606611480a29c1a8c11ed8ac7c3c2cac31df2b23fa5163de0e1d1e89e",
+        "os_package_findings": {
+          "CRITICAL": 0,
+          "HIGH": 0,
+          "MEDIUM": 34,
+          "LOW": 12
+        }
+      },
+      "traces": {
+        "kind_image_id": "sha256:73c73297790e9142b4e7f58c901e7ae31bddbd99eea4e795c292b376c2299ba8",
+        "config_digest": "sha256:178d3f5571bf3665fa59e6a3902229c50a161cd43d8c272f22130f219be26da7",
+        "os_package_findings": {
+          "CRITICAL": 0,
+          "HIGH": 0,
+          "MEDIUM": 34,
+          "LOW": 12
+        }
+      }
+    }
+  }
+}

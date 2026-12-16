@@ -1,0 +1,11 @@
+bind = "0.0.0.0:4318"
+admin_bind = "127.0.0.1:8081"
+allow_remote_ingress = true
+allow_insecure_http = true
+
+[[tenants]]
+id = "alpha"
+token_sha256 = "66d34fba71f8f450f7e45598853e53bfc23bbd129027cbb131a2f4ffd7878cd0"
+upstream_token_env = "ARTEMIS_BACKEND_ALPHA"
+[tenants.routes]
+"/v1/traces" = "http://traces:9011/v1/traces"

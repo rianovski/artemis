@@ -1,0 +1,4 @@
+Artemis Sensor for cluster {{ .Values.agent.clusterName }} (env {{ .Values.agent.environment }}) in namespace {{ .Release.Namespace }}.
+Check:  kubectl -n {{ .Release.Namespace }} get pods -o wide   (one pod per node, all containers Ready)
+Next:   grant the workspace to a team on the Observability Akses tab.
+If enrollment failed: kubectl -n {{ .Release.Namespace }} logs job/artemis-enroll

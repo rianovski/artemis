@@ -1,0 +1,254 @@
+{{- /*
+Per-cluster Pixie vizier (agent.pixieLocal): NATS, metadata, query broker, kelvin and cloud connector run in
+this cluster next to the node PEMs; the hub keeps only Pixie Cloud. The cloud connector reaches Pixie
+Cloud on the collector domain through a local proxy that presents the agent's collector certificate
+(the edge requires client mTLS). The HTTP metrics exporter queries the local query broker and pushes
+OTLP to the hub. Secrets prepared out of band: artemis-pixie-certs (scripts/pixie-cluster-certs.py),
+pl-cluster-secrets (jwt-signing-key; cluster-id once registered) and pl-deploy-secrets (deploy-key).
+*/ -}}
+{{- if and (eq .Values.role "agent") .Values.agent.modules.pixie .Values.agent.pixieLocal }}
+{{- $ns := .Release.Namespace }}
+{{- $domain := .Values.gateway.domain }}
+{{- $sel := dict "app.kubernetes.io/name" "artemis-pixie" }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: artemis-pixie-config, namespace: {{ $ns }}}
+data:
+  PL_CLUSTER_NAME: {{ .Values.agent.clusterName | quote }}
+  PL_NATS_URL: pl-nats:4222
+  PL_DATA_ACCESS: Full
+  PL_COLLECT_DATA: "true"
+  PL_MD_PVC_ENABLED: "true"
+  PL_ETCD_OPERATOR_ENABLED: "false"
+  PL_USE_ETCD_OPERATOR: "false"
+  PL_CLOUD_ADDR: localhost:51600
+  PL_CLIENT_TLS_CERT: /certs/client.crt
+  PL_CLIENT_TLS_KEY: /certs/client.key
+  PL_SERVER_TLS_CERT: /certs/server.crt
+  PL_SERVER_TLS_KEY: /certs/server.key
+  PL_TLS_CA_CERT: /certs/ca.crt
+  nats.conf: |
+    port: 4222
+    http: "127.0.0.1:8222"
+    pid_file: "/tmp/nats.pid"
+    tls {
+      ca_file: "/certs/ca.crt"
+      cert_file: "/certs/server.crt"
+      key_file: "/certs/server.key"
+      timeout: 3
+      verify: true
+    }
+  cloud-proxy.conf: |
+    pid /tmp/nginx.pid;
+    error_log /dev/stderr warn;
+    events { worker_connections 256; }
+    http {
+      access_log off;
+      client_body_temp_path /tmp/client_body;
+      proxy_temp_path /tmp/proxy;
+      fastcgi_temp_path /tmp/fastcgi;
+      uwsgi_temp_path /tmp/uwsgi;
+      scgi_temp_path /tmp/scgi;
+      grpc_socket_keepalive on;
+      server {
+        listen 127.0.0.1:51600 ssl;
+        http2 on;
+        # The NATS bridge to Pixie Cloud is one long-lived gRPC stream.
+        client_max_body_size 0;
+        client_body_timeout 3600s;
+        keepalive_timeout 3600s;
+        ssl_certificate /certs/server.crt;
+        ssl_certificate_key /certs/server.key;
+        location / {
+          grpc_pass grpcs://{{ $domain }}:443;
+          grpc_ssl_server_name on;
+          grpc_ssl_name {{ $domain }};
+          grpc_ssl_verify on;
+          grpc_ssl_trusted_certificate /collector/trust-bundle.crt;
+          grpc_ssl_certificate /collector/collector.crt;
+          grpc_ssl_certificate_key /collector/collector.key;
+          grpc_read_timeout 3600s;
+          grpc_send_timeout 3600s;
+        }
+      }
+    }
+{{- range $svc := list (list "pl-nats" 4222) (list "vizier-metadata-svc" 50400) (list "vizier-query-broker-svc" 50300) (list "kelvin-service" 59300) (list "vizier-cloud-connector-svc" 50800) (list "artemis-pixie-exporter" 18600) }}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: {{ index $svc 0 }}, namespace: {{ $ns }}}
+spec:
+  selector: {{ toYaml $sel | nindent 4 }}
+  publishNotReadyAddresses: true
+  ports:
+  - {name: tcp-http2, port: {{ index $svc 1 }}, targetPort: {{ index $svc 1 }}}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: artemis-pixie
+  namespace: {{ $ns }}
+  labels: {app.kubernetes.io/name: artemis-pixie, app.kubernetes.io/instance: {{ .Release.Name }}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {{ toYaml $sel | nindent 6 }}
+  template:
+    metadata:
+      labels: {{ toYaml $sel | nindent 8 }}
+      annotations:
+        artemis/config-checksum: {{ printf "%s/%s/%s/proxy-v2" .Values.agent.clusterName $domain .Values.images.scheduler | sha256sum | trunc 16 }}
+    spec:
+      serviceAccountName: artemis-sensor
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.gateway.ip }}
+      hostAliases:
+      - {ip: {{ . }}, hostnames: [{{ $domain }}]}
+      {{- end }}
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - {key: node-role.kubernetes.io/control-plane, operator: DoesNotExist}
+              - {key: kubernetes.io/os, operator: In, values: [linux]}
+              - {key: kubernetes.io/arch, operator: In, values: [amd64]}
+      securityContext: {fsGroup: 10100, seccompProfile: {type: RuntimeDefault}}
+      containers:
+      - name: nats
+        image: {{ .Values.images.nats }}
+        args: [--config, /etc/artemis-pixie/nats.conf]
+        ports: [{containerPort: 4222}]
+        readinessProbe: {tcpSocket: {port: 4222}, initialDelaySeconds: 3, periodSeconds: 10}
+        securityContext: {runAsUser: 10100, runAsNonRoot: true, readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        resources: {requests: {cpu: 20m, memory: 32Mi}, limits: {memory: 256Mi}}
+        volumeMounts:
+        - {name: config, mountPath: /etc/artemis-pixie, readOnly: true}
+        - {name: certs, mountPath: /certs, readOnly: true}
+        - {name: tmp, mountPath: /tmp, subPath: nats}
+      - name: metadata
+        image: {{ .Values.images.vizierMetadata }}
+        envFrom: [{configMapRef: {name: artemis-pixie-config}}]
+        env:
+        - name: PL_JWT_SIGNING_KEY
+          valueFrom: {secretKeyRef: {name: pl-cluster-secrets, key: jwt-signing-key}}
+        - name: PL_POD_NAMESPACE
+          valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+        - {name: PL_MAX_EXPECTED_CLOCK_SKEW, value: "2000"}
+        - {name: PL_RENEW_PERIOD, value: "7500"}
+        readinessProbe: {httpGet: {path: /healthz, port: 50400, scheme: HTTPS}, initialDelaySeconds: 30, periodSeconds: 10, failureThreshold: 5}
+        livenessProbe: {httpGet: {path: /healthz, port: 50400, scheme: HTTPS}, initialDelaySeconds: 120, periodSeconds: 10}
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 1Gi}}
+        volumeMounts:
+        - {name: certs, mountPath: /certs, readOnly: true}
+        - {name: metadata, mountPath: /metadata}
+      - name: query-broker
+        image: {{ .Values.images.queryBroker }}
+        envFrom: [{configMapRef: {name: artemis-pixie-config}}]
+        env:
+        - name: PL_JWT_SIGNING_KEY
+          valueFrom: {secretKeyRef: {name: pl-cluster-secrets, key: jwt-signing-key}}
+        - name: PL_CLUSTER_ID
+          valueFrom: {secretKeyRef: {name: pl-cluster-secrets, key: cluster-id, optional: true}}
+        - name: PL_POD_NAME
+          valueFrom: {fieldRef: {fieldPath: metadata.name}}
+        - name: PL_POD_IP_ADDRESS
+          valueFrom: {fieldRef: {fieldPath: status.podIP}}
+        - name: PL_POD_NAMESPACE
+          valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+        livenessProbe: {httpGet: {path: /healthz, port: 50300, scheme: HTTPS}, initialDelaySeconds: 60, periodSeconds: 20}
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 1Gi}}
+        volumeMounts:
+        - {name: certs, mountPath: /certs, readOnly: true}
+      - name: kelvin
+        image: {{ .Values.images.vizierKelvin }}
+        envFrom: [{configMapRef: {name: artemis-pixie-config}}]
+        env:
+        - name: PL_JWT_SIGNING_KEY
+          valueFrom: {secretKeyRef: {name: pl-cluster-secrets, key: jwt-signing-key}}
+        - name: PL_CLUSTER_ID
+          valueFrom: {secretKeyRef: {name: pl-cluster-secrets, key: cluster-id, optional: true}}
+        - name: PL_VIZIER_ID
+          valueFrom: {secretKeyRef: {name: pl-cluster-secrets, key: cluster-id, optional: true}}
+        - name: PL_VIZIER_NAME
+          valueFrom: {secretKeyRef: {name: pl-cluster-secrets, key: cluster-name, optional: true}}
+        - name: PL_POD_NAME
+          valueFrom: {fieldRef: {fieldPath: metadata.name}}
+        - name: PL_POD_IP
+          valueFrom: {fieldRef: {fieldPath: status.podIP}}
+        - name: PL_HOST_IP
+          valueFrom: {fieldRef: {fieldPath: status.hostIP}}
+        - name: PL_POD_NAMESPACE
+          valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+        - {name: PL_HOST_PATH, value: /host}
+        - {name: TCMALLOC_SAMPLE_PARAMETER, value: "1048576"}
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 1Gi}}
+        volumeMounts:
+        - {name: certs, mountPath: /certs, readOnly: true}
+        - {name: sys, mountPath: /sys, readOnly: true}
+      - name: cloud-connector
+        image: {{ .Values.images.vizierCloudConnector }}
+        envFrom: [{configMapRef: {name: artemis-pixie-config}}]
+        env:
+        - name: PL_JWT_SIGNING_KEY
+          valueFrom: {secretKeyRef: {name: pl-cluster-secrets, key: jwt-signing-key}}
+        - name: PL_CLUSTER_ID
+          valueFrom: {secretKeyRef: {name: pl-cluster-secrets, key: cluster-id, optional: true}}
+        - name: PL_VIZIER_NAME
+          valueFrom: {secretKeyRef: {name: pl-cluster-secrets, key: cluster-name, optional: true}}
+        - name: PL_DEPLOY_KEY
+          valueFrom: {secretKeyRef: {name: pl-deploy-secrets, key: deploy-key, optional: true}}
+        - name: PL_POD_NAMESPACE
+          valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+        - {name: PL_MAX_EXPECTED_CLOCK_SKEW, value: "2000"}
+        - {name: PL_RENEW_PERIOD, value: "7500"}
+        - {name: SSL_CERT_FILE, value: /certs/ca.crt}
+        livenessProbe: {httpGet: {path: /healthz, port: 50800, scheme: HTTPS}, initialDelaySeconds: 60, periodSeconds: 20}
+        securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {memory: 512Mi}}
+        volumeMounts:
+        - {name: certs, mountPath: /certs, readOnly: true}
+      - name: cloud-proxy
+        image: {{ .Values.images.gateway }}
+        args: [nginx, -c, /etc/artemis-pixie/cloud-proxy.conf, -g, "daemon off;"]
+        securityContext: {runAsUser: 101, runAsNonRoot: true, readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {memory: 128Mi}}
+        volumeMounts:
+        - {name: config, mountPath: /etc/artemis-pixie, readOnly: true}
+        - {name: certs, mountPath: /certs, readOnly: true}
+        - {name: collector, mountPath: /collector, readOnly: true}
+        - {name: tmp, mountPath: /tmp, subPath: proxy}
+        - {name: tmp, mountPath: /var/cache/nginx, subPath: cache}
+      - name: http-metrics
+        image: {{ .Values.images.scheduler }}
+        env:
+        - {name: PIXIE_METRICS_ENABLED, value: "true"}
+        - {name: SCAN_DISPATCH_ENABLED, value: "false"}
+        - {name: UNIFIED_DOMAIN, value: {{ $domain | quote }}}
+        - {name: TARGET_CLUSTER, value: {{ .Values.agent.clusterName | quote }}}
+        - {name: PIXIE_QUERY_ADDR, value: "localhost:50300"}
+        - {name: PIXIE_QUERY_CERTS, value: /pixie-certs}
+        ports: [{containerPort: 18600}]
+        readinessProbe: {httpGet: {path: /healthz, port: 18600}, initialDelaySeconds: 5, periodSeconds: 15}
+        securityContext: {runAsUser: 65532, runAsNonRoot: true, readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 128Mi}}
+        volumeMounts:
+        - {name: identity, mountPath: /pixie-identity, readOnly: true}
+        - {name: collector, mountPath: /query-certs, readOnly: true}
+        - {name: certs, mountPath: /pixie-certs, readOnly: true}
+      volumes:
+      - {name: config, configMap: {name: artemis-pixie-config}}
+      - {name: certs, secret: {secretName: artemis-pixie-certs, defaultMode: 0440}}
+      - {name: collector, secret: {secretName: {{ .Values.tls.existingSecret }}, defaultMode: 0440}}
+      - {name: identity, secret: {secretName: pl-cluster-secrets, defaultMode: 0440}}
+      - {name: metadata, emptyDir: {sizeLimit: 1Gi}}
+      - {name: tmp, emptyDir: {sizeLimit: 64Mi}}
+      - {name: sys, hostPath: {path: /sys, type: Directory}}
+{{- end }}

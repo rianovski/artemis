@@ -1,0 +1,24 @@
+{
+  "image_id": "sha256:0db216b630ae1f348a1584c67f3cead8b4c1fc839169a39501db664744158e28",
+  "user": "10001:10001",
+  "host_config": {
+    "NanoCpus": 2000000000,
+    "Memory": 1073741824,
+    "PidsLimit": 128,
+    "ReadonlyRootfs": true,
+    "CapDrop": [
+      "ALL"
+    ],
+    "SecurityOpt": [
+      "no-new-privileges:true"
+    ],
+    "NetworkMode": "none",
+    "PidMode": ""
+  },
+  "state": {
+    "StartedAt": "2026-11-09T03:51:43.229572958Z",
+    "FinishedAt": "2026-11-09T03:51:54.788797175Z",
+    "ExitCode": 0,
+    "OOMKilled": false
+  }
+}

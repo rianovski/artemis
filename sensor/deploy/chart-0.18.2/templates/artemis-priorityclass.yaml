@@ -1,0 +1,11 @@
+{{- if .Values.priorityClass.create }}
+# Keeps the Artemis pod scheduled ahead of ordinary workloads under node pressure (below system and Longhorn classes).
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: {{ index .Values.priorityClass.names .Values.role }}
+value: {{ index .Values.priorityClass.values .Values.role }}
+globalDefault: false
+preemptionPolicy: PreemptLowerPriority
+description: Artemis {{ .Values.role }} (observability collection)
+{{- end }}

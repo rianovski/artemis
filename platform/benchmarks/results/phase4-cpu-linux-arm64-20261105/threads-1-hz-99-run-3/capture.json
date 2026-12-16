@@ -1,0 +1,69 @@
+{
+  "cgroup": "0::/../5a50421290975f9206b15b38e26c68e05d2c989c70164732d33a037dce262a02\n",
+  "clock_ticks_per_second": 100,
+  "collector_cap_eff": 0,
+  "collector_gid": 65532,
+  "collector_uid": 65532,
+  "counters": {
+    "aggregation_drops": 0,
+    "interrupts": 3117,
+    "kernel_stack_failures": 0,
+    "matched": 198,
+    "namespace_misses": 2919,
+    "user_stack_failures": 0
+  },
+  "elapsed_ns": 8021945305,
+  "incomplete": false,
+  "kernel": {
+    "btf_readable": true,
+    "cap_bpf": true,
+    "cap_perfmon": true,
+    "kernel": "6.8.0-117-generic",
+    "load_attach_tested": true,
+    "perf_event_paranoid": "4",
+    "pidfd_available": true,
+    "platform": "linux",
+    "preflight_only": false,
+    "unprivileged_bpf_disabled": "2"
+  },
+  "kind": "ebpf_cpu_diagnostic",
+  "map_limits": {
+    "count_rows": 4096,
+    "stack_entries": 8192
+  },
+  "namespace_dev": 4,
+  "namespace_ino": 4026532380,
+  "namespace_tgid": 1,
+  "online_cpus": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "pid": 1,
+  "process_cpu_ns_before_output": 13108788,
+  "process_peak_rss_bytes_before_output": 2400256,
+  "process_start_ticks": 867710,
+  "requested_frequency_hz": 99,
+  "rows": [
+    {
+      "comm": "artemis-profile",
+      "host_tgid": 135066,
+      "host_tid": 135125,
+      "kernel_frames": [],
+      "kernel_stack_id": -1,
+      "namespace_tgid": 1,
+      "namespace_tid": 13,
+      "samples": 198,
+      "user_frames": [
+        4197228,
+        266216061542448,
+        266216061976412
+      ],
+      "user_stack_id": 7878
+    }
+  ],
+  "sampled_events": 198,
+  "schema_version": 1,
+  "symbolized": false
+}

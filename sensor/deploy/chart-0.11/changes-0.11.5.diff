@@ -1,0 +1,44 @@
+diff -ru artemis-charts-0.11.4/artemis-sensor/Chart.yaml artemis-charts-0.11.5/artemis-sensor/Chart.yaml
+--- artemis-charts-0.11.4/artemis-sensor/Chart.yaml	2026-11-02 21:51:29
++++ artemis-charts-0.11.5/artemis-sensor/Chart.yaml	2026-11-02 22:29:49
+@@ -1,6 +1,6 @@
+ apiVersion: v2
+ name: artemis-sensor
+-version: 0.11.4
++version: 0.11.5
+ appVersion: 0.8.4
+ type: application
+ kubeVersion: '>=1.28.0-0'
+diff -ru artemis-charts-0.11.4/artemis-sensor/templates/workload.yaml artemis-charts-0.11.5/artemis-sensor/templates/workload.yaml
+--- artemis-charts-0.11.4/artemis-sensor/templates/workload.yaml	2026-11-02 21:51:29
++++ artemis-charts-0.11.5/artemis-sensor/templates/workload.yaml	2026-11-02 22:30:28
+@@ -117,6 +117,7 @@
+ {{- $env = append $env (dict "name" "ARTEMIS_LOG_NAMESPACES" "value" (replace "|" "," .Values.agent.logNamespaces)) -}}
+ {{- with .Values.agent.logExcludeNamespaces }}{{ $env = append $env (dict "name" "ARTEMIS_LOG_EXCLUDE_NAMESPACES" "value" (replace "|" "," .)) }}{{ end -}}
+ {{- $env = append $env (dict "name" "ARTEMIS_FLOWS" "value" (toString .Values.agent.rust.flows)) -}}
++{{- if .Values.agent.nativeSpans }}{{ $env = append $env (dict "name" "ARTEMIS_SPANS" "value" "on") }}{{ end -}}
+ {{- $env = append $env (dict "name" "ARTEMIS_MODULES" "value" (join "," $mods)) -}}
+ {{- if eq (toString .Values.agent.rust.metricsWrite) "remote" }}{{ $env = append $env (dict "name" "ARTEMIS_METRICS_WRITE" "value" "remote") }}{{ end -}}
+ {{- $mounts := list (dict "name" "host-root" "mountPath" "/host" "readOnly" true "mountPropagation" "HostToContainer") (dict "name" "collector-tls" "mountPath" "/certs" "readOnly" true) (dict "name" "artemis-sensor-state" "mountPath" "/var/lib/artemis-sensor") (dict "name" "node-tracefs" "mountPath" "/sys/kernel/tracing" "readOnly" true) -}}
+diff -ru artemis-charts-0.11.4/artemis-sensor/values.yaml artemis-charts-0.11.5/artemis-sensor/values.yaml
+--- artemis-charts-0.11.4/artemis-sensor/values.yaml	2026-11-02 21:51:29
++++ artemis-charts-0.11.5/artemis-sensor/values.yaml	2026-11-02 22:29:49
+@@ -35,6 +35,9 @@
+     podTagsTelemetry: 12350
+   # Beyla. Off by default: an EDR such as Cortex XDR kills it on some nodes.
+   ebpfApm: false
++  # Spans from the Rust agent's own capture, in place of agent.ebpfApm's Beyla (needs flows).
++  # Keep ebpfApm off on the same cluster once this is on, or each request is counted twice.
++  nativeSpans: false
+   sdkIntake:
+     authSecret: ''
+   modules:
+@@ -53,7 +56,7 @@
+   # (templates/artemis-rust.yaml).
+   rust:
+     enabled: true
+-    image: registry.example.com/artemis/artemis-sensor:v0.1.0-shadow.91@sha256:7fffa05ee427aa3550c67e55b26f718579e26a82bdcceee28967997ad6cedd3c
++    image: registry.example.com/artemis/artemis-sensor:v0.1.0-shadow.94@sha256:1d995dbca81125644585c56226ba6f993034d3b1ff8eeb4d24e812c71f896210
+     flows: "on"
+     # "native": exec/exit events and the tetragon_* series from the agent's own eBPF probe,
+     # without the tetragon-agent container. "tetragon": keep Tetragon (agent.modules.tetragon).

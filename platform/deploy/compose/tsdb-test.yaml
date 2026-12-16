@@ -1,0 +1,101 @@
+name: artemis-tsdb-test
+
+x-isolation: &isolation
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 128
+  cpus: 1
+
+services:
+  fixture:
+    <<: *isolation
+    image: artemis-tsdb-fixture:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: metrics-integration
+    command: [/opt/test-venv/bin/python, tests/compatibility/tsdb_fixture.py]
+    user: "65532:65532"
+    init: true
+    mem_limit: 128m
+    healthcheck:
+      test: [CMD, /opt/test-venv/bin/python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9100/healthz',timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+  metrics:
+    <<: *isolation
+    image: artemis-metrics:phase3
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: metrics-runtime
+    mem_limit: 512m
+    volumes:
+      - ../../tests/compatibility/tsdb_metrics.toml:/etc/artemis/metrics.toml:ro
+    tmpfs:
+      - /var/lib/artemis:uid=65532,gid=65532,mode=0700,size=64m
+  gateway:
+    <<: *isolation
+    image: artemis-gateway:phase3
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: gateway-runtime
+    mem_limit: 128m
+    volumes:
+      - ../../tests/compatibility/tsdb_gateway.toml:/etc/artemis/gateway.toml:ro
+    environment:
+      ARTEMIS_BACKEND_ALPHA: ccccccccccccccccccccccccccccccccccccccccccc
+      ARTEMIS_BACKEND_BETA: ddddddddddddddddddddddddddddddddddddddddddd
+    depends_on:
+      metrics:
+        condition: service_healthy
+  prometheus:
+    <<: *isolation
+    image: prom/prometheus:v3.15.1@sha256:fa3302279710be2f21a8301ec17a8b4f2301fd829bd113839b3b6b02b6f191a2
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.path=/prometheus, --storage.tsdb.retention.time=1h, --web.enable-remote-write-receiver]
+    volumes:
+      - ../../tests/compatibility/tsdb_prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+    tmpfs:
+      - /prometheus:uid=65534,gid=65534,mode=0700,size=128m
+    mem_limit: 256m
+    depends_on:
+      fixture:
+        condition: service_healthy
+      gateway:
+        condition: service_healthy
+  grafana:
+    <<: *isolation
+    image: grafana/grafana:13.3.0@sha256:488984b716c0862639f91a698adbe2862677a5a07bad42da5f03f3030883b205
+    environment:
+      GF_SECURITY_ADMIN_USER: validation
+      GF_SECURITY_ADMIN_PASSWORD: local-ephemeral-test-only
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_PLUGINS_DISABLE_PLUGINS: cloudwatch,elasticsearch,grafana-postgresql-datasource,grafana-pyroscope-datasource,influxdb,jaeger,loki,mssql,mysql,opentsdb,stackdriver,tempo,zipkin,azuremonitor
+    volumes:
+      - ../../tests/compatibility/tsdb_datasources.yaml:/etc/grafana/provisioning/datasources/artemis.yaml:ro
+    tmpfs:
+      - /var/lib/grafana:uid=472,gid=0,mode=0700,size=128m
+      - /var/log/grafana:uid=472,gid=0,mode=0700,size=16m
+      - /tmp:mode=1777,size=32m
+    mem_limit: 512m
+    depends_on:
+      metrics:
+        condition: service_healthy
+  test:
+    <<: *isolation
+    image: artemis-tsdb-fixture:dev
+    command: [/opt/test-venv/bin/python, tests/compatibility/tsdb_e2e.py]
+    user: "65532:65532"
+    mem_limit: 256m
+    depends_on:
+      prometheus:
+        condition: service_started
+      grafana:
+        condition: service_started

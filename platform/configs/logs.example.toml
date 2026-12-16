@@ -1,0 +1,17 @@
+bind = "127.0.0.1:9013"
+grpc_bind = "127.0.0.1:4319"
+admin_bind = "127.0.0.1:9014"
+data_dir = "data/logs"
+retention_secs = 604800
+maintenance_interval_secs = 60
+max_inflight_requests = 4
+max_tenant_requests = 2
+
+[otlp]
+indexed_resource_attributes = ["service.name", "service.namespace", "deployment.environment.name"]
+
+# Replace with the SHA-256 verifier of a randomly generated bearer token.
+[[credentials]]
+tenant = "development"
+token_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+access = "read_write"

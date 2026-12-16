@@ -1,0 +1,37 @@
+[Unit]
+Description=Artemis %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+ExecStart=/opt/artemis/current/bin/artemis-%i --config %d/service.toml
+EnvironmentFile=-/etc/artemis/%i.env
+LoadCredential=service.toml:/etc/artemis/%i.toml
+DynamicUser=yes
+StateDirectory=artemis-%i
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/artemis-%i
+UMask=0077
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=30s
+CPUQuota=100%
+MemoryMax=512M
+TasksMax=64
+LimitNOFILE=8192
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,394 @@
+{{- /*
+Cluster-level integrations of the agent (agent.modules.integrations): one Alloy Deployment that runs
+synthetic probes (blackbox), database monitoring (postgres exporter + database_observability query
+samples/explain plans), Redis, Kafka and RabbitMQ metrics, and the browser RUM receiver (Faro).
+Metrics go to /agent/otlp, logs (query samples, RUM events/errors) to /agent/logs/otlp, RUM traces to
+/agent/otlp, all over the agent's mTLS certificate. DSNs live in the Secret agent.integrations.secret
+and are read with sys.env, never rendered into the ConfigMap.
+*/ -}}
+{{- if and (eq .Values.role "agent") (eq (toString (index .Values.agent.modules "integrations")) "true") (not .Values.agent.rust.enabled) }}
+{{- $cluster := required "agent.clusterName is required" .Values.agent.clusterName }}
+{{- $project := default $cluster .Values.agent.project }}
+{{- $i := .Values.agent.integrations }}
+{{- $sel := dict "app.kubernetes.io/name" "artemis-integrations" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: artemis-integrations
+  namespace: {{ .Release.Namespace }}
+data:
+  blackbox.yaml: |
+    modules:
+      http_2xx:
+        prober: http
+        timeout: 10s
+        http:
+          preferred_ip_protocol: ip4
+          follow_redirects: true
+          valid_status_codes: []
+      http_any:
+        prober: http
+        timeout: 10s
+        http:
+          preferred_ip_protocol: ip4
+          valid_status_codes: [200, 201, 204, 301, 302, 401, 403]
+      # Health endpoints answering a plain "ok" body; guards against an edge fallback page returning 200.
+      http_body_ok:
+        prober: http
+        timeout: 10s
+        http:
+          preferred_ip_protocol: ip4
+          follow_redirects: true
+          valid_status_codes: [200]
+          fail_if_body_not_matches_regexp: ['^\s*"?ok"?\s*$']
+      tcp_connect:
+        prober: tcp
+        timeout: 5s
+        tcp: {preferred_ip_protocol: ip4}
+      tls_connect:
+        prober: tcp
+        timeout: 5s
+        tcp: {preferred_ip_protocol: ip4, tls: true}
+  config.alloy: |
+{{- with $i.synthetics.targets }}
+    prometheus.exporter.blackbox "synthetics" {
+      config_file = "/etc/artemis/blackbox.yaml"
+{{- range . }}
+      target {
+        name    = {{ .name | quote }}
+        address = {{ .url | quote }}
+        module  = {{ default "http_2xx" .module | quote }}
+      }
+{{- end }}
+    }
+    discovery.relabel "synthetics" {
+      targets = prometheus.exporter.blackbox.synthetics.targets
+      rule {
+        source_labels = ["__param_target"]
+        target_label  = "probe_target"
+      }
+      rule {
+        source_labels = ["__param_module"]
+        target_label  = "probe_module"
+      }
+      rule {
+        source_labels = ["job"]
+        regex         = "integrations/blackbox/(.*)"
+        target_label  = "probe"
+      }
+      rule {
+        target_label = "component"
+        replacement  = "synthetics"
+      }
+    }
+    prometheus.scrape "synthetics" {
+      targets         = discovery.relabel.synthetics.output
+      scrape_interval = {{ default "30s" $i.synthetics.interval | quote }}
+      scrape_timeout  = "15s"
+      forward_to      = [prometheus.relabel.common.receiver]
+    }
+{{- end }}
+{{- range $i.postgres }}
+    prometheus.exporter.postgres {{ .name | quote }} {
+      data_source_names  = [sys.env({{ .dsnEnv | quote }})]
+      enabled_collectors = ["database", "locks", "replication", "stat_bgwriter", "stat_database", "stat_user_tables", "statio_user_tables", "stat_statements", "long_running_transactions"]
+    }
+{{- if .observability }}
+    database_observability.postgres {{ .name | quote }} {
+      data_source_name = sys.env({{ .dsnEnv | quote }})
+      targets          = prometheus.exporter.postgres.{{ .name }}.targets
+      forward_to       = [loki.process.dbo.receiver]
+      enable_collectors = ["query_details", "query_samples", "schema_details", "explain_plans", "table_stats", "index_stats"]
+    }
+{{- end }}
+    discovery.relabel "pg_{{ .name }}" {
+      targets = {{ if .observability }}database_observability.postgres.{{ .name }}.targets{{ else }}prometheus.exporter.postgres.{{ .name }}.targets{{ end }}
+      rule {
+        target_label = "db_instance"
+        replacement  = {{ .name | quote }}
+      }
+      rule {
+        target_label = "db_system"
+        replacement  = "postgresql"
+      }
+      rule {
+        target_label = "namespace"
+        replacement  = {{ default "" .namespace | quote }}
+      }
+      rule {
+        target_label = "component"
+        replacement  = "dbm"
+      }
+    }
+    prometheus.scrape "pg_{{ .name }}" {
+      targets         = discovery.relabel.pg_{{ .name }}.output
+      scrape_interval = "30s"
+      forward_to      = [prometheus.relabel.common.receiver]
+    }
+{{- end }}
+{{- range $i.redis }}
+    prometheus.exporter.redis {{ .name | quote }} {
+      redis_addr = {{ .address | quote }}
+    }
+    discovery.relabel "redis_{{ .name }}" {
+      targets = prometheus.exporter.redis.{{ .name }}.targets
+      rule {
+        target_label = "db_instance"
+        replacement  = {{ .name | quote }}
+      }
+      rule {
+        target_label = "db_system"
+        replacement  = "redis"
+      }
+      rule {
+        target_label = "namespace"
+        replacement  = {{ default "" .namespace | quote }}
+      }
+      rule {
+        target_label = "component"
+        replacement  = "dbm"
+      }
+    }
+    prometheus.scrape "redis_{{ .name }}" {
+      targets         = discovery.relabel.redis_{{ .name }}.output
+      scrape_interval = "30s"
+      forward_to      = [prometheus.relabel.common.receiver]
+    }
+{{- end }}
+{{- /* Kafka: kafka_exporter sidecars (Alloy's embedded exporter aborts the whole config when a broker is down). */ -}}
+{{- range $n, $k := $i.kafka }}
+    prometheus.scrape "kafka_{{ $k.name }}" {
+      targets = [{"__address__" = "127.0.0.1:{{ add 19308 $n }}", "mq_instance" = {{ $k.name | quote }}, "mq_system" = "kafka", "namespace" = {{ default "" $k.namespace | quote }}, "component" = "queues"}]
+      scrape_interval = "30s"
+      forward_to      = [prometheus.relabel.common.receiver]
+    }
+{{- end }}
+{{- range $i.rabbitmq }}
+    prometheus.scrape "rabbitmq_{{ .name }}" {
+      // Per-queue series only; the aggregated /metrics endpoint is mostly Erlang VM internals.
+      targets = [{"__address__" = {{ .address | quote }}, "__metrics_path__" = "/metrics/per-object", "mq_instance" = {{ .name | quote }}, "mq_system" = "rabbitmq", "namespace" = {{ default "" .namespace | quote }}, "component" = "queues"}]
+      scrape_interval = "30s"
+      forward_to      = [prometheus.relabel.common.receiver]
+    }
+{{- end }}
+{{- range $i.scrapes }}
+    // Extra in-cluster exporter (e.g. the kubescapeOperator Prometheus exporter).
+    prometheus.scrape "extra_{{ .name | replace "-" "_" }}" {
+      targets = [{"__address__" = {{ .address | quote }}, "__metrics_path__" = {{ default "/metrics" .path | quote }}{{ range $k, $v := .labels }}, {{ $k | quote }} = {{ $v | quote }}{{ end }}}]
+      scrape_interval = {{ default "60s" .interval | quote }}
+      scrape_timeout  = "30s"
+      forward_to      = [prometheus.relabel.common.receiver]
+    }
+{{- end }}
+    prometheus.relabel "common" {
+{{- with $i.dropMetrics }}
+      // Series no dashboard reads (exporter self-metrics, Erlang internals, unused Kubescape severities).
+      rule {
+        source_labels = ["__name__"]
+        regex         = {{ . | quote }}
+        action        = "drop"
+      }
+{{- end }}
+      rule {
+        target_label = "cluster"
+        replacement  = {{ $cluster | quote }}
+      }
+      rule {
+        target_label = "project"
+        replacement  = {{ $project | quote }}
+      }
+      forward_to = [otelcol.receiver.prometheus.hub.receiver]
+    }
+    otelcol.receiver.prometheus "hub" {
+      output { metrics = [otelcol.processor.batch.metrics.input] }
+    }
+    otelcol.processor.batch "metrics" {
+      timeout = "10s"
+      output { metrics = [otelcol.exporter.otlphttp.hub.input] }
+    }
+    // Query samples, explain plans and schema details from database_observability.
+    loki.process "dbo" {
+      stage.static_labels {
+        values = {source = "dbo", service_name = "database-observability"}
+      }
+      forward_to = [otelcol.receiver.loki.logs.receiver]
+    }
+{{- if $i.rum.enabled }}
+    // Browser RUM (Grafana Faro Web SDK). Only the configured origins may post.
+    faro.receiver "rum" {
+      server {
+        listen_address           = "0.0.0.0"
+        listen_port              = {{ $i.rum.port }}
+        cors_allowed_origins     = {{ toJson $i.rum.corsOrigins }}
+        max_allowed_payload_size = "1MiB"
+        rate_limiting {
+          rate       = 50
+          burst_size = 100
+        }
+      }
+      output {
+        logs   = [loki.process.rum.receiver]
+        traces = [otelcol.processor.batch.traces.input]
+      }
+    }
+    loki.process "rum" {
+      stage.logfmt {
+        mapping = {app_name = "", kind = ""}
+      }
+      stage.labels {
+        values = {service_name = "app_name", kind = ""}
+      }
+      stage.static_labels {
+        values = {source = "rum"}
+      }
+      forward_to = [otelcol.receiver.loki.logs.receiver]
+    }
+{{- end }}
+    otelcol.receiver.loki "logs" {
+      output { logs = [otelcol.processor.transform.logs.input] }
+    }
+    // Promote the routing labels to resource attributes; the hub indexes them as Loki labels.
+    otelcol.processor.transform "logs" {
+      error_mode = "ignore"
+      log_statements {
+        context = "log"
+        statements = [
+          `set(resource.attributes["service_name"], attributes["service_name"]) where attributes["service_name"] != nil`,
+          `set(resource.attributes["service.name"], attributes["service_name"]) where attributes["service_name"] != nil`,
+          `set(resource.attributes["source"], attributes["source"]) where attributes["source"] != nil`,
+          `set(resource.attributes["cluster"], {{ $cluster | quote }})`,
+          `set(resource.attributes["project"], {{ $project | quote }})`,
+          `set(resource.attributes["env"], {{ .Values.agent.environment | quote }})`,
+          `set(resource.attributes["namespace"], {{ default .Release.Namespace $i.rum.namespace | quote }})`,
+          `delete_key(attributes, "service_name")`,
+          `delete_key(attributes, "source")`,
+        ]
+      }
+      output { logs = [otelcol.processor.batch.logs.input] }
+    }
+    otelcol.processor.batch "logs" {
+      timeout = "5s"
+      output { logs = [otelcol.exporter.otlphttp.logs.input] }
+    }
+    otelcol.processor.batch "traces" {
+      timeout = "5s"
+      output { traces = [otelcol.processor.transform.traces.input] }
+    }
+    otelcol.processor.transform "traces" {
+      error_mode = "ignore"
+      trace_statements {
+        context = "resource"
+        statements = [
+          `set(resource.attributes["k8s.cluster.name"], {{ $cluster | quote }})`,
+          `set(resource.attributes["artemis.project"], {{ $project | quote }})`,
+          `set(resource.attributes["cluster"], {{ $cluster | quote }})`,
+          `set(resource.attributes["project"], {{ $project | quote }})`,
+          `set(resource.attributes["source"], "rum")`,
+        ]
+      }
+      output { traces = [otelcol.exporter.otlphttp.hub.input] }
+    }
+    otelcol.exporter.otlphttp "hub" {
+      client {
+        endpoint = "https://{{ .Values.gateway.domain }}/agent/otlp"
+        tls {
+          ca_file   = "/certs/trust-bundle.crt"
+          cert_file = "/certs/collector.crt"
+          key_file  = "/certs/collector.key"
+        }
+      }
+    }
+    otelcol.exporter.otlphttp "logs" {
+      client {
+        endpoint = "https://{{ .Values.gateway.domain }}/agent/logs/otlp"
+        tls {
+          ca_file   = "/certs/trust-bundle.crt"
+          cert_file = "/certs/collector.crt"
+          key_file  = "/certs/collector.key"
+        }
+      }
+    }
+{{- if $i.rum.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-rum
+  namespace: {{ .Release.Namespace }}
+  labels: {app.kubernetes.io/name: artemis-integrations}
+spec:
+  selector: {{ toYaml $sel | nindent 4 }}
+  ports:
+  - {name: faro, port: {{ $i.rum.port }}, targetPort: faro}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: artemis-integrations
+  namespace: {{ .Release.Namespace }}
+  labels: {app.kubernetes.io/name: artemis-integrations, app.kubernetes.io/instance: {{ .Release.Name }}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {{ toYaml $sel | nindent 6 }}
+  template:
+    metadata:
+      labels: {{ toYaml $sel | nindent 8 }}
+      annotations:
+        artemis/config-checksum: {{ toJson $i | printf "%s/%s/%s" $cluster .Values.gateway.domain | sha256sum | trunc 16 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.gateway.ip }}
+      hostAliases:
+      - {ip: {{ . }}, hostnames: [{{ $.Values.gateway.domain }}]}
+      {{- end }}
+      {{- with $i.nodeSelector }}
+      nodeSelector: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, runAsGroup: 65534, fsGroup: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+      - name: alloy
+        image: {{ .Values.images.alloy }}
+        args: [run, --server.http.listen-addr=127.0.0.1:18710, --storage.path=/tmp/alloy, /etc/artemis/config.alloy]
+        {{- with $i.secret }}
+        envFrom:
+        - secretRef: {name: {{ . }}, optional: true}
+        {{- end }}
+        {{- if $i.rum.enabled }}
+        ports:
+        - {name: faro, containerPort: {{ $i.rum.port }}}
+        readinessProbe:
+          tcpSocket: {port: faro}
+          periodSeconds: 10
+        {{- end }}
+        securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        resources: {{ toYaml $i.resources | nindent 10 }}
+        volumeMounts:
+        - {name: config, mountPath: /etc/artemis, readOnly: true}
+        - {name: certs, mountPath: /certs, readOnly: true}
+        - {name: tmp, mountPath: /tmp}
+      {{- range $n, $k := $i.kafka }}
+      - name: kafka-exporter-{{ $k.name }}
+        image: {{ $.Values.images.kafkaExporter }}
+        args:
+        {{- range $k.brokers }}
+        - --kafka.server={{ . }}
+        {{- end }}
+        - --web.listen-address=127.0.0.1:{{ add 19308 $n }}
+        - --topic.filter={{ default "^[^_].*" $k.topics }}
+        - --group.filter={{ default ".*" $k.groups }}
+        - --kafka.version={{ default "3.0.0" $k.version }}
+        securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        resources: {requests: {cpu: 10m, memory: 24Mi}, limits: {memory: 128Mi}}
+      {{- end }}
+      volumes:
+      - {name: config, configMap: {name: artemis-integrations}}
+      - name: certs
+        secret: {secretName: {{ .Values.tls.existingSecret }}, defaultMode: 0440}
+      - {name: tmp, emptyDir: {sizeLimit: 128Mi}}
+{{- end }}

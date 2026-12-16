@@ -1,0 +1,18 @@
+{"engine": "artemis", "traces": 4096, "repetition": 0, "verified_after_sigkill": {"traces": 4128, "spans": 33024, "sha256": "927df41309584b871cec3f5dd7ae247c28d65c05a866f0bd2bbf7d312d2dce89"}}
+Traceback (most recent call last):
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 325, in <module>
+    main()
+    ~~~~^^
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 319, in main
+    identity = run_case(args, size, repetition, engine)
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 201, in run_case
+    driver("metadata")
+    ~~~~~~^^^^^^^^^^^^
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 195, in driver
+    raw = docker(*invocation, token=token)
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 49, in docker
+    raise RuntimeError(result.stderr + result.stdout)
+RuntimeError: docker: Error response from daemon: cannot join network namespace of a non running container: container artemis-trace-bench-8dd7f1c69338 is exited
+
+Run 'docker run --help' for more information
+

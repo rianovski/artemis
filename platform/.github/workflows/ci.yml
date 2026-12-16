@@ -1,0 +1,97 @@
+name: checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rum:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: sdk/web/package-lock.json
+      - name: Install pinned Rust toolchain
+        run: rustup show
+      - name: Install SDK and Chromium
+        working-directory: sdk/web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Verify RUM storage, TLS, SDK and browser recovery
+        run: make rum-test
+
+  workflow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate workflow syntax, expressions and shell steps
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/ci.yml
+
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Rust toolchain
+        run: rustup show
+      - name: Install dependency auditor
+        run: cargo install cargo-audit --version 0.22.2 --locked
+      - name: Audit locked dependencies
+        run: cargo audit --deny warnings
+
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose
+        run: docker compose -f deploy/compose/compose.yaml --profile tools --profile benchmarks config --quiet
+      - name: Test in Linux container
+        run: make docker-test
+      - name: Show logs and stop
+        if: always()
+        run: |
+          docker compose -f deploy/compose/compose.yaml logs --no-color
+          make down
+
+  compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: ingestion
+            targets: metrics-test gateway-test metrics-otlp-grpc-test agent-traces-test agent-metrics-spool-test
+          - suite: metrics
+            targets: metrics-runtime-test tsdb-test
+          - suite: traces
+            targets: traces-test
+          - suite: logs
+            targets: logs-test
+          - suite: profiles
+            targets: profiles-test
+    name: compatibility (${{ matrix.suite }})
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify SDKs, durable recovery and Grafana compatibility
+        run: make ${{ matrix.targets }}
+
+  operations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify distroless agent runtime and resource controls
+        run: make agent-runtime-test
+      - name: Verify TLS, file log pipeline and four-backend backup recovery
+        run: make gateway-tls-test file-logs-test backup-test

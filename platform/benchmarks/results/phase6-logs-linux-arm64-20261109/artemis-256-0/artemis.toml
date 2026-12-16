@@ -1,0 +1,14 @@
+bind = "127.0.0.1:9013"
+admin_bind = "127.0.0.1:9014"
+grpc_bind = "127.0.0.1:4319"
+data_dir = "/var/lib/artemis/logs"
+retention_secs = 86400
+maintenance_interval_secs = 3600
+
+[logging]
+level = "warn"
+
+[[credentials]]
+tenant = "benchmark"
+token_sha256 = "5f23b074afc3c22fea4e37199180f2b57d06fbda59036796e35aacfa474d969a"
+access = "read_write"

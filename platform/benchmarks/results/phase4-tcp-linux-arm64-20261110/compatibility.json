@@ -1,0 +1,93 @@
+{
+  "colima": {
+    "without_capabilities_rejected": true,
+    "kernel": {
+      "attachment": "tp_btf/inet_sock_set_state",
+      "btf_readable": true,
+      "cap_bpf": true,
+      "cap_perfmon": true,
+      "kernel": "6.8.0-117-generic",
+      "load_attach_tested": true,
+      "perf_event_paranoid": "4",
+      "pidfd_available": true,
+      "platform": "linux",
+      "preflight_only": false,
+      "unprivileged_bpf_disabled": "2"
+    },
+    "ipv4_ipv6_established": 2,
+    "closed_before_established": 1,
+    "thread_and_decoy_scope_verified": true,
+    "cgroup_child_verified": true,
+    "sampled_out": 12,
+    "userspace_budget_drops": 2,
+    "pending_map_drops": 2,
+    "pending_at_stop": 1,
+    "post_attach_capabilities": 0
+  },
+  "flatcar_qemu": [
+    {
+      "kernel": {
+        "attachment": "tp_btf/inet_sock_set_state",
+        "btf_readable": true,
+        "cap_bpf": true,
+        "cap_perfmon": true,
+        "kernel": "6.12.114-flatcar",
+        "load_attach_tested": true,
+        "perf_event_paranoid": "2",
+        "pidfd_available": true,
+        "platform": "linux",
+        "preflight_only": false,
+        "unprivileged_bpf_disabled": "2"
+      },
+      "counters": {
+        "closed_before_established": 0,
+        "emitted": 1,
+        "established": 1,
+        "namespace_misses": 0,
+        "pending_drops": 0,
+        "read_failures": 0,
+        "ring_drops": 0,
+        "sampled_out": 0,
+        "starts": 1
+      },
+      "target_exited": true,
+      "incomplete": false,
+      "collector_cap_eff": 0,
+      "outcomes": [
+        "established"
+      ]
+    },
+    {
+      "kernel": {
+        "attachment": "tp_btf/inet_sock_set_state",
+        "btf_readable": true,
+        "cap_bpf": true,
+        "cap_perfmon": true,
+        "kernel": "6.12.114-flatcar",
+        "load_attach_tested": true,
+        "perf_event_paranoid": "2",
+        "pidfd_available": true,
+        "platform": "linux",
+        "preflight_only": false,
+        "unprivileged_bpf_disabled": "2"
+      },
+      "counters": {
+        "closed_before_established": 1,
+        "emitted": 1,
+        "established": 0,
+        "namespace_misses": 0,
+        "pending_drops": 0,
+        "read_failures": 0,
+        "ring_drops": 0,
+        "sampled_out": 0,
+        "starts": 1
+      },
+      "target_exited": true,
+      "incomplete": false,
+      "collector_cap_eff": 0,
+      "outcomes": [
+        "closed_before_established"
+      ]
+    }
+  ]
+}

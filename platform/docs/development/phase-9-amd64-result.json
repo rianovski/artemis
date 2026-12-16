@@ -1,0 +1,89 @@
+{
+  "date": "2026-11-10",
+  "platform": {
+    "architecture": "x86_64",
+    "flatcar": "4757.2.3",
+    "kernel": "6.12.114-flatcar",
+    "systemd": "260.4",
+    "hypervisor": "QEMU 11.1.3 TCG on ARM64",
+    "uefi_and_disk_signature_verified": true,
+    "hyper_v_tested": false
+  },
+  "archive_sha256": "3d78210b3848181aa7c6dfd4e169f36b228b2b7a69cf35ba60bf8dd04fba24c9",
+  "systemd": {
+    "installed_binaries": 7,
+    "verified_probe_objects": 6,
+    "instances_ready": 6,
+    "instances_ready_after_reboot": 6,
+    "dynamic_user": true,
+    "cpu_quota_percent": 100,
+    "memory_max_bytes": 536870912,
+    "tasks_max": 64,
+    "metric_through_tls_gateway": true,
+    "metric_after_backend_restart": true,
+    "metric_after_guest_reboot": true
+  },
+  "probes": {
+    "cpu": {
+      "samples": 194,
+      "threads": 2
+    },
+    "off_cpu": {
+      "intervals": 652,
+      "off_cpu_ns": 3954321819,
+      "user_and_kernel_frames": true
+    },
+    "lifecycle": {
+      "events": [
+        "fork",
+        "exec",
+        "exit"
+      ],
+      "raw_exit_status": 256
+    },
+    "tcp": {
+      "outcomes": [
+        "established",
+        "closed_before_established"
+      ]
+    },
+    "socket_io": {
+      "nonzero_rows": [
+        {
+          "bytes": 84,
+          "direction": "send",
+          "failed_calls": 0,
+          "protocol": "tcp",
+          "socket_family": "ipv4",
+          "successful_calls": 1
+        },
+        {
+          "bytes": 218,
+          "direction": "receive",
+          "failed_calls": 2,
+          "protocol": "tcp",
+          "socket_family": "ipv4",
+          "successful_calls": 1
+        }
+      ]
+    },
+    "dns": {
+      "responses": [
+        {
+          "resolver_ip": "127.0.0.1",
+          "resolver_port": 15354,
+          "rcode": 0,
+          "duration_ns": 990005
+        },
+        {
+          "resolver_ip": "::1",
+          "resolver_port": 15355,
+          "rcode": 3,
+          "duration_ns": 1182006
+        }
+      ]
+    },
+    "collector_effective_capabilities": 0
+  },
+  "local_evidence_directory": "artifacts/phase9-flatcar-amd64"
+}

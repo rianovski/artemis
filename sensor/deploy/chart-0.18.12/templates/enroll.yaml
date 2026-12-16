@@ -1,0 +1,172 @@
+{{- define "artemis-sensor.enrollPod" -}}
+restartPolicy: Never
+automountServiceAccountToken: true
+{{- with .root.Values.imagePullSecrets }}
+imagePullSecrets: {{ toYaml . | nindent 2 }}
+{{- end }}
+{{- if .root.Values.agent.bootstrapNodeDNS }}
+hostAliases:
+- ip: {{ .root.Values.gateway.ip | quote }}
+  hostnames: [{{ .root.Values.gateway.domain | quote }}]
+# This hook runs before the DaemonSet, so it pins its own node: without this the
+# next container's image, from the registry, cannot even be resolved.
+volumes:
+- {name: node-hosts, hostPath: {path: /etc/hosts, type: File}}
+- {name: node-dns-backup, hostPath: {path: /var/lib/unified-agent, type: DirectoryOrCreate}}
+initContainers:
+- name: node-dns-bootstrap
+  image: {{ .root.Values.images.gateway | quote }}
+  command:
+  - sh
+  - -ec
+  - |
+    umask 077
+    test -f /backup/hosts.before || cp /node-hosts /backup/hosts.before
+    awk '/^# unified-agent-begin$/ {skip=1;next} /^# unified-agent-end$/ {skip=0;next} !skip {print}' /node-hosts > /tmp/hosts.clean
+    printf '# unified-agent-begin\n%s %s\n%s %s\n# unified-agent-end\n' "$REGISTRY_IP" "$REGISTRY_HOST" "$GATEWAY_IP" "$GATEWAY_DOMAIN" >> /tmp/hosts.clean
+    cat /tmp/hosts.clean > /node-hosts
+  env:
+  - {name: REGISTRY_IP, value: {{ .root.Values.gateway.registryIP | quote }}}
+  - {name: REGISTRY_HOST, value: {{ .root.Values.gateway.registryHost | quote }}}
+  - {name: GATEWAY_IP, value: {{ .root.Values.gateway.ip | quote }}}
+  - {name: GATEWAY_DOMAIN, value: {{ .root.Values.gateway.domain | quote }}}
+  securityContext:
+    runAsNonRoot: false
+    runAsUser: 0
+    allowPrivilegeEscalation: false
+  volumeMounts:
+  - {name: node-hosts, mountPath: /node-hosts}
+  - {name: node-dns-backup, mountPath: /backup}
+{{- end }}
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  seccompProfile: {type: RuntimeDefault}
+nodeSelector: {kubernetes.io/os: linux}
+containers:
+- name: {{ .command }}
+  image: {{ .root.Values.agent.rust.image | quote }}
+  args: [{{ .command | quote }}]
+  terminationMessagePolicy: FallbackToLogsOnError
+  env:
+  - {name: POD_NAMESPACE, value: {{ .root.Release.Namespace | quote }}}
+  - {name: ARTEMIS_TLS_SECRET, value: {{ .root.Values.tls.existingSecret | quote }}}
+  - {name: ARTEMIS_CLUSTER, value: {{ .root.Values.agent.clusterName | quote }}}
+  - {name: ARTEMIS_ENROLL_URL, value: {{ .url | quote }}}
+  {{- if eq .command "enroll" }}
+  - {name: ARTEMIS_ENROLL_TOKEN, value: {{ .root.Values.enroll.token | quote }}}
+  {{- end }}
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: {drop: [ALL]}
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 64Mi}
+{{- end }}
+{{- if and (eq .Values.role "agent") .Values.agent.rust.enabled }}
+{{- $url := default (printf "https://%s" .Values.gateway.domain) .Values.enroll.url }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: artemis-enroll
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: artemis-enroll
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation
+rules:
+- apiGroups: [""]
+  resources: [secrets]
+  verbs: [create]
+- apiGroups: [""]
+  resources: [secrets]
+  resourceNames: [{{ .Values.tls.existingSecret | quote }}]
+  verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: artemis-enroll
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: artemis-enroll}
+subjects:
+- {kind: ServiceAccount, name: artemis-enroll, namespace: {{ .Release.Namespace }}}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: artemis-enroll
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    # Kept after a failure: kubectl -n {{ .Release.Namespace }} logs job/artemis-enroll says why.
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      serviceAccountName: artemis-enroll
+      {{- include "artemis-sensor.enrollPod" (dict "root" . "command" "enroll" "url" $url) | nindent 6 }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: artemis-renew
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: artemis-renew
+  namespace: {{ .Release.Namespace }}
+rules:
+- apiGroups: [""]
+  resources: [secrets]
+  resourceNames: [{{ .Values.tls.existingSecret | quote }}]
+  verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: artemis-renew
+  namespace: {{ .Release.Namespace }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: artemis-renew}
+subjects:
+- {kind: ServiceAccount, name: artemis-renew, namespace: {{ .Release.Namespace }}}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: artemis-renew
+  namespace: {{ .Release.Namespace }}
+spec:
+  schedule: {{ .Values.enroll.renewSchedule | quote }}
+  concurrencyPolicy: Forbid
+  failedJobsHistoryLimit: 3
+  successfulJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          serviceAccountName: artemis-renew
+          {{- include "artemis-sensor.enrollPod" (dict "root" . "command" "renew" "url" $url) | nindent 10 }}
+{{- end }}

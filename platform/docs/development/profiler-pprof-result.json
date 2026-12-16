@@ -1,0 +1,83 @@
+{
+  "date_utc": "2026-11-10",
+  "environment": {
+    "docker_context": "colima",
+    "arch": "aarch64",
+    "kernel": "6.8.0-117-generic"
+  },
+  "lockfile_sha256": "71cbe6730a4e01cb84f490dc18c0e8abe6e20b8116120793d2e63470862305df",
+  "profiler_test_image": "sha256:1b573f9115f3700fa4d9729c138d5fa895ea5dc7946cb2c7027d38f3473120f5",
+  "reference": {
+    "pyroscope": "2.4.3",
+    "grafana": "13.3.0",
+    "go_pprof": "go1.27.1"
+  },
+  "workspace_tests": {
+    "macos_arm64": 138,
+    "linux_arm64": 138
+  },
+  "end_to_end": {
+    "captures": {
+      "cpu": {
+        "collector_cap_eff": 0,
+        "collector_uid": 65532,
+        "event": "pprof_written",
+        "incomplete": false,
+        "missing_stack_rows": 0,
+        "resolved_functions": 4,
+        "rows": 4,
+        "sample_nanos": 3960000000,
+        "samples": 198,
+        "truncated_stack_rows": 0,
+        "namespace_pid": 7,
+        "profile_id": "b7942dc068f33527c85e60e2f42f6db9983e96e9cc3d589e6af9e30d318a5daa"
+      },
+      "off_cpu": {
+        "collector_cap_eff": 0,
+        "collector_uid": 65532,
+        "event": "pprof_written",
+        "incomplete": false,
+        "missing_stack_rows": 0,
+        "resolved_functions": 4,
+        "rows": 2,
+        "sample_nanos": 4031191709,
+        "samples": 744,
+        "truncated_stack_rows": 0,
+        "namespace_pid": 10,
+        "profile_id": "b2e52c888c47bc33f85dabfcdc952ea1784f43af06f61a76b14a995f07049f8d"
+      }
+    },
+    "wal_replay": true,
+    "duplicate_upload": true,
+    "native_query_totals": true,
+    "connect_flamegraph_totals": true
+  },
+  "reference_and_grafana": {
+    "cpu": {
+      "type_id": "ebpf_cpu:cpu:nanoseconds:cpu:nanoseconds",
+      "total_nanoseconds": 3960000000,
+      "pyroscope_total_verified": true,
+      "verified_symbol": "artemis_cpu_inner",
+      "grafana_frames": 2
+    },
+    "off_cpu": {
+      "type_id": "ebpf_off_cpu:off_cpu:nanoseconds:off_cpu:nanoseconds",
+      "total_nanoseconds": 4031191709,
+      "pyroscope_total_verified": true,
+      "verified_symbol": "artemis_offcpu_wait",
+      "grafana_frames": 2
+    }
+  },
+  "captures_sha256": {
+    "cpu": "e93882eac09c54d979936346445724d191173a73bad3f4ca0f980f2531ced704",
+    "off_cpu": "91657be0a0a56efe30be4ea143d7f3fd186b296e93fe7a8249a57e88fb0eb9d8"
+  },
+  "scope": [
+    "Two-thread PIE CPU and non-PIE off-CPU C fixture on Colima",
+    "Main ELF symbols verified without local pprof symbolization",
+    "Artemis retains unresolved addresses in stack queries and raw downloads",
+    "Pyroscope 2.4.3 discovered raw-only profile types but returned no flamegraph for them",
+    "Profile upload was manual and used a dedicated authenticated endpoint"
+  ],
+  "local_artifacts": "artifacts/profiler-pprof/symbols"
+}

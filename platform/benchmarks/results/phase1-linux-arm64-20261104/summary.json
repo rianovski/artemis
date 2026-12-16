@@ -1,0 +1,132 @@
+{
+  "kind": "initial_agent_baseline_not_an_upstream_comparison",
+  "workload": {
+    "seed": "deterministic-sequential-series-0-to-99",
+    "active_series": 100,
+    "samples_per_request": 100,
+    "request_bytes": 3642,
+    "warmup_seconds_per_run": 1,
+    "measurement_seconds_per_run": 3,
+    "concurrency": 1,
+    "runs": 5,
+    "compression": "none",
+    "note": "The same gauge values/timestamps repeat across requests. This measures agent forwarding, not TSDB duplicate handling."
+  },
+  "verified_samples_total": 11999000,
+  "accepted_samples_per_second": {
+    "mean": 592702.9584137655,
+    "sample_standard_deviation": 58263.409273429854,
+    "minimum": 548486.0554807822,
+    "maximum": 691884.3523434709
+  },
+  "runs": [
+    {
+      "measurement_seconds": 3.0000678480000715,
+      "accepted_samples_per_second": 691884.3523434709,
+      "warmup_requests": 6232,
+      "measured_requests": 20757,
+      "request_latency_ms": {
+        "p50": 0.08625099962955574,
+        "p95": 0.5981330000395246,
+        "p99": 0.6637169999521575
+      },
+      "agent_lifetime_cpu_seconds": 1.722117,
+      "agent_lifetime_peak_rss_bytes": 24117248,
+      "offered_samples_including_warmup": 2698900,
+      "accepted_samples_including_warmup": 2698900,
+      "exported_samples_including_warmup": 2698900,
+      "receiver_verified_samples": 2698900,
+      "dropped_samples": 0,
+      "export_attempts": 2965,
+      "export_retries": 0
+    },
+    {
+      "measurement_seconds": 3.0002236500004074,
+      "accepted_samples_per_second": 557725.088261261,
+      "warmup_requests": 6893,
+      "measured_requests": 16733,
+      "request_latency_ms": {
+        "p50": 0.08816799982014345,
+        "p95": 0.6252169996514567,
+        "p99": 1.081722999970225
+      },
+      "agent_lifetime_cpu_seconds": 1.696181,
+      "agent_lifetime_peak_rss_bytes": 25546752,
+      "offered_samples_including_warmup": 2362600,
+      "accepted_samples_including_warmup": 2362600,
+      "exported_samples_including_warmup": 2362600,
+      "receiver_verified_samples": 2362600,
+      "dropped_samples": 0,
+      "export_attempts": 2641,
+      "export_retries": 0
+    },
+    {
+      "measurement_seconds": 3.0000697010000295,
+      "accepted_samples_per_second": 596186.1484097507,
+      "warmup_requests": 5472,
+      "measured_requests": 17886,
+      "request_latency_ms": {
+        "p50": 0.09287700004279031,
+        "p95": 0.6458000002567132,
+        "p99": 0.8548870000595343
+      },
+      "agent_lifetime_cpu_seconds": 1.761021,
+      "agent_lifetime_peak_rss_bytes": 25923584,
+      "offered_samples_including_warmup": 2335800,
+      "accepted_samples_including_warmup": 2335800,
+      "exported_samples_including_warmup": 2335800,
+      "receiver_verified_samples": 2335800,
+      "dropped_samples": 0,
+      "export_attempts": 2578,
+      "export_retries": 0
+    },
+    {
+      "measurement_seconds": 3.000258591000147,
+      "accepted_samples_per_second": 548486.0554807822,
+      "warmup_requests": 6420,
+      "measured_requests": 16456,
+      "request_latency_ms": {
+        "p50": 0.09866799973679008,
+        "p95": 0.6599250000363099,
+        "p99": 0.9757630000422068
+      },
+      "agent_lifetime_cpu_seconds": 1.786394,
+      "agent_lifetime_peak_rss_bytes": 26841088,
+      "offered_samples_including_warmup": 2287600,
+      "accepted_samples_including_warmup": 2287600,
+      "exported_samples_including_warmup": 2287600,
+      "receiver_verified_samples": 2287600,
+      "dropped_samples": 0,
+      "export_attempts": 2522,
+      "export_retries": 0
+    },
+    {
+      "measurement_seconds": 3.000000979000106,
+      "accepted_samples_per_second": 569233.1475735628,
+      "warmup_requests": 6064,
+      "measured_requests": 17077,
+      "request_latency_ms": {
+        "p50": 0.09625200027585379,
+        "p95": 0.6260090003706864,
+        "p99": 0.9510959998806356
+      },
+      "agent_lifetime_cpu_seconds": 1.77684,
+      "agent_lifetime_peak_rss_bytes": 27430912,
+      "offered_samples_including_warmup": 2314100,
+      "accepted_samples_including_warmup": 2314100,
+      "exported_samples_including_warmup": 2314100,
+      "receiver_verified_samples": 2314100,
+      "dropped_samples": 0,
+      "export_attempts": 2555,
+      "export_retries": 0
+    }
+  ],
+  "limitations": [
+    "Single sequential Python producer/receiver share the container with the agent; generator bottlenecks are not isolated.",
+    "Latency/throughput measure in-memory HTTP acceptance; all output is separately counted and validated.",
+    "CPU and peak RSS cover each agent's entire lifetime including warmup and drain, not just the timed interval.",
+    "No Alloy baseline or performance superiority claim; this is an initial short-duration baseline, not a sustained-load or p99.9 study."
+  ],
+  "raw_file": "ingestion.raw.json.gz",
+  "raw_uncompressed_sha256": "0372d40c9d0fc792d80554897988af24a84cc8bbc1a2329ce5257f4df81fb2c1"
+}

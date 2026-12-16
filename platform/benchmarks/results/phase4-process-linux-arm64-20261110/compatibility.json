@@ -1,0 +1,59 @@
+{
+  "colima": {
+    "without_capabilities_rejected": true,
+    "kernel": {
+      "attachment": "tp_btf/sched_process_*",
+      "btf_readable": true,
+      "cap_bpf": true,
+      "cap_perfmon": true,
+      "kernel": "6.8.0-117-generic",
+      "load_attach_tested": true,
+      "perf_event_paranoid": "4",
+      "pidfd_available": true,
+      "platform": "linux",
+      "preflight_only": false,
+      "unprivileged_bpf_disabled": "2"
+    },
+    "pid_scope_events": 3,
+    "cgroup_scope_children": 8,
+    "kernel_cgroup_id": 74114,
+    "userspace_budget_drops": 72,
+    "kernel_ring_drops": 544,
+    "raw_exit_status_verified": true,
+    "target_exit_preserved": true,
+    "post_attach_capabilities": 0
+  },
+  "flatcar_qemu": {
+    "kernel": {
+      "attachment": "tp_btf/sched_process_*",
+      "btf_readable": true,
+      "cap_bpf": true,
+      "cap_perfmon": true,
+      "kernel": "6.12.114-flatcar",
+      "load_attach_tested": true,
+      "perf_event_paranoid": "2",
+      "pidfd_available": true,
+      "platform": "linux",
+      "preflight_only": false,
+      "unprivileged_bpf_disabled": "2"
+    },
+    "counters": {
+      "emitted": 3,
+      "exec": 1,
+      "exit": 1,
+      "fork": 1,
+      "namespace_misses": 0,
+      "read_failures": 0,
+      "ring_drops": 0
+    },
+    "target_exited": true,
+    "incomplete": false,
+    "events": [
+      "fork",
+      "exec",
+      "exit"
+    ],
+    "exit_status_raw": 256,
+    "post_attach_capabilities": 0
+  }
+}

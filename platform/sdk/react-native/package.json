@@ -1,0 +1,13 @@
+{
+  "name": "@artemis/rum-react-native",
+  "version": "0.1.0-dev",
+  "private": true,
+  "main": "lib/src/index.js",
+  "types": "lib/src/index.d.ts",
+  "react-native": "src/index.ts",
+  "files": ["src", "lib", "android", "ios", "ArtemisRUMReactNative.podspec", "react-native.config.js"],
+  "scripts": {"build": "tsc -p tsconfig.json", "test": "npm run build && node --test lib/tests/*.test.js"},
+  "peerDependencies": {"react": "19.3.x", "react-native": "0.88.x"},
+  "devDependencies": {"typescript": "6.0.3", "@types/node": "26.0.0"},
+  "codegenConfig": {"name": "ArtemisRUMSpec", "type": "modules", "jsSrcsDir": "src", "android": {"javaPackageName": "io.artemis.rum.reactnative"}, "ios": {"modulesProvider": {"NativeArtemisRUM": "ARTMReactNativeModule", "ArtemisRUMHTTPHandler": "ARTMReactNativeHTTPHandler"}, "modulesConformingToProtocol": {"RCTURLRequestHandler": ["ArtemisRUMHTTPHandler"]}}}
+}

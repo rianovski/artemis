@@ -1,0 +1,62 @@
+diff -ru artemis-charts-0.10.1/artemis-sensor/Chart.yaml artemis-charts-0.10.2/artemis-sensor/Chart.yaml
+--- artemis-charts-0.10.1/artemis-sensor/Chart.yaml	2026-10-27 03:43:30
++++ artemis-charts-0.10.2/artemis-sensor/Chart.yaml	2026-10-27 05:55:41
+@@ -1,6 +1,6 @@
+ apiVersion: v2
+ name: artemis-sensor
+-version: 0.10.1
++version: 0.10.2
+ appVersion: 0.8.4
+ type: application
+ kubeVersion: '>=1.28.0-0'
+diff -ru artemis-charts-0.10.1/artemis-sensor/templates/resources.yaml artemis-charts-0.10.2/artemis-sensor/templates/resources.yaml
+--- artemis-charts-0.10.1/artemis-sensor/templates/resources.yaml	2026-10-27 05:55:41
++++ artemis-charts-0.10.2/artemis-sensor/templates/resources.yaml	2026-10-27 05:55:41
+@@ -53,6 +53,13 @@
+ {{- end }}
+ {{- $_ := set $d.data "alloy.agent" $cfg -}}
+ {{- end }}
++{{- if and (eq $d.kind "ConfigMap") (eq $d.metadata.name "unified-profile-config") $.Values.agent.rust.enabled (eq (toString $.Values.agent.rust.profiler) "native") }}
++{{- /* profiler "native": the Rust agent profiles every process but interpreters; Alloy keeps only those whose own frames it reads (Python, HotSpot, V8, BEAM, Ruby, PHP, Perl, .NET). The executables match the agent's INTERPRETERS. */ -}}
++{{- $c := index $d.data "alloy.profile" -}}
++{{- $join := "discovery.process \"interpreters\" {\n  join = discovery.relabel.profiles.output\n}\ndiscovery.relabel \"interpreters\" {\n  targets = discovery.process.interpreters.targets\n  rule {\n    source_labels = [\"__meta_process_exe\"]\n    regex = \".*/(python[^/]*|pybin|java|node|beam\\\\.smp|ruby[^/]*|php[^/]*|perl|dotnet)\"\n    action = \"keep\"\n  }\n  rule {\n    source_labels = [\"service_name\"]\n    regex = \".+\"\n    action = \"keep\"\n  }\n}\npyroscope.ebpf \"local_pods\" {\n  targets = discovery.relabel.interpreters.output" -}}
++{{- $c = replace "pyroscope.ebpf \"local_pods\" {\n  targets = discovery.relabel.profiles.output" $join $c -}}
++{{- $_ := set $d.data "alloy.profile" $c -}}
++{{- end }}
+ {{- if and (eq $d.kind "ConfigMap") (eq $d.metadata.name "unified-telemetry-agent-config") $.Values.agent.sdkIntake.authSecret }}
+ {{- $c := index $d.data "alloy.telemetry" -}}
+ {{- $c = replace "http { endpoint = sys.env(\"HOST_IP\") + \":34318\" }" "http {\n    endpoint = sys.env(\"HOST_IP\") + \":34318\"\n    auth = otelcol.auth.bearer.sdk.handler\n  }" $c -}}
+diff -ru artemis-charts-0.10.1/artemis-sensor/templates/workload.yaml artemis-charts-0.10.2/artemis-sensor/templates/workload.yaml
+--- artemis-charts-0.10.1/artemis-sensor/templates/workload.yaml	2026-10-27 05:55:41
++++ artemis-charts-0.10.2/artemis-sensor/templates/workload.yaml	2026-10-27 05:55:41
+@@ -124,9 +124,14 @@
+ {{- $env = append $env (dict "name" "ARTEMIS_RUNTIME_EVENTS" "value" "/var/run/tetragon/tetragon.log") -}}
+ {{- $mounts = append $mounts (dict "name" "tetragon-export-logs" "mountPath" "/var/run/tetragon" "readOnly" true) -}}
+ {{- end -}}
++{{- /* profiler "native": the agent's own CPU profiler; agent-profiler keeps only interpreters (templates/resources.yaml). */ -}}
++{{- $profiler := and .Values.agent.rust.enabled (eq (toString .Values.agent.rust.profiler) "native") -}}
++{{- if $profiler }}{{ $env = append $env (dict "name" "ARTEMIS_PROFILER" "value" "native") }}{{ end -}}
+ {{- $agent := dict "name" "artemis-sensor" "image" .Values.agent.rust.image "env" $env "resources" .Values.agent.rust.resources "volumeMounts" $mounts -}}
+ {{- /* Root without root's powers: read-only, every capability dropped but those eBPF and cgroup reads need (kernels before 5.8 know no BPF/PERFMON). */ -}}
+-{{- $_ := set $agent "securityContext" (dict "runAsUser" 0 "readOnlyRootFilesystem" true "allowPrivilegeEscalation" false "capabilities" (dict "drop" (list "ALL") "add" (concat (list "DAC_READ_SEARCH" "BPF" "PERFMON" "SYS_RESOURCE" "SYS_ADMIN" "IPC_LOCK") (ternary (list "SYS_PTRACE") (list) $native)))) -}}
++{{- /* The CPU profiler reads /proc/<pid>/{exe,maps} of every container's processes; the runtime's default AppArmor profile allows that only for its own peers, so the profiler runs unconfined (agent-profiler is privileged and unconfined today). */ -}}
++{{- $_ := set $agent "securityContext" (dict "runAsUser" 0 "readOnlyRootFilesystem" true "allowPrivilegeEscalation" false "capabilities" (dict "drop" (list "ALL") "add" (concat (list "DAC_READ_SEARCH" "BPF" "PERFMON" "SYS_RESOURCE" "SYS_ADMIN" "IPC_LOCK") (ternary (list "SYS_PTRACE") (list) $native) (ternary (list "SYSLOG") (list) $profiler)))) -}}
++{{- if $profiler }}{{ $_ := set $agent.securityContext "appArmorProfile" (dict "type" "Unconfined") }}{{ end -}}
+ {{- $cs := list -}}{{- $used := dict -}}
+ {{- range $pod.containers }}{{ if not (has .name $replaced) }}{{ $cs = append $cs . }}{{ range .volumeMounts }}{{ $_ := set $used .name true }}{{ end }}{{ end }}{{ end -}}
+ {{- $cs = append $cs $agent -}}
+diff -ru artemis-charts-0.10.1/artemis-sensor/values.yaml artemis-charts-0.10.2/artemis-sensor/values.yaml
+--- artemis-charts-0.10.1/artemis-sensor/values.yaml	2026-10-27 05:55:41
++++ artemis-charts-0.10.2/artemis-sensor/values.yaml	2026-10-27 06:17:23
+@@ -57,6 +57,11 @@
+     # "native": exec/exit events and the tetragon_* series from the agent's own eBPF probe,
+     # without the tetragon-agent container. "tetragon": keep Tetragon (agent.modules.tetragon).
+     runtime: tetragon
++    # "native": CPU profiles of every process but interpreters from the agent itself; the
++    # agent-profiler container (agent.modules.profiling) keeps only interpreter processes.
++    # "module": agent-profiler profiles everything, as before. With "native", give the agent
++    # limits.memory: 256Mi: the profiled binaries' pages count against it (reclaimable).
++    profiler: module
+     resources:
+       requests: {cpu: 10m, memory: 40Mi}
+       limits: {memory: 128Mi}

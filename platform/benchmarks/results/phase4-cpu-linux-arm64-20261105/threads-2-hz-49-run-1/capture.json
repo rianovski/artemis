@@ -1,0 +1,85 @@
+{
+  "cgroup": "0::/../228213c5b61ee14b7ad279d4fb0442d96da1e5a5d9731cc1bd39aa8a6f6f108b\n",
+  "clock_ticks_per_second": 100,
+  "collector_cap_eff": 0,
+  "collector_gid": 65532,
+  "collector_uid": 65532,
+  "counters": {
+    "aggregation_drops": 0,
+    "interrupts": 1567,
+    "kernel_stack_failures": 0,
+    "matched": 199,
+    "namespace_misses": 1368,
+    "user_stack_failures": 0
+  },
+  "elapsed_ns": 8002532904,
+  "incomplete": false,
+  "kernel": {
+    "btf_readable": true,
+    "cap_bpf": true,
+    "cap_perfmon": true,
+    "kernel": "6.8.0-117-generic",
+    "load_attach_tested": true,
+    "perf_event_paranoid": "4",
+    "pidfd_available": true,
+    "platform": "linux",
+    "preflight_only": false,
+    "unprivileged_bpf_disabled": "2"
+  },
+  "kind": "ebpf_cpu_diagnostic",
+  "map_limits": {
+    "count_rows": 4096,
+    "stack_entries": 8192
+  },
+  "namespace_dev": 4,
+  "namespace_ino": 4026532380,
+  "namespace_tgid": 1,
+  "online_cpus": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "pid": 1,
+  "process_cpu_ns_before_output": 12802721,
+  "process_peak_rss_bytes_before_output": 2400256,
+  "process_start_ticks": 857319,
+  "requested_frequency_hz": 49,
+  "rows": [
+    {
+      "comm": "artemis-profile",
+      "host_tgid": 133170,
+      "host_tid": 133229,
+      "kernel_frames": [],
+      "kernel_stack_id": -1,
+      "namespace_tgid": 1,
+      "namespace_tid": 13,
+      "samples": 99,
+      "user_frames": [
+        4197228,
+        258470070460464,
+        258470070894428
+      ],
+      "user_stack_id": 2521
+    },
+    {
+      "comm": "artemis-profile",
+      "host_tgid": 133170,
+      "host_tid": 133230,
+      "kernel_frames": [],
+      "kernel_stack_id": -1,
+      "namespace_tgid": 1,
+      "namespace_tid": 14,
+      "samples": 100,
+      "user_frames": [
+        4197228,
+        258470070460464,
+        258470070894428
+      ],
+      "user_stack_id": 2521
+    }
+  ],
+  "sampled_events": 199,
+  "schema_version": 1,
+  "symbolized": false
+}

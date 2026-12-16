@@ -1,0 +1,16 @@
+{{- range $store, $values := .Values.stores }}
+{{- if $values.enabled }}
+{{- $ctx := dict "root" $ "store" $store "values" $values }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "artemis.name" $ctx }}-config
+  labels:
+    {{- include "artemis.labels" $ctx | nindent 4 }}
+type: Opaque
+stringData:
+  {{ $store }}.toml: |
+    {{- include "artemis.config" $ctx | nindent 4 }}
+{{- end }}
+{{- end }}

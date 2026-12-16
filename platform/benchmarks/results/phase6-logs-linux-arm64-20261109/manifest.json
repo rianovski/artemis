@@ -1,0 +1,47 @@
+{
+  "command": [
+    "benchmarks/logs_service.py",
+    "--output",
+    "benchmarks/results/phase6-logs-linux-arm64-20261109"
+  ],
+  "repetitions": 5,
+  "stream_counts": [
+    8,
+    64,
+    256
+  ],
+  "events_per_stream": 64,
+  "streams_per_request": 4,
+  "warmup_streams": 4,
+  "queries_per_case": 250,
+  "query_kinds": [
+    "stream",
+    "line",
+    "label_regex",
+    "metadata",
+    "miss"
+  ],
+  "warmup_queries": 32,
+  "seed": 47143,
+  "start_ns": 1794195968000000000,
+  "wire": "Loki JSON push, gzip level 3, persistent HTTP loopback",
+  "engine_limits": {
+    "cpu": 2,
+    "memory_bytes": 1073741824,
+    "pids": 128
+  },
+  "driver_limits": {
+    "cpu": 1,
+    "memory_bytes": 268435456,
+    "pids": 64
+  },
+  "isolation": "Private loopback and fresh named volume per case. No unrelated containers. No CPU pinning.",
+  "cache": "OS caches left intact. Queries run after recovery verification and warmup.",
+  "ack": {
+    "artemis": "Per-request fsync",
+    "loki": "Native push ACK with WAL enabled"
+  },
+  "recovery": "SIGKILL after ACK window, driver exit and storage sample. Compare every event to input after restart.",
+  "authentication": "Artemis bearer verifier. Loki single-tenant mode on isolated loopback.",
+  "flush": "Loki asynchronous flush invoked only after recovery and queries. Poll chunk counter, confirm chunk files."
+}

@@ -1,0 +1,58 @@
+{
+  "date_utc": "2026-11-09",
+  "date_local": "2026-11-10",
+  "status": "locally_verified_service_and_benchmark",
+  "linux_environment": "Colima 0.10.3 Linux arm64 6.8.0-117-generic",
+  "workspace_native_rust_tests": 128,
+  "all_target_all_feature_clippy": true,
+  "cargo_lock_sha256": "3355ca8e7f51f8d41bdae2d98a51e539080daf15636592cd3f1e2665347c4c39",
+  "images": {
+    "artemis-profiles:phase7": "sha256:dbb2f0becfe22ee9f5786bad3afda9ded877f2bd079a46fcc64e5342355b7a8a",
+    "artemis-profiles-recovery:dev": "sha256:4d2971e57399c06eb38b1bd5aec4da1da4746fc372a9752ef7de8d507e2818f3",
+    "artemis-profiles-fixture:dev": "sha256:7a1118e328fd8934945f64a21fc21779a937ac958cecae3ad01979a8d05730e9",
+    "grafana/grafana:13.3.0": "sha256:488984b716c0862639f91a698adbe2862677a5a07bad42da5f03f3030883b205",
+    "grafana/pyroscope:2.4.3": "sha256:bf667534cd403320573063894e3faba20a5a5d1bfb92eddaecfabeb2446c502b"
+  },
+  "compatibility": {
+    "go_runtime": "go1.27.1 darwin/arm64",
+    "native_range_diff_download": true,
+    "connect_protobuf_push": true,
+    "tenant_isolation": true,
+    "verified_native_sample_type_queries": 4,
+    "pyroscope_reference_version": "2.4.3",
+    "pyroscope_reference_cases": 4,
+    "pyroscope_diff_totals": true,
+    "grafana_plugin": "13.0.8",
+    "grafana_backend_frames": 6,
+    "grafana_datasource_credentials": 2
+  },
+  "linux_recovery": {
+    "faults": ["torn_tail", "append_enospc", "checkpoint_enospc"],
+    "recovered_profiles_per_case": 2,
+    "offline_compaction": true,
+    "named_volume_sigkill_recovered_profiles": 1,
+    "runtime_uid_gid": "65532:65532",
+    "runtime_read_only_root": true,
+    "runtime_capabilities": [],
+    "clean_stop": true
+  },
+  "paired_service_benchmark": {
+    "results": "benchmarks/results/phase7-profiles-linux-arm64-20261109",
+    "reference": "Pyroscope 2.4.3 v1",
+    "cases": 30,
+    "measured_profile_counts": [128, 512, 2048],
+    "recovered_profile_observations_including_warmup": 27840,
+    "measured_graph_queries": 4800,
+    "published_local_block_cases": 15,
+    "artemis_runtime_image": "sha256:2e158195dc6c2eb8533d74d37221a719be08848fbdfd327fcade5d0f6078fcd9",
+    "verified_runtime_binary_sha256": "d149237741dcc655ee9630b3a142f54e968973a7957455c6ef8a06f785065d95"
+  },
+  "logs": [
+    "artifacts/phase7-api-workspace-check.log",
+    "artifacts/phase7-api-workspace-test.log",
+    "artifacts/phase7-real-pprof-native.log",
+    "artifacts/phase7-profile-recovery-linux.log",
+    "artifacts/phase7-interop-linux-f.log",
+    "artifacts/phase7-make-profiles-test.log"
+  ]
+}

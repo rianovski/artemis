@@ -1,0 +1,25 @@
+# Known fixtures only; never use these verifiers in a deployment.
+bind = "0.0.0.0:9009"
+admin_bind = "0.0.0.0:9010"
+allow_remote_ingress = true
+allow_remote_admin = true
+data_dir = "/var/lib/artemis/metrics"
+retention_secs = 3600
+maintenance_interval_secs = 5
+
+[[credentials]]
+tenant = "alpha"
+token_sha256 = "0c49d89230696ff3c031ca5a128a4e121e3589bf872c17fa04487ed0cc245d21"
+access = "write"
+[[credentials]]
+tenant = "beta"
+token_sha256 = "9fb93e93b2f42ab1d60660300c454df7c90a2e61647223c1a725f39390cccdae"
+access = "write"
+[[credentials]]
+tenant = "alpha"
+token_sha256 = "5897a79fcebd49b75b58eae21707ca996ca8f36d74ed5cdf7901a60862412c57"
+access = "read"
+[[credentials]]
+tenant = "beta"
+token_sha256 = "7589a715fd5b0642c8f17686630e2d9a02f5568d212049a00c7364c165964429"
+access = "read"

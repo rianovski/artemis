@@ -1,0 +1,103 @@
+{
+  "date": "2026-11-09",
+  "status": "locally_verified_service_and_benchmark",
+  "linux_environment": "Colima 0.10.3 Linux arm64 6.8.0-117-generic",
+  "workspace_rust_tests": {
+    "native": 124,
+    "linux": 124,
+    "scope": "before categorized-response correction"
+  },
+  "final_targeted_native_tests": 9,
+  "final_all_target_all_feature_clippy": true,
+  "cargo_lock_sha256": "be5f443d29885ef0476042e724bc496058a83c18082d1ce9e1a6ee23d194f704",
+  "images": {
+    "artemis-logs:phase6": "sha256:2372489b06864aabe9e6478171aa831bb390f44a5f922aadb4873e820e1598dd",
+    "artemis-gateway:phase6": "sha256:a6ea941b00bf8acb5f7a0f3065d4864457c2a0f426ef21b101476bfc77596cf6",
+    "artemis-logs-fixture:dev": "sha256:27846b9963b6d6860f38c99d27bc3463ce1f489766e37223143c5e44c34be7d8",
+    "grafana/grafana:13.3.0": "sha256:488984b716c0862639f91a698adbe2862677a5a07bad42da5f03f3030883b205",
+    "grafana/loki:3.7.9@sha256:0db216b630ae1f348a1584c67f3cead8b4c1fc839169a39501db664744158e28": "sha256:0db216b630ae1f348a1584c67f3cead8b4c1fc839169a39501db664744158e28"
+  },
+  "sdk_reference_and_grafana": {
+    "loki_reference": "3.7.9",
+    "reference_queries": 4,
+    "otel_sdk": "1.45.2",
+    "http_sdk_gateway": true,
+    "grpc_sdk": true,
+    "grafana_loki_plugin": "13.2.2",
+    "datasource_health": 2,
+    "backend_log_frames": 2,
+    "tenant_isolation": true
+  },
+  "linux_recovery": [
+    {
+      "recovered_events": 5,
+      "tenants": 2,
+      "enospc": null,
+      "loki_json_gzip": true,
+      "loki_snappy_protobuf": true,
+      "otlp_http": true,
+      "correlation_filter": true,
+      "offline_compaction": true,
+      "torn_tail": true
+    },
+    {
+      "recovered_events": 5,
+      "tenants": 2,
+      "enospc": "append",
+      "loki_json_gzip": true,
+      "loki_snappy_protobuf": true,
+      "otlp_http": true,
+      "correlation_filter": true,
+      "offline_compaction": true,
+      "torn_tail": true
+    },
+    {
+      "recovered_events": 5,
+      "tenants": 2,
+      "enospc": "checkpoint",
+      "loki_json_gzip": true,
+      "loki_snappy_protobuf": true,
+      "otlp_http": true,
+      "correlation_filter": true,
+      "offline_compaction": true,
+      "torn_tail": true
+    }
+  ],
+  "linux_named_volume": {
+    "image_id": "sha256:2372489b06864aabe9e6478171aa831bb390f44a5f922aadb4873e820e1598dd",
+    "uid": "65532:65532",
+    "read_only_root": true,
+    "capabilities": [],
+    "volume_sigkill_recovered_events": 1,
+    "clean_stop": true
+  },
+  "paired_service_benchmark": {
+    "results": "benchmarks/results/phase6-logs-linux-arm64-20261109",
+    "reference": "Loki 3.7.9",
+    "cases": 30,
+    "repetitions_per_engine_and_size": 5,
+    "measured_stream_counts": [8, 64, 256],
+    "recovered_event_observations_including_warmup": 217600,
+    "measured_query_observations": 7500,
+    "loki_chunk_publication_cases": 15,
+    "artemis_runtime_image": "sha256:730cf8728dc7f03a8ffbc852f127dbfa8ad83ff582ce94e7b5d6554e7d6d2ef8",
+    "verified_runtime_binary_sha256": "8c07fa4c3c18cdd35cca3ec58fa9af8e46ce15d4f0279eb994239da0dcefc9f4"
+  },
+  "rustsec": {
+    "packages": 292,
+    "advisories": 1422,
+    "vulnerabilities": 0,
+    "maintenance_notice": "RUSTSEC-2025-0141"
+  },
+  "logs": [
+    "artifacts/phase6-native.log",
+    "artifacts/phase6-workspace-linux.log",
+    "artifacts/phase6-native-categorized.log",
+    "artifacts/phase6-native-categorized-smoke.log",
+    "artifacts/phase6-final-interop.log",
+    "artifacts/phase6-final-recovery.log",
+    "artifacts/phase6-final-volume.log",
+    "artifacts/phase6-upstream/loki-categorized-response.json",
+    "artifacts/dependency-audit-phase6-unfiltered-2026-11-09.json"
+  ]
+}

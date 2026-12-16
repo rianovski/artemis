@@ -1,0 +1,17 @@
+level=warn ts=2026-11-09T03:22:03.409712681Z caller=modules.go:687 msg="Scheduler address is empty in single binary mode. Attempting automatic worker configuration." address=127.0.0.1:9095
+level=warn ts=2026-11-09T03:22:03.409963056Z caller=modules.go:409 msg="Worker address is empty in single binary mode. Attempting automatic worker configuration. If queries are unresponsive consider configuring the worker explicitly." address=127.0.0.1:9095
+level=warn ts=2026-11-09T03:22:03.410071639Z caller=modules.go:304 msg="metrics-generator is not configured." err="no metrics_generator.storage.path configured, metrics generator will be disabled"
+level=warn ts=2026-11-09T03:22:03.411006556Z caller=wal.go:101 msg="unowned file entry ignored during wal replay" file=blocks err=null
+level=warn ts=2026-11-09T03:22:18.413415541Z caller=server.go:1247 method=/tempopb.BackendScheduler/Next duration=15.000211403s msg=gRPC err="rpc error: code = NotFound desc = no jobs found"
+level=error ts=2026-11-09T03:22:18.420185998Z caller=backendworker.go:543 msg="error calling scheduler" err="rpc error: code = NotFound desc = no jobs found" backoff=167.090989ms
+level=warn ts=2026-11-09T03:22:33.743932057Z caller=server.go:1247 method=/tempopb.BackendScheduler/Next duration=15.000024329s msg=gRPC err="rpc error: code = NotFound desc = no jobs found"
+level=error ts=2026-11-09T03:22:33.749545431Z caller=backendworker.go:543 msg="error calling scheduler" err="rpc error: code = NotFound desc = no jobs found" backoff=711.863139ms
+level=warn ts=2026-11-09T03:22:40.597208368Z caller=modules.go:687 msg="Scheduler address is empty in single binary mode. Attempting automatic worker configuration." address=127.0.0.1:9095
+level=warn ts=2026-11-09T03:22:40.597362618Z caller=modules.go:409 msg="Worker address is empty in single binary mode. Attempting automatic worker configuration. If queries are unresponsive consider configuring the worker explicitly." address=127.0.0.1:9095
+level=warn ts=2026-11-09T03:22:40.597828743Z caller=modules.go:304 msg="metrics-generator is not configured." err="no metrics_generator.storage.path configured, metrics generator will be disabled"
+level=warn ts=2026-11-09T03:22:40.600166242Z caller=wal.go:117 msg="failed to replay block. removing." file=a4628352-fa69-41ea-9420-a69031d7d579+single-tenant+vParquet5 err="error reading wal meta json: /var/tempo/live-store/traces/a4628352-fa69-41ea-9420-a69031d7d579+single-tenant+vParquet5/meta.json: open /var/tempo/live-store/traces/a4628352-fa69-41ea-9420-a69031d7d579+single-tenant+vParquet5/meta.json: no such file or directory"
+level=warn ts=2026-11-09T03:22:40.600213826Z caller=wal.go:101 msg="unowned file entry ignored during wal replay" file=blocks err=null
+level=warn ts=2026-11-09T03:22:55.606260274Z caller=server.go:1247 method=/tempopb.BackendScheduler/Next duration=15.004172031s msg=gRPC err="rpc error: code = NotFound desc = no jobs found"
+level=error ts=2026-11-09T03:22:55.608038732Z caller=backendworker.go:543 msg="error calling scheduler" err="rpc error: code = NotFound desc = no jobs found" backoff=199.020116ms
+level=warn ts=2026-11-09T03:23:11.416502199Z caller=server.go:1247 method=/tempopb.BackendScheduler/Next duration=15.000030306s msg=gRPC err="rpc error: code = NotFound desc = no jobs found"
+level=error ts=2026-11-09T03:23:11.422605157Z caller=backendworker.go:543 msg="error calling scheduler" err="rpc error: code = NotFound desc = no jobs found" backoff=463.176022ms

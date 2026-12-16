@@ -1,0 +1,184 @@
+{{- if and (eq .Values.role "hub") (ne .Release.Namespace "plc") }}{{ fail "The hub requires namespace plc" }}{{ end -}}
+{{- $role := .Values.role -}}
+{{- $pod := include "unified.render" (dict "root" . "path" (printf "generated/%s-pod.yaml" $role)) | fromYaml -}}
+{{- $_ := set $pod "imagePullSecrets" .Values.imagePullSecrets -}}
+{{- with .Values.priorityClass }}{{ $_ := set $pod "priorityClassName" (index .names $.Values.role) }}{{ end -}}
+{{- if eq $role "hub" -}}
+{{- if .Values.hub.targetPaused -}}
+{{- $kept := list -}}
+{{- range $pod.containers -}}
+{{- $remote := false -}}
+{{- range .env -}}
+{{- if or (eq .name "KUBERNETES_SERVICE_HOST") (eq .name "TARGET_API_HOST") -}}
+{{- if eq .value $.Values.hub.targetApiHost }}{{ $remote = true }}{{ end -}}
+{{- end -}}
+{{- end -}}
+{{- if not $remote }}{{ $kept = append $kept . }}{{ end -}}
+{{- end -}}
+{{- $_ := set $pod "containers" $kept -}}
+{{- else -}}
+{{- /* Per-module opt-out for the remote target: Kubescape scan stack, cluster state (now collected by the agent). */ -}}
+{{- $drop := list -}}
+{{- if eq (toString .Values.hub.targetKubescape) "false" }}{{ $drop = concat $drop (list "kubescape-kubescape" "kubevuln-kubevuln" "operator-operator" "prometheus-exporter-prometheus-exporter" "storage-apiserver") }}{{ end -}}
+{{- if eq (toString .Values.hub.targetClusterState) "false" }}{{ $drop = append $drop "kube-state-metrics" }}{{ end -}}
+{{- $kept := list -}}
+{{- range $pod.containers }}{{ if not (has .name $drop) }}{{ $kept = append $kept . }}{{ end }}{{ end -}}
+{{- $_ := set $pod "containers" $kept -}}
+{{- end -}}
+{{- if .Values.tenantIsolation.enabled -}}
+{{- $_ := set $pod "containers" (append $pod.containers (include "artemis.tenantContainer" . | fromYaml)) -}}
+{{- $_ := set $pod "volumes" (append $pod.volumes (dict "name" "tenant-config" "secret" (dict "secretName" .Values.tenantIsolation.existingSecret))) -}}
+{{- range $pod.containers }}{{ if eq .name "pyroscope" }}{{ $_ := set . "args" (append .args "-auth.multitenancy-enabled=true") }}{{ end }}{{ end -}}
+{{- end -}}
+{{- if .Values.hub.standbyNodes -}}
+{{- /* Primary node preferred; standby nodes (with Longhorn replicas) take the pod when the primary is gone. */ -}}
+{{- $_ := set $pod "nodeSelector" (dict "kubernetes.io/os" "linux" "kubernetes.io/arch" "amd64") -}}
+{{- $nodes := prepend .Values.hub.standbyNodes .Values.hub.nodeName -}}
+{{- $_ := set $pod "affinity" (dict "nodeAffinity" (dict "requiredDuringSchedulingIgnoredDuringExecution" (dict "nodeSelectorTerms" (list (dict "matchExpressions" (list (dict "key" "kubernetes.io/hostname" "operator" "In" "values" $nodes))))) "preferredDuringSchedulingIgnoredDuringExecution" (list (dict "weight" 100 "preference" (dict "matchExpressions" (list (dict "key" "kubernetes.io/hostname" "operator" "In" "values" (list .Values.hub.nodeName)))))))) -}}
+{{- $_ := set $pod "tolerations" (list (dict "key" "node.kubernetes.io/unreachable" "operator" "Exists" "effect" "NoExecute" "tolerationSeconds" 30) (dict "key" "node.kubernetes.io/not-ready" "operator" "Exists" "effect" "NoExecute" "tolerationSeconds" 30)) -}}
+{{- else -}}
+{{- $_ := set $pod "nodeSelector" (dict "kubernetes.io/hostname" .Values.hub.nodeName "kubernetes.io/os" "linux" "kubernetes.io/arch" "amd64") -}}
+{{- end -}}
+{{- with .Values.hub.metricsBridge -}}
+{{- /* OTLP->Prometheus bridge sizing: its exporter keeps every series in memory until expiry. */ -}}
+{{- range $pod.containers }}{{ if eq .name "metrics-bridge" -}}
+{{- $_ := set . "resources" (dict "requests" (dict "cpu" "100m" "memory" $.Values.hub.metricsBridge.requestMemory) "limits" (dict "memory" $.Values.hub.metricsBridge.limitMemory)) -}}
+{{- $_ := set . "env" (append (default list .env) (dict "name" "GOMEMLIMIT" "value" $.Values.hub.metricsBridge.goMemLimit)) -}}
+{{- end }}{{ end -}}
+{{- end -}}
+{{- if .Values.prometheus.enabled -}}
+{{- $_ := set $pod "containers" (append $pod.containers (include "artemis.prometheusContainer" . | fromYaml)) -}}
+{{- $_ := set $pod "volumes" (concat $pod.volumes (list (dict "name" "artemis-prometheus-config" "configMap" (dict "name" "artemis-prometheus-config")) (dict "name" "artemis-prometheus-data" "persistentVolumeClaim" (dict "claimName" "artemis-prometheus-data")))) -}}
+{{- end -}}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: unified-cluster-agent
+  labels: {app.kubernetes.io/name: unified-agent, app.kubernetes.io/instance: {{ .Release.Name }}}
+spec:
+  replicas: 1
+  serviceName: unified-cluster-agent
+  persistentVolumeClaimRetentionPolicy: {whenDeleted: Retain, whenScaled: Retain}
+  selector:
+    matchLabels: {unified-role: hub}
+  template:
+    metadata:
+      labels: {unified-role: hub}
+      annotations:
+        unified-agent/config-checksum: {{ include "unified.render" (dict "root" . "path" "generated/hub-resources.yaml") | sha256sum }}
+        artemis/target-paused: {{ .Values.hub.targetPaused | default false | quote }}
+{{- with .Values.hub.metricsBridge }}
+        artemis/metrics-bridge: {{ toJson . | sha256sum | trunc 16 | quote }}
+{{- end }}
+{{- if .Values.tenantIsolation.enabled }}
+        artemis/tenant-config-revision: {{ .Values.tenantIsolation.configRevision | quote }}
+{{- end }}
+    spec:
+{{ toYaml $pod | indent 6 }}
+{{- else -}}
+{{- $selector := dict "kubernetes.io/os" "linux" "kubernetes.io/arch" "amd64" -}}
+{{- if .Values.agent.canaryNode }}{{ $_ := set $selector "kubernetes.io/hostname" .Values.agent.canaryNode }}{{ end -}}
+{{- $_ := set $pod "nodeSelector" $selector -}}
+{{- /* Optional modules: drop disabled containers and any volume no longer mounted. */ -}}
+{{- $modules := .Values.agent.modules -}}
+{{- $owners := dict "vizier-pem-pem" "pixie" "node-agent-node-agent" "kubescape" "storage-api-bridge" "kubescape" "tetragon-agent" "tetragon" "agent-profiler" "profiling" "agent-telemetry" "apmLogs" "pod-tags" "podTags" -}}
+{{- $kept := list -}}{{- $keptMounts := dict -}}{{- $droppedMounts := dict -}}
+{{- range $pod.containers -}}
+{{- $module := get $owners .name -}}
+{{- if or (not $module) (index $modules $module) -}}
+{{- $kept = append $kept . -}}
+{{- range .volumeMounts }}{{ $_ := set $keptMounts .name true }}{{ end -}}
+{{- else -}}
+{{- range .volumeMounts }}{{ $_ := set $droppedMounts .name true }}{{ end -}}
+{{- end -}}
+{{- end -}}
+{{- $volumes := list -}}
+{{- range $pod.volumes }}{{ if or (hasKey $keptMounts .name) (not (hasKey $droppedMounts .name)) }}{{ $volumes = append $volumes . }}{{ end }}{{ end -}}
+{{- $_ := set $pod "containers" $kept -}}
+{{- $_ := set $pod "volumes" $volumes -}}
+{{- if .Values.agent.rust.enabled -}}
+{{- /* The Rust agent (templates/artemis-rust.yaml has its cluster part) takes the place of the node Alloys and pod-tags. */ -}}
+{{- $replaced := list "agent-alloy" "agent-telemetry" "pod-tags" -}}
+{{- $m := .Values.agent.modules -}}{{- $ports := .Values.agent.localPorts -}}
+{{- $mods := list -}}
+{{- if $m.tetragon }}{{ $mods = append $mods (printf "security=127.0.0.1:%v" $ports.tetragonMetrics) }}{{ end -}}
+{{- if $m.profiling }}{{ $mods = append $mods (printf "profiling=127.0.0.1:%v" $ports.profiler) }}{{ end -}}
+{{- $fieldEnv := list (list "NODE_NAME" "spec.nodeName") (list "POD_UID" "metadata.uid") (list "HOST_IP" "status.hostIP") -}}
+{{- $env := list -}}
+{{- range $fieldEnv }}{{ $env = append $env (dict "name" (index . 0) "valueFrom" (dict "fieldRef" (dict "fieldPath" (index . 1)))) }}{{ end -}}
+{{- $env = append $env (dict "name" "ARTEMIS_CLUSTER" "value" .Values.agent.clusterName) -}}
+{{- $env = append $env (dict "name" "ARTEMIS_PROJECT" "value" (default .Values.agent.clusterName .Values.agent.project)) -}}
+{{- $env = append $env (dict "name" "ARTEMIS_ENV" "value" .Values.agent.environment) -}}
+{{- $env = append $env (dict "name" "ARTEMIS_ENDPOINT" "value" (printf "https://%s/agent/otlp" .Values.gateway.domain)) -}}
+{{- $env = append $env (dict "name" "ARTEMIS_LOGS_ENDPOINT" "value" (printf "https://%s/agent/logs/otlp" .Values.gateway.domain)) -}}
+{{- $env = append $env (dict "name" "ARTEMIS_LOG_NAMESPACES" "value" (replace "|" "," .Values.agent.logNamespaces)) -}}
+{{- $env = append $env (dict "name" "ARTEMIS_FLOWS" "value" (toString .Values.agent.rust.flows)) -}}
+{{- $env = append $env (dict "name" "ARTEMIS_MODULES" "value" (join "," $mods)) -}}
+{{- $mounts := list (dict "name" "host-root" "mountPath" "/host" "readOnly" true "mountPropagation" "HostToContainer") (dict "name" "collector-tls" "mountPath" "/certs" "readOnly" true) (dict "name" "artemis-sensor-state" "mountPath" "/var/lib/artemis-sensor") (dict "name" "node-tracefs" "mountPath" "/sys/kernel/tracing" "readOnly" true) -}}
+{{- if $m.tetragon -}}
+{{- $env = append $env (dict "name" "ARTEMIS_RUNTIME_EVENTS" "value" "/var/run/tetragon/tetragon.log") -}}
+{{- $mounts = append $mounts (dict "name" "tetragon-export-logs" "mountPath" "/var/run/tetragon" "readOnly" true) -}}
+{{- end -}}
+{{- $agent := dict "name" "artemis-sensor" "image" .Values.agent.rust.image "env" $env "resources" .Values.agent.rust.resources "volumeMounts" $mounts -}}
+{{- /* Root without root's powers: read-only, every capability dropped but those eBPF and cgroup reads need (kernels before 5.8 know no BPF/PERFMON). */ -}}
+{{- $_ := set $agent "securityContext" (dict "runAsUser" 0 "readOnlyRootFilesystem" true "allowPrivilegeEscalation" false "capabilities" (dict "drop" (list "ALL") "add" (list "DAC_READ_SEARCH" "BPF" "PERFMON" "SYS_RESOURCE" "SYS_ADMIN" "IPC_LOCK"))) -}}
+{{- $cs := list -}}{{- $used := dict -}}
+{{- range $pod.containers }}{{ if not (has .name $replaced) }}{{ $cs = append $cs . }}{{ range .volumeMounts }}{{ $_ := set $used .name true }}{{ end }}{{ end }}{{ end -}}
+{{- $cs = append $cs $agent -}}
+{{- range $mounts }}{{ $_ := set $used .name true }}{{ end -}}
+{{- $vs := list -}}
+{{- range $pod.volumes }}{{ if hasKey $used .name }}{{ $vs = append $vs . }}{{ end }}{{ end -}}
+{{- $vs = append $vs (dict "name" "artemis-sensor-state" "hostPath" (dict "path" "/var/lib/artemis-sensor" "type" "DirectoryOrCreate")) -}}
+{{- $_ := set $pod "containers" $cs -}}
+{{- $_ := set $pod "volumes" $vs -}}
+{{- end -}}
+{{- if and .Values.agent.modules.pixie .Values.agent.pixieLocal -}}
+{{- /* Per-cluster vizier (templates/artemis-pixie.yaml): PEMs join the local NATS with the cluster's certificates. */ -}}
+{{- range $pod.containers }}{{ if eq .name "vizier-pem-pem" -}}
+{{- $env := list -}}
+{{- range .env }}{{ if eq .name "PL_NATS_URL" }}{{ $env = append $env (dict "name" "PL_NATS_URL" "value" (printf "pl-nats.%s.svc:4222" $.Release.Namespace)) }}{{ else }}{{ $env = append $env . }}{{ end }}{{ end -}}
+{{- $_ := set . "env" $env -}}
+{{- end }}{{ end -}}
+{{- range $pod.volumes }}{{ if eq .name "vizier-pem-certs" }}{{ $_ := set .secret "secretName" "artemis-pixie-certs" }}{{ end }}{{ end -}}
+{{- end -}}
+{{- with .Values.agent.sdkIntake.authSecret -}}
+{{- /* Optional bearer token on the node SDK intake (Secret key "token", no trailing newline). */ -}}
+{{- $secret := . -}}{{- $cs := list -}}
+{{- range $pod.containers -}}
+{{- if eq .name "agent-telemetry" }}{{ $_ := set . "volumeMounts" (append .volumeMounts (dict "name" "sdk-intake-token" "mountPath" "/etc/artemis-sdk" "readOnly" true)) }}{{ end -}}
+{{- $cs = append $cs . -}}
+{{- end -}}
+{{- $_ := set $pod "containers" $cs -}}
+{{- $_ := set $pod "volumes" (append $pod.volumes (dict "name" "sdk-intake-token" "secret" (dict "secretName" $secret "items" (list (dict "key" "token" "path" "token"))))) -}}
+{{- end -}}
+{{- if .Values.agent.bootstrapNodeDNS -}}
+{{- $_ := set $pod "hostAliases" (list (dict "ip" .Values.gateway.registryIP "hostnames" (list .Values.gateway.registryHost)) (dict "ip" .Values.gateway.ip "hostnames" (list .Values.gateway.domain))) -}}
+{{- $dns := dict "name" "node-dns-bootstrap" "image" .Values.images.gateway "command" (list "sh" "-ec" "umask 077; test -f /backup/hosts.before || cp /node-hosts /backup/hosts.before; awk '/^# unified-agent-begin$/ {skip=1;next} /^# unified-agent-end$/ {skip=0;next} !skip {print}' /node-hosts > /tmp/hosts.clean; printf '# unified-agent-begin\n%s %s\n%s %s\n# unified-agent-end\n' \"$REGISTRY_IP\" \"$REGISTRY_HOST\" \"$GATEWAY_IP\" \"$GATEWAY_DOMAIN\" >> /tmp/hosts.clean; cat /tmp/hosts.clean > /node-hosts") "env" (list (dict "name" "REGISTRY_IP" "value" .Values.gateway.registryIP) (dict "name" "REGISTRY_HOST" "value" .Values.gateway.registryHost) (dict "name" "GATEWAY_IP" "value" .Values.gateway.ip) (dict "name" "GATEWAY_DOMAIN" "value" .Values.gateway.domain)) "volumeMounts" (list (dict "name" "node-hosts" "mountPath" "/node-hosts") (dict "name" "node-dns-backup" "mountPath" "/backup")) "securityContext" (dict "runAsUser" 0 "allowPrivilegeEscalation" false "capabilities" (dict "drop" (list "ALL"))) "resources" (dict "requests" (dict "cpu" "10m" "memory" "16Mi") "limits" (dict "memory" "32Mi")) -}}
+{{- $_ := set $pod "initContainers" (list $dns) -}}
+{{- $_ := set $pod "volumes" (concat $pod.volumes (list (dict "name" "node-hosts" "hostPath" (dict "path" "/etc/hosts" "type" "File")) (dict "name" "node-dns-backup" "hostPath" (dict "path" "/var/lib/unified-agent" "type" "DirectoryOrCreate")))) -}}
+{{- end -}}
+
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: unified-agent
+  labels: {app.kubernetes.io/name: unified-agent, app.kubernetes.io/instance: {{ .Release.Name }}}
+spec:
+  minReadySeconds: 60
+  updateStrategy:
+    type: {{ .Values.agent.updateStrategy }}
+    {{- if eq .Values.agent.updateStrategy "RollingUpdate" }}
+    rollingUpdate: {maxUnavailable: 1}
+    {{- end }}
+  selector:
+    matchLabels: {unified-role: agent}
+  template:
+    metadata:
+      labels: {unified-role: agent, name: vizier-pem, app: node-agent}
+      annotations:
+        unified-agent/config-checksum: {{ include "unified.render" (dict "root" . "path" "generated/agent-resources.yaml") | sha256sum }}
+        {{- /* agent.integrations only drives the integrations Deployment; changing it must not restart node pods. */}}
+        artemis/values-checksum: {{ omit .Values.agent "integrations" | toJson | sha256sum }}
+    spec:
+{{ toYaml $pod | indent 6 }}
+{{- end }}

@@ -1,0 +1,30 @@
+# Local Artemis Insight: Postgres and the app on http://localhost:8080.
+#   cp .env.example .env   # then fill in the values
+#   docker compose up --build
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: insight
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: insight
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U insight -d insight"]
+      interval: 5s
+      retries: 20
+
+  insight:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      ARTEMIS_DATABASE_URL: postgres://insight:${POSTGRES_PASSWORD}@postgres:5432/insight?sslmode=disable
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:

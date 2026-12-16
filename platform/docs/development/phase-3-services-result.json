@@ -1,0 +1,91 @@
+{
+  "date": "2026-11-05",
+  "platform": "Linux arm64, Colima VZ on Apple M5",
+  "rust_tests": 100,
+  "format": "passed",
+  "clippy_all_targets_all_features_deny_warnings": "passed",
+  "workspace_all_features_tests": "passed",
+  "locked_default_build": "passed",
+  "process_cases": [
+    {
+      "service": "artemis-metrics",
+      "sigkill_cycles": 3,
+      "acknowledged_samples": 300,
+      "torn_tail_recovered": true,
+      "enospc_verified": false,
+      "checkpoint_failure_verified": false
+    },
+    {
+      "service": "artemis-metrics",
+      "sigkill_cycles": 3,
+      "acknowledged_samples": 460,
+      "torn_tail_recovered": true,
+      "enospc_verified": true,
+      "checkpoint_failure_verified": false
+    },
+    {
+      "service": "artemis-metrics",
+      "sigkill_cycles": 3,
+      "acknowledged_samples": 332,
+      "torn_tail_recovered": true,
+      "enospc_verified": true,
+      "checkpoint_failure_verified": true
+    }
+  ],
+  "interoperability": {
+    "prometheus": "3.15.1",
+    "grafana": "13.3.0",
+    "otel_sdk": "1.45.2",
+    "instant_reference_expressions": 22,
+    "range_reference_expressions": 3,
+    "actual_remote_write": true,
+    "sdk_gateway_backend_tenants": 2,
+    "grafana_datasource_health": 2,
+    "grafana_backend_frames": true,
+    "tenant_isolation": true
+  },
+  "runtime": {
+    "image_id": "sha256:963d693675f9113188aa148fbd63d4e8cc0ba48dafa879e4ace041266c1f210d",
+    "uid": "65532:65532",
+    "read_only_root": true,
+    "capabilities": [],
+    "volume_sigkill_recovery": true,
+    "clean_stop": true
+  },
+  "mixed_linux": {
+    "retained_acknowledged_points": 1600,
+    "tenants": 2,
+    "concurrent_writers": 4,
+    "concurrent_readers": 2,
+    "retention_and_restart_verified": true,
+    "backpressure_responses": 1,
+    "successful_queries": 1372
+  },
+  "mixed_native": {
+    "retained_acknowledged_points": 1600,
+    "tenants": 2,
+    "concurrent_writers": 4,
+    "concurrent_readers": 2,
+    "retention_and_restart_verified": true,
+    "backpressure_responses": 58,
+    "successful_queries": 925
+  },
+  "measured_cases": 60,
+  "normal_baseline_cases": 30,
+  "optimized_normal_cases": 15,
+  "instrumented_rust_cases": 15,
+  "retained_acknowledged_points_across_cases": 14192640,
+  "benchmark_results": "benchmarks/results/phase3-services-linux-arm64-20261105/",
+  "source_archive_validation": "all per-file and archive hashes checked against each frozen archive",
+  "cargo_lock_sha256": "c5aeaba79547fd17a67012b76ea4aae6dadbe01ba3e87c543e2a75f598cf044c",
+  "not_proven": [
+    "production readiness",
+    "physical power-loss safety",
+    "maximum throughput",
+    "controlled causal optimization speedup",
+    "full PromQL/Grafana feature set",
+    "amd64",
+    "hosted CI",
+    "later phases"
+  ]
+}

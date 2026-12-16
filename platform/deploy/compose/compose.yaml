@@ -1,0 +1,66 @@
+name: artemis
+
+services:
+  artemis-agent:
+    image: artemis-agent:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: runtime
+    ports:
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    cpus: 0.5
+    mem_limit: 128m
+    pids_limit: 64
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  development:
+    profiles: [tools]
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: development
+    volumes:
+      - ../..:/workspace
+      - cargo-registry:/usr/local/cargo/registry
+      - cargo-target:/workspace/target
+    cpus: 2
+    mem_limit: 2g
+    pids_limit: 256
+
+  test:
+    profiles: [tools]
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: test
+    environment:
+      ARTEMIS_ENOSPC_ROOT: /enospc
+    tmpfs:
+      - /enospc:size=1m,mode=0700
+    cpus: 2
+    mem_limit: 2g
+    pids_limit: 256
+
+  benchmark:
+    profiles: [benchmarks]
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: benchmark
+    cpus: 2
+    mem_limit: 2g
+    pids_limit: 256
+
+volumes:
+  cargo-registry:
+  cargo-target:

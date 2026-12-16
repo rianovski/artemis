@@ -1,0 +1,38 @@
+# The agent's modules on a VM: Tetragon (runtime security) and the eBPF
+# profiler, each with its own limit. The agent reads Tetragon's metrics
+# (127.0.0.1:2112) and events (/var/lib/artemis-sensor/tetragon), and the
+# profiler's metrics (127.0.0.1:12347). Run by artemis-modules.service.
+name: artemis-modules
+services:
+  tetragon:
+    image: registry.example.com/platform/tetragon:v1.7.1@sha256:255f3d403e615f6a6f557cf4f197a5db3959ace9ad7003309f5e0d4b4300c815
+    command: [/usr/bin/tetragon, --config-dir=/etc/tetragon/tetragon.conf.d/]
+    restart: unless-stopped
+    privileged: true
+    pid: host
+    network_mode: host
+    volumes:
+    - ./tetragon:/etc/tetragon/tetragon.conf.d:ro
+    - /sys/kernel:/sys/kernel
+    - /sys/fs/bpf:/sys/fs/bpf
+    - /proc:/procRoot:ro
+    - /var/lib/artemis-sensor/tetragon:/var/run/cilium/tetragon
+    deploy:
+      resources:
+        limits: {cpus: "0.25", memory: 512M}
+  profiler:
+    image: registry.example.com/artemis/alloy:v1.20.1@sha256:5133c159d34c7acf37a1b6d91682abcb6b28b2a29bae152ff5cf4753296f956c
+    command: [run, --server.http.listen-addr=127.0.0.1:12347, --storage.path=/tmp/alloy, --disable-reporting, /etc/alloy/profiler.alloy]
+    restart: unless-stopped
+    privileged: true
+    pid: host
+    network_mode: host
+    env_file: /etc/artemis-sensor/agent.env
+    volumes:
+    - ./profiler.alloy:/etc/alloy/profiler.alloy:ro
+    - /etc/artemis-sensor/certs:/certs:ro
+    - /sys/kernel/tracing:/sys/kernel/tracing
+    - /sys/fs/bpf:/sys/fs/bpf
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 768M}

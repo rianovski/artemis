@@ -1,0 +1,75 @@
+{{- /* APM per namespace (docs/apm.md): the admission webhook served by the
+artemis-control pod's apm container. It only sees pods of the namespaces turned
+on in Artemis Insight (the container keeps namespaceSelector to that list) and
+never blocks a pod: on any failure or timeout the pod is created unchanged. */ -}}
+{{- if and (eq .Values.role "agent") .Values.agent.rust.enabled .Values.control.enabled .Values.apm.enabled }}
+{{- $tls := include "artemis.apmTLS" . | fromYaml }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: artemis-apm-tls
+  namespace: {{ .Release.Namespace }}
+type: kubernetes.io/tls
+data:
+  ca.crt: {{ $tls.ca | quote }}
+  tls.crt: {{ $tls.crt | quote }}
+  tls.key: {{ $tls.key | quote }}
+---
+# The hub's choice (policy.json, written by the control container) and the
+# webhook's report (report.json). Data is left to them: an upgrade keeps it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: artemis-apm
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-apm
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector: {app.kubernetes.io/name: artemis-control}
+  ports:
+  - {name: webhook, port: 443, targetPort: 8443, protocol: TCP}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  name: artemis-apm-{{ .Release.Namespace }}
+webhooks:
+- name: apm.artemis.example.com
+  admissionReviewVersions: [v1]
+  sideEffects: None
+  failurePolicy: Ignore
+  timeoutSeconds: {{ .Values.apm.timeoutSeconds }}
+  reinvocationPolicy: Never
+  matchPolicy: Equivalent
+  {{- /* No namespace until the hub's first answer; the container keeps it.
+  Helm owns this field too: on upgrade it is set back to "none" until the
+  container's next pass (within seconds), which only delays injection. */}}
+  {{- $current := lookup "admissionregistration.k8s.io/v1" "MutatingWebhookConfiguration" "" (printf "artemis-apm-%s" .Release.Namespace) }}
+  {{- if and $current $current.webhooks }}
+  namespaceSelector: {{ (index $current.webhooks 0).namespaceSelector | toJson }}
+  {{- else }}
+  namespaceSelector:
+    matchExpressions:
+    - {key: kubernetes.io/metadata.name, operator: In, values: [artemis-apm-none]}
+  {{- end }}
+  objectSelector:
+    matchExpressions:
+    - {key: artemis.example.com/apm, operator: NotIn, values: ["off"]}
+  rules:
+  - apiGroups: [""]
+    apiVersions: [v1]
+    operations: [CREATE]
+    resources: [pods]
+    scope: Namespaced
+  clientConfig:
+    caBundle: {{ $tls.ca | quote }}
+    service:
+      name: artemis-apm
+      namespace: {{ .Release.Namespace }}
+      path: /mutate
+      port: 443
+{{- end }}

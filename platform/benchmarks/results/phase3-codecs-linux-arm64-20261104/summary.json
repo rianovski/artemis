@@ -1,0 +1,218 @@
+[
+  {
+    "pattern": "counters",
+    "codec": "lz4_flex_0.14.0_block",
+    "raw_bytes": 1083852,
+    "encoded_bytes": 349671,
+    "payload_ratio": 0.3226187708284895,
+    "encode_run_median_ms": [
+      0.79638824,
+      0.81886216,
+      0.85763701,
+      0.85420074,
+      0.83127266
+    ],
+    "decode_run_median_ms": [
+      0.19941435999999998,
+      0.21036443,
+      0.20598857,
+      0.20751983,
+      0.20444106
+    ],
+    "encode_median_ms": 0.83127266,
+    "decode_median_ms": 0.20598857,
+    "corpus_sha256": "30d25c9d70cd3a3007bfeae4c7bc3058670f6b3807eca456c8a10f7a75265753"
+  },
+  {
+    "pattern": "counters",
+    "codec": "raw",
+    "raw_bytes": 1083852,
+    "encoded_bytes": 1083852,
+    "payload_ratio": 1.0,
+    "encode_run_median_ms": [
+      0.01699512,
+      0.01736471,
+      0.015639280000000002,
+      0.0163072,
+      0.01345676
+    ],
+    "decode_run_median_ms": [
+      0.017187630000000002,
+      0.017598040000000002,
+      0.015757610000000002,
+      0.01760054,
+      0.01735304
+    ],
+    "encode_median_ms": 0.0163072,
+    "decode_median_ms": 0.01735304,
+    "corpus_sha256": "30d25c9d70cd3a3007bfeae4c7bc3058670f6b3807eca456c8a10f7a75265753"
+  },
+  {
+    "pattern": "counters",
+    "codec": "zstd_0.14.3_level_3",
+    "raw_bytes": 1083852,
+    "encoded_bytes": 118553,
+    "payload_ratio": 0.1093811701228581,
+    "encode_run_median_ms": [
+      0.98978464,
+      1.28228466,
+      1.00068055,
+      1.08091862,
+      1.04397294
+    ],
+    "decode_run_median_ms": [
+      0.48693476,
+      0.5598715400000001,
+      0.49283646999999997,
+      0.51418954,
+      0.50492947
+    ],
+    "encode_median_ms": 1.04397294,
+    "decode_median_ms": 0.50492947,
+    "corpus_sha256": "30d25c9d70cd3a3007bfeae4c7bc3058670f6b3807eca456c8a10f7a75265753"
+  },
+  {
+    "pattern": "gauges",
+    "codec": "lz4_flex_0.14.0_block",
+    "raw_bytes": 1082316,
+    "encoded_bytes": 455151,
+    "payload_ratio": 0.4205342986706285,
+    "encode_run_median_ms": [
+      1.0831278100000001,
+      1.27412586,
+      1.10108044,
+      1.1539304,
+      1.15626125
+    ],
+    "decode_run_median_ms": [
+      0.28076952,
+      0.33218614,
+      0.28225246000000004,
+      0.29412337,
+      0.28866958000000004
+    ],
+    "encode_median_ms": 1.1539304,
+    "decode_median_ms": 0.28866958000000004,
+    "corpus_sha256": "64473472b84bcf44d108dfab58992a3ec375f8c710c7ba417c974d5cd886b2ed"
+  },
+  {
+    "pattern": "gauges",
+    "codec": "raw",
+    "raw_bytes": 1082316,
+    "encoded_bytes": 1082316,
+    "payload_ratio": 1.0,
+    "encode_run_median_ms": [
+      0.01710096,
+      0.017166380000000002,
+      0.0160472,
+      0.01675512,
+      0.01735929
+    ],
+    "decode_run_median_ms": [
+      0.01715388,
+      0.022563080000000003,
+      0.01721429,
+      0.01730596,
+      0.017482630000000002
+    ],
+    "encode_median_ms": 0.01710096,
+    "decode_median_ms": 0.01730596,
+    "corpus_sha256": "64473472b84bcf44d108dfab58992a3ec375f8c710c7ba417c974d5cd886b2ed"
+  },
+  {
+    "pattern": "gauges",
+    "codec": "zstd_0.14.3_level_3",
+    "raw_bytes": 1082316,
+    "encoded_bytes": 49528,
+    "payload_ratio": 0.04576112706455416,
+    "encode_run_median_ms": [
+      0.99112131,
+      1.04176626,
+      1.03268369,
+      1.00082805,
+      1.04333002
+    ],
+    "decode_run_median_ms": [
+      0.5297988100000001,
+      0.55496691,
+      0.53995514,
+      0.5350226,
+      0.55410274
+    ],
+    "encode_median_ms": 1.03268369,
+    "decode_median_ms": 0.53995514,
+    "corpus_sha256": "64473472b84bcf44d108dfab58992a3ec375f8c710c7ba417c974d5cd886b2ed"
+  },
+  {
+    "pattern": "float_bits",
+    "codec": "lz4_flex_0.14.0_block",
+    "raw_bytes": 1085388,
+    "encoded_bytes": 689016,
+    "payload_ratio": 0.6348107773441387,
+    "encode_run_median_ms": [
+      1.2408893600000002,
+      1.29255223,
+      1.2797409,
+      1.26941624,
+      1.32005618
+    ],
+    "decode_run_median_ms": [
+      0.19544391,
+      0.22459161,
+      0.1991631,
+      0.19558473999999998,
+      0.20471898000000002
+    ],
+    "encode_median_ms": 1.2797409,
+    "decode_median_ms": 0.1991631,
+    "corpus_sha256": "c3638a023c1af22117223b31077b83161567316dc8c3735d6d13010f895ccaa1"
+  },
+  {
+    "pattern": "float_bits",
+    "codec": "raw",
+    "raw_bytes": 1085388,
+    "encoded_bytes": 1085388,
+    "payload_ratio": 1.0,
+    "encode_run_median_ms": [
+      0.01683929,
+      0.01760221,
+      0.01724595,
+      0.01706595,
+      0.01330926
+    ],
+    "decode_run_median_ms": [
+      0.016990130000000003,
+      0.01760888,
+      0.01708345,
+      0.017191790000000002,
+      0.01739138
+    ],
+    "encode_median_ms": 0.01706595,
+    "decode_median_ms": 0.017191790000000002,
+    "corpus_sha256": "c3638a023c1af22117223b31077b83161567316dc8c3735d6d13010f895ccaa1"
+  },
+  {
+    "pattern": "float_bits",
+    "codec": "zstd_0.14.3_level_3",
+    "raw_bytes": 1085388,
+    "encoded_bytes": 416523,
+    "payload_ratio": 0.38375493371955466,
+    "encode_run_median_ms": [
+      2.52726072,
+      2.8684298399999997,
+      2.7380005699999996,
+      2.47613868,
+      2.6970265099999997
+    ],
+    "decode_run_median_ms": [
+      0.34342997,
+      0.36750432,
+      0.35945216999999996,
+      0.33411282000000003,
+      0.35006710999999996
+    ],
+    "encode_median_ms": 2.6970265099999997,
+    "decode_median_ms": 0.35006710999999996,
+    "corpus_sha256": "c3638a023c1af22117223b31077b83161567316dc8c3735d6d13010f895ccaa1"
+  }
+]

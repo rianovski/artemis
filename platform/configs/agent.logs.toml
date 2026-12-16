@@ -1,0 +1,26 @@
+[server]
+bind = "127.0.0.1:8080"
+
+[logs]
+exporter_url = "https://localhost:4318/v1/logs"
+exporter_token_env = "ARTEMIS_LOG_EXPORT_TOKEN"
+# exporter_ca_file = "/etc/artemis/trust/ca.crt"
+# spool_dir = "log-spool"
+
+[logs.limits]
+max_line_bytes = 8192
+batch_records = 32
+poll_interval_ms = 250
+
+[[logs.file]]
+path = "/var/log/application/events.jsonl"
+name = "application"
+format = "json"
+from_beginning = false
+json_attributes = ["level", "request_id"]
+
+# Linux native deployments can also follow an exact systemd service journal.
+# [[logs.journal]]
+# unit = "application.service"
+# name = "application-journal"
+# from_beginning = false

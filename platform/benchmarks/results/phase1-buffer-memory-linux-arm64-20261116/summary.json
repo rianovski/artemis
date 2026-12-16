@@ -1,0 +1,33 @@
+{
+  "architecture": "aarch64",
+  "kernel": "6.8.0-117-generic",
+  "python": "3.11.2",
+  "page_size": 4096,
+  "agent_sha256": "4759ca26f8ab0dca158b77aab158202dfa4cbea161c40df754caeb091ff2973f",
+  "runs": 5,
+  "summary": {
+    "16": {
+      "rss_delta_bytes_per_retained_point": {
+        "min": 24.0,
+        "median": 25.41176470588235,
+        "max": 26.352941176470587
+      }
+    },
+    "64": {
+      "rss_delta_bytes_per_retained_point": {
+        "min": 21.16923076923077,
+        "median": 21.661538461538463,
+        "max": 22.4
+      }
+    },
+    "256": {
+      "rss_delta_bytes_per_retained_point": {
+        "min": 20.544747081712064,
+        "median": 20.762645914396888,
+        "max": 20.79377431906615
+      }
+    }
+  },
+  "verified_delivered_points": 898560,
+  "scope": "smaps_rollup RSS delta after warmup, one metric series, volatile queue plus inflight; includes allocator/HTTP costs, excludes driver process; not isolated heap allocation or an upstream comparison"
+}

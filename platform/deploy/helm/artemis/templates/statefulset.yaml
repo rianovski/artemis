@@ -1,0 +1,112 @@
+{{- range $store, $values := .Values.stores }}
+{{- if $values.enabled }}
+{{- $ctx := dict "root" $ "store" $store "values" $values }}
+{{- $config := printf "/etc/artemis/%s.toml" $store }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "artemis.name" $ctx }}
+  labels:
+    {{- include "artemis.labels" $ctx | nindent 4 }}
+spec:
+  # 0 pauses a store and keeps its volume (the hub, 2026-11-30).
+  replicas: {{ if hasKey $values "replicas" }}{{ $values.replicas }}{{ else }}1{{ end }}
+  serviceName: {{ include "artemis.name" $ctx }}
+  # One writer per volume: the old pod stops (and releases the data
+  # directory's lock) before the new one starts.
+  podManagementPolicy: OrderedReady
+  updateStrategy: {type: RollingUpdate}
+  persistentVolumeClaimRetentionPolicy: {whenDeleted: Retain, whenScaled: Retain}
+  selector:
+    matchLabels:
+      {{- include "artemis.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "artemis.labels" $ctx | nindent 8 }}
+      annotations:
+        checksum/config: {{ include "artemis.config" $ctx | sha256sum }}
+        {{- with $.Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ $.Values.terminationGracePeriodSeconds }}
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: {{ $store }}
+          image: {{ include "artemis.image" $ctx | quote }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          args: [--config, {{ $config }}]
+          {{- with $values.env }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - {name: data, containerPort: {{ $values.ports.data }}}
+            {{- if $values.ports.grpc }}
+            - {name: grpc, containerPort: {{ $values.ports.grpc }}}
+            {{- end }}
+            - {name: admin, containerPort: {{ $values.ports.admin }}}
+          volumeMounts:
+            - {name: config, mountPath: {{ $config }}, subPath: {{ $store }}.toml, readOnly: true}
+            - {name: data, mountPath: /var/lib/artemis}
+          startupProbe:
+            httpGet: {path: /readyz, port: admin}
+            periodSeconds: 2
+            failureThreshold: 300
+          readinessProbe:
+            httpGet: {path: /readyz, port: admin}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: admin}
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            {{- toYaml $values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+      volumes:
+        - name: config
+          secret:
+            secretName: {{ include "artemis.name" $ctx }}-config
+            defaultMode: 0440
+      {{- with ($values.nodeSelector | default $.Values.nodeSelector) }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          {{- include "artemis.selector" $ctx | nindent 10 }}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with $values.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests: {storage: {{ $values.persistence.size }}}
+{{- end }}
+{{- end }}

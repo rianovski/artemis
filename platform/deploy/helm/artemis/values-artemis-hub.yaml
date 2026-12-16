@@ -1,0 +1,289 @@
+# Artemis beside the Artemis hub (cluster console, namespace artemis):
+# migration step M1 in docs/development/artemis-hub-migration-plan.md.
+#
+#   helm upgrade --install artemis deploy/helm/artemis -n artemis \
+#     -f deploy/helm/artemis/values-artemis-hub.yaml
+#
+# Tokens: tenant "artemis"; a write-only token per write path of the hub's
+# gateway, one read token (query proxy, vmalert), the admin token. Only their
+# SHA-256 verifiers are here; the tokens are in Secrets in namespace artemis.
+# Limits are the ones R4 ran at the hub's scale (tests/hub-compare/*_load.py,
+# query_scale.py), with head budgets below each memory limit.
+
+image:
+  registry: registry.example.com/artemis
+  tag: v0.2.0
+
+admin:
+  tokenSha256: "0000000000000000000000000000000000000000000000000000000000000001"
+  existingSecret: artemis-admin
+
+stores:
+  metrics:
+    replicas: 1   # back on 2026-11-30 after nodes went to 32 GiB (M2 retry)
+    image: {digest: "sha256:449162e6e1d5fba77d9f4d25ca975eda065c86e36742211ce0e7b22280dc256f"}
+    retentionSecs: 2592000          # 30 days, as VictoriaMetrics
+    credentials:
+      - {tenant: artemis, tokenSha256: "0000000000000000000000000000000000000000000000000000000000000002", access: write}
+      - {tenant: artemis, tokenSha256: "0000000000000000000000000000000000000000000000000000000000000003", access: read}
+    extraConfig: |
+      dialect = "victoriametrics"
+      # 64 gave ~30 % 429 (global capacity) once the vminsert tee sent every
+      # hub writer here (2026-11-30): bursts queue on the engine lock, CPU idle.
+      max_inflight_requests = 256
+      max_tenant_requests = 256
+      # demo-shop-dev's agent-cluster batch (95 k series) passes 32 MiB once
+      # rw-bridge writes it as RW 1.0; the engine splits it into batches.
+      max_write_bytes = 134217728
+      # Reads reaching before 2026-11-30 17:00 UTC (every hub writer teed in,
+      # no gap since) are answered by VictoriaMetrics. After 2026-12-07 17:00
+      # every corpus query fits here and the fallback goes unused.
+      [history_fallback]
+      # url = "http://artemis-vmselect.artemis-hub.svc.cluster.local:8481/select/0/prometheus"  # legacy store scaled to 0 (2026-11-30)
+      history_start = 1796058000
+      timeout_ms = 60000
+      [limits]
+      storage = "tsdb"
+      head_block_secs = 3600         # head holds ≤1.5 h: 1.2 GiB live at the hub for 1.4 h (M2)
+      head_lag_secs = 1800
+      # vmagent/tee retries reorder samples: drop just those, not the write.
+      skip_out_of_order = true
+      max_tenant_series = 4000000
+      max_total_series = 4000000
+      max_tenant_points = 2000000000
+      max_total_points = 2000000000
+      max_tenant_state_bytes = 5368709120
+      max_total_state_bytes = 5368709120
+      # artemis-sensor pushes up to ~850 KB snappy (RW 2.0); with its symbols
+      # expanded the batch passes 8 MiB. 32 MiB is VictoriaMetrics' default
+      # -maxInsertRequestSize. At 4000 series/points a third of requests (62 %
+      # of bytes) got 429 "batch size" in M2; 100000 is the engine's cap.
+      max_batch_bytes = 33554432
+      max_batch_series = 100000
+      max_batch_points = 100000
+      max_wal_bytes = 268435456
+      # The hub's largest histogram has 447 k series.
+      # Span metrics from artemis-traces' [apm], named and labelled as the hub's
+      # alloy-apm writes them to VictoriaMetrics.
+      [otlp]
+      projection = "alloy"
+      scope_name_label = true
+      le_format = "prometheus3"
+      exported_job_instance = true
+      drop_target_info_without_job = true
+      [otlp.static_labels]
+      job = "unified-agent"
+      instance = "127.0.0.1:19091"
+      collector_hub = "artemis-traces-0"
+      [query]
+      max_series = 2000000
+      max_input_points = 200000000
+      max_input_bytes = 4294967296
+      max_output_points = 10000000
+      max_work = 2000000000
+    # ~115 GB for 30 days at 0.25 B/sample (disk-efficiency-plan.md), plus
+    # compaction headroom. Longhorn volumes can grow.
+    persistence: {size: 140Gi, storageClass: longhorn}
+    # Readiness measured 2-4 GiB at hub scale; with every hub writer teed in
+    # (1.5 M series/h) it needs more. Nodes went 16 -> 32 GiB on 2026-11-30.
+    resources:
+      requests: {cpu: "1", memory: 8Gi}
+      limits: {cpu: "4", memory: 20Gi}  # OOM 2026-12-01 after M5 (all reads local)
+  logs:
+    # Moved off dr-storage2 on 2026-11-27: vmstorage-0 was OOM-killed there with the
+    # node at 88 %. storage2 was the only node with request room (78 %); traces
+    # (1 Gi request) fit nowhere else and stay.
+    nodeSelector: {kubernetes.io/hostname: node-s2}
+    image: {digest: "sha256:ed731afb6a9a5adc363cd6e64776440f11c900b8b241557209d56ea054a5e433"}  # 0.2.178
+    retentionSecs: 1296000          # 15 days, as Loki
+    credentials:
+      - {tenant: artemis, tokenSha256: "0000000000000000000000000000000000000000000000000000000000000004", access: write}
+      - {tenant: artemis, tokenSha256: "0000000000000000000000000000000000000000000000000000000000000003", access: read}
+    extraConfig: |
+      max_inflight_requests = 256      # 16 refused Web Apps (RUM) reads with 429 (2026-12-03); 8 gave ~0.3 % 429 while the head seals (M2)
+      max_tenant_requests = 256
+      [limits]
+      max_tenant_events = 200000
+      max_total_events = 400000
+      max_tenant_bytes = 134217728
+      max_total_bytes = 268435456
+      max_tenant_streams = 20000     # pod/container are labels now, as in Loki (max_global_streams_per_user)
+      max_total_streams = 40000
+      max_visited_events = 20000000
+      max_wal_bytes = 268435456
+      index_labels = ["cluster", "namespace", "pod", "container", "node", "service_name", "source", "platform", "project", "env"]   # as Loki otlp_config index_label (2026-11-30)
+      seal_bytes = 33554432          # far below max_tenant_bytes: a head at the byte cap refuses pushes before it can seal (M2)
+      seal_age_secs = 900
+      seal_grace_secs = 60
+      # Loki's otlp_config at the hub (artemis-loki-config): these resource
+      # attributes are labels, the rest structured metadata. Without it every
+      # Artemis Insight selector answered empty (M4, 2026-11-30). Same as the lab
+      # (tests/hub-compare/logs_otlp_compare.py).
+      [loki_compat]
+      discover_log_levels = true
+      discover_service_name = ["service", "app", "application", "app_name", "name", "app_kubernetes_io_name", "container", "container_name", "k8s_container_name", "component", "workload", "job", "k8s_job_name"]
+      metadata_collision = "replace"
+      [otlp]
+      mapping = "loki"
+      indexed_resource_attributes = ["cluster", "namespace", "pod", "container", "node", "service_name", "source", "platform", "project", "env"]
+      drop_log_attributes = "^loki\\..*"
+    # ~55 GiB for 15 days at 15.5 B/line (disk-efficiency-plan.md D3).
+    persistence: {size: 80Gi, storageClass: longhorn}
+    resources:
+      requests: {cpu: "1", memory: 1Gi}
+      limits: {cpu: "4", memory: 4Gi}
+  traces:
+    image: {digest: "sha256:ff08d30c8a3aba89e81d3ed1499fd39ec0cb6c1c343a8eeff927b157881daaca"}  # 0.2.114
+    retentionSecs: 604800           # 7 days, as Tempo
+    credentials:
+      - {tenant: artemis, tokenSha256: "0000000000000000000000000000000000000000000000000000000000000005", access: write}
+      - {tenant: artemis, tokenSha256: "0000000000000000000000000000000000000000000000000000000000000003", access: read}
+    extraConfig: |
+      max_inflight_requests = 640      # queues: 128 queries + 64 searches + 32 long + 192 lookups, 224 left to writes (2026-12-03)
+      max_tenant_requests = 640
+      sampling_ppm = 1000000
+      service_graph_enabled = true
+      [limits]
+      max_batch_bytes = 16777216     # OTLP batches from the hub's alloy decompress past 1 MiB (M2)
+      max_tenant_spans = 100000
+      max_total_spans = 200000
+      max_query_spans = 20000000
+      max_tenant_bytes = 134217728
+      max_total_bytes = 268435456
+      max_wal_bytes = 268435456
+      seal_bytes = 134217728
+      seal_idle_secs = 30
+      [indexes]
+      resource_attributes = ["service.name", "k8s.cluster.name", "artemis.project", "deployment.environment.name", "service.version", "telemetry.sdk.language", "k8s.pod.name"]
+      span_attributes = ["http.route", "http.response.status_code", "server.address", "server.port", "db.system", "db.system.name", "db.operation.name", "network.peer.address", "artemis.http.host", "url.path", "client.address", "rpc.system", "messaging.system", "http.method", "http.status_code", "db.namespace"]
+      # Windows starting before 13:35 UTC 2026-11-30 (redaction since 13:31), and
+      # traces missing here or begun before then, go to the hub's Tempo until
+      # 7 days have filled.
+      [history_fallback]
+      # url = "http://artemis-tempo.artemis-hub.svc.cluster.local:13200"  # legacy store scaled to 0 (2026-11-30)
+      history_start = 1796045700
+      timeout_ms = 60000
+      org_id = "single-tenant"
+      # The hub's sanitize transform (alloy.apm, unchanged 2026-11-30): Tempo only
+      # ever stored redacted spans; the mirror sends raw ones (2026-11-30).
+      [redact]
+      drop_resource_attributes = ["process.command_args", "process.command_line"]
+      drop_span_attributes_matching = "(?i).*(authorization|cookie|password|passwd|secret|token|api[_.-]?key).*"
+      [[redact.replace]]
+      target = "span_attribute"
+      attribute = "db.query.text"
+      pattern = "'[^']*'"
+      replacement = "'?'"
+      [[redact.replace]]
+      target = "span_attribute"
+      attribute = "db.query.text"
+      pattern = "\\b[0-9]+\\b"
+      replacement = "?"
+      [[redact.replace]]
+      target = "span_attribute"
+      attribute = "db.statement"
+      pattern = "'[^']*'"
+      replacement = "'?'"
+      [[redact.replace]]
+      target = "span_attribute"
+      attribute = "db.statement"
+      pattern = "\\b[0-9]+\\b"
+      replacement = "?"
+      [[redact.replace]]
+      target = "span_attribute"
+      attribute = "url.query"
+      pattern = "=([^&]*)"
+      replacement = "=?"
+      [[redact.replace]]
+      target = "span_attribute"
+      attribute = "url.full"
+      pattern = "=([^&#]*)"
+      replacement = "=?"
+      [[redact.replace]]
+      target = "status_message"
+      pattern = "(?i)(bearer\\s+|password[=: ]+|passwd[=: ]+|token[=: ]+|secret[=: ]+|api[_-]?key[=: ]+)[^\\s,;\"']+"
+      replacement = "${1}[REDACTED]"
+      [[redact.replace]]
+      target = "event_attribute"
+      attribute = "exception.message"
+      pattern = "(?i)(bearer\\s+|password[=: ]+|passwd[=: ]+|token[=: ]+|secret[=: ]+|api[_-]?key[=: ]+)[^\\s,;\"']+"
+      replacement = "${1}[REDACTED]"
+      [[redact.replace]]
+      target = "event_attribute"
+      attribute = "exception.stacktrace"
+      pattern = "(?i)(bearer\\s+|password[=: ]+|passwd[=: ]+|token[=: ]+|secret[=: ]+|api[_-]?key[=: ]+)[^\\s,;\"']+"
+      replacement = "${1}[REDACTED]"
+      # [apm] replaced alloy-apm's span metrics and service graph at the
+      # stage-1 cutover (2026-12-02): shadow_* matched alloy's label sets and
+      # buckets; the rate was 2x only because alloy-apm also forwarded every
+      # span here through artemis-tempo (legacy shim).
+      [apm]
+      tenant = "artemis"
+      metrics_endpoint = "http://artemis-metrics-distributor.artemis.svc.cluster.local:9009/v1/metrics"
+      token_env = "ARTEMIS_APM_TOKEN"
+      flush_interval_secs = 15
+      [[apm.span_metrics]]
+      namespace = "traces.span.metrics"
+      dimensions = ["k8s.cluster.name", "k8s.namespace.name", "artemis.project", "deployment.environment.name", "service.version", "http.response.status_code", "http.status_code"]
+      histogram_buckets_secs = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10]
+      # Alloy's limit is per resource (2 pods): 17.9k label sets, no overflow
+      # series (2026-12-02); one global limit here needs the headroom.
+      cardinality_limit = 60000
+      expiration_secs = 600
+      [[apm.span_metrics]]
+      namespace = "traces.errors"
+      dimensions = ["k8s.cluster.name", "artemis.project", "artemis.error.message", "http.status_code"]
+      histogram_buckets_secs = []
+      cardinality_limit = 10000
+      expiration_secs = 600
+      errors_only = true
+      error_message_attribute = "artemis.error.message"
+      error_message_max_bytes = 200
+      # Alloy's servicegraph connector (alloy.apm, 2026-12-02).
+      [apm.service_graph]
+      dimensions = ["k8s.cluster.name", "k8s.namespace.name", "artemis.project", "deployment.environment.name"]
+      virtual_node_peer_attributes = ["peer.service", "db.namespace", "db.name", "service.peer.name", "server.address", "net.peer.name", "db.system.name", "db.system"]
+      store_ttl_secs = 10
+      store_max_items = 10000
+    env:
+      - name: ARTEMIS_APM_TOKEN
+        valueFrom: {secretKeyRef: {name: artemis-apm-token, key: token}}
+    # 65 B/span at ~3-4 GiB/day (R4) for 7 days.
+    persistence: {size: 40Gi, storageClass: longhorn}
+    resources:
+      requests: {cpu: "2", memory: 2Gi}
+      limits: {cpu: "8", memory: 12Gi}   # 2 cores throttled the Traces pages into 429s; at 4 two query slots used the whole CFS quota and froze writes too (2026-12-02)
+  profiles:
+    replicas: 1   # on-disk engine v0.2.21, 2026-11-30
+    image: {digest: "sha256:320906ccef9f50df9a7087f2002413c90af3da07650950dd6408f86ae043da0f"}
+    retentionSecs: 1296000          # 15 days (Pyroscope's 360h)
+    credentials:
+      - {tenant: artemis, tokenSha256: "0000000000000000000000000000000000000000000000000000000000000006", access: write}
+      - {tenant: artemis, tokenSha256: "0000000000000000000000000000000000000000000000000000000000000003", access: read}
+    extraConfig: |
+      # agents push in bursts: 8 gave ~40 % 429, 16 ~25 %, 64 still dropped
+      # one-push jobs (2026-11-30)
+      max_inflight_requests = 256
+      max_tenant_requests = 256
+      # Reads starting before 16:30 UTC 2026-11-30 (split sample labels since
+      # v0.2.30) go to the hub's Pyroscope until 15 days have filled.
+      [history_fallback]
+      # url = "http://artemis-pyroscope.artemis-hub.svc.cluster.local:4040"  # legacy store scaled to 0 (2026-11-30)
+      history_start = 1796056200
+      timeout_ms = 120000
+    persistence: {size: 20Gi, storageClass: longhorn}
+    # Merges may hold 256 MiB of stacks (v0.2.27): 30-minute JVM flame graphs.
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "2", memory: 4Gi}   # raised live with kubectl set (2026-12-01)
+
+# Every 6 hours, as the hub's Longhorn backups.
+snapshots:
+  enabled: true
+
+networkPolicy:
+  enabled: true
+  dataFrom:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: artemis-hub}}
+  adminFrom:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: artemis-hub}}

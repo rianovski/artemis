@@ -1,0 +1,31 @@
+{"engine": "artemis", "traces": 64, "repetition": 0, "verified_after_sigkill": {"traces": 96, "spans": 768, "sha256": "6b59843d518c1f14076c0a53d79ef6a57ba5b77cd1d7b0b2d6836d5596e8ba27"}}
+{"engine": "tempo", "traces": 64, "repetition": 0, "verified_after_sigkill": {"traces": 96, "spans": 768, "sha256": "6b59843d518c1f14076c0a53d79ef6a57ba5b77cd1d7b0b2d6836d5596e8ba27"}}
+Traceback (most recent call last):
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 295, in <module>
+    main()
+    ~~~~^^
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 289, in main
+    identity = run_case(args, size, repetition, engine)
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 178, in run_case
+    ingest = driver("ingest")
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 170, in driver
+    raw = docker(*invocation, token=token)
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 46, in docker
+    raise RuntimeError(result.stderr + result.stdout)
+RuntimeError: Traceback (most recent call last):
+  File "/bench/traces_service_driver.py", line 268, in <module>
+    main()
+  File "/bench/traces_service_driver.py", line 254, in main
+    result = ingest(client, args)
+             ^^^^^^^^^^^^^^^^^^^^
+  File "/bench/traces_service_driver.py", line 195, in ingest
+    latencies = [client.export(payload) for payload, _ in measured]
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/bench/traces_service_driver.py", line 195, in <listcomp>
+    latencies = [client.export(payload) for payload, _ in measured]
+                 ^^^^^^^^^^^^^^^^^^^^^^
+  File "/bench/traces_service_driver.py", line 130, in export
+    assert status == 200, (status, body[:200])
+           ^^^^^^^^^^^^^
+AssertionError: (429, b'\x08\x08\x12\x14span/accounted bytes')
+

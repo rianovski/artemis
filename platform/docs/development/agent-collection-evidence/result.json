@@ -1,0 +1,188 @@
+{
+  "validated_on": "2026-11-10",
+  "fixture": {
+    "runtime": "Kind Kubernetes 1.37.0 containerd",
+    "raw": "docs/development/agent-collection-evidence/containerd.log",
+    "sha256": "3b1a70ba645f020910d8aa594ac16ef719c9f10ac4525a7fddd05c66b3f06868"
+  },
+  "native_macos": [
+    {
+      "exported_records": 8,
+      "cri_records": 3,
+      "tls_gateway": true,
+      "structured_attributes": true,
+      "tail_from_end": true,
+      "from_beginning": true,
+      "rotation": true,
+      "truncate": true,
+      "non_regular_source_rejected": true,
+      "clean_stop": true
+    }
+  ],
+  "linux_arm64": [
+    {
+      "exported_records": 8,
+      "cri_records": 3,
+      "tls_gateway": true,
+      "structured_attributes": true,
+      "tail_from_end": true,
+      "from_beginning": true,
+      "rotation": true,
+      "truncate": true,
+      "non_regular_source_rejected": true,
+      "clean_stop": true
+    },
+    {
+      "prometheus_remote_write": true,
+      "explicit_timestamp_ms": 1794280943585,
+      "value": 7,
+      "relabel_verified": true,
+      "otlp_ingress_disabled": true,
+      "identical_payload_retried_after_503": true,
+      "agent_clean_stop": true
+    }
+  ],
+  "linux_amd64_colima_user_mode_emulation": [
+    {
+      "exported_records": 8,
+      "cri_records": 3,
+      "tls_gateway": true,
+      "structured_attributes": true,
+      "tail_from_end": true,
+      "from_beginning": true,
+      "rotation": true,
+      "truncate": true,
+      "non_regular_source_rejected": true,
+      "clean_stop": true
+    }
+  ],
+  "flatcar_arm64_qemu": {
+    "systemd_collection": [
+      {
+        "flatcar_systemd_cri_records": 3,
+        "long_message_bytes": 17015,
+        "tls_gateway": true
+      }
+    ],
+    "upgrade_rollback": [
+      {
+        "backend": "metrics",
+        "records": 2,
+        "upgrade": "pass",
+        "rollback": "pass"
+      },
+      {
+        "backend": "traces",
+        "records": 2,
+        "upgrade": "pass",
+        "rollback": "pass"
+      },
+      {
+        "backend": "logs",
+        "records": 2,
+        "upgrade": "pass",
+        "rollback": "pass"
+      },
+      {
+        "backend": "profiles",
+        "records": 2,
+        "upgrade": "pass",
+        "rollback": "pass"
+      },
+      {
+        "live_activation_rejected": true,
+        "stable_boot_links": true,
+        "previous": "phase9-linux",
+        "candidate": "phase9-agent-collection"
+      }
+    ]
+  },
+  "releases": {
+    "arm64": {
+      "archive": "artifacts/agent-cri/artemis-linux-arm64.tar.gz",
+      "sha256": "14a5583a9b3976755b59654a3fa30d442ee593fcbefcc2a707958ea25a3e87e0",
+      "cargo_lock_sha256": "7ea9b980bfdb69b6927e9c9801ff10e0fda4196c5f4856d6303a96b85f294c82",
+      "agent_sha256": "8994dbe3fbf759b6832f46e14cad0c234d5650573f520356ec671b4d6431e3fa"
+    },
+    "amd64": {
+      "archive": "artifacts/agent-cri/artemis-linux-amd64.tar.gz",
+      "sha256": "0c4aa6cef2b385a39356c30a071e3bd21b1762c217922624f224628945c26238",
+      "cargo_lock_sha256": "7ea9b980bfdb69b6927e9c9801ff10e0fda4196c5f4856d6303a96b85f294c82",
+      "agent_sha256": "c2d3b9c1b8fee1d701bf791f12050b3ba256a29518ab0b070b328d6306b0ad24"
+    }
+  },
+  "journald_extension": {
+    "flatcar_arm64_qemu": [
+      {
+        "systemd_unit": "artemis-journal-fixture.service",
+        "service_name": "flatcar-journal",
+        "journal_records": 3,
+        "backfill": true,
+        "live": true,
+        "resume_after_child_exit": true,
+        "exact_timestamps": true,
+        "priority_and_unit": true,
+        "filter": true,
+        "child_stopped_with_agent": true
+      }
+    ],
+    "linux_arm64_regression": [
+      {
+        "exported_records": 8,
+        "cri_records": 3,
+        "tls_gateway": true,
+        "structured_attributes": true,
+        "tail_from_end": true,
+        "from_beginning": true,
+        "rotation": true,
+        "truncate": true,
+        "non_regular_source_rejected": true,
+        "clean_stop": true
+      },
+      {
+        "prometheus_remote_write": true,
+        "explicit_timestamp_ms": 1794281490541,
+        "value": 7,
+        "relabel_verified": true,
+        "otlp_ingress_disabled": true,
+        "identical_payload_retried_after_503": true,
+        "agent_clean_stop": true
+      }
+    ],
+    "linux_amd64_colima_user_mode_regression": [
+      {
+        "exported_records": 8,
+        "cri_records": 3,
+        "tls_gateway": true,
+        "structured_attributes": true,
+        "tail_from_end": true,
+        "from_beginning": true,
+        "rotation": true,
+        "truncate": true,
+        "non_regular_source_rejected": true,
+        "clean_stop": true
+      }
+    ],
+    "rustsec": {
+      "dependencies": 296,
+      "vulnerabilities": 0,
+      "policy_exceptions": [
+        "RUSTSEC-2025-0141"
+      ]
+    },
+    "releases": {
+      "arm64": {
+        "archive": "artifacts/agent-journal/artemis-linux-arm64.tar.gz",
+        "sha256": "b0805fb8594891fea563af44044fc3ab1738677f31f8fc5b6fe10334d7fcb039",
+        "cargo_lock_sha256": "7ea9b980bfdb69b6927e9c9801ff10e0fda4196c5f4856d6303a96b85f294c82",
+        "agent_sha256": "dec2eb34867c5c8b46c4343c0a74e340c41cb7e04a2ee43979184e6804f255fb"
+      },
+      "amd64": {
+        "archive": "artifacts/agent-journal/artemis-linux-amd64.tar.gz",
+        "sha256": "533eaf41411bce73ad0de2239dc20745359383c046f4d361e376bc746dde3370",
+        "cargo_lock_sha256": "7ea9b980bfdb69b6927e9c9801ff10e0fda4196c5f4856d6303a96b85f294c82",
+        "agent_sha256": "27e7d178db61ee0bdd895c42dc44f423ab599ea0a412d67ed95cfff6a4743476"
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+[package]
+name = "artemis-compare"
+description = "Compares what two clusters send to the hub against the metric contract."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "artemis-compare"
+path = "src/main.rs"
+
+[dependencies]
+artemis-contract = { path = "../contract" }
+serde.workspace = true
+serde_json.workspace = true
+regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
+ureq = { version = "2.12", default-features = false, features = ["json"] }

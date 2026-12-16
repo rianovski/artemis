@@ -1,0 +1,51 @@
+[package]
+name = "artemis-metrics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+allocation-stats = ["dep:stats_alloc"]
+
+[dependencies]
+artemis-auth.workspace = true
+artemis-cluster.workspace = true
+artemis-config.workspace = true
+artemis-protocol.workspace = true
+artemis-storage.workspace = true
+axum.workspace = true
+crc32fast.workspace = true
+opentelemetry-proto = { workspace = true, features = ["gen-tonic"] }
+promql-parser = "0.11.1"
+prost.workspace = true
+regex = "1.12"
+serde_yaml = "0.9"
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+snap.workspace = true
+stats_alloc = { version = "=0.1.10", optional = true }
+mimalloc = { version = "=0.1.48", default-features = false }
+thiserror.workspace = true
+tokio.workspace = true
+tokio-stream = { version = "0.1", features = ["net"] }
+tonic = { version = "0.14.9", features = ["gzip"] }
+toml.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+zeroize.workspace = true
+zstd.workspace = true
+
+[dev-dependencies]
+lz4_flex = { version = "0.14.0", default-features = false, features = ["std", "safe-encode", "safe-decode", "checked-decode"] }
+sha2.workspace = true
+zstd.workspace = true
+proptest = "1.9"
+tempfile = "3.23"
+tower = { version = "0.5", features = ["util"] }
+
+[lints]
+workspace = true

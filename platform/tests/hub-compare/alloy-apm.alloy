@@ -1,0 +1,208 @@
+// The hub's alloy.apm (unified-hub-config, read 2026-11-25) for apm_compare.py.
+// Changed only where it reaches hub components: the three scrape blocks are
+// left out, Tempo and the metrics store are the local reference containers
+// (TEMPO_HOST, VM_HOST), the queue directory is under /tmp, and remote write
+// flushes every second. collector_hub comes from POD_NAME as on the hub.
+logging { level = "info" }
+otelcol.receiver.otlp "hub" {
+  http { endpoint = "0.0.0.0:14318" }
+  grpc { endpoint = "0.0.0.0:14317" }
+  output {
+    metrics = [otelcol.processor.transform.scope_labels.input]
+    traces = [otelcol.processor.transform.sanitize.input]
+  }
+}
+otelcol.receiver.prometheus "hub" {
+  output { metrics = [otelcol.processor.transform.scope_labels.input] }
+}
+
+
+
+otelcol.processor.memory_limiter "apm" {
+  check_interval = "5s"
+  limit = "3072MiB"
+  output { traces = [otelcol.processor.batch.apm.input] }
+}
+otelcol.processor.batch "apm" {
+  timeout = "5s"
+  send_batch_size = 512
+  output { traces = [otelcol.exporter.otlphttp.tempo.input, otelcol.connector.spanmetrics.apm.input, otelcol.connector.servicegraph.apm.input, otelcol.processor.filter.errors_only.input] }
+}
+// Applies to Beyla and SDK spans (agent intake and direct HTTPS) before storage.
+otelcol.processor.transform "sanitize" {
+  error_mode = "ignore"
+  trace_statements {
+    context = "resource"
+    statements = [
+      "delete_key(resource.attributes, \"process.command_args\")",
+      "delete_key(resource.attributes, \"process.command_line\")",
+    ]
+  }
+  trace_statements {
+    context = "span"
+    statements = [
+      "delete_matching_keys(span.attributes, \"(?i).*(authorization|cookie|password|passwd|secret|token|api[_.-]?key).*\")",
+      "replace_pattern(span.attributes[\"db.query.text\"], \"'[^']*'\", \"'?'\")",
+      "replace_pattern(span.attributes[\"db.query.text\"], \"\\\\b[0-9]+\\\\b\", \"?\")",
+      "replace_pattern(span.attributes[\"db.statement\"], \"'[^']*'\", \"'?'\")",
+      "replace_pattern(span.attributes[\"db.statement\"], \"\\\\b[0-9]+\\\\b\", \"?\")",
+      "replace_pattern(span.attributes[\"url.query\"], \"=([^&]*)\", \"=?\")",
+      "replace_pattern(span.attributes[\"url.full\"], \"=([^&#]*)\", \"=?\")",
+      "replace_pattern(span.status.message, \"(?i)(bearer\\\\s+|password[=: ]+|passwd[=: ]+|token[=: ]+|secret[=: ]+|api[_-]?key[=: ]+)[^\\\\s,;\\\"']+\", \"${1}[REDACTED]\")",
+    ]
+  }
+  trace_statements {
+    context = "spanevent"
+    statements = [
+      "replace_pattern(spanevent.attributes[\"exception.message\"], \"(?i)(bearer\\\\s+|password[=: ]+|passwd[=: ]+|token[=: ]+|secret[=: ]+|api[_-]?key[=: ]+)[^\\\\s,;\\\"']+\", \"${1}[REDACTED]\")",
+      "replace_pattern(spanevent.attributes[\"exception.stacktrace\"], \"(?i)(bearer\\\\s+|password[=: ]+|passwd[=: ]+|token[=: ]+|secret[=: ]+|api[_-]?key[=: ]+)[^\\\\s,;\\\"']+\", \"${1}[REDACTED]\")",
+    ]
+  }
+  output { traces = [otelcol.processor.memory_limiter.apm.input] }
+}
+// Hub-side persistent queue on the retained unified-hub-alloy-data PVC.
+otelcol.storage.file "tempo_queue" {
+  directory = "/tmp/alloy/tempo-queue"
+  timeout = "2s"
+}
+otelcol.exporter.otlphttp "tempo" {
+  client { endpoint = "http://TEMPO_HOST:4318" }
+  sending_queue {
+    queue_size = 1000
+    storage = otelcol.storage.file.tempo_queue.handler
+  }
+  retry_on_failure { max_elapsed_time = "1h" }
+}
+otelcol.connector.spanmetrics "apm" {
+  namespace = "traces.span.metrics"
+  metrics_flush_interval = "5s"
+  aggregation_cardinality_limit = 10000
+  metrics_expiration = "10m"
+  histogram {
+    unit = "s"
+    explicit { buckets = ["5ms", "10ms", "25ms", "50ms", "100ms", "250ms", "500ms", "1s", "2s", "5s", "10s"] }
+  }
+  dimension { name = "k8s.cluster.name" }
+  dimension { name = "k8s.namespace.name" }
+  dimension { name = "artemis.project" }
+  dimension { name = "deployment.environment.name" }
+  dimension { name = "service.version" }
+  dimension { name = "http.response.status_code" }
+  dimension { name = "http.status_code" }
+  resource_metrics_key_attributes = ["service.name", "k8s.cluster.name", "k8s.namespace.name", "artemis.project", "deployment.environment.name", "service.version"]
+  output { metrics = [otelcol.processor.transform.spanmetric_labels.input] }
+}
+otelcol.processor.transform "spanmetric_labels" {
+  metric_statements {
+    context = "resource"
+    statements = ["keep_keys(attributes, [])"]
+  }
+  output { metrics = [otelcol.processor.transform.scope_labels.input] }
+}
+otelcol.connector.servicegraph "apm" {
+  virtual_node_peer_attributes = ["peer.service","db.namespace","db.name","service.peer.name","server.address","net.peer.name","db.system.name","db.system"]
+  metrics_flush_interval = "5s"
+  dimensions = ["k8s.cluster.name", "k8s.namespace.name", "artemis.project", "deployment.environment.name"]
+  store { max_items = 10000
+    ttl = "10s" }
+  output { metrics = [otelcol.processor.transform.scope_labels.input] }
+}
+
+// Error counts per service, operation, status message and HTTP status, so
+// Error Tracking covers more than Tempo's 24 h of TraceQL metrics.
+otelcol.processor.filter "errors_only" {
+  error_mode = "ignore"
+  traces {
+    span = ["status.code != STATUS_CODE_ERROR"]
+  }
+  output { traces = [otelcol.processor.transform.error_message.input] }
+}
+otelcol.processor.transform "error_message" {
+  error_mode = "ignore"
+  trace_statements {
+    context = "span"
+    statements = [
+      "set(span.attributes[\"artemis.error.message\"], span.status.message) where Len(span.status.message) <= 200",
+      "set(span.attributes[\"artemis.error.message\"], Substring(span.status.message, 0, 200)) where Len(span.status.message) > 200",
+    ]
+  }
+  output { traces = [otelcol.connector.spanmetrics.errors.input] }
+}
+otelcol.connector.spanmetrics "errors" {
+  namespace = "traces.errors"
+  metrics_flush_interval = "5s"
+  aggregation_cardinality_limit = 3000
+  metrics_expiration = "10m"
+  histogram {
+    disable = true
+    explicit { buckets = ["1s"] }
+  }
+  dimension { name = "k8s.cluster.name" }
+  dimension { name = "artemis.project" }
+  dimension { name = "artemis.error.message" }
+  dimension { name = "http.status_code" }
+  resource_metrics_key_attributes = ["service.name", "k8s.cluster.name", "artemis.project"]
+  output { metrics = [otelcol.processor.transform.spanmetric_labels.input] }
+}
+
+// Metrics straight into Prometheus by remote write, with the labels the
+// metrics-bridge scrape gave them (job/instance renamed exported_*, the
+// scrape's job/instance/collector_hub, scope labels, le as Prometheus 3
+// writes it on a scrape), so every series keeps its identity.
+otelcol.processor.transform "scope_labels" {
+  error_mode = "ignore"
+  metric_statements {
+    context = "datapoint"
+    statements = [
+      "set(datapoint.attributes[\"otel_scope_name\"], instrumentation_scope.name) where instrumentation_scope.name != \"\"",
+      "set(datapoint.attributes[\"otel_scope_version\"], instrumentation_scope.version) where instrumentation_scope.version != \"\"",
+    ]
+  }
+  output { metrics = [otelcol.exporter.prometheus.hub.input] }
+}
+otelcol.exporter.prometheus "hub" {
+  resource_to_telemetry_conversion = true
+  forward_to = [prometheus.relabel.hub.receiver]
+}
+prometheus.relabel "hub" {
+  rule {
+    source_labels = ["job"]
+    regex = "(.+)"
+    target_label = "exported_job"
+  }
+  rule {
+    source_labels = ["instance"]
+    regex = "(.+)"
+    target_label = "exported_instance"
+  }
+  // A resource with no attributes (span metrics) had no target_info.
+  rule {
+    source_labels = ["__name__", "exported_job"]
+    regex = "target_info;"
+    action = "drop"
+  }
+  rule {
+    source_labels = ["le"]
+    regex = "([0-9]+)"
+    target_label = "le"
+    replacement = "$1.0"
+  }
+  rule {
+    target_label = "job"
+    replacement = "unified-agent"
+  }
+  rule {
+    target_label = "instance"
+    replacement = "127.0.0.1:19091"
+  }
+  rule {
+    target_label = "collector_hub"
+    replacement = sys.env("POD_NAME")
+  }
+  forward_to = [prometheus.remote_write.hub.receiver]
+}
+prometheus.remote_write "hub" {
+  endpoint { url = "http://VM_HOST:8428/api/v1/write"
+    queue_config { batch_send_deadline = "1s" }
+  }
+}

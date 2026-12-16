@@ -1,0 +1,46 @@
+image: docker.io/twinproduction/gatus:v5.38.0@sha256:085ed63da963728965d00a3c78aa6167e3bf135218485b893201758e079e8415
+
+# One Gatus per site, pinned to the site's nodes. Each writes to its own
+# database (key of the gatus-postgres Secret, created out of band: never in
+# values), so a check down from one site only stays visible.
+locations:
+  - {name: pdc, zone: pdc}
+  - {name: drc, zone: drc}
+zoneLabel: topology.kubernetes.io/zone
+storageSecret: gatus-postgres
+
+# Proxy for targets on the public internet: a check with external: true
+# gets client.proxy-url.
+proxyUrl: http://proxy.example.com:8080
+
+# Managed checks. group is the workspace: "<cluster>/<project>", or
+# "<cluster>" for a cluster without projects; name is "<check> | <target>"
+# (vmagent splits them into probe and probe_target). Checks added from
+# Artemis Insight go to the gatus-user-checks ConfigMap, not here.
+endpoints:
+  - name: Artemis Insight web | https://console.example.com
+    group: console-k3s
+    url: https://console.example.com
+    interval: 60s
+    conditions: ["[STATUS] < 400", "[RESPONSE_TIME] < 5000", "[CERTIFICATE_EXPIRATION] > 168h"]
+  - name: Core API ready | http://console-api.console:8081/health/ready
+    group: console-k3s
+    url: http://console-api.console.svc.cluster.local:8081/health/ready
+    interval: 30s
+    conditions: ["[STATUS] == 200", "[RESPONSE_TIME] < 2000"]
+  - name: DemoShop SIT | https://sit.shop.example.com
+    group: demo-shop-dev/demo-shop-dev
+    external: true
+    url: https://sit.shop.example.com
+    interval: 60s
+    conditions: ["[STATUS] < 500", "[RESPONSE_TIME] < 5000", "[CERTIFICATE_EXPIRATION] > 168h"]
+  - name: DemoShop UAT | https://uat.shop.example.com
+    group: demo-shop-dev/demo-shop-dev
+    external: true
+    url: https://uat.shop.example.com
+    interval: 60s
+    conditions: ["[STATUS] < 500", "[RESPONSE_TIME] < 5000", "[CERTIFICATE_EXPIRATION] > 168h"]
+
+resources:
+  requests: {cpu: 20m, memory: 48Mi}
+  limits: {memory: 192Mi}

@@ -1,0 +1,29 @@
+Traceback (most recent call last):
+  File "/workspace/benchmarks/trace_agent_comparison.py", line 273, in <module>
+    main()
+  File "/workspace/benchmarks/trace_agent_comparison.py", line 268, in main
+    result = run(engine, engines[engine].resolve(), inputs, args.scratch)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/benchmarks/trace_agent_comparison.py", line 204, in run
+    _, warm_statuses = send(conn, inputs[:WARMUP])
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/benchmarks/trace_agent_comparison.py", line 177, in send
+    conn.request("POST", "/v1/traces", body, {"Content-Type": "application/x-protobuf"})
+  File "/usr/lib/python3.11/http/client.py", line 1311, in request
+    self._send_request(method, url, body, headers, encode_chunked)
+  File "/usr/lib/python3.11/http/client.py", line 1357, in _send_request
+    self.endheaders(body, encode_chunked=encode_chunked)
+  File "/usr/lib/python3.11/http/client.py", line 1306, in endheaders
+    self._send_output(message_body, encode_chunked=encode_chunked)
+  File "/usr/lib/python3.11/http/client.py", line 1066, in _send_output
+    self.send(msg)
+  File "/usr/lib/python3.11/http/client.py", line 1004, in send
+    self.connect()
+  File "/usr/lib/python3.11/http/client.py", line 970, in connect
+    self.sock = self._create_connection(
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/socket.py", line 851, in create_connection
+    raise exceptions[0]
+  File "/usr/lib/python3.11/socket.py", line 836, in create_connection
+    sock.connect(sa)
+ConnectionRefusedError: [Errno 111] Connection refused

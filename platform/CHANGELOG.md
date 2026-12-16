@@ -1,0 +1,93 @@
+# Changelog
+
+## 0.2.0 (2026-11-26)
+
+- Metrics blocks are written in format 2: chunks packed into zstd frames of
+  about 64 KiB. On the Artemis hub's data, 1.93 -> 0.25 bytes per sample.
+  Format 1 blocks are still read and are converted on their next compaction.
+- Logs accept lines up to 256 KiB (Loki's default) and pushes up to 4 MiB.
+
+## Unreleased
+
+- Add classic histogram/summary scraping and typed OTLP explicit-bound histogram
+  processing, durable replay and backend projection. SDK latency distributions
+  pass Prometheus reference queries and two-tenant Grafana frame checks.
+- Add opt-in metrics spooling with synced HTTP admission, restart replay and
+  bounded queued and in-flight items.
+- Add optional metric rename, scaling and label aggregation before
+  cardinality accounting and export.
+- Add opt-in scrape relabeling and Prometheus remote-write 1.0 output. The
+  paired Alloy run verified 16.3 million OTLP/HTTP points across 30 cases.
+- Add bounded text, JSON, CRI and journald collection with OTLP/HTTP export.
+  Flatcar exercised cursor resume after a reader exit and CRI replay through TLS.
+- Add agent-side OTLP trace reception over HTTP and gRPC, resource filters,
+  head sampling and bounded local tail decisions.
+- Add blocked off-CPU stack aggregation and bounded fork, exec and exit capture.
+  Both modes were exercised on Colima and Flatcar ARM64.
+- Add PID- or cgroup-scoped outbound TCP attempt timing with IPv4 and IPv6
+  destination metadata, sampling and bounded pending state.
+- Add PID- or cgroup-scoped IPv4 and IPv6 TCP/UDP socket byte and call totals.
+- Add IPv4 and IPv6 UDP DNS latency and response flags with bounded correlation
+  by socket, endpoints and transaction ID.
+- Add durable trace, log and profile services with verified Grafana data source
+  subsets and paired Tempo, Loki and Pyroscope benchmarks.
+- Add gateway TLS, restricted Kubernetes deployment, private workload policies,
+  and offline backup and restore for metrics, traces, logs and profiles.
+- Add Linux arm64 and amd64 bundles, native and Docker systemd profiles,
+  and Flatcar installation, upgrade and rollback.
+
+- Add an initial real eBPF CPU probe with Aya userspace, PID namespace filtering,
+  pidfd lifetime checks, bounded kernel aggregation and verified post-attach
+  privilege drop. Kernel execution/namespace checks and 102 workspace tests pass;
+  broader eBPF/profile support remains pending.
+- Add finite checksum-verified CPU workloads, 30 five-repeat control/sampling
+  cases, process and charged-cgroup memory observations, thread/kernel-frame tests,
+  explicit map-pressure losses and TERM/INT cancellation including namespace PID 1.
+
+- Avoid copying irrelevant instant-vector lookback history; preserve seed staleness
+  and in-window transitions with selection properties and query boundary tests.
+- Add exclusive offline metrics compaction, optional System allocation counters and
+  concurrent tenant write/query/retention/restart validation; 100 Rust tests pass.
+- Preserve 60 measured service/profiling cases, a pinned VictoriaMetrics durable-
+  epoch baseline, all repetitions/source snapshots and explicit comparison limits.
+
+- Add durable OTLP gauge/cumulative-sum mapping, separate gateway backend secrets,
+  remote-write v1 forwarding and actual SDK/Prometheus/Grafana tenant checks.
+- Add generation-aware bounded query caching and Zstandard checkpoint v2 with raw
+  v1 migration, decoded-size/window limits, corruption and checkpoint-ENOSPC tests.
+- Preserve five-process raw/LZ4/Zstandard measurements and measured-source archive.
+
+- Add the in-progress Phase 3 metrics service: durable atomic remote-write batches,
+  per-tenant series/inverted indexes, precise typed values, hourly checkpoints,
+  retention and a bounded Prometheus-style query API with an explicit evaluator subset.
+- Add shared credential roles, 21 metrics engine/query/API tests, real SIGKILL/
+  torn-tail/ENOSPC recovery checks and a non-root Docker volume lifecycle test.
+- Record the parser dependency's unmaintained-package advisory exception explicitly;
+  actual Prometheus/Grafana integration validates the advertised query subset.
+
+- Add Phase 2 authenticated gateway with SHA-256 token verifiers, derived tenant
+  routes, separate admin listener, per-tenant quotas/queues/byte budgets, transparent
+  downstream responses, bounded retries/cancellation, audit logs, and hard drain.
+- Add shared HTTP/protobuf helpers used by both agent and gateway, 11 gateway
+  tests, process-level redaction/deadline tests, and independent upstream routing
+  validation with two real OpenTelemetry Collector instances.
+
+- Add the Phase 1 opt-in metrics pipeline: legacy Prometheus gauge/counter scraping,
+  binary OTLP HTTP gauge/sum receive/export, exact filters, bounded bytes/items/
+  cardinality, time/size batching, finite retries, self metrics, and shutdown drain.
+- Add parser/serialization properties, real downstream failure/recovery tests, and
+  upstream Python SDK 1.45.2 / Collector 0.164.0 interoperability tests in Docker.
+- Add a reproducible release-agent ingestion/resource baseline harness and explicit
+  volatile-acknowledgement, compatibility, and security limits in ADR 0004.
+
+- Establish the `artemis` Rust workspace with strict bounded TOML configuration.
+- Add the Phase 0 `artemis-agent` health/readiness service, JSON lifecycle logging,
+  config check, built-in readiness probe, and signal-driven bounded shutdown.
+- Add config/API tests and compiled-process HTTP/CLI/signal smoke tests.
+- Add Docker development/test/benchmark/runtime targets and local Compose profiles.
+- Document architecture, decisions, milestone gates, security, benchmark methodology,
+  compatibility status, deployment, development, and operational limitations.
+- Prepare Linux container CI and dependency auditing; hosted CI remains pending.
+- Document the macOS Docker CLI/Compose/Buildx + Colima setup and validate the
+  development, test, benchmark-metadata, and runtime images locally on Linux arm64,
+  including health, runtime restrictions, and clean container shutdown.

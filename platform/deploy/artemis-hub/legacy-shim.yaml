@@ -1,0 +1,168 @@
+# Legacy store shim (2026-11-30, M5): VictoriaMetrics' vmselect, Pyroscope and
+# Tempo are scaled to 0 with their volumes kept. Their Services (artemis-vmselect,
+# artemis-pyroscope, artemis-tempo) select these pods instead, which forward to
+# Artemis with its tokens, so every client of the old addresses (query-proxy
+# `lt`, artemis-vulns, vmalert remoteRead, the gateway's profile pushes,
+# alloy-apm's OTLP export) keeps working unchanged.
+# 2026-12-01: metrics reads go to the sharded querier (the single-pod store is
+# frozen as history), and Loki is retired too: artemis-loki:13100 selects these
+# pods, Loki's query API goes to artemis-logs (artemis-vulns reads SBOMs there).
+# Restore: ~/.config/artemis-hub/legacy/restore-legacy.sh
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: artemis-legacy-shim
+  namespace: artemis-hub
+data:
+  nginx.conf: |
+    pid /tmp/nginx.pid;
+    error_log /dev/stderr warn;
+    events { worker_connections 4096; }
+    http {
+      log_format shim '$time_iso8601 $server_port $request_method $uri $status $upstream_status $request_length $request_time';
+      access_log /dev/stdout shim;
+      client_body_temp_path /tmp/client_body;
+      proxy_temp_path /tmp/proxy;
+      client_max_body_size 64m;
+      proxy_http_version 1.1;
+      proxy_connect_timeout 5s;
+      proxy_send_timeout 60s;
+      proxy_read_timeout 130s;
+      upstream artemis_metrics { server artemis-metrics-querier.artemis.svc.cluster.local:9009; keepalive 32; }
+      upstream artemis_logs { server artemis-logs-querier.artemis.svc.cluster.local:9013; keepalive 32; }
+      upstream artemis_profiles { server artemis-profiles-querier.artemis.svc.cluster.local:9015; keepalive 32; }
+      upstream artemis_traces { server artemis-traces-querier.artemis.svc.cluster.local:9011; keepalive 32; }
+      upstream artemis_buffer { server artemis-buffer.artemis.svc.cluster.local:4318; keepalive 32; }
+      upstream artemis_distributors { server artemis-metrics-distributor.artemis.svc.cluster.local:9009; keepalive 32; }
+      # artemis-vmselect:8481 (Prometheus API under /select/0/prometheus)
+      server {
+        listen 8481;
+        location ~ ^/select/0/prometheus(/api/v1/.*)$ {
+          rewrite ^/select/0/prometheus(/.*)$ $1 break;
+          proxy_pass http://artemis_metrics;
+          proxy_set_header Connection "";
+          proxy_set_header Host artemis-metrics;
+          include /etc/nginx/artemis-read/read.conf;
+        }
+        location = /health { return 200 "ok\n"; }
+        location / { return 404; }
+      }
+      # artemis-pyroscope:4040 (Connect RPC: pushes and queries)
+      server {
+        listen 4040;
+        location = /push.v1.PusherService/Push {
+          proxy_pass http://artemis_profiles;
+          proxy_set_header Connection "";
+          proxy_set_header Host artemis-profiles;
+          include /etc/nginx/artemis-write/profiles.conf;
+        }
+        location /querier.v1.QuerierService/ {
+          proxy_pass http://artemis_profiles;
+          proxy_set_header Connection "";
+          proxy_set_header Host artemis-profiles;
+          include /etc/nginx/artemis-read/read.conf;
+        }
+        location = /ready { return 200 "ready\n"; }
+        location / { return 404; }
+      }
+      # artemis-tempo:13200 (Tempo HTTP API)
+      server {
+        listen 13200;
+        location /api/ {
+          proxy_pass http://artemis_traces;
+          proxy_set_header Connection "";
+          proxy_set_header Host artemis-traces;
+          proxy_set_header X-Scope-OrgID "";
+          include /etc/nginx/artemis-read/read.conf;
+        }
+        location = /ready { return 200 "ready\n"; }
+        location / { return 404; }
+      }
+      # artemis-loki:13100 (Loki query API; OTLP logs into Artemis' durable buffer)
+      server {
+        listen 13100;
+        location /loki/api/v1/ {
+          proxy_pass http://artemis_logs;
+          proxy_set_header Connection "";
+          proxy_set_header Host artemis-logs;
+          proxy_set_header X-Scope-OrgID "";
+          include /etc/nginx/artemis-read/read.conf;
+        }
+        location = /otlp/v1/logs {
+          rewrite ^ /v1/logs break;
+          proxy_pass http://artemis_buffer;
+          proxy_set_header Connection "";
+          proxy_set_header Host artemis-buffer;
+          include /etc/nginx/artemis-write/logs.conf;
+        }
+        location = /ready { return 200 "ready\n"; }
+        location / { return 404; }
+      }
+      # artemis-tempo:24318 (OTLP/HTTP from alloy-apm) into Artemis' durable buffer
+      server {
+        listen 24318;
+        location = /v1/traces {
+          proxy_pass http://artemis_buffer;
+          proxy_set_header Connection "";
+          proxy_set_header Host artemis-buffer;
+          include /etc/nginx/artemis-write/traces.conf;
+        }
+        location / { return 404; }
+      }
+      # artemis-rw-bridge:8490 (remote write from artemis-vulns) straight to
+      # the distributors; rw-bridge was retired 2026-12-02.
+      server {
+        listen 8490;
+        location = /api/v1/write {
+          proxy_pass http://artemis_distributors;
+          proxy_set_header Connection "";
+          proxy_set_header Host artemis-metrics-distributor;
+          include /etc/nginx/artemis-write/metrics.conf;
+        }
+        location = /health { return 200 "ok\n"; }
+        location / { return 404; }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: artemis-legacy-shim
+  namespace: artemis-hub
+  labels: {app: artemis-legacy-shim}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {unified-role: hub-legacy-shim}
+  template:
+    metadata:
+      labels: {unified-role: hub-legacy-shim, app: artemis-legacy-shim}
+      annotations: {artemis/shim-config-rev: "3"}
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.28.2-alpine@sha256:5b4900b042ccfa8b0a73df622c3a60f2322faeb2be800cbee5aa7b44d241649e
+          command: [nginx, -c, /etc/nginx-shim/nginx.conf, -g, "daemon off;"]
+          ports:
+            - {name: vmselect, containerPort: 8481}
+            - {name: pyroscope, containerPort: 4040}
+            - {name: http-query, containerPort: 13200}
+            - {name: otlp-http, containerPort: 24318}
+            - {name: loki, containerPort: 13100}
+            - {name: rw-bridge, containerPort: 8490}
+          readinessProbe:
+            httpGet: {path: /health, port: 8481}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/nginx-shim}
+            - {name: write, mountPath: /etc/nginx/artemis-write, readOnly: true}
+            - {name: read, mountPath: /etc/nginx/artemis-read, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: config, configMap: {name: artemis-legacy-shim}}
+        - {name: write, secret: {secretName: artemis-shadow-auth}}
+        - {name: read, secret: {secretName: artemis-read-auth}}
+        - {name: tmp, emptyDir: {sizeLimit: 2Gi}}

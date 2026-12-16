@@ -1,0 +1,63 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-agent
+spec:
+  selector:
+    app.kubernetes.io/name: artemis-agent
+  ports:
+    - {name: otlp-http, port: 8080, targetPort: data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-gateway
+spec:
+  selector:
+    app.kubernetes.io/name: artemis-gateway
+  ports:
+    - {name: https, port: 4318, targetPort: data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-metrics
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: artemis-metrics
+  ports:
+    - {name: http, port: 9009, targetPort: data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-traces
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: artemis-traces
+  ports:
+    - {name: http, port: 9011, targetPort: data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-logs
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: artemis-logs
+  ports:
+    - {name: http, port: 9013, targetPort: data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-profiles
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: artemis-profiles
+  ports:
+    - {name: http, port: 9015, targetPort: data}

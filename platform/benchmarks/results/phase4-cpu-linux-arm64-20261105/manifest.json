@@ -1,0 +1,18 @@
+{
+  "runs": 5,
+  "iterations": null,
+  "target_seconds": 2.0,
+  "capture_seconds": 8,
+  "threads": "1,2",
+  "frequencies": "0,49,99",
+  "profiler_image": "artemis-profiler:phase4",
+  "workload_image": "artemis-profiler-test:phase4",
+  "profiler_image_id": "sha256:e313e37d589912f741b8e8f1e989b26b708eb518d06259e5bc04d90983d822b5",
+  "workload_image_id": "sha256:6f66c6e517b33b2141581cedf258f3d86949aca75e0e5ae6cee8e94d177300ec",
+  "iterations_per_thread": 1040000000,
+  "output": "/Users/cstmohfe0105/Research/Artemis/artifacts/profiler-overhead-linux-arm64-20261105",
+  "workload": "uint64 affine recurrence modulo 2^64; verified exact final state per thread; fixed 10M warmup before ready",
+  "sampling": "global per-CPU software CPU-clock events; target namespace/TGID filter; capture begins before target GO and target remains alive until collector exit",
+  "resource_scopes": "target gets thread-count CPU quota and 128MiB; collector separate 1CPU/256MiB cgroup; host driver outside VM",
+  "measurement": "target process CPU/wall only during fixed work; collector CPU and peak RSS before final diagnostic serialization/output; kernel probe cost is not all charged to collector process"
+}

@@ -1,0 +1,14 @@
+bind = "127.0.0.1:9009"
+admin_bind = "127.0.0.1:9010"
+data_dir = "/var/lib/artemis/metrics"
+retention_secs = 86400
+maintenance_interval_secs = 3600
+[cache]
+enabled = false
+[limits]
+max_tenant_points = 1000000
+max_tenant_state_bytes = 134217728
+[[credentials]]
+tenant = "benchmark"
+token_sha256 = "78f9cba4b92f4306939ea337bdb728e94acf9ec9784c87bb26e7906f84fd9dc2"
+access = "read_write"

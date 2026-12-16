@@ -1,0 +1,36 @@
+# The Artemis Sensor on a VM or bare-metal host: host metrics, Docker
+# containers, the journal and log files, the SDK intake on loopback, and the
+# modules' metrics and events. Installed by install.sh.
+[Unit]
+Description=Artemis Sensor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/artemis-sensor/agent.env
+ExecStart=/var/lib/artemis-sensor/bin/artemis-sensor run
+Restart=always
+RestartSec=5
+# 3: removed in Artemis Insight, stays stopped. 75: a self-update, start again.
+RestartPreventExitStatus=3
+# Reads the host (/proc, /sys, cgroups, the journal, Docker's records);
+# writes only its own state, binary (self-update) and certificate (renewal).
+User=root
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/artemis-sensor /etc/artemis-sensor/certs -/opt/artemis
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryHigh=96M
+MemoryMax=128M
+CPUQuota=50%
+
+[Install]
+WantedBy=multi-user.target

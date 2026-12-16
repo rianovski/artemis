@@ -1,0 +1,132 @@
+{
+  "readiness_poll_ns": 10214309569,
+  "idle": {
+    "wall_ns": 251765850,
+    "process_cpu_seconds": 0.01,
+    "peak_sampled_rss_bytes": 116482048,
+    "samples": 19,
+    "before": {
+      "cpu_ticks": 22,
+      "start_ticks": 439761,
+      "rss_bytes": 116477952,
+      "lifetime_hwm_bytes": 116477952,
+      "threads": 7,
+      "io": {
+        "rchar": 145669,
+        "wchar": 168338,
+        "syscr": 908,
+        "syscw": 384,
+        "read_bytes": 126976,
+        "write_bytes": 57344,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "after": {
+      "cpu_ticks": 23,
+      "start_ticks": 439761,
+      "rss_bytes": 116482048,
+      "lifetime_hwm_bytes": 116482048,
+      "threads": 7,
+      "io": {
+        "rchar": 145701,
+        "wchar": 168370,
+        "syscr": 912,
+        "syscw": 388,
+        "read_bytes": 126976,
+        "write_bytes": 57344,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "process_io_delta": {
+      "rchar": 32,
+      "wchar": 32,
+      "syscr": 4,
+      "syscw": 4,
+      "read_bytes": 0,
+      "write_bytes": 0,
+      "cancelled_write_bytes": 0
+    }
+  },
+  "ingest": {
+    "wall_ns": 39333001,
+    "process_cpu_seconds": 0.05,
+    "peak_sampled_rss_bytes": 129429504,
+    "samples": 3,
+    "before": {
+      "cpu_ticks": 23,
+      "start_ticks": 439761,
+      "rss_bytes": 116482048,
+      "lifetime_hwm_bytes": 116482048,
+      "threads": 7,
+      "io": {
+        "rchar": 145701,
+        "wchar": 168370,
+        "syscr": 912,
+        "syscw": 388,
+        "read_bytes": 126976,
+        "write_bytes": 57344,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "after": {
+      "cpu_ticks": 28,
+      "start_ticks": 439761,
+      "rss_bytes": 129429504,
+      "lifetime_hwm_bytes": 129429504,
+      "threads": 7,
+      "io": {
+        "rchar": 1298283,
+        "wchar": 1897466,
+        "syscr": 1241,
+        "syscw": 597,
+        "read_bytes": 126976,
+        "write_bytes": 876544,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "process_io_delta": {
+      "rchar": 1152582,
+      "wchar": 1729096,
+      "syscr": 329,
+      "syscw": 209,
+      "read_bytes": 0,
+      "write_bytes": 819200,
+      "cancelled_write_bytes": 0
+    }
+  },
+  "ack_ns": [
+    4740415,
+    3708198,
+    4530788,
+    1971642,
+    2450020,
+    2591022,
+    2072767,
+    2020517,
+    2159018,
+    1978267,
+    1985600,
+    2076226,
+    1731182,
+    1728765,
+    1658306,
+    1616889
+  ],
+  "wire_sha256": "1a0ce7ada260fd557bff6ec6c2a73e70840efd29bde3207a1ec78e7945ecd6ce",
+  "measured_raw_bytes": 942480,
+  "measured_wire_bytes": 243005,
+  "acknowledged_events": 4096,
+  "warmup_events": 256,
+  "storage_before_measured": {
+    "logical_file_bytes": 51347,
+    "allocated_file_bytes": 57344,
+    "unique_files": 3,
+    "files_removed_during_sample": 0
+  },
+  "storage_after_ack": {
+    "logical_file_bytes": 872450,
+    "allocated_file_bytes": 876544,
+    "unique_files": 3,
+    "files_removed_during_sample": 0
+  }
+}

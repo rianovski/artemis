@@ -1,0 +1,89 @@
+import type { ObsDatabaseEngine, ObsManagedDatabase, ObsManagedDatabaseInput } from "../api/observability.ts";
+
+// Phase 17.3d: databases added from a form. The server checks every field
+// again; these helpers only shape the form and the list.
+
+export const ENGINES: Array<{ id: ObsDatabaseEngine; label: string; port: number }> = [
+  { id: "postgres", label: "PostgreSQL", port: 5432 },
+  { id: "mysql", label: "MySQL", port: 3306 },
+  { id: "mssql", label: "SQL Server", port: 1433 },
+];
+
+export const engineLabel = (engine: string) => ENGINES.find((e) => e.id === engine)?.label ?? engine;
+export const defaultPort = (engine: ObsDatabaseEngine) => ENGINES.find((e) => e.id === engine)?.port ?? 5432;
+
+export function blankDatabase(cluster: string, project: string): ObsManagedDatabaseInput {
+  return { cluster, project, name: "", engine: "postgres", host: "", port: 5432, database: "", tls: false, mode: "existing", username: "", password: "" };
+}
+
+/** A name from the host, for the Name field until one is typed: orders-db.internal → orders-db, 10.1.2.3 → db-10-1-2-3. */
+export function suggestName(host: string): string {
+  const h = host.trim().toLowerCase();
+  const base = /^\d+(\.\d+){3}$/.test(h) ? `db-${h.replace(/\./g, "-")}` : (h.split(".")[0] ?? "");
+  return base.replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 63);
+}
+
+export type FormField = "name" | "host" | "port" | "database" | "tls" | "username" | "password";
+
+/** The form for an entry being edited: the password stays empty to keep the saved one. */
+export function editDatabase(d: ObsManagedDatabase): ObsManagedDatabaseInput {
+  return { cluster: d.cluster, project: d.project, name: d.name, engine: d.engine as ObsDatabaseEngine, host: d.host, port: d.port, database: d.database,
+    tls: d.tls, mode: "existing", username: d.username, password: "" };
+}
+
+/** Whether an edit may leave the password empty: same monitoring user, sealed to the agent's current key. */
+export function keepsPassword(d: ObsManagedDatabaseInput, saved: ObsManagedDatabase | undefined): boolean {
+  return !!saved && saved.key_current && d.mode === "existing" && d.username.trim().toLowerCase() === saved.username.toLowerCase();
+}
+
+/** What still blocks the form and the field to fix, or null when it can be sent. */
+export function formIssue(d: ObsManagedDatabaseInput, saved?: ObsManagedDatabase): { field: FormField; message: string } | null {
+  if (!/^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/.test(d.host.trim())) return { field: "host", message: "The host is a DNS name or an IPv4 address, without a scheme or port." };
+  if (!Number.isInteger(d.port) || d.port < 1 || d.port > 65535) return { field: "port", message: "The port is 1 to 65535." };
+  if (d.engine === "mysql" && !d.database.trim()) return { field: "database", message: "MySQL needs the schema to monitor." };
+  if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(d.name)) return { field: "name", message: "The name is lowercase letters, digits and -." };
+  if (d.engine === "mysql" && d.tls) return { field: "tls", message: "The agent cannot reach MySQL over TLS yet." };
+  if (!d.username.trim()) return { field: "username", message: d.mode === "admin" ? "Enter the administrator." : "Enter the monitoring user." };
+  if (d.mode === "admin" && d.username.trim().toLowerCase() === "artemis_monitor") return { field: "username", message: "The administrator cannot be artemis_monitor itself." };
+  if (!d.password && !keepsPassword(d, saved)) return { field: "password", message: saved && !saved.key_current ? "Enter the password again: the agent was reinstalled since it was saved."
+    : d.mode === "admin" ? "Enter the administrator's password." : "Enter the monitoring user's password." };
+  return null;
+}
+
+/** What still blocks the form, or "" when it can be sent. */
+export function formProblem(d: ObsManagedDatabaseInput): string {
+  return formIssue(d)?.message ?? "";
+}
+
+export type DbStatus = { tone: "ok" | "bad" | "wait"; label: string; detail: string };
+
+/** The list's status chip and the line under the name. */
+export function databaseStatus(d: ObsManagedDatabase): DbStatus {
+  if (!d.key_current) return { tone: "bad", label: "re-enter password", detail: "The agent in this cluster was installed again with a new key, so it cannot open the saved password. Edit the database and enter its password again." };
+  if (d.status === "ok") return { tone: "ok", label: "monitoring", detail: d.message };
+  if (d.status === "error") return { tone: "bad", label: d.admin_user ? "setup failed" : "cannot connect", detail: d.message };
+  return {
+    tone: "wait",
+    label: d.admin_user ? "setting up" : "waiting",
+    detail: d.admin_user
+      ? `The agent connects once as ${d.admin_user} to create artemis_monitor, then deletes that password. Within a minute or two (agent 0.18.1 or newer).`
+      : "The agent picks it up within a minute or two (agent 0.18.1 or newer).",
+  };
+}
+
+/** A managed cloud database, read from its host name: what its provider needs before monitoring works. */
+export interface ManagedService { provider: string; tls: boolean; note: string }
+
+export function managedService(host: string, engine: ObsDatabaseEngine): ManagedService | null {
+  const h = host.trim().toLowerCase();
+  if (engine === "postgres" && h.endsWith(".postgres.database.azure.com")) return { provider: "Azure Database for PostgreSQL", tls: true,
+    note: "In the server's Server parameters: allow PG_STAT_STATEMENTS in azure.extensions, add pg_stat_statements to shared_preload_libraries (the server restarts), and turn compute_query_id and track_io_timing on. Its admin login (azure_pg_admin) can be the administrator below." };
+  if (engine === "mysql" && h.endsWith(".mysql.database.azure.com")) return { provider: "Azure Database for MySQL", tls: false,
+    note: "In Server parameters turn performance_schema on (the server restarts). The agent cannot use TLS for MySQL yet, so require_secure_transport must be off for it to connect." };
+  if (engine === "mssql" && h.endsWith(".database.windows.net")) return { provider: "Azure SQL Database", tls: true,
+    note: "Azure SQL requires TLS. Query Store is on by default; the login needs VIEW DATABASE STATE in each database." };
+  if (h.endsWith(".rds.amazonaws.com")) return { provider: "Amazon RDS", tls: engine !== "mysql",
+    note: engine === "postgres" ? "In the instance's parameter group: add pg_stat_statements to shared_preload_libraries (reboot), and turn compute_query_id and track_io_timing on. The master user can be the administrator below."
+      : engine === "mysql" ? "In the instance's parameter group turn performance_schema on (reboot)." : "The master login can be the administrator below." };
+  return null;
+}

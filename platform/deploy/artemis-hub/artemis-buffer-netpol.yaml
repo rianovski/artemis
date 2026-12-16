@@ -1,0 +1,20 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: artemis-buffer-to-stores
+  namespace: artemis
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [artemis-traces, artemis-logs]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: artemis-buffer
+      ports:
+        - {port: 9011, protocol: TCP}
+        - {port: 9013, protocol: TCP}

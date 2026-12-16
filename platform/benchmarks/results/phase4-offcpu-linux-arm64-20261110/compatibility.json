@@ -1,0 +1,74 @@
+{
+  "colima": [
+    {
+      "without_capabilities_rejected": true
+    },
+    {
+      "kernel": {
+        "attachment": "tp_btf/sched_switch",
+        "btf_readable": true,
+        "cap_bpf": true,
+        "cap_perfmon": true,
+        "kernel": "6.8.0-117-generic",
+        "load_attach_tested": true,
+        "perf_event_paranoid": "4",
+        "pidfd_available": true,
+        "platform": "linux",
+        "preflight_only": false,
+        "unprivileged_bpf_disabled": "2"
+      },
+      "target_namespace_pid": 7,
+      "decoy_namespace_pid": 8,
+      "separate_cpus": [
+        2,
+        3
+      ],
+      "thread_count": 2,
+      "intervals": 330,
+      "off_cpu_ns": 1987045237,
+      "user_wait_frame": true,
+      "kernel_wait_frames": true,
+      "sampled_out": 296,
+      "aggregation_drops": 166,
+      "pending_drops": 165,
+      "post_attach_capabilities": 0,
+      "cancellation_discarded": true,
+      "exit_discarded": true
+    }
+  ],
+  "flatcar_qemu": {
+    "kernel": {
+      "attachment": "tp_btf/sched_switch",
+      "btf_readable": true,
+      "cap_bpf": true,
+      "cap_perfmon": true,
+      "kernel": "6.12.114-flatcar",
+      "load_attach_tested": true,
+      "perf_event_paranoid": "2",
+      "pidfd_available": true,
+      "platform": "linux",
+      "preflight_only": false,
+      "unprivileged_bpf_disabled": "2"
+    },
+    "sampled_intervals": 675,
+    "off_cpu_ns": 3986458751,
+    "collector_uid": 65532,
+    "collector_cap_eff": 0,
+    "counters": {
+      "aggregation_drops": 0,
+      "completed": 675,
+      "correlation_drops": 0,
+      "eligible": 677,
+      "kernel_stack_failures": 0,
+      "namespace_misses": 0,
+      "next_pid_failures": 0,
+      "recorded": 677,
+      "sampled_out": 0,
+      "scheduler_switches": 1756,
+      "start_drops": 0,
+      "user_stack_failures": 0
+    },
+    "threads": 2,
+    "user_and_kernel_frames": true
+  }
+}

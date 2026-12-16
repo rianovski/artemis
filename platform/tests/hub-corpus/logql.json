@@ -1,0 +1,1185 @@
+[
+ {
+  "query": "{source=\"artemis-threat\"}",
+  "served": 733,
+  "kind": "limited",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "1m14.479255337s",
+  "source": "hub"
+ },
+ {
+  "query": "{cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"event\" | logfmt | ( event_data_http_response_status_code>=400 or event_data_responseStatus>=400 )",
+  "served": 559,
+  "kind": "filter",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "1m39.200874041s",
+  "source": "hub"
+ },
+ {
+  "query": "{cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"exception\"",
+  "served": 525,
+  "kind": "filter",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "8m20.799125959s",
+  "source": "hub"
+ },
+ {
+  "query": "sum by (session_id)(count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | logfmt | session_id!=\"\"[15m]))",
+  "served": 396,
+  "kind": "metric",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "15m0s",
+  "source": "hub"
+ },
+ {
+  "query": "sum(count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"event\" |~ \"faro.performance.navigation|view_changed\"[15m]))",
+  "served": 351,
+  "kind": "metric",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "15m0s",
+  "source": "hub"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap cls | __error__=\"\" [15m]) by ()",
+  "served": 345,
+  "kind": "metric",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "24h11m26.441941111s",
+  "source": "hub"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap inp | __error__=\"\" [15m]) by ()",
+  "served": 312,
+  "kind": "metric",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "24h11m26.441941111s",
+  "source": "hub"
+ },
+ {
+  "query": "sum by (kind)(count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\"[15m]))",
+  "served": 304,
+  "kind": "metric",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "15m0s",
+  "source": "hub"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap lcp | __error__=\"\" [15m]) by ()",
+  "served": 264,
+  "kind": "metric",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "24h11m26.441941111s",
+  "source": "hub"
+ },
+ {
+  "query": "{cluster=\"demo-shop-dev\", project=\"demo-shop-dev\", source=\"dbo\"} | op=\"query_association\" | logfmt | queryid=~`^(<hexid>|-<hexid>|-<hexid>|-<hexid>|<hexid>|<hexid>|-<hexid>|<hexid>|<hexid>|<hexid>|-<hexid>|<hexid>|<hexid>|-<hexid>|<hexid>|-<hexid>|<hexid>|<hexid>|<hexid>|<hexid>|-<hexid>|-<hexid>|-<hexid>|<hexid>|<hexid>)$`",
+  "served": 129,
+  "kind": "filter",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "2m57.889464571s",
+  "source": "hub"
+ },
+ {
+  "query": "{cluster=\"demo-shop-dev\", project=\"demo-shop-dev\", source=\"dbo\"} | op=\"query_association\" | logfmt | queryid=~`^(<hexid>|-<hexid>|-<hexid>|-<hexid>|<hexid>|<hexid>|<hexid>|<hexid>|-<hexid>|<hexid>|-<hexid>|<hexid>|-<hexid>|<hexid>|<hexid>|-<hexid>|<hexid>|<hexid>|<hexid>|-<hexid>|-<hexid>|<hexid>|<hexid>|-<hexid>|<hexid>)$`",
+  "served": 126,
+  "kind": "filter",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "2m13.250664272s",
+  "source": "hub"
+ },
+ {
+  "query": "{source=\"artemis-sbom\"}",
+  "served": 105,
+  "kind": "limited",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "2m40.041000448s",
+  "source": "hub"
+ },
+ {
+  "query": "{cluster=\"demo-shop-dev\", project=\"demo-shop-dev\", source=\"dbo\"} | op=\"query_association\" | logfmt | queryid=~`^(<hexid>|-<hexid>|-<hexid>|-<hexid>|<hexid>|<hexid>|<hexid>|<hexid>|-<hexid>|<hexid>|-<hexid>|<hexid>|-<hexid>|<hexid>|<hexid>|-<hexid>|<hexid>|<hexid>|<hexid>|-<hexid>|-<hexid>|<hexid>|-<hexid>|-<hexid>|<hexid>)$`",
+  "served": 90,
+  "kind": "filter",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "10m0s",
+  "source": "hub"
+ },
+ {
+  "query": "{cluster=\"demo-shop-dev\", project=\"demo-shop-dev\", source=\"dbo\"} | op=\"query_association\" | logfmt | queryid=~`^(<hexid>|-<hexid>|-<hexid>|-<hexid>|<hexid>|<hexid>|<hexid>|<hexid>|-<hexid>|<hexid>|-<hexid>|<hexid>|<hexid>|-<hexid>|<hexid>|<hexid>|-<hexid>|-<hexid>|<hexid>|<hexid>|<hexid>|-<hexid>|-<hexid>|<hexid>|-<hexid>)$`",
+  "served": 66,
+  "kind": "filter",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "10m0s",
+  "source": "hub"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap cls | __error__=\"\" [24h]) by ()",
+  "served": 16,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap fcp | __error__=\"\" [24h]) by ()",
+  "served": 15,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap inp | __error__=\"\" [24h]) by ()",
+  "served": 15,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap lcp | __error__=\"\" [24h]) by ()",
+  "served": 15,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap ttfb | __error__=\"\" [24h]) by ()",
+  "served": 15,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "sum by (browser_os,session_id)(count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | logfmt | session_id!=\"\"[1h]))",
+  "served": 9,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "sum(count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"event\" | logfmt | ( event_data_http_response_status_code>=400 or event_data_responseStatus>=400 ) | __error__=\"\"[1h]))",
+  "served": 9,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "{cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"event\" | logfmt | event_data_http_response_status_code >= 400 or event_data_responseStatus >= 400",
+  "served": 9,
+  "kind": "filter",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "24h0m0s",
+  "source": "hub"
+ },
+ {
+  "query": "count(sum by (session_id) (count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | logfmt | session_id!=\"\" [15m])))",
+  "served": 8,
+  "kind": "metric",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "24h13m17.977599381s",
+  "source": "hub"
+ },
+ {
+  "query": "sum by (kind) (count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" [24h]))",
+  "served": 8,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "sum by (kind)(count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\"[1h]))",
+  "served": 8,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "sum by (service_name, app_component) (count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | logfmt [24h]))",
+  "served": 8,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "sum by (service_name,app_component)(count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | logfmt[1h]))",
+  "served": 8,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "count by (browser_name) (sum by (browser_name, session_id) (count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | logfmt | session_id!=\"\" [24h])))",
+  "served": 7,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "count by (browser_os) (sum by (browser_os, session_id) (count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | logfmt | session_id!=\"\" [24h])))",
+  "served": 7,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "sum by (browser_name,session_id)(count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | logfmt | session_id!=\"\"[1h]))",
+  "served": 7,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "sum by (kind) (count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" [15m]))",
+  "served": 7,
+  "kind": "metric",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "24h11m26.441941111s",
+  "source": "hub"
+ },
+ {
+  "query": "sum by (page_url)(count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"event\" |~ \"faro.performance.navigation|view_changed\" | logfmt | page_url!=\"\"[1h]))",
+  "served": 7,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "sum(count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"event\" | logfmt | event_data_http_response_status_code >= 400 or event_data_responseStatus >= 400 | __error__=\"\" [24h]))",
+  "served": 7,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "sum(count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"event\" |~ \"faro.performance.navigation|view_changed\" [15m]))",
+  "served": 7,
+  "kind": "metric",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "24h11m26.441941111s",
+  "source": "hub"
+ },
+ {
+  "query": "topk(30, sum by (page_url) (count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"event\" |~ \"faro.performance.navigation|view_changed\" | logfmt | page_url!=\"\" [24h])))",
+  "served": 7,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap lcp | __error__=\"\" [1m]) by ()",
+  "served": 6,
+  "kind": "metric",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "8m0s",
+  "source": "hub"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap cls | __error__=\"\" [1m]) by ()",
+  "served": 5,
+  "kind": "metric",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "8m0s",
+  "source": "hub"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap inp | __error__=\"\" [1m]) by ()",
+  "served": 5,
+  "kind": "metric",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "1h0m0s",
+  "source": "hub"
+ },
+ {
+  "query": "sum by (session_id)(count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | logfmt | session_id!=\"\"[1m]))",
+  "served": 4,
+  "kind": "metric",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "8m0s",
+  "source": "hub"
+ },
+ {
+  "query": "sum(count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"event\" |~ \"faro.performance.navigation|view_changed\"[1m]))",
+  "served": 4,
+  "kind": "metric",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "8m0s",
+  "source": "hub"
+ },
+ {
+  "query": "sum by (kind)(count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\"[1m]))",
+  "served": 3,
+  "kind": "metric",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "9m0s",
+  "source": "hub"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap inp | __error__=\"\" [1h]) by ()",
+  "served": 2,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap lcp | __error__=\"\" [1h]) by ()",
+  "served": 2,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "{cluster=\"demo-shop-dev\", project=\"demo-shop-dev\", source=\"dbo\"} | op=\"query_association\" | logfmt | queryid=~\"<queryid>\"",
+  "served": 2,
+  "kind": "filter",
+  "range_types": [
+   "range"
+  ],
+  "max_length": "24h0m0s",
+  "source": "hub"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap cls | __error__=\"\" [1h]) by ()",
+  "served": 1,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap fcp | __error__=\"\" [1h]) by ()",
+  "served": 1,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap ttfb | __error__=\"\" [1h]) by ()",
+  "served": 1,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "sum by (service_name, app_component) (count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | logfmt [1h]))",
+  "served": 1,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "sum(count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"event\" | logfmt | event_data_http_response_status_code >= 400 or event_data_responseStatus >= 400 | __error__=\"\" [1h]))",
+  "served": 1,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "topk(30, sum by (page_url) (count_over_time({cluster=\"auth-prod\", project=\"auth-prod\", source=\"rum\"} | kind!=\"replay\" | kind=\"event\" |~ \"faro.performance.navigation|view_changed\" | logfmt | page_url!=\"\" [1h])))",
+  "served": 1,
+  "kind": "metric",
+  "range_types": [
+   "instant"
+  ],
+  "max_length": "0s",
+  "source": "hub"
+ },
+ {
+  "query": "count by (app_version) (sum by (app_version, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt app_version, session_id | session_id!=\"\" [1h])))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "count by (app_version) (sum by (app_version, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt app_version, session_id | session_id!=\"\" [1m])))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "count by (app_version) (sum by (app_version, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"crash\" | kind!=\"replay\" | logfmt app_version, session_id | session_id!=\"\" [1h])))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "count by (app_version) (sum by (app_version, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"crash\" | kind!=\"replay\" | logfmt app_version, session_id | session_id!=\"\" [1m])))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "count by (browser_name) (sum by (browser_name, session_id) (count_over_time({cluster=\"lab\", project=\"demo\", source=\"rum\"} | logfmt | session_id!=\"\" [1h])))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "count by (browser_os) (sum by (browser_os, session_id) (count_over_time({cluster=\"lab\", project=\"demo\", source=\"rum\"} | logfmt | session_id!=\"\" [1h])))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "count by (http_method, http_route, graphql_operation, graphql_type) (sum by (http_method, http_route, graphql_operation, graphql_type, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"request\" | kind!=\"replay\" | logfmt error_type, graphql_operation, graphql_outcome, graphql_type, http_method, http_route, session_id, status | graphql_outcome!=\"error\" | status=~\"[45][0-9][0-9]\" or error_type!=\"\" [1h])))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "count(sum by (session_id) (count_over_time({cluster=\"lab\", project=\"demo\", source=\"rum\"} | logfmt | session_id!=\"\" [1m])))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "count(sum by (session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt session_id | session_id!=\"\" [1h])))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "count(sum by (session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt session_id | session_id!=\"\" [1m])))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "count(sum by (session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"anr\" | kind!=\"replay\" | logfmt session_id | session_id!=\"\" [1h])))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "count(sum by (session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"anr\" | kind!=\"replay\" | logfmt session_id | session_id!=\"\" [1m])))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "count(sum by (session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"crash\" | kind!=\"replay\" | logfmt session_id | session_id!=\"\" [1h])))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "count(sum by (user_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt user_id | user_id!=\"\" [1h])))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "max(quantile_over_time(0.75, {cluster=\"lab\", project=\"demo\", source=\"rum\"} | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap cls | __error__=\"\" [1m]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "max(quantile_over_time(0.75, {cluster=\"lab\", project=\"demo\", source=\"rum\"} | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap inp | __error__=\"\" [1m]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "max(quantile_over_time(0.75, {cluster=\"lab\", project=\"demo\", source=\"rum\"} | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap lcp | __error__=\"\" [1m]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "quantile_over_time(0.5, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"app_start\" | kind!=\"replay\" | logfmt duration_ms, start_type | unwrap duration_ms | __error__=\"\" [1h]) by (start_type)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.5, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"request\" | kind!=\"replay\" | logfmt duration_ms | unwrap duration_ms | __error__=\"\" [1h]) by (kind)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\", project=\"demo\", source=\"rum\"} | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap cls | __error__=\"\" [1h])",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\", project=\"demo\", source=\"rum\"} | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap fcp | __error__=\"\" [1h])",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\", project=\"demo\", source=\"rum\"} | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap inp | __error__=\"\" [1h])",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\", project=\"demo\", source=\"rum\"} | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap lcp | __error__=\"\" [1h])",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\", project=\"demo\", source=\"rum\"} | kind=\"measurement\" | logfmt | type=\"web-vitals\" | unwrap ttfb | __error__=\"\" [1h])",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"app_start\" | kind!=\"replay\" | logfmt app_version, duration_ms, start_type | start_type=\"cold\" | unwrap duration_ms | __error__=\"\" [1h]) by (app_version)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"app_start\" | kind!=\"replay\" | logfmt app_version, duration_ms, start_type | start_type=\"warm\" | unwrap duration_ms | __error__=\"\" [1h]) by (app_version)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"app_start\" | kind!=\"replay\" | logfmt duration_ms, start_type | start_type=\"cold\" | unwrap duration_ms | __error__=\"\" [1h]) by (kind)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"app_start\" | kind!=\"replay\" | logfmt duration_ms, start_type | start_type=\"cold\" | unwrap duration_ms | __error__=\"\" [1m]) by (kind)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"app_start\" | kind!=\"replay\" | logfmt duration_ms, start_type | start_type=\"warm\" | unwrap duration_ms | __error__=\"\" [1h]) by (kind)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"app_start\" | kind!=\"replay\" | logfmt duration_ms, start_type | start_type=\"warm\" | unwrap duration_ms | __error__=\"\" [1m]) by (kind)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"app_start\" | kind!=\"replay\" | logfmt duration_ms, start_type | unwrap duration_ms | __error__=\"\" [1h]) by (start_type)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"request\" | kind!=\"replay\" | logfmt duration_ms | unwrap duration_ms | __error__=\"\" [1h]) by (kind)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"screen\" | kind!=\"replay\" | logfmt app_version, ttfd_ms | unwrap ttfd_ms | __error__=\"\" [1h]) by (app_version)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"screen\" | kind!=\"replay\" | logfmt memory_mb | unwrap memory_mb | __error__=\"\" [1h]) by (kind)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"screen\" | kind!=\"replay\" | logfmt memory_mb | unwrap memory_mb | __error__=\"\" [1m]) by (kind)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"screen\" | kind!=\"replay\" | logfmt ttfd_ms | unwrap ttfd_ms | __error__=\"\" [1h]) by (kind)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"screen\" | kind!=\"replay\" | logfmt ttfd_ms | unwrap ttfd_ms | __error__=\"\" [1m]) by (kind)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"screen\" | kind!=\"replay\" | logfmt ttid_ms | unwrap ttid_ms | __error__=\"\" [1h]) by (kind)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.75, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"screen\" | kind!=\"replay\" | logfmt ttid_ms | unwrap ttid_ms | __error__=\"\" [1m]) by (kind)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "quantile_over_time(0.95, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"app_start\" | kind!=\"replay\" | logfmt duration_ms, start_type | unwrap duration_ms | __error__=\"\" [1h]) by (start_type)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "quantile_over_time(0.95, {cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"request\" | kind!=\"replay\" | logfmt duration_ms | unwrap duration_ms | __error__=\"\" [1h]) by (kind)",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum (sum_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"freeze\" | kind!=\"replay\" | logfmt duration_ms | unwrap duration_ms | __error__=\"\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum (sum_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"freeze\" | kind!=\"replay\" | logfmt duration_ms | unwrap duration_ms | __error__=\"\" [1m]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "sum (sum_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"screen\" | kind!=\"replay\" | logfmt frames_frozen | unwrap frames_frozen | __error__=\"\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum (sum_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"screen\" | kind!=\"replay\" | logfmt frames_frozen | unwrap frames_frozen | __error__=\"\" [1m]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "sum (sum_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"screen\" | kind!=\"replay\" | logfmt frames_slow | unwrap frames_slow | __error__=\"\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum (sum_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"screen\" | kind!=\"replay\" | logfmt frames_slow | unwrap frames_slow | __error__=\"\" [1m]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "sum (sum_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"screen\" | kind!=\"replay\" | logfmt frames_total | unwrap frames_total | __error__=\"\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum (sum_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"screen\" | kind!=\"replay\" | logfmt frames_total | unwrap frames_total | __error__=\"\" [1m]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "sum (sum_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"screen\" | kind!=\"replay\" | logfmt time_spent_ms | unwrap time_spent_ms | __error__=\"\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum (sum_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"screen\" | kind!=\"replay\" | logfmt time_spent_ms | unwrap time_spent_ms | __error__=\"\" [1m]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "sum by (app_version) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"crash\" | kind!=\"replay\" | logfmt app_version [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (app_version) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"screen\" | kind!=\"replay\" | logfmt app_version [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (app_version) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"screen\" | kind!=\"replay\" | logfmt app_version [1m]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "sum by (container) (count_over_time({cluster=\"lab\", project=\"demo\", source!~\"dbo|rum|mobile|tetragon\"} |= \"checkout\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (detected_level) (count_over_time({cluster=\"lab\", project=\"demo\", source!~\"dbo|rum|mobile|tetragon\"} [1m]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "sum by (detected_level) (count_over_time({cluster=\"lab\", project=\"demo\", source!~\"dbo|rum|mobile|tetragon\"} |= \"checkout\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (http_method, http_route, graphql_operation, graphql_type) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"request\" | kind!=\"replay\" | logfmt error_type, graphql_operation, graphql_outcome, graphql_type, http_method, http_route, status | graphql_outcome!=\"error\" | status=~\"[45][0-9][0-9]\" or error_type!=\"\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (http_method, http_route, graphql_operation, graphql_type) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"request\" | kind!=\"replay\" | logfmt graphql_operation, graphql_outcome, graphql_type, http_method, http_route | graphql_outcome=\"error\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (http_method, http_route, graphql_operation, graphql_type) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"request\" | kind!=\"replay\" | logfmt graphql_operation, graphql_type, http_method, http_route [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (http_method, http_route, graphql_operation, graphql_type) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"request\" | kind!=\"replay\" | logfmt graphql_operation, graphql_type, http_method, http_route, response_size | response_size!=\"\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (http_method, http_route, graphql_operation, graphql_type) (sum_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"request\" | kind!=\"replay\" | logfmt duration_ms, graphql_operation, graphql_type, http_method, http_route | unwrap duration_ms | __error__=\"\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (http_method, http_route, graphql_operation, graphql_type) (sum_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"request\" | kind!=\"replay\" | logfmt graphql_operation, graphql_type, http_method, http_route, response_size | unwrap response_size | __error__=\"\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (kind) (count_over_time({cluster=\"lab\", project=\"demo\", source=\"rum\"} [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (kind) (count_over_time({cluster=\"lab\", project=\"demo\", source=\"rum\"} [1m]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "sum by (kind) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (kind) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" [1m]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "sum by (namespace) (count_over_time({cluster=\"lab\", project=\"demo\", source!~\"dbo|rum|mobile|tetragon\"} |= \"checkout\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (pod) (count_over_time({cluster=\"lab\", project=\"demo\", source!~\"dbo|rum|mobile|tetragon\"} |= \"checkout\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (service_name) (count_over_time({cluster=\"lab\", project=\"demo\", source!~\"dbo|rum|mobile|tetragon\"} [6h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (service_name) (count_over_time({cluster=\"lab\", project=\"demo\", source!~\"dbo|rum|mobile|tetragon\"} |= \"checkout\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (service_name) (count_over_time({cluster=\"lab\", project=\"demo\", source!~\"dbo|rum|mobile|tetragon\"} |~ \"(?i)(trace_id|traceid)\" [6h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (service_name) (count_over_time({cluster=\"lab\", project=\"demo\", source=\"rum\"} [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum by (service_name, app_version) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"session\" | logfmt app_version | app_version!=\"\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum(count_over_time({cluster=\"lab\", project=\"demo\", source=\"rum\"} | kind=\"event\" |~ \"faro.performance.navigation|view_changed\" [1m]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "sum(count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"request\" | kind!=\"replay\" | logfmt error_type, status | status=~\"[45][0-9][0-9]\" or error_type!=\"\" [1h]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "sum(count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=\"request\" | kind!=\"replay\" | logfmt error_type, status | status=~\"[45][0-9][0-9]\" or error_type!=\"\" [1m]))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric"
+ },
+ {
+  "query": "topk(20, count by (app_env) (sum by (app_env, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt app_env, session_id | app_env!=\"\" | session_id!=\"\" [1h]))))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "topk(20, count by (app_version) (sum by (app_version, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt app_version, session_id | app_version!=\"\" | session_id!=\"\" [1h]))))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "topk(20, count by (device_manufacturer) (sum by (device_manufacturer, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt device_manufacturer, session_id | device_manufacturer!=\"\" | session_id!=\"\" [1h]))))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "topk(20, count by (device_model) (sum by (device_model, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt device_model, session_id | device_model!=\"\" | session_id!=\"\" [1h]))))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "topk(20, count by (device_type) (sum by (device_type, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt device_type, session_id | device_type!=\"\" | session_id!=\"\" [1h]))))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "topk(20, count by (geo_city) (sum by (geo_city, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt geo_city, session_id | geo_city!=\"\" | session_id!=\"\" [1h]))))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "topk(20, count by (geo_country) (sum by (geo_country, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt geo_country, session_id | geo_country!=\"\" | session_id!=\"\" [1h]))))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "topk(20, count by (install_source) (sum by (install_source, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt install_source, session_id | install_source!=\"\" | session_id!=\"\" [1h]))))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "topk(20, count by (network_carrier) (sum by (network_carrier, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt network_carrier, session_id | network_carrier!=\"\" | session_id!=\"\" [1h]))))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "topk(20, count by (network_type) (sum by (network_type, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt network_type, session_id | network_type!=\"\" | session_id!=\"\" [1h]))))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "topk(20, count by (os_name) (sum by (os_name, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt os_name, session_id | os_name!=\"\" | session_id!=\"\" [1h]))))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "topk(20, count by (os_version) (sum by (os_version, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt os_version, session_id | os_version!=\"\" | session_id!=\"\" [1h]))))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "topk(20, count by (screen) (sum by (screen, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt screen, session_id | screen!=\"\" | session_id!=\"\" [1h]))))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "topk(20, count by (user_email) (sum by (user_email, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt session_id, user_email | user_email!=\"\" | session_id!=\"\" [1h]))))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "topk(20, count by (user_id) (sum by (user_id, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt session_id, user_id | user_id!=\"\" | session_id!=\"\" [1h]))))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "topk(20, count by (user_name) (sum by (user_name, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt session_id, user_name | user_name!=\"\" | session_id!=\"\" [1h]))))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "topk(20, count by (user_role) (sum by (user_role, session_id) (count_over_time({cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\" | logfmt session_id, user_role | user_role!=\"\" | session_id!=\"\" [1h]))))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "topk(30, sum by (page_url) (count_over_time({cluster=\"lab\", project=\"demo\", source=\"rum\"} | logfmt | page_url!=\"\" [1h])))",
+  "served": 0,
+  "source": "console-code",
+  "kind": "metric",
+  "instant": true
+ },
+ {
+  "query": "{cluster=\"checkout\",namespace=\"artemis\",container=\"agent\",pod=~\"artemis-sensor-cluster-.*\"}",
+  "served": 0,
+  "source": "console-code",
+  "kind": "limited"
+ },
+ {
+  "query": "{cluster=\"lab\", project=\"demo\", source!~\"dbo|rum|mobile|tetragon\"}",
+  "served": 0,
+  "source": "console-code",
+  "kind": "limited"
+ },
+ {
+  "query": "{cluster=\"lab\", project=\"demo\", source=\"rum\"} | kind=\"event\" |= \"faro.tracing.fetch\" | logfmt | event_data_http_response_status_code >= 400",
+  "served": 0,
+  "source": "console-code",
+  "kind": "limited"
+ },
+ {
+  "query": "{cluster=\"lab\", project=\"demo\", source=\"rum\"} | kind=\"exception\"",
+  "served": 0,
+  "source": "console-code",
+  "kind": "limited"
+ },
+ {
+  "query": "{cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind!=\"replay\"",
+  "served": 0,
+  "source": "console-code",
+  "kind": "limited"
+ },
+ {
+  "query": "{cluster=\"lab\",project=\"demo\",source=\"mobile\"} | kind=~\"^(?:crash|anr|error)$\" | kind!=\"replay\"",
+  "served": 0,
+  "source": "console-code",
+  "kind": "limited"
+ },
+ {
+  "query": "{cluster=\"lab\",project=\"demo\",source=\"rum\"}",
+  "served": 0,
+  "source": "console-code",
+  "kind": "limited"
+ }
+]

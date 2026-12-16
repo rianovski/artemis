@@ -1,0 +1,37 @@
+{{- range $store, $values := .Values.stores }}
+{{- if $values.enabled }}
+{{- $ctx := dict "root" $ "store" $store "values" $values }}
+---
+# Data (and OTLP gRPC) for writers and readers.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "artemis.name" $ctx }}
+  labels:
+    {{- include "artemis.labels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "artemis.selector" $ctx | nindent 4 }}
+  ports:
+    - {name: data, port: {{ $values.ports.data }}, targetPort: data}
+    {{- if $values.ports.grpc }}
+    - {name: grpc, port: {{ $values.ports.grpc }}, targetPort: grpc, appProtocol: grpc}
+    {{- end }}
+---
+# Admin: /metrics for scrapes, /settings, /snapshots.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "artemis.name" $ctx }}-admin
+  labels:
+    {{- include "artemis.labels" $ctx | nindent 4 }}
+    artemis.io/admin: "true"
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "artemis.selector" $ctx | nindent 4 }}
+  ports:
+    - {name: admin, port: {{ $values.ports.admin }}, targetPort: admin}
+{{- end }}
+{{- end }}

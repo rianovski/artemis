@@ -1,0 +1,45 @@
+diff -ruN artemis-charts-0.10.6/artemis-sensor/Chart.yaml artemis-charts-0.10.7/artemis-sensor/Chart.yaml
+--- artemis-charts-0.10.6/artemis-sensor/Chart.yaml	2026-10-27 16:15:47
++++ artemis-charts-0.10.7/artemis-sensor/Chart.yaml	2026-10-29 11:27:45
+@@ -1,6 +1,6 @@
+ apiVersion: v2
+ name: artemis-sensor
+-version: 0.10.6
++version: 0.10.7
+ appVersion: 0.8.4
+ type: application
+ kubeVersion: '>=1.28.0-0'
+diff -ruN artemis-charts-0.10.6/artemis-sensor/templates/artemis-rust.yaml artemis-charts-0.10.7/artemis-sensor/templates/artemis-rust.yaml
+--- artemis-charts-0.10.6/artemis-sensor/templates/artemis-rust.yaml	2026-10-27 16:15:47
++++ artemis-charts-0.10.7/artemis-sensor/templates/artemis-rust.yaml	2026-10-29 11:27:45
+@@ -27,10 +27,10 @@
+ {{- $_ := set $cfg.synthetics "targets" (append $cfg.synthetics.targets (dict "name" .name "address" .url "module" .module)) }}
+ {{- end }}
+ {{- $redis := list }}
+-{{- range $i.redis }}{{ $redis = append $redis (dict "instance" .name "address" .address "namespace" (default "" .namespace)) }}{{ end }}
++{{- range $i.redis }}{{ $redis = append $redis (dict "instance" .name "address" .address "namespace" (default "" .namespace) "password_env" (default "" .passwordEnv) "tls" (default false .tls) "ca_env" (default "" .caEnv)) }}{{ end }}
+ {{- $_ := set $cfg "redis" $redis }}
+ {{- $pg := list }}
+-{{- range $i.postgres }}{{ $pg = append $pg (dict "instance" .name "dsn_env" .dsnEnv "namespace" (default "" .namespace)) }}{{ end }}
++{{- range $i.postgres }}{{ $pg = append $pg (dict "instance" .name "dsn_env" .dsnEnv "namespace" (default "" .namespace) "ca_env" (default "" .caEnv)) }}{{ end }}
+ {{- $_ := set $cfg "postgres" $pg }}
+ {{- range $n, $k := $i.kafka }}
+ {{- $scrape = append $scrape (dict "url" (printf "http://127.0.0.1:%d/metrics" (add 19308 $n)) "labels" (dict "mq_instance" $k.name "mq_system" "kafka" "namespace" (default "" $k.namespace) "component" "queues")) }}
+diff -ruN artemis-charts-0.10.6/artemis-sensor/values.yaml artemis-charts-0.10.7/artemis-sensor/values.yaml
+--- artemis-charts-0.10.6/artemis-sensor/values.yaml	2026-10-27 18:54:28
++++ artemis-charts-0.10.7/artemis-sensor/values.yaml	2026-10-29 11:27:53
+@@ -100,6 +100,14 @@
+     synthetics:
+       interval: 30s
+       targets: []
++    # Databases inside or outside the cluster. A managed server (Azure
++    # Database for PostgreSQL, Amazon RDS, ...) takes TLS: sslmode=require (or
++    # verify-full) in the DSN; Redis (Azure Cache on 6380, ElastiCache) takes
++    # tls: true. Certificates and host names are verified against the public
++    # roots, or the PEM bundle in caEnv (RDS: the Amazon RDS CA bundle).
++    # Every *Env names a key of the integrations secret.
++    #   postgres: [{name: orders, dsnEnv: ORDERS_PG_DSN, caEnv: RDS_CA}]
++    #   redis: [{name: cache, address: "x.redis.cache.windows.net:6380", tls: true, passwordEnv: CACHE_REDIS_PASSWORD}]
+     postgres: []
+     redis: []
+     kafka: []

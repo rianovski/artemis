@@ -1,0 +1,46 @@
+{
+  "captured_at_utc": "2026-11-05T10:03:09.543454+00:00",
+  "host_system": "Darwin",
+  "host_kernel": "27.0.0",
+  "host_architecture": "arm64",
+  "host_cpu": "Apple M5",
+  "host_memory_bytes": 25769803776,
+  "driver_python": "3.14.8 (main, Sep 30 2026, 17:55:09) [Clang 21.0.0 (clang-2100.3.34.2)]",
+  "docker": {
+    "ServerVersion": "29.5.2",
+    "KernelVersion": "6.8.0-117-generic",
+    "OperatingSystem": "Ubuntu 24.04.4 LTS",
+    "Architecture": "aarch64",
+    "NCPU": 4,
+    "MemTotal": 4095193088,
+    "Driver": "overlayfs",
+    "CgroupVersion": "2"
+  },
+  "images": {
+    "artemis-profiler:phase4": {
+      "Id": "sha256:e313e37d589912f741b8e8f1e989b26b708eb518d06259e5bc04d90983d822b5",
+      "RepoDigests": [
+        "artemis-profiler@sha256:e313e37d589912f741b8e8f1e989b26b708eb518d06259e5bc04d90983d822b5"
+      ],
+      "Architecture": "arm64",
+      "Os": "linux",
+      "Created": "2026-11-05T17:02:56.969693076+07:00"
+    },
+    "artemis-profiler-test:phase4": {
+      "Id": "sha256:6f66c6e517b33b2141581cedf258f3d86949aca75e0e5ae6cee8e94d177300ec",
+      "RepoDigests": [
+        "artemis-profiler-test@sha256:6f66c6e517b33b2141581cedf258f3d86949aca75e0e5ae6cee8e94d177300ec"
+      ],
+      "Architecture": "arm64",
+      "Os": "linux",
+      "Created": "2026-11-05T17:02:52.526206637+07:00"
+    }
+  },
+  "physical_storage_device_type": null,
+  "cpu_affinity": "quotas, not pinned cores",
+  "filesystem_cache": "warm; not dropped",
+  "host_background_activity": "uncontrolled",
+  "clang": "Debian clang version 14.0.6\nTarget: aarch64-unknown-linux-gnu\nThread model: posix\nInstalledDir: /usr/bin\n",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)\nbinary: rustc\ncommit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67\ncommit-date: 2026-10-13\nhost: aarch64-unknown-linux-gnu\nrelease: 1.99.1\nLLVM version: 23.1.1\n",
+  "build_packages": "clang\t1:14.0-55.7~deb12u1\nlibbpf-dev:arm64\t1:1.1.2-0+deb12u1\nlinux-libc-dev:arm64\t6.1.190-1\n"
+}

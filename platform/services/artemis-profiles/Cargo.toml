@@ -1,0 +1,40 @@
+[package]
+name = "artemis-profiles"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+mimalloc = { version = "=0.1.48", default-features = false }
+artemis-auth.workspace = true
+artemis-cluster.workspace = true
+artemis-config.workspace = true
+artemis-protocol.workspace = true
+artemis-storage.workspace = true
+axum.workspace = true
+base64 = "0.22"
+bytes.workspace = true
+flate2.workspace = true
+prost.workspace = true
+regex = "1.12"
+reqwest.workspace = true
+serde = { workspace = true, features = ["rc"] }
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+toml.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+zeroize.workspace = true
+zstd.workspace = true
+
+[dev-dependencies]
+tempfile = "3.23"
+tower = { version = "0.5", features = ["util"] }
+
+[lints]
+workspace = true

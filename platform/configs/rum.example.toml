@@ -1,0 +1,42 @@
+ingest_bind = "127.0.0.1:9020"
+query_bind = "127.0.0.1:9021"
+admin_bind = "127.0.0.1:9022"
+data_dir = "data/rum"
+deletion_ledger_dir = "data/rum-deletions"
+deletion_anchor_dir = "data/rum-anchor"
+max_deletion_entries = 100000
+
+# Both public ingest and private query require TLS when bound outside loopback.
+# Keep the admin listener on loopback HTTP. Use separate credentials for readers.
+# [ingest_tls]
+# cert_file = "/etc/artemis/rum-ingest.crt"
+# key_file = "/etc/artemis/rum-ingest.key"
+# max_connections = 128
+# [query_tls]
+# cert_file = "/etc/artemis/rum-query.crt"
+# key_file = "/etc/artemis/rum-query.key"
+# max_connections = 128
+
+# Replace both verifiers using separate random credentials and --hash-token.
+# The publishable key belongs in the SDK; the reader key stays on trusted servers.
+[[projects]]
+tenant = "example"
+id = "web"
+public_key_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+origins = ["http://localhost:5173"]
+platforms = ["web"]
+
+[[credentials]]
+tenant = "example"
+project = "web"
+token_sha256 = "1111111111111111111111111111111111111111111111111111111111111111"
+permissions = ["rum:read", "privacy:erase"]
+
+# Build credentials need symbols:write. Readers resolve only stored error frames.
+# Artifacts use data_dir/symbols and separate logical-byte quotas.
+[symbols]
+max_upload_bytes = 1048576
+max_artifacts_per_project = 128
+max_project_bytes = 67108864
+max_artifacts = 512
+max_store_bytes = 268435456

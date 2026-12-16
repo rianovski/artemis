@@ -1,0 +1,24 @@
+{
+  "captured_at_utc": "2026-11-05T08:22:41.371870+00:00",
+  "docker": {
+    "ServerVersion": "29.5.2",
+    "KernelVersion": "6.8.0-117-generic",
+    "OperatingSystem": "Ubuntu 24.04.4 LTS",
+    "Architecture": "aarch64",
+    "NCPU": 4,
+    "MemTotal": 4095193088,
+    "Driver": "overlayfs",
+    "CgroupVersion": "2"
+  },
+  "rustc_in_test_image": "rustc 1.99.1 (58cf8f9c3 2026-10-13)\nbinary: rustc\ncommit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67\ncommit-date: 2026-10-13\nhost: aarch64-unknown-linux-gnu\nrelease: 1.99.1\nLLVM version: 23.1.1",
+  "docker_filesystem": "ext4   /dev/vdb1[/docker]",
+  "physical_storage_device_type": null,
+  "cpu_affinity": "quota only; no core affinity; host background activity uncontrolled",
+  "filesystem_cache": "warm; never dropped",
+  "upstream_version": "VictoriaMetrics v1.155.0",
+  "upstream_commit": "3fec2f72414d00d1acda807c8818d7af90cc966d",
+  "upstream_image": "victoriametrics/victoria-metrics:v1.155.0@sha256:f60dc268b54ecf87f6e09d740c2b732838aa9193090cc741417c9f6386a130df",
+  "colima_status_after_run": "time=\"2026-11-05T15:32:07+07:00\" level=info msg=\"colima is running using macOS Virtualization.Framework\"\ntime=\"2026-11-05T15:32:07+07:00\" level=info msg=\"arch: aarch64\"\ntime=\"2026-11-05T15:32:07+07:00\" level=info msg=\"runtime: docker\"\ntime=\"2026-11-05T15:32:07+07:00\" level=info msg=\"mountType: virtiofs\"\ntime=\"2026-11-05T15:32:07+07:00\" level=info msg=\"docker socket: unix:///Users/cstmohfe0105/.colima/default/docker.sock\"\ntime=\"2026-11-05T15:32:07+07:00\" level=info msg=\"containerd socket: unix:///Users/cstmohfe0105/.colima/default/containerd.sock\"\n",
+  "driver_python_from_recorded_image_after_run": null,
+  "driver_python_version_note": "not captured during baseline; previous local image tag was replaced and its image ID cannot be opened now; version unknown"
+}

@@ -1,0 +1,817 @@
+{
+  "candidate": "release-20261115",
+  "packages": {
+    "arm64": {
+      "archive_sha256": "d0af1b575756676386cc93500ba79a149a74ae3f3a725ce87f4ffa0f96bad671",
+      "verified_manifest_files": 48,
+      "binary_sha256": {
+        "bin/artemis-agent": "4759ca26f8ab0dca158b77aab158202dfa4cbea161c40df754caeb091ff2973f",
+        "bin/artemis-gateway": "fa8b379fee33d2f56e4c1da968192fc9475ea89561fac942c69cc71f4816f856",
+        "bin/artemis-logs": "84f3800c559f05cb28d4a14548430a74108d00e281016581f6d50909ff6cf736",
+        "bin/artemis-metrics": "07f7df5f8371ff25261f4e5aaa3fadd9395f72297ca3afa6a2fa27b6c49c7cdb",
+        "bin/artemis-profiler": "f28f5b30d0dc4b34fbbf30d00b3bc810f0249f8721f30947493935ecef869193",
+        "bin/artemis-profiles": "4aa0eccfa8407dcdb253849edcc885188e81d2c6de9f693f4ce0770dbe7145bb",
+        "bin/artemis-traces": "af1b42a75b7343cd52e130a24c0193f27210bb68d67424b7d03293cf260d0daf"
+      },
+      "bpf_objects": [
+        "lib/artemis/cpu.bpf.o",
+        "lib/artemis/dns.bpf.o",
+        "lib/artemis/network-io.bpf.o",
+        "lib/artemis/offcpu.bpf.o",
+        "lib/artemis/process.bpf.o",
+        "lib/artemis/tcp.bpf.o"
+      ]
+    },
+    "amd64": {
+      "archive_sha256": "92c230dbdfd3271758594f3ef8976c1d8b1ef61ace2c29cc829b662c8f17937c",
+      "verified_manifest_files": 48,
+      "binary_sha256": {
+        "bin/artemis-agent": "ad95df37b89ab593fd7bd3f7eaf51718b77429e7d6b57ff03944b1b49f684184",
+        "bin/artemis-gateway": "1ad8602f9840531c9d258e9886d87a155b357f33ea8336b9e77f4192c6e758ba",
+        "bin/artemis-logs": "d8faf409ff452da46490a46cc0d7d2d13311b65a97f3e8f2db4e74b73cd409cf",
+        "bin/artemis-metrics": "0496fd0530e15eba6d27a5d3c5681dfff3cac6dc2eb3e93ca08c4d34645a1ed8",
+        "bin/artemis-profiler": "8d4e7af9745cb9cc4f4e72d3884625f3d0420fcf2e3e1ff1a24a5cd0d467a196",
+        "bin/artemis-profiles": "1a3b3fe4a7472615fdaab01703d5d48a6e05d620a063086c7547621399148b3b",
+        "bin/artemis-traces": "41fba588e12b1b05f90c8217ada09c0c36b094244cb6d4712f30001156b44a3f"
+      },
+      "bpf_objects": [
+        "lib/artemis/cpu.bpf.o",
+        "lib/artemis/dns.bpf.o",
+        "lib/artemis/network-io.bpf.o",
+        "lib/artemis/offcpu.bpf.o",
+        "lib/artemis/process.bpf.o",
+        "lib/artemis/tcp.bpf.o"
+      ]
+    }
+  },
+  "native": {
+    "arm64": {
+      "upgrade": [
+        {
+          "backend": "metrics",
+          "records": 2,
+          "upgrade": "pass",
+          "rollback": "pass"
+        },
+        {
+          "backend": "traces",
+          "records": 2,
+          "upgrade": "pass",
+          "rollback": "pass"
+        },
+        {
+          "backend": "logs",
+          "records": 2,
+          "upgrade": "pass",
+          "rollback": "pass"
+        },
+        {
+          "backend": "profiles",
+          "records": 2,
+          "upgrade": "pass",
+          "rollback": "pass"
+        },
+        {
+          "live_activation_rejected": true,
+          "stable_boot_links": true,
+          "previous": "phase9-journal",
+          "candidate": "release-20261115"
+        }
+      ],
+      "histogram": {
+        "architecture": "aarch64",
+        "kernel": "6.12.114-flatcar",
+        "candidate": "release-20261115",
+        "previous": "phase9-journal",
+        "histogram_spool_sigkill_replay": true,
+        "tls_gateway": true,
+        "resource_controls": true,
+        "backend_restart": true,
+        "guest_reboot": true,
+        "previous_release_reads_new_histogram_components": true,
+        "candidate_reactivated": true
+      }
+    },
+    "amd64": {
+      "upgrade": [
+        {
+          "backend": "metrics",
+          "records": 2,
+          "upgrade": "pass",
+          "rollback": "pass"
+        },
+        {
+          "backend": "traces",
+          "records": 2,
+          "upgrade": "pass",
+          "rollback": "pass"
+        },
+        {
+          "backend": "logs",
+          "records": 2,
+          "upgrade": "pass",
+          "rollback": "pass"
+        },
+        {
+          "backend": "profiles",
+          "records": 2,
+          "upgrade": "pass",
+          "rollback": "pass"
+        },
+        {
+          "live_activation_rejected": true,
+          "stable_boot_links": true,
+          "previous": "dns-validation-20261110",
+          "candidate": "release-20261115"
+        }
+      ],
+      "histogram": {
+        "architecture": "x86_64",
+        "kernel": "6.12.114-flatcar",
+        "candidate": "release-20261115",
+        "previous": "dns-validation-20261110",
+        "histogram_spool_sigkill_replay": true,
+        "tls_gateway": true,
+        "resource_controls": true,
+        "backend_restart": true,
+        "guest_reboot": true,
+        "previous_release_reads_new_histogram_components": true,
+        "candidate_reactivated": true
+      }
+    }
+  },
+  "latest_amd64_probes": [
+    {
+      "cgroup": "0::/user.slice/user-500.slice/session-14.scope\n",
+      "clock_ticks_per_second": 100,
+      "collector_cap_eff": 0,
+      "collector_gid": 65532,
+      "collector_uid": 65532,
+      "counters": {
+        "aggregation_drops": 0,
+        "interrupts": 195,
+        "kernel_stack_failures": 0,
+        "matched": 195,
+        "namespace_misses": 0,
+        "user_stack_failures": 0
+      },
+      "elapsed_ns": 2004369819,
+      "incomplete": false,
+      "kernel": {
+        "btf_readable": true,
+        "cap_bpf": true,
+        "cap_perfmon": true,
+        "kernel": "6.12.114-flatcar",
+        "load_attach_tested": true,
+        "perf_event_paranoid": "2",
+        "pidfd_available": true,
+        "platform": "linux",
+        "preflight_only": false,
+        "unprivileged_bpf_disabled": "2"
+      },
+      "kind": "ebpf_cpu_diagnostic",
+      "map_limits": {
+        "count_rows": 4096,
+        "stack_entries": 8192
+      },
+      "namespace_dev": 4,
+      "namespace_ino": 4026531836,
+      "namespace_tgid": 2108,
+      "online_cpus": [
+        0,
+        1
+      ],
+      "pid": 2108,
+      "process_cpu_ns_before_output": 77185315,
+      "process_peak_rss_bytes_before_output": 3358720,
+      "process_start_ticks": 9537,
+      "requested_frequency_hz": 49,
+      "rows": [
+        {
+          "comm": "profiler-fixtur",
+          "host_tgid": 2108,
+          "host_tid": 2108,
+          "kernel_frames": [],
+          "kernel_stack_id": -1,
+          "namespace_tgid": 2108,
+          "namespace_tid": 2108,
+          "samples": 98,
+          "user_frames": [
+            16784096,
+            16784201,
+            16784552,
+            16785185,
+            16784038
+          ],
+          "user_stack_id": 2827
+        },
+        {
+          "comm": "profiler-fixtur",
+          "host_tgid": 2108,
+          "host_tid": 2110,
+          "kernel_frames": [],
+          "kernel_stack_id": -1,
+          "namespace_tgid": 2108,
+          "namespace_tid": 2110,
+          "samples": 97,
+          "user_frames": [
+            16784096,
+            16784201,
+            16784648,
+            16788604,
+            16789516
+          ],
+          "user_stack_id": 6182
+        }
+      ],
+      "sampled_events": 195,
+      "schema_version": 1,
+      "symbolized": false
+    },
+    {
+      "cgroup": "0::/user.slice/user-500.slice/session-14.scope\n",
+      "collector_cap_eff": 0,
+      "collector_gid": 65532,
+      "collector_uid": 65532,
+      "counters": {
+        "aggregation_drops": 0,
+        "completed": 659,
+        "correlation_drops": 0,
+        "eligible": 661,
+        "kernel_stack_failures": 0,
+        "namespace_misses": 0,
+        "next_pid_failures": 0,
+        "recorded": 661,
+        "sampled_out": 0,
+        "scheduler_switches": 1656,
+        "start_drops": 0,
+        "user_stack_failures": 0
+      },
+      "elapsed_ns": 2017030384,
+      "incomplete": false,
+      "kernel": {
+        "attachment": "tp_btf/sched_switch",
+        "btf_readable": true,
+        "cap_bpf": true,
+        "cap_perfmon": true,
+        "kernel": "6.12.114-flatcar",
+        "load_attach_tested": true,
+        "perf_event_paranoid": "2",
+        "pidfd_available": true,
+        "platform": "linux",
+        "preflight_only": false,
+        "unprivileged_bpf_disabled": "2"
+      },
+      "kind": "ebpf_offcpu_diagnostic",
+      "map_limits": {
+        "count_rows": 4096,
+        "pending_threads": 4096,
+        "stack_entries": 8192
+      },
+      "namespace_dev": 4,
+      "namespace_ino": 4026531836,
+      "namespace_tgid": 2111,
+      "off_cpu_ns": 3961613357,
+      "pending_at_stop": 2,
+      "pid": 2111,
+      "process_cpu_ns_before_output": 180996741,
+      "process_peak_rss_bytes_before_output": 19603456,
+      "process_start_ticks": 9751,
+      "requested_sample_ppm": 1000000,
+      "rows": [
+        {
+          "comm": "profiler-fixtur",
+          "host_tgid": 2111,
+          "host_tid": 2113,
+          "intervals": 331,
+          "kernel_frames": [
+            18446744072638079239,
+            18446744071665025026,
+            18446744071674736734,
+            18446744071674737815,
+            18446744071674766886,
+            18446744071664350613,
+            18446744071664351010,
+            18446744071674689823,
+            18446744071675314479
+          ],
+          "kernel_stack_id": 7189,
+          "namespace_tgid": 2111,
+          "namespace_tid": 2113,
+          "off_cpu_ns": 1981985529,
+          "state": "interruptible",
+          "user_frames": [
+            16789716,
+            16789677,
+            16789580,
+            16784238,
+            16784597,
+            16788604,
+            16789516
+          ],
+          "user_stack_id": 4867
+        },
+        {
+          "comm": "profiler-fixtur",
+          "host_tgid": 2111,
+          "host_tid": 2111,
+          "intervals": 328,
+          "kernel_frames": [
+            18446744072638079239,
+            18446744071665025026,
+            18446744071674736734,
+            18446744071674737815,
+            18446744071674766886,
+            18446744071664350613,
+            18446744071664351010,
+            18446744071674689823,
+            18446744071675314479
+          ],
+          "kernel_stack_id": 7189,
+          "namespace_tgid": 2111,
+          "namespace_tid": 2111,
+          "off_cpu_ns": 1979627828,
+          "state": "interruptible",
+          "user_frames": [
+            16789716,
+            16789677,
+            16789580,
+            16784238,
+            16784501,
+            16785185,
+            16784038
+          ],
+          "user_stack_id": 3051
+        }
+      ],
+      "sampled_intervals": 659,
+      "schema_version": 1,
+      "symbolized": false
+    },
+    {
+      "cgroup": "0::/user.slice/user-500.slice/session-14.scope\n",
+      "collector_cap_eff": 0,
+      "collector_gid": 65532,
+      "collector_uid": 65532,
+      "counters": {
+        "emitted": 3,
+        "exec": 1,
+        "exit": 1,
+        "fork": 1,
+        "namespace_misses": 0,
+        "read_failures": 0,
+        "ring_drops": 0
+      },
+      "elapsed_ns": 44547113,
+      "events": [
+        {
+          "cgroup_id": 7563,
+          "comm": "bash",
+          "cpu": 0,
+          "event": "fork",
+          "exit_status_raw": null,
+          "host_tgid": 2115,
+          "host_tid": 2115,
+          "monotonic_ns": 99922096687,
+          "namespace_tgid": 2115,
+          "namespace_tid": 2115,
+          "related_host_tid": 2126
+        },
+        {
+          "cgroup_id": 7563,
+          "comm": "false",
+          "cpu": 0,
+          "event": "exec",
+          "exit_status_raw": null,
+          "host_tgid": 2115,
+          "host_tid": 2115,
+          "monotonic_ns": 99932880504,
+          "namespace_tgid": 2115,
+          "namespace_tid": 2115,
+          "related_host_tid": 2115
+        },
+        {
+          "cgroup_id": 7563,
+          "comm": "false",
+          "cpu": 0,
+          "event": "exit",
+          "exit_status_raw": 256,
+          "host_tgid": 2115,
+          "host_tid": 2115,
+          "monotonic_ns": 99934559319,
+          "namespace_tgid": 2115,
+          "namespace_tid": 2115,
+          "related_host_tid": null
+        }
+      ],
+      "incomplete": false,
+      "kernel": {
+        "attachment": "tp_btf/sched_process_*",
+        "btf_readable": true,
+        "cap_bpf": true,
+        "cap_perfmon": true,
+        "kernel": "6.12.114-flatcar",
+        "load_attach_tested": true,
+        "perf_event_paranoid": "2",
+        "pidfd_available": true,
+        "platform": "linux",
+        "preflight_only": false,
+        "unprivileged_bpf_disabled": "2"
+      },
+      "kind": "ebpf_process_events",
+      "limits": {
+        "max_events": 4096,
+        "ring_bytes": 262144
+      },
+      "namespace_dev": 4,
+      "namespace_ino": 4026531836,
+      "namespace_tgid": 2115,
+      "pid": 2115,
+      "process_cpu_ns_before_output": 135328544,
+      "process_peak_rss_bytes_before_output": 18747392,
+      "process_start_ticks": 9975,
+      "schema_version": 1,
+      "scope_cgroup_id": null,
+      "target_exited": true,
+      "userspace_drops": 0
+    },
+    {
+      "cgroup": "0::/user.slice/user-500.slice/session-14.scope\n",
+      "collector_cap_eff": 0,
+      "collector_gid": 65532,
+      "collector_uid": 65532,
+      "counters": {
+        "closed_before_established": 0,
+        "emitted": 1,
+        "established": 1,
+        "namespace_misses": 0,
+        "pending_drops": 0,
+        "read_failures": 0,
+        "ring_drops": 0,
+        "sampled_out": 0,
+        "starts": 1
+      },
+      "elapsed_ns": 40887515,
+      "events": [
+        {
+          "cgroup_id": 7563,
+          "destination_ip": "127.0.0.1",
+          "destination_port": 8080,
+          "duration_ns": 362960,
+          "host_tgid": 2128,
+          "host_tid": 2128,
+          "namespace_tgid": 2128,
+          "namespace_tid": 2128,
+          "outcome": "established",
+          "start_monotonic_ns": 100137285077
+        }
+      ],
+      "incomplete": false,
+      "kernel": {
+        "attachment": "tp_btf/inet_sock_set_state",
+        "btf_readable": true,
+        "cap_bpf": true,
+        "cap_perfmon": true,
+        "kernel": "6.12.114-flatcar",
+        "load_attach_tested": true,
+        "perf_event_paranoid": "2",
+        "pidfd_available": true,
+        "platform": "linux",
+        "preflight_only": false,
+        "unprivileged_bpf_disabled": "2"
+      },
+      "kind": "ebpf_tcp_connect",
+      "limits": {
+        "max_events": 4096,
+        "max_pending": 4096,
+        "ring_bytes": 262144,
+        "sample_ppm": 1000000
+      },
+      "namespace_dev": 4,
+      "namespace_ino": 4026531836,
+      "namespace_tgid": 2128,
+      "pending_at_stop": 0,
+      "pid": 2128,
+      "process_cpu_ns_before_output": 137809551,
+      "process_peak_rss_bytes_before_output": 20045824,
+      "process_start_ticks": 9995,
+      "schema_version": 1,
+      "scope_cgroup_id": null,
+      "target_exited": true,
+      "userspace_drops": 0
+    },
+    {
+      "cgroup": "0::/user.slice/user-500.slice/session-14.scope\n",
+      "collector_cap_eff": 0,
+      "collector_gid": 65532,
+      "collector_uid": 65532,
+      "counters": {
+        "closed_before_established": 1,
+        "emitted": 1,
+        "established": 0,
+        "namespace_misses": 0,
+        "pending_drops": 0,
+        "read_failures": 0,
+        "ring_drops": 0,
+        "sampled_out": 0,
+        "starts": 1
+      },
+      "elapsed_ns": 29099807,
+      "events": [
+        {
+          "cgroup_id": 7563,
+          "destination_ip": "127.0.0.1",
+          "destination_port": 65123,
+          "duration_ns": 317965,
+          "host_tgid": 2140,
+          "host_tid": 2140,
+          "namespace_tgid": 2140,
+          "namespace_tid": 2140,
+          "outcome": "closed_before_established",
+          "start_monotonic_ns": 100325246455
+        }
+      ],
+      "incomplete": false,
+      "kernel": {
+        "attachment": "tp_btf/inet_sock_set_state",
+        "btf_readable": true,
+        "cap_bpf": true,
+        "cap_perfmon": true,
+        "kernel": "6.12.114-flatcar",
+        "load_attach_tested": true,
+        "perf_event_paranoid": "2",
+        "pidfd_available": true,
+        "platform": "linux",
+        "preflight_only": false,
+        "unprivileged_bpf_disabled": "2"
+      },
+      "kind": "ebpf_tcp_connect",
+      "limits": {
+        "max_events": 4096,
+        "max_pending": 4096,
+        "ring_bytes": 262144,
+        "sample_ppm": 1000000
+      },
+      "namespace_dev": 4,
+      "namespace_ino": 4026531836,
+      "namespace_tgid": 2140,
+      "pending_at_stop": 0,
+      "pid": 2140,
+      "process_cpu_ns_before_output": 135806540,
+      "process_peak_rss_bytes_before_output": 20684800,
+      "process_start_ticks": 10015,
+      "schema_version": 1,
+      "scope_cgroup_id": null,
+      "target_exited": true,
+      "userspace_drops": 0
+    },
+    {
+      "cgroup": "0::/user.slice/user-500.slice/session-14.scope\n",
+      "collector_cap_eff": 0,
+      "collector_gid": 65532,
+      "collector_uid": 65532,
+      "elapsed_ns": 463691033,
+      "kernel": {
+        "attachment": "fexit/inet{,6}_{sendmsg,recvmsg}",
+        "btf_readable": true,
+        "cap_bpf": true,
+        "cap_perfmon": true,
+        "kernel": "6.12.114-flatcar",
+        "load_attach_tested": true,
+        "perf_event_paranoid": "2",
+        "pidfd_available": true,
+        "platform": "linux",
+        "preflight_only": false,
+        "unprivileged_bpf_disabled": "2"
+      },
+      "kind": "ebpf_network_io",
+      "namespace_dev": 4,
+      "namespace_ino": 4026531836,
+      "namespace_tgid": 2152,
+      "pid": 2152,
+      "process_cpu_ns_before_output": 265742069,
+      "process_peak_rss_bytes_before_output": 19976192,
+      "process_start_ticks": 10034,
+      "rows": [
+        {
+          "bytes": 84,
+          "direction": "send",
+          "failed_calls": 0,
+          "protocol": "tcp",
+          "socket_family": "ipv4",
+          "successful_calls": 1
+        },
+        {
+          "bytes": 218,
+          "direction": "receive",
+          "failed_calls": 1,
+          "protocol": "tcp",
+          "socket_family": "ipv4",
+          "successful_calls": 1
+        },
+        {
+          "bytes": 0,
+          "direction": "send",
+          "failed_calls": 0,
+          "protocol": "udp",
+          "socket_family": "ipv4",
+          "successful_calls": 0
+        },
+        {
+          "bytes": 0,
+          "direction": "receive",
+          "failed_calls": 0,
+          "protocol": "udp",
+          "socket_family": "ipv4",
+          "successful_calls": 0
+        },
+        {
+          "bytes": 0,
+          "direction": "send",
+          "failed_calls": 0,
+          "protocol": "tcp",
+          "socket_family": "ipv6",
+          "successful_calls": 0
+        },
+        {
+          "bytes": 0,
+          "direction": "receive",
+          "failed_calls": 0,
+          "protocol": "tcp",
+          "socket_family": "ipv6",
+          "successful_calls": 0
+        },
+        {
+          "bytes": 0,
+          "direction": "send",
+          "failed_calls": 0,
+          "protocol": "udp",
+          "socket_family": "ipv6",
+          "successful_calls": 0
+        },
+        {
+          "bytes": 0,
+          "direction": "receive",
+          "failed_calls": 0,
+          "protocol": "udp",
+          "socket_family": "ipv6",
+          "successful_calls": 0
+        }
+      ],
+      "schema_version": 1,
+      "scope_cgroup_id": null,
+      "target_exited": true
+    },
+    {
+      "cgroup": "0::/user.slice/user-500.slice/session-14.scope\n",
+      "collector_cap_eff": 0,
+      "collector_gid": 65532,
+      "collector_uid": 65532,
+      "counters": {
+        "ambiguous_responses": 0,
+        "duplicate_queries": 0,
+        "emitted": 1,
+        "late_responses": 0,
+        "namespace_misses": 0,
+        "pending_drops": 0,
+        "queries": 1,
+        "ring_drops": 0
+      },
+      "elapsed_ns": 390248675,
+      "events": [
+        {
+          "cgroup_id": 7563,
+          "duration_ns": 617937,
+          "host_tgid": 2173,
+          "host_tid": 2173,
+          "namespace_tgid": 2173,
+          "namespace_tid": 2173,
+          "rcode": 0,
+          "resolver_ip": "127.0.0.1",
+          "resolver_port": 15354,
+          "start_monotonic_ns": 101381035082,
+          "truncated": false
+        }
+      ],
+      "incomplete": false,
+      "kernel": {
+        "attachment": "fentry/ip{,6}_send_skb,__udp_enqueue_schedule_skb",
+        "btf_readable": true,
+        "cap_bpf": true,
+        "cap_perfmon": true,
+        "kernel": "6.12.114-flatcar",
+        "load_attach_tested": true,
+        "perf_event_paranoid": "2",
+        "pidfd_available": true,
+        "platform": "linux",
+        "preflight_only": false,
+        "unprivileged_bpf_disabled": "2"
+      },
+      "kind": "ebpf_dns_udp",
+      "limits": {
+        "max_events": 4096,
+        "max_pending": 4096,
+        "max_response_age_ms": 5000,
+        "resolver_port": 15354,
+        "ring_bytes": 262144
+      },
+      "namespace_dev": 4,
+      "namespace_ino": 4026531836,
+      "namespace_tgid": 2173,
+      "pending_at_stop": 0,
+      "pid": 2173,
+      "process_cpu_ns_before_output": 250951002,
+      "process_peak_rss_bytes_before_output": 20865024,
+      "process_start_ticks": 10111,
+      "schema_version": 1,
+      "scope_cgroup_id": null,
+      "target_exited": true,
+      "userspace_drops": 0
+    },
+    {
+      "cgroup": "0::/user.slice/user-500.slice/session-14.scope\n",
+      "collector_cap_eff": 0,
+      "collector_gid": 65532,
+      "collector_uid": 65532,
+      "counters": {
+        "ambiguous_responses": 0,
+        "duplicate_queries": 0,
+        "emitted": 1,
+        "late_responses": 0,
+        "namespace_misses": 0,
+        "pending_drops": 0,
+        "queries": 1,
+        "ring_drops": 0
+      },
+      "elapsed_ns": 313118961,
+      "events": [
+        {
+          "cgroup_id": 7563,
+          "duration_ns": 1179887,
+          "host_tgid": 2192,
+          "host_tid": 2192,
+          "namespace_tgid": 2192,
+          "namespace_tid": 2192,
+          "rcode": 3,
+          "resolver_ip": "::1",
+          "resolver_port": 15355,
+          "start_monotonic_ns": 102031411149,
+          "truncated": false
+        }
+      ],
+      "incomplete": false,
+      "kernel": {
+        "attachment": "fentry/ip{,6}_send_skb,__udp_enqueue_schedule_skb",
+        "btf_readable": true,
+        "cap_bpf": true,
+        "cap_perfmon": true,
+        "kernel": "6.12.114-flatcar",
+        "load_attach_tested": true,
+        "perf_event_paranoid": "2",
+        "pidfd_available": true,
+        "platform": "linux",
+        "preflight_only": false,
+        "unprivileged_bpf_disabled": "2"
+      },
+      "kind": "ebpf_dns_udp",
+      "limits": {
+        "max_events": 4096,
+        "max_pending": 4096,
+        "max_response_age_ms": 5000,
+        "resolver_port": 15355,
+        "ring_bytes": 262144
+      },
+      "namespace_dev": 4,
+      "namespace_ino": 4026531836,
+      "namespace_tgid": 2192,
+      "pending_at_stop": 0,
+      "pid": 2192,
+      "process_cpu_ns_before_output": 238663956,
+      "process_peak_rss_bytes_before_output": 19697664,
+      "process_start_ticks": 10177,
+      "schema_version": 1,
+      "scope_cgroup_id": null,
+      "target_exited": true,
+      "userspace_drops": 0
+    }
+  ],
+  "scope": "Native Flatcar QEMU arm64 HVF and x86_64 TCG. Six probe modes re-executed on AMD64; ARM64 probe execution is historical evidence. Not Hyper-V or physical power-loss testing.",
+  "evidence_sha256": {
+    "histogram-arm64.log": "4b1b55d7705c3e825c9c98ee4f69e9d4811b2934273e671ff3430ab2c0cc108a",
+    "upgrade-amd64.log": "a8ea8dd344d2dbb020bad2ad4550f9c2f9ecfe14536dbd9068344cb24051d207",
+    "histogram-amd64.log": "0fa2261b49d09473f6e70c9a7b307d5de5bbf6e0fba6c8899d33b39ba324faf4",
+    "upgrade-arm64.log": "e8b2ca8fd9bf2c37186eacb7390ee02ce3a1285be37adc53aba28d4acd6679ce",
+    "colima-resume.log": "15fe9c88065dcb9ea0fdf0ffa1a1161efd320eaae5ab0058eaa41c4060b5f357",
+    "probes-amd64.log": "6f6b106cde41bf28eabd00c9eaba64e91fc2476970c1b20b9296b8299b8f777a",
+    "install-amd64.log": "bb75ddee4a05d35360c8d56a2a76863f6f9e7081d7294f462ca3a5afde80e336",
+    "package-amd64.log": "b4a010792d29537c7a046b45e5314fa740106a8d16707a9afb373152398f252f",
+    "build-amd64.log": "2c9de5cac6fbcdc9afea11991ccd7ba059902b75a703b12508ddcda01491e050",
+    "transfer-arm64.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "guest-arm64-initial.log": "e8f9e9a72086603947d5b680a45654c4bcb643037f8eadd6b67a5a2e36412d2b",
+    "install-arm64.log": "bb75ddee4a05d35360c8d56a2a76863f6f9e7081d7294f462ca3a5afde80e336",
+    "transfer-amd64.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "build-arm64.log": "40b46da8e733a082d2e9d5176c6b655ad47068230808fb77f4cde389192d37d6",
+    "package-arm64.log": "2c8bf83f9953659d3d6a46130f234718e50fc9e136e64cc60d47b6873b3a20b8",
+    "shutdown-amd64.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

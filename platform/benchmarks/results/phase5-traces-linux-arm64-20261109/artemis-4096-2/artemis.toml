@@ -1,0 +1,19 @@
+bind = "127.0.0.1:9011"
+admin_bind = "127.0.0.1:9012"
+grpc_bind = "127.0.0.1:4317"
+data_dir = "/var/lib/artemis/traces"
+retention_secs = 86400
+maintenance_interval_secs = 3600
+sampling_ppm = 1000000
+
+[logging]
+level = "warn"
+
+[limits]
+max_tenant_bytes = 134217728
+max_total_bytes = 268435456
+
+[[credentials]]
+tenant = "single-tenant"
+token_sha256 = "07012d723fed11bc8bd10cff8e3a33cb626d1d06c73ec0fba27f7c624960cb45"
+access = "read_write"

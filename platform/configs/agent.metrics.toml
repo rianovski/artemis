@@ -1,0 +1,38 @@
+[server]
+bind = "127.0.0.1:8080"
+shutdown_timeout_secs = 10
+
+[logging]
+level = "info"
+
+[metrics]
+exporter_url = "http://127.0.0.1:4318/v1/metrics"
+# Optional OTLP/gRPC ingress. Use the same address as traces.grpc_bind to share a port.
+# grpc_bind = "127.0.0.1:4317"
+# Set a private writable directory to persist admitted metric batches.
+# spool_dir = "data/metrics-spool"
+# For scrape-only remote write, use the receiver's /api/v1/write URL.
+# exporter_protocol = "prometheus_remote_write"
+
+[metrics.filter]
+drop_names = ["debug_events_total"]
+
+[[metrics.scrape]]
+url = "http://127.0.0.1:9100/metrics"
+job = "local-node"
+interval_ms = 15000
+
+# [[metrics.scrape.metric_relabel_configs]]
+# source_labels = ["rack"]
+# target_label = "scrape_rack"
+# regex = "(.*)"
+# replacement = "rack-${1}"
+
+# Optional transformation and aggregation within one scrape or OTLP request.
+# [[metrics.process]]
+# name = "request_duration_ms"
+# rename_to = "request_duration_seconds_mean"
+# unit = "s"
+# scale = 0.001
+# aggregate = "mean"
+# group_by = ["job", "instance", "route"]

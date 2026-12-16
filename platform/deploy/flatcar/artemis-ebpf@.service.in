@@ -1,0 +1,29 @@
+[Unit]
+Description=Artemis eBPF telemetry capture
+CollectMode=inactive-or-failed
+
+[Service]
+Type=exec
+EnvironmentFile=/etc/artemis/ebpf-MODE.env
+ExecStart=/bin/bash /opt/artemis/current/systemd/profile-capture.sh MODE
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_BPF CAP_PERFMON CAP_SETUID CAP_SETGID
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RuntimeMaxSec=10s
+TimeoutStopSec=2s
+CPUQuota=100%
+MemoryMax=128M
+TasksMax=16
+LimitNOFILE=1024

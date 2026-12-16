@@ -1,0 +1,96 @@
+# Rule evaluator that replaces artemis-vmalert (2026-12-02). It reads the same
+# rule ConfigMaps (artemis-hub-control writes artemis-hub-disk-alerts), queries
+# artemis-metrics-querier and writes recording-rule results, ALERTS and
+# ALERTS_FOR_STATE straight to the distributors. There is no notifier: vmalert
+# ran with -notifier.blackhole. Lives in artemis-hub because ConfigMaps cannot
+# be mounted across namespaces.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: artemis-ruler
+  namespace: artemis-hub
+data:
+  ruler.toml: |
+    listen = "0.0.0.0:8880"
+    query_url = "http://artemis-metrics-querier.artemis.svc.cluster.local:9009"
+    write_urls = [
+      "http://artemis-metrics-distributor-0.artemis.svc.cluster.local:9009/api/v1/write",
+      "http://artemis-metrics-distributor-1.artemis.svc.cluster.local:9009/api/v1/write",
+    ]
+    read_token_file = "/etc/artemis/read/token"
+    write_token_file = "/etc/artemis/write/token"
+    rule_dirs = ["/etc/ruler/rules"]
+    default_interval_secs = 30
+    query_timeout_secs = 50
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: artemis-ruler
+  namespace: artemis-hub
+  labels: {app: artemis-ruler, unified-role: hub-artemis-ruler}
+spec:
+  replicas: 1
+  # One evaluator only: two would write every rule twice.
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: artemis-ruler}
+  template:
+    metadata:
+      labels: {app: artemis-ruler, unified-role: hub-artemis-ruler}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: ruler
+        image: registry.example.com/artemis/artemis-metrics:v0.2.75@sha256:9acfb569d11d311714b75cc7b27c54044bbec01d0a05d55e208e4d7b0d8fa85e
+        args: ["--ruler", "--config", "/etc/ruler/ruler.toml"]
+        ports:
+        - {name: http, containerPort: 8880}
+        readinessProbe:
+          httpGet: {path: /health, port: 8880}
+          periodSeconds: 10
+        livenessProbe:
+          httpGet: {path: /health, port: 8880}
+          periodSeconds: 30
+          failureThreshold: 4
+        resources:
+          requests: {cpu: 20m, memory: 64Mi}
+          limits: {memory: 512Mi}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 65532
+          runAsGroup: 65532
+        volumeMounts:
+        - {name: config, mountPath: /etc/ruler/ruler.toml, subPath: ruler.toml, readOnly: true}
+        - {name: rules, mountPath: /etc/ruler/rules, readOnly: true}
+        - {name: read-token, mountPath: /etc/artemis/read, readOnly: true}
+        - {name: write-token, mountPath: /etc/artemis/write, readOnly: true}
+      volumes:
+      - name: config
+        configMap: {name: artemis-ruler}
+      - name: rules
+        projected:
+          sources:
+          - configMap: {name: artemis-vmalert-rules}
+          - configMap: {name: artemis-hub-disk-alerts, optional: true}
+          # Artemis' own health (deploy/rules, health-rules-config.sh).
+          - configMap: {name: artemis-health-rules, optional: true}
+      - name: read-token
+        secret: {secretName: artemis-metrics-read-token}
+      - name: write-token
+        secret: {secretName: artemis-metrics-buffer-token}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-ruler
+  namespace: artemis-hub
+spec:
+  selector: {app: artemis-ruler}
+  ports:
+  - {name: http, port: 8880, targetPort: 8880}

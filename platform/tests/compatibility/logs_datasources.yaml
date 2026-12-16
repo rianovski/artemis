@@ -1,0 +1,24 @@
+apiVersion: 1
+datasources:
+  - name: Artemis logs alpha
+    uid: artemis-logs-alpha
+    type: loki
+    access: proxy
+    url: http://logs:9013
+    editable: false
+    jsonData:
+      httpHeaderName1: Authorization
+      maxLines: 1000
+    secureJsonData:
+      httpHeaderValue1: Bearer eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+  - name: Artemis logs beta
+    uid: artemis-logs-beta
+    type: loki
+    access: proxy
+    url: http://logs:9013
+    editable: false
+    jsonData:
+      httpHeaderName1: Authorization
+      maxLines: 1000
+    secureJsonData:
+      httpHeaderValue1: Bearer fffffffffffffffffffffffffffffffffffffffffff

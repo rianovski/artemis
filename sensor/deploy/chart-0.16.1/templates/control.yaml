@@ -1,0 +1,153 @@
+{{- /* The cluster's remote control: asks Artemis Insight (Administration › Manage
+Observability) every minute what the agents should do — run, pause, update to a
+newer release, or uninstall this release — and does it. It only touches objects
+of this Helm release. */ -}}
+{{- if and (eq .Values.role "agent") .Values.agent.rust.enabled .Values.control.enabled }}
+{{- $url := default (printf "https://%s" .Values.gateway.domain) .Values.enroll.url }}
+{{- $rbac := printf "artemis-control-%s" .Release.Namespace }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: artemis-control
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: artemis-control
+  namespace: {{ .Release.Namespace }}
+rules:
+- apiGroups: [apps]
+  resources: [daemonsets, deployments, statefulsets]
+  verbs: [get, list, patch, delete]
+- apiGroups: [batch]
+  resources: [cronjobs, jobs]
+  verbs: [get, list, patch, delete]
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [list, delete]
+# The certificate it signs with, and Helm's release records.
+- apiGroups: [""]
+  resources: [secrets]
+  verbs: [get, list, delete]
+- apiGroups: [""]
+  resources: [configmaps, services, serviceaccounts]
+  verbs: [get, delete]
+- apiGroups: [rbac.authorization.k8s.io]
+  resources: [roles, rolebindings]
+  verbs: [get, delete]
+- apiGroups: [networking.k8s.io]
+  resources: [networkpolicies]
+  verbs: [get, delete]
+# Its own namespace, last, when nothing else runs in it.
+- apiGroups: [""]
+  resources: [namespaces]
+  resourceNames: [{{ .Release.Namespace | quote }}]
+  verbs: [get, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: artemis-control
+  namespace: {{ .Release.Namespace }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: artemis-control}
+subjects:
+- {kind: ServiceAccount, name: artemis-control, namespace: {{ .Release.Namespace }}}
+---
+# Uninstall only: the release's cluster-wide objects. Each is checked for this
+# release's Helm annotations before it is deleted.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $rbac }}
+rules:
+- apiGroups: [rbac.authorization.k8s.io]
+  resources: [clusterroles]
+  verbs: [get, delete]
+- apiGroups: [rbac.authorization.k8s.io]
+  resources: [clusterrolebindings]
+  verbs: [get, delete]
+- apiGroups: [rbac.authorization.k8s.io]
+  resources: [clusterrolebindings]
+  resourceNames: [{{ $rbac }}]
+  verbs: [patch]
+# The cluster agent's role only: a release adds the read-only rules it needs
+# (the controller refuses writes, Secrets and wildcards in code).
+- apiGroups: [rbac.authorization.k8s.io]
+  resources: [clusterroles]
+  resourceNames: [artemis-sensor-cluster-{{ .Release.Namespace }}]
+  verbs: [patch, escalate]
+- apiGroups: [scheduling.k8s.io]
+  resources: [priorityclasses]
+  verbs: [get, delete]
+- apiGroups: [admissionregistration.k8s.io]
+  resources: [validatingwebhookconfigurations, mutatingwebhookconfigurations]
+  verbs: [get, delete]
+{{- if .Values.kubescapeOperator.enabled }}
+- apiGroups: [""]
+  resources: [namespaces]
+  resourceNames: [{{ .Values.kubescapeOperator.ksNamespace | quote }}]
+  verbs: [get, delete]
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $rbac }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ $rbac }}}
+subjects:
+- {kind: ServiceAccount, name: artemis-control, namespace: {{ .Release.Namespace }}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: artemis-control
+  namespace: {{ .Release.Namespace }}
+  labels: {app.kubernetes.io/name: artemis-control}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: artemis-control}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: artemis-control}
+    spec:
+      serviceAccountName: artemis-control
+      automountServiceAccountToken: true
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if and .Values.agent.bootstrapNodeDNS .Values.gateway.ip }}
+      hostAliases:
+      - ip: {{ .Values.gateway.ip | quote }}
+        hostnames: [{{ .Values.gateway.domain | quote }}]
+      {{- end }}
+      nodeSelector: {kubernetes.io/os: linux}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: control
+        image: {{ .Values.agent.rust.image | quote }}
+        args: [control]
+        terminationMessagePolicy: FallbackToLogsOnError
+        env:
+        - {name: POD_NAMESPACE, value: {{ .Release.Namespace | quote }}}
+        - {name: ARTEMIS_RELEASE, value: {{ .Release.Name | quote }}}
+        - {name: ARTEMIS_CLUSTER, value: {{ .Values.agent.clusterName | quote }}}
+        - {name: ARTEMIS_TLS_SECRET, value: {{ .Values.tls.existingSecret | quote }}}
+        - {name: ARTEMIS_ENROLL_URL, value: {{ $url | quote }}}
+        - {name: ARTEMIS_CONTROL_NAME, value: artemis-control}
+        - {name: ARTEMIS_CONTROL_IMAGE, value: {{ .Values.agent.rust.image | quote }}}
+        - {name: ARTEMIS_CONTROL_RBAC, value: {{ $rbac }}}
+        - {name: ARTEMIS_SENSOR_RBAC, value: artemis-sensor-cluster-{{ .Release.Namespace }}}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+        resources:
+          requests: {cpu: 5m, memory: 16Mi}
+          limits: {memory: 64Mi}
+{{- end }}

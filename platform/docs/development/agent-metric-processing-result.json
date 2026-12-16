@@ -1,0 +1,77 @@
+{
+  "date": "2026-11-10",
+  "environment": "Colima Linux ARM64",
+  "test_image": "sha256:f7aada0d69be3667cd3f3e428a34228d833644b2e41e324fb5c5d11374bdfc2a",
+  "agent_sha256": "606e111e9a1ea6912ed8c2c75fd956183243d1cc6e799662dd34a6eb42ebc081",
+  "native_rust_tests": 138,
+  "prometheus_version": "3.15.1",
+  "remote_write_baseline": {
+    "prometheus_remote_write": true,
+    "explicit_timestamp_ms": 1794321790168,
+    "value": 7,
+    "relabel_verified": true,
+    "otlp_ingress_disabled": true,
+    "identical_payload_retried_after_503": true,
+    "persisted_across_sigkill": false,
+    "transformation_and_aggregation": false,
+    "agent_clean_stop": true
+  },
+  "remote_write_processed_spool": {
+    "prometheus_remote_write": true,
+    "explicit_timestamp_ms": 1794321791386,
+    "value": 24,
+    "relabel_verified": true,
+    "otlp_ingress_disabled": true,
+    "identical_payload_retried_after_503": true,
+    "persisted_across_sigkill": true,
+    "transformation_and_aggregation": true,
+    "agent_clean_stop": true
+  },
+  "spool_regression": {
+    "sigkill_replay": true,
+    "torn_tail": true,
+    "sigterm_replay": true,
+    "fifo_and_inflight_budget": true,
+    "single_writer_and_route_identity": true,
+    "partial_and_terminal_not_retried": true,
+    "retry_after_verified": true,
+    "enospc_verified": true
+  },
+  "local_evidence_directory": "artifacts/agent-metric-rules",
+  "compose_linux_rust_tests": 138,
+  "verified_bundles": {
+    "arm64": {
+      "archive_sha256": "f7cc9bab4e36eee4608dc5e7c3ebd343f2ae2ee9c1a1740395d96d11807eaac6",
+      "prometheus_architecture": "arm64",
+      "agent_execution": "native arm64 Linux",
+      "remote_write": {
+        "prometheus_remote_write": true,
+        "explicit_timestamp_ms": 1794322011792,
+        "value": 24,
+        "relabel_verified": true,
+        "otlp_ingress_disabled": true,
+        "identical_payload_retried_after_503": true,
+        "persisted_across_sigkill": true,
+        "transformation_and_aggregation": true,
+        "agent_clean_stop": true
+      }
+    },
+    "amd64": {
+      "archive_sha256": "5ca04da16e6cd9d152ca65f1586ee8a0e36b4ccbf40272c83eb3f694ff895082",
+      "prometheus_architecture": "arm64",
+      "agent_execution": "AMD64 user-mode emulation",
+      "remote_write": {
+        "prometheus_remote_write": true,
+        "explicit_timestamp_ms": 1794322146404,
+        "value": 24,
+        "relabel_verified": true,
+        "otlp_ingress_disabled": true,
+        "identical_payload_retried_after_503": true,
+        "persisted_across_sigkill": true,
+        "transformation_and_aggregation": true,
+        "agent_clean_stop": true
+      }
+    }
+  },
+  "amd64_fixture_note": "The AMD64 Prometheus binary panicked on startup under Colima emulation. The final AMD64 agent check used the same Prometheus release compiled for ARM64."
+}

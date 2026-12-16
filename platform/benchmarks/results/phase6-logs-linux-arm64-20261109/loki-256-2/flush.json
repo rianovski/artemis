@@ -1,0 +1,64 @@
+{
+  "readiness_poll_ns": 670755,
+  "phase": {
+    "wall_ns": 74485288,
+    "process_cpu_seconds": 0.05,
+    "peak_sampled_rss_bytes": 183255040,
+    "samples": 6,
+    "before": {
+      "cpu_ticks": 110,
+      "start_ticks": 450304,
+      "rss_bytes": 181764096,
+      "lifetime_hwm_bytes": 182190080,
+      "threads": 8,
+      "io": {
+        "rchar": 28018735,
+        "wchar": 35577686,
+        "syscr": 43199,
+        "syscw": 22550,
+        "read_bytes": 131072,
+        "write_bytes": 0,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "after": {
+      "cpu_ticks": 115,
+      "start_ticks": 450304,
+      "rss_bytes": 183255040,
+      "lifetime_hwm_bytes": 183255040,
+      "threads": 31,
+      "io": {
+        "rchar": 28036842,
+        "wchar": 37398820,
+        "syscr": 43252,
+        "syscw": 23508,
+        "read_bytes": 131072,
+        "write_bytes": 2146304,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "process_io_delta": {
+      "rchar": 18107,
+      "wchar": 1821134,
+      "syscr": 53,
+      "syscw": 958,
+      "read_bytes": 0,
+      "write_bytes": 2146304,
+      "cancelled_write_bytes": 0
+    }
+  },
+  "flush_ack_ns": 420629,
+  "chunks_flushed": 260,
+  "chunks": {
+    "logical_file_bytes": 1068737,
+    "allocated_file_bytes": 2109440,
+    "unique_files": 260,
+    "files_removed_during_sample": 0
+  },
+  "storage": {
+    "logical_file_bytes": 4440123,
+    "allocated_file_bytes": 5488640,
+    "unique_files": 264,
+    "files_removed_during_sample": 0
+  }
+}

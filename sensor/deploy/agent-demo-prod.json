@@ -1,0 +1,65 @@
+{
+ "agent": {
+  "apmNamespaces": "{prod,app-a-v3,app-b-v3,app-b-staging,sam,stream-prod,rocketchat}",
+  "bootstrapNodeDNS": true,
+  "canaryNode": "",
+  "clusterName": "demo-prod",
+  "contextPropagation": "headers",
+  "ebpfApm": true,
+  "environment": "prod",
+  "localPorts": {
+   "alloy": 12345,
+   "podTags": 12349,
+   "podTagsTelemetry": 12350,
+   "profiler": 12347,
+   "telemetry": 12348,
+   "tetragonMetrics": 2112
+  },
+  "logNamespaces": "*",
+  "modules": {
+   "apmLogs": true,
+   "hubTarget": false,
+   "integrations": false,
+   "kubescape": false,
+   "pixie": false,
+   "podTags": true,
+   "profiling": true,
+   "tetragon": true
+  },
+  "pemMemoryLimit": "1Gi",
+  "pemTableStoreMB": 256,
+  "pixieLocal": false,
+  "project": "demo-prod",
+  "rust": {
+   "beyla": {
+    "nodes": []
+   },
+   "enabled": true,
+   "flows": "on",
+   "image": "registry.example.com/platform/artemis-sensor:v0.1.0-shadow.89@sha256:131473d70f6042fed9b32f537ac4fa41a206a0fa2c066dc7e4856ec0dac8f4a3",
+   "metricsWrite": "remote",
+   "profiler": "native",
+   "resources": {
+    "limits": {
+     "memory": "512Mi"
+    },
+    "requests": {
+     "cpu": "10m",
+     "memory": "64Mi"
+    }
+   },
+   "runtime": "native",
+   "offCpuThreshold": 0.01
+  }
+ },
+ "gateway": {
+  "domain": "platform.example.com",
+  "ip": "10.0.1.11"
+ },
+ "images": {
+  "alloy": "registry.example.com/platform/alloy:v1.20.1@sha256:5133c159d34c7acf37a1b6d91682abcb6b28b2a29bae152ff5cf4753296f956c",
+  "scheduler": "registry.example.com/platform/scheduler:v0.1.7@sha256:5152b974461ff72c7f439dee207457209da88ea48c9849b941fbf47f761fadf2",
+  "tetragon": "registry.example.com/platform/tetragon:v1.7.1@sha256:255f3d403e615f6a6f557cf4f197a5db3959ace9ad7003309f5e0d4b4300c815"
+ },
+ "role": "agent"
+}

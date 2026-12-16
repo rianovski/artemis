@@ -1,0 +1,52 @@
+Internal Android RUM evidence, 2026-11-20. No pilot or deployment.
+
+Toolchain: existing JDK 17.0.21, Gradle 8.13 (wrapper SHA256 pinned), AGP 8.11.0,
+Kotlin 2.2.21, compile SDK 36/min SDK 26. Existing Android emulator 37.2.13,
+API 36 google_apis/arm64-v8a. Existing artemis_spike AVD started headless with
+-read-only -no-snapshot -no-window -no-audio, serial emulator-5580.
+Physical devices were not available. No SDK/JDK install or global config changes.
+
+Commands:
+  ARTEMIS_ANDROID_SERIAL=emulator-5580 ARTEMIS_ANDROID_ADB=<sdk>/platform-tools/adb \
+    JAVA_HOME=<jdk17> scripts/verify-emulator.sh
+  JAVA_HOME=<jdk17> ./gradlew :core:test --no-daemon
+
+Observed results:
+  core JVM: RumTest 13 + CollectorTransportTest 2 + SpoolConcurrencyTest 4 = 19,
+  optional OkHttp JVM: InterceptorTest 2. Total 21, zero failures/errors/skips.
+  lifecycle release AAR: built. Android lint: zero errors, dependency update warnings.
+  Android Keystore/lifecycle instrumentation: 3 passed, zero failures.
+  ProcessSpoolTest skipped during ordinary connected tests as designed.
+  Explicit process test seed: OK (1 test).
+  adb shell am force-stop io.artemis.rum.android.test
+  Explicit process test recover: OK (1 test).
+  Views/Compose fixture instrumentation: 1 passed, zero failures.
+  Views/Compose unsigned release APK built; debug APK cold launch Status:ok.
+
+Keystore checks: encrypted roundtrip; raw file lacks plaintext sentinel; file mode 0600;
+GCM tamper and read cap reject/clean file+key; revoke purge; stale lifecycle lease.
+Separate process recovery verifies exact ambiguous event batch SHA256 then revoke.
+Slow-spool JVM tests keep write/load blocked while capture/revoke/regrant proceed,
+coalesce 2,000 captures and 1,000 restore/purge calls, fence stale account state,
+and verify queued close purge drains after the blocked write finishes.
+
+Local detailed reports (ignored build outputs):
+  core/build/test-results/test/*.xml
+  okhttp/build/test-results/test/*.xml
+  lifecycle/build/outputs/androidTest-results/connected/debug/*.xml
+  device-fixture/build/outputs/androidTest-results/connected/debug/*.xml
+  lifecycle/build/process-spool-results/{seed,recover}.txt
+  lifecycle/build/reports/lint-results-release.txt
+
+Artifacts (ignored build outputs):
+  lifecycle/build/outputs/aar/lifecycle-release.aar
+  device-fixture/build/outputs/apk/release/device-fixture-release-unsigned.apk
+  device-fixture/build/outputs/apk/debug/device-fixture-debug.apk
+  collector-fixture/build/install/collector-fixture/bin/collector-fixture
+
+This is emulator/JVM correctness evidence, not physical-device or performance
+certification. Minimum API 26 runtime, physical keystore backing, R8/symbolication,
+frame/OS-exit behavior on real devices, CPU/memory/energy/thermal budgets,
+crash/ANR original-session linkage, renderer replay, package/security/operational
+release gates remain incomplete. Root integration runner owns real Artemis TLS
+collector query/backend trace evidence; no reader secret is in this fixture.

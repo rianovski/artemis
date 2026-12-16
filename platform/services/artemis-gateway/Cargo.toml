@@ -1,0 +1,31 @@
+[package]
+name = "artemis-gateway"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+artemis-auth.workspace = true
+artemis-config.workspace = true
+artemis-protocol = { workspace = true, features = ["server-tls"] }
+axum.workspace = true
+bytes.workspace = true
+prost.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+flate2.workspace = true
+opentelemetry-proto.workspace = true
+serde_json = "1.0"
+tower = { version = "0.5", features = ["util"] }
+
+[lints]
+workspace = true

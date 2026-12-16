@@ -1,0 +1,3869 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: clustersecurityexceptions.kubescape.io
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  group: kubescape.io
+  names:
+    plural: clustersecurityexceptions
+    singular: clustersecurityexception
+    kind: ClusterSecurityException
+    shortNames:
+    - cse
+  scope: Cluster
+  versions:
+  - name: v1beta1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        required:
+        - spec
+        properties:
+          spec:
+            type: object
+            x-kubernetes-validations:
+            - rule: (has(self.vulnerabilities) && size(self.vulnerabilities) > 0)
+                || (has(self.posture) && size(self.posture) > 0)
+              message: at least one of spec.vulnerabilities or spec.posture must be
+                set
+            properties:
+              author:
+                type: string
+              reason:
+                type: string
+              expiresAt:
+                type: string
+                format: date-time
+              match:
+                type: object
+                properties:
+                  namespaceSelector:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                  objectSelector:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                  resources:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - kind
+                      properties:
+                        apiGroup:
+                          type: string
+                        kind:
+                          type: string
+                        name:
+                          type: string
+                  images:
+                    type: array
+                    items:
+                      type: string
+              vulnerabilities:
+                type: array
+                items:
+                  type: object
+                  x-kubernetes-validations:
+                  - rule: self.status != 'not_affected' || has(self.justification)
+                    message: justification is required when status is not_affected
+                  - rule: self.status != 'affected' || has(self.actionStatement)
+                    message: actionStatement is required when status is affected
+                  required:
+                  - vulnerability
+                  - status
+                  properties:
+                    vulnerability:
+                      type: object
+                      required:
+                      - id
+                      properties:
+                        id:
+                          type: string
+                        aliases:
+                          type: array
+                          items:
+                            type: string
+                    status:
+                      type: string
+                      enum:
+                      - not_affected
+                      - affected
+                      - fixed
+                      - under_investigation
+                    justification:
+                      type: string
+                      enum:
+                      - component_not_present
+                      - vulnerable_code_not_present
+                      - vulnerable_code_not_in_execute_path
+                      - vulnerable_code_cannot_be_controlled_by_adversary
+                      - inline_mitigations_already_exist
+                    impactStatement:
+                      type: string
+                    expiredOnFix:
+                      type: boolean
+                    expiresAt:
+                      type: string
+                      format: date-time
+                    actionStatement:
+                      type: string
+                      pattern: \S
+                    response:
+                      type: array
+                      items:
+                        type: string
+                        enum:
+                        - can_not_fix
+                        - will_not_fix
+                        - update
+                        - rollback
+                        - workaround_available
+                    subcomponents:
+                      type: array
+                      items:
+                        type: string
+              posture:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - controlID
+                  - action
+                  properties:
+                    controlID:
+                      type: string
+                    frameworkName:
+                      type: string
+                    action:
+                      type: string
+                      enum:
+                      - ignore
+                      - alert_only
+          status:
+            type: object
+    additionalPrinterColumns:
+    - name: Reason
+      type: string
+      jsonPath: .spec.reason
+    - name: Expires
+      type: string
+      jsonPath: .spec.expiresAt
+    - name: Age
+      type: date
+      jsonPath: .metadata.creationTimestamp
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: operatorcommands.kubescape.io
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  group: kubescape.io
+  names:
+    plural: operatorcommands
+    singular: operatorcommand
+    kind: OperatorCommand
+    shortNames:
+    - opcmd
+  scope: Namespaced
+  versions:
+  - name: v1alpha1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            properties:
+              guid:
+                type: string
+              commandType:
+                type: string
+              commandVersion:
+                type: string
+                nullable: true
+              designators:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+              body:
+                type: string
+                format: byte
+                nullable: true
+              ttl:
+                type: string
+                format: duration
+                nullable: true
+              args:
+                type: object
+                additionalProperties: true
+                nullable: true
+              commandIndex:
+                type: integer
+                nullable: true
+              commandCount:
+                type: integer
+                nullable: true
+          status:
+            type: object
+            properties:
+              started:
+                type: boolean
+              startedAt:
+                type: string
+                format: date-time
+                nullable: true
+              completed:
+                type: boolean
+              completedAt:
+                type: string
+                format: date-time
+                nullable: true
+              executer:
+                type: string
+                nullable: true
+              error:
+                type: object
+                nullable: true
+                properties:
+                  reason:
+                    type: string
+                    nullable: true
+                  message:
+                    type: string
+                    nullable: true
+                  errorCode:
+                    type: integer
+                    nullable: true
+              payload:
+                type: string
+                format: byte
+                nullable: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: rules.kubescape.io
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  group: kubescape.io
+  names:
+    kind: Rules
+    listKind: RulesList
+    plural: rules
+    singular: rule
+  scope: Namespaced
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            type: object
+            properties:
+              rules:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    enabled:
+                      type: boolean
+                      description: Whether the rule is enabled
+                    id:
+                      type: string
+                      description: Unique identifier for the rule
+                    name:
+                      type: string
+                      description: Name of the rule
+                    description:
+                      type: string
+                      description: Description of the rule
+                    expressions:
+                      type: object
+                      properties:
+                        message:
+                          type: string
+                          description: Message expression
+                        uniqueId:
+                          type: string
+                          description: Unique identifier expression
+                        ruleExpression:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              eventType:
+                                type: string
+                                description: Type of event this expression handles
+                              expression:
+                                type: string
+                                description: The rule expression string
+                            required:
+                            - eventType
+                            - expression
+                      required:
+                      - message
+                      - uniqueId
+                      - ruleExpression
+                    profileDependency:
+                      type: integer
+                      enum:
+                      - 0
+                      - 1
+                      - 2
+                      description: Profile dependency level (0=Required, 1=Optional,
+                        2=NotRequired)
+                    profileDataRequired:
+                      type: object
+                      x-kubernetes-preserve-unknown-fields: true
+                      description: Per-rule profile fields required for rule-aware
+                        projection.
+                    severity:
+                      type: integer
+                      description: Severity level of the rule
+                    supportPolicy:
+                      type: boolean
+                      description: Whether the rule supports rule policy enforcement
+                      default: false
+                    tags:
+                      type: array
+                      items:
+                        type: string
+                      description: Tags associated with the rule
+                    state:
+                      type: object
+                      additionalProperties: true
+                      description: State information for the rule
+                    agentVersionRequirement:
+                      type: string
+                      description: Agent version requirement to evaluate this rule
+                        (supports semver ranges like ~1.0, >=1.2.0, etc.)
+                    isTriggerAlert:
+                      type: boolean
+                      description: Whether the rule is a trigger alert
+                      default: true
+                    mitreTechnique:
+                      type: string
+                      description: MITRE technique associated with the rule
+                    mitreTactic:
+                      type: string
+                      description: MITRE tactic associated with the rule
+                  required:
+                  - enabled
+                  - id
+                  - name
+                  - description
+                  - expressions
+                  - profileDependency
+                  - severity
+                  - supportPolicy
+                  - isTriggerAlert
+                  - mitreTechnique
+                  - mitreTactic
+            required:
+            - rules
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: securityexceptions.kubescape.io
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  group: kubescape.io
+  names:
+    plural: securityexceptions
+    singular: securityexception
+    kind: SecurityException
+    shortNames:
+    - se
+  scope: Namespaced
+  versions:
+  - name: v1beta1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        required:
+        - spec
+        properties:
+          spec:
+            type: object
+            x-kubernetes-validations:
+            - rule: (has(self.vulnerabilities) && size(self.vulnerabilities) > 0)
+                || (has(self.posture) && size(self.posture) > 0)
+              message: at least one of spec.vulnerabilities or spec.posture must be
+                set
+            properties:
+              author:
+                type: string
+              reason:
+                type: string
+              expiresAt:
+                type: string
+                format: date-time
+              match:
+                type: object
+                properties:
+                  objectSelector:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                  resources:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - kind
+                      properties:
+                        apiGroup:
+                          type: string
+                        kind:
+                          type: string
+                        name:
+                          type: string
+                  images:
+                    type: array
+                    items:
+                      type: string
+              vulnerabilities:
+                type: array
+                items:
+                  type: object
+                  x-kubernetes-validations:
+                  - rule: self.status != 'not_affected' || has(self.justification)
+                    message: justification is required when status is not_affected
+                  - rule: self.status != 'affected' || has(self.actionStatement)
+                    message: actionStatement is required when status is affected
+                  required:
+                  - vulnerability
+                  - status
+                  properties:
+                    vulnerability:
+                      type: object
+                      required:
+                      - id
+                      properties:
+                        id:
+                          type: string
+                        aliases:
+                          type: array
+                          items:
+                            type: string
+                    status:
+                      type: string
+                      enum:
+                      - not_affected
+                      - affected
+                      - fixed
+                      - under_investigation
+                    justification:
+                      type: string
+                      enum:
+                      - component_not_present
+                      - vulnerable_code_not_present
+                      - vulnerable_code_not_in_execute_path
+                      - vulnerable_code_cannot_be_controlled_by_adversary
+                      - inline_mitigations_already_exist
+                    impactStatement:
+                      type: string
+                    expiredOnFix:
+                      type: boolean
+                    expiresAt:
+                      type: string
+                      format: date-time
+                    actionStatement:
+                      type: string
+                      pattern: \S
+                    response:
+                      type: array
+                      items:
+                        type: string
+                        enum:
+                        - can_not_fix
+                        - will_not_fix
+                        - update
+                        - rollback
+                        - workaround_available
+                    subcomponents:
+                      type: array
+                      items:
+                        type: string
+              posture:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - controlID
+                  - action
+                  properties:
+                    controlID:
+                      type: string
+                    frameworkName:
+                      type: string
+                    action:
+                      type: string
+                      enum:
+                      - ignore
+                      - alert_only
+          status:
+            type: object
+    additionalPrinterColumns:
+    - name: Reason
+      type: string
+      jsonPath: .spec.reason
+    - name: Expires
+      type: string
+      jsonPath: .spec.expiresAt
+    - name: Age
+      type: date
+      jsonPath: .metadata.creationTimestamp
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: servicesscanresults.kubescape.io
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  group: kubescape.io
+  names:
+    kind: ServiceScanResult
+    plural: servicesscanresults
+    shortNames:
+    - kssa
+    singular: servicescanresult
+  scope: Namespaced
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            properties:
+              clusterIP:
+                type: string
+              ports:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    port:
+                      type: integer
+                    protocol:
+                      type: string
+                    sessionLayer:
+                      type: string
+                    presentationLayer:
+                      type: string
+                    applicationLayer:
+                      type: string
+                    authenticated:
+                      type: boolean
+                      nullable: true
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: runtimerulealertbindings.kubescape.io
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  group: kubescape.io
+  names:
+    kind: RuntimeRuleAlertBinding
+    plural: runtimerulealertbindings
+    shortNames:
+    - rab
+    singular: runtimerulealertbinding
+  scope: Cluster
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            properties:
+              namespaceSelector:
+                type: object
+                properties:
+                  matchExpressions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key:
+                          type: string
+                        operator:
+                          type: string
+                        values:
+                          type: array
+                          items:
+                            type: string
+                  matchLabels:
+                    type: object
+                    additionalProperties:
+                      type: string
+              podSelector:
+                type: object
+                properties:
+                  matchExpressions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key:
+                          type: string
+                        operator:
+                          type: string
+                        values:
+                          type: array
+                          items:
+                            type: string
+                  matchLabels:
+                    type: object
+                    additionalProperties:
+                      type: string
+              rules:
+                type: array
+                items:
+                  type: object
+                  oneOf:
+                  - not:
+                      anyOf:
+                      - required:
+                        - ruleID
+                      - required:
+                        - ruleName
+                    required:
+                    - ruleTags
+                  - not:
+                      anyOf:
+                      - required:
+                        - ruleTags
+                      - required:
+                        - ruleName
+                    required:
+                    - ruleID
+                  - not:
+                      anyOf:
+                      - required:
+                        - ruleTags
+                      - required:
+                        - ruleID
+                    required:
+                    - ruleName
+                  properties:
+                    parameters:
+                      type: object
+                      additionalProperties: true
+                    ruleID:
+                      type: string
+                    ruleName:
+                      type: string
+                    ruleTags:
+                      type: array
+                      items:
+                        type: string
+                    severity:
+                      type: string
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: cloudproviderinfos.hostdata.kubescape.cloud
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  group: hostdata.kubescape.cloud
+  names:
+    kind: CloudProviderInfo
+    listKind: CloudProviderInfoList
+    plural: cloudproviderinfos
+    singular: cloudproviderinfo
+  scope: Cluster
+  versions:
+  - name: v1beta1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+          status:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+    additionalPrinterColumns:
+    - name: Node
+      type: string
+      jsonPath: .spec.nodeName
+    - name: Last Sensed
+      type: string
+      jsonPath: .status.lastSensed
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: cniinfos.hostdata.kubescape.cloud
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  group: hostdata.kubescape.cloud
+  names:
+    kind: CNIInfo
+    listKind: CNIInfoList
+    plural: cniinfos
+    singular: cniinfo
+  scope: Cluster
+  versions:
+  - name: v1beta1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+          status:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+    additionalPrinterColumns:
+    - name: Node
+      type: string
+      jsonPath: .spec.nodeName
+    - name: Last Sensed
+      type: string
+      jsonPath: .status.lastSensed
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: controlplaneinfos.hostdata.kubescape.cloud
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  group: hostdata.kubescape.cloud
+  names:
+    kind: ControlPlaneInfo
+    listKind: ControlPlaneInfoList
+    plural: controlplaneinfos
+    singular: controlplaneinfo
+  scope: Cluster
+  versions:
+  - name: v1beta1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+          status:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+    additionalPrinterColumns:
+    - name: Node
+      type: string
+      jsonPath: .spec.nodeName
+    - name: Last Sensed
+      type: string
+      jsonPath: .status.lastSensed
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: kernelversions.hostdata.kubescape.cloud
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  group: hostdata.kubescape.cloud
+  names:
+    kind: KernelVersion
+    listKind: KernelVersionList
+    plural: kernelversions
+    singular: kernelversion
+  scope: Cluster
+  versions:
+  - name: v1beta1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+          status:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+    additionalPrinterColumns:
+    - name: Node
+      type: string
+      jsonPath: .spec.nodeName
+    - name: Last Sensed
+      type: string
+      jsonPath: .status.lastSensed
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: kubeletinfos.hostdata.kubescape.cloud
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  group: hostdata.kubescape.cloud
+  names:
+    kind: KubeletInfo
+    listKind: KubeletInfoList
+    plural: kubeletinfos
+    singular: kubeletinfo
+  scope: Cluster
+  versions:
+  - name: v1beta1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+          status:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+    additionalPrinterColumns:
+    - name: Node
+      type: string
+      jsonPath: .spec.nodeName
+    - name: Last Sensed
+      type: string
+      jsonPath: .status.lastSensed
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: kubeproxyinfos.hostdata.kubescape.cloud
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  group: hostdata.kubescape.cloud
+  names:
+    kind: KubeProxyInfo
+    listKind: KubeProxyInfoList
+    plural: kubeproxyinfos
+    singular: kubeproxyinfo
+  scope: Cluster
+  versions:
+  - name: v1beta1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+          status:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+    additionalPrinterColumns:
+    - name: Node
+      type: string
+      jsonPath: .spec.nodeName
+    - name: Last Sensed
+      type: string
+      jsonPath: .status.lastSensed
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: linuxkernelvariables.hostdata.kubescape.cloud
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  group: hostdata.kubescape.cloud
+  names:
+    kind: LinuxKernelVariables
+    listKind: LinuxKernelVariablesList
+    plural: linuxkernelvariables
+    singular: linuxkernelvariable
+  scope: Cluster
+  versions:
+  - name: v1beta1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+          status:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+    additionalPrinterColumns:
+    - name: Node
+      type: string
+      jsonPath: .spec.nodeName
+    - name: Last Sensed
+      type: string
+      jsonPath: .status.lastSensed
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: linuxsecurityhardeningstatuses.hostdata.kubescape.cloud
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  group: hostdata.kubescape.cloud
+  names:
+    kind: LinuxSecurityHardeningStatus
+    listKind: LinuxSecurityHardeningStatusList
+    plural: linuxsecurityhardeningstatuses
+    singular: linuxsecurityhardeningstatus
+  scope: Cluster
+  versions:
+  - name: v1beta1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+          status:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+    additionalPrinterColumns:
+    - name: Node
+      type: string
+      jsonPath: .spec.nodeName
+    - name: Last Sensed
+      type: string
+      jsonPath: .status.lastSensed
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: openportslists.hostdata.kubescape.cloud
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  group: hostdata.kubescape.cloud
+  names:
+    kind: OpenPortsList
+    listKind: OpenPortsListList
+    plural: openportslists
+    singular: openportslist
+  scope: Cluster
+  versions:
+  - name: v1beta1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+          status:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
+    additionalPrinterColumns:
+    - name: Node
+      type: string
+      jsonPath: .spec.nodeName
+    - name: Last Sensed
+      type: string
+      jsonPath: .status.lastSensed
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: osreleasefiles.hostdata.kubescape.cloud
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.11.1
+    unified-agent.io/module: kubescape
+spec:
+  group: hostdata.kubescape.cloud
+  names:
+    kind: OsReleaseFile
+    listKind: OsReleaseFileList
+    plural: osreleasefiles
+    singular: osreleasefile
+  scope: Cluster
+  versions:
+  - name: v1beta1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        description: OsReleaseFile contains the OS release information from a node
+        type: object
+        properties:
+          apiVersion:
+            description: APIVersion defines the versioned schema of this representation
+              of an object.
+            type: string
+          kind:
+            description: Kind is a string value representing the REST resource this
+              object represents.
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: OsReleaseFileSpec contains the actual OS release file content
+            type: object
+            properties:
+              content:
+                description: Content is the raw content of the OS release file
+                type: string
+              nodeName:
+                description: NodeName is the name of the node this data came from
+                type: string
+          status:
+            description: OsReleaseFileStatus contains status information about the
+              sensing
+            type: object
+            properties:
+              lastSensed:
+                description: LastSensed is the timestamp when this data was last collected
+                type: string
+                format: date-time
+              error:
+                description: Error contains any error message from the last sensing
+                  attempt
+                type: string
+    additionalPrinterColumns:
+    - name: Node
+      type: string
+      jsonPath: .spec.nodeName
+    - name: Last Sensed
+      type: string
+      jsonPath: .status.lastSensed
+    - name: Age
+      type: date
+      jsonPath: .metadata.creationTimestamp
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: seccompprofiles.kubescape.io
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: seccompprofile
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: seccompprofile
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  group: kubescape.io
+  names:
+    plural: seccompprofiles
+    singular: seccompprofile
+    kind: SeccompProfile
+    listKind: SeccompProfileList
+    shortNames:
+    - scp
+  scope: Namespaced
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          apiVersion:
+            type: string
+          kind:
+            type: string
+          metadata:
+            type: object
+          spec:
+            type: object
+            properties:
+              containers:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                      description: Name of the container
+                    path:
+                      type: string
+                      description: Path to the seccomp profile
+                    spec:
+                      type: object
+                      x-kubernetes-preserve-unknown-fields: true
+                      properties:
+                        disabled:
+                          type: boolean
+                          description: Whether the profile is disabled
+                        baseProfileName:
+                          type: string
+                          description: Name of base profile to union into this profile
+                        defaultAction:
+                          type: string
+                          description: The default action for seccomp
+                        architectures:
+                          type: array
+                          items:
+                            type: string
+                          description: The architecture used for system calls
+                        listenerPath:
+                          type: string
+                          description: Path of UNIX domain socket to contact a seccomp
+                            agent
+                        listenerMetadata:
+                          type: string
+                          description: Opaque data to pass to the seccomp agent
+                        syscalls:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              names:
+                                type: array
+                                items:
+                                  type: string
+                                description: The names of the syscalls
+                              action:
+                                type: string
+                                description: The action for seccomp rules
+                              errnoRet:
+                                type: integer
+                                format: int64
+                                description: The errno return code to use
+                              args:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    index:
+                                      type: integer
+                                      format: int64
+                                      description: The index for syscall arguments
+                                    value:
+                                      type: integer
+                                      format: int64
+                                      description: The value for syscall arguments
+                                    valueTwo:
+                                      type: integer
+                                      format: int64
+                                      description: The second value for syscall arguments
+                                    op:
+                                      type: string
+                                      description: The operator for syscall arguments
+                        flags:
+                          type: array
+                          items:
+                            type: string
+                          description: List of flags to use with seccomp(2)
+              initContainers:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                      description: Name of the init container
+                    path:
+                      type: string
+                      description: Path to the seccomp profile
+                    spec:
+                      type: object
+                      x-kubernetes-preserve-unknown-fields: true
+                      properties:
+                        disabled:
+                          type: boolean
+                          description: Whether the profile is disabled
+                        baseProfileName:
+                          type: string
+                          description: Name of base profile to union into this profile
+                        defaultAction:
+                          type: string
+                          description: The default action for seccomp
+                        architectures:
+                          type: array
+                          items:
+                            type: string
+                          description: The architecture used for system calls
+                        listenerPath:
+                          type: string
+                          description: Path of UNIX domain socket to contact a seccomp
+                            agent
+                        listenerMetadata:
+                          type: string
+                          description: Opaque data to pass to the seccomp agent
+                        syscalls:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              names:
+                                type: array
+                                items:
+                                  type: string
+                                description: The names of the syscalls
+                              action:
+                                type: string
+                                description: The action for seccomp rules
+                              errnoRet:
+                                type: integer
+                                format: int64
+                                description: The errno return code to use
+                              args:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    index:
+                                      type: integer
+                                      format: int64
+                                      description: The index for syscall arguments
+                                    value:
+                                      type: integer
+                                      format: int64
+                                      description: The value for syscall arguments
+                                    valueTwo:
+                                      type: integer
+                                      format: int64
+                                      description: The second value for syscall arguments
+                                    op:
+                                      type: string
+                                      description: The operator for syscall arguments
+                        flags:
+                          type: array
+                          items:
+                            type: string
+                          description: List of flags to use with seccomp(2)
+              ephemeralContainers:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                      description: Name of the ephemeral container
+                    path:
+                      type: string
+                      description: Path to the seccomp profile
+                    spec:
+                      type: object
+                      x-kubernetes-preserve-unknown-fields: true
+                      properties:
+                        disabled:
+                          type: boolean
+                          description: Whether the profile is disabled
+                        baseProfileName:
+                          type: string
+                          description: Name of base profile to union into this profile
+                        defaultAction:
+                          type: string
+                          description: The default action for seccomp
+                        architectures:
+                          type: array
+                          items:
+                            type: string
+                          description: The architecture used for system calls
+                        listenerPath:
+                          type: string
+                          description: Path of UNIX domain socket to contact a seccomp
+                            agent
+                        listenerMetadata:
+                          type: string
+                          description: Opaque data to pass to the seccomp agent
+                        syscalls:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              names:
+                                type: array
+                                items:
+                                  type: string
+                                description: The names of the syscalls
+                              action:
+                                type: string
+                                description: The action for seccomp rules
+                              errnoRet:
+                                type: integer
+                                format: int64
+                                description: The errno return code to use
+                              args:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    index:
+                                      type: integer
+                                      format: int64
+                                      description: The index for syscall arguments
+                                    value:
+                                      type: integer
+                                      format: int64
+                                      description: The value for syscall arguments
+                                    valueTwo:
+                                      type: integer
+                                      format: int64
+                                      description: The second value for syscall arguments
+                                    op:
+                                      type: string
+                                      description: The operator for syscall arguments
+                        flags:
+                          type: array
+                          items:
+                            type: string
+                          description: List of flags to use with seccomp(2)
+          status:
+            type: object
+            properties:
+              containers:
+                type: object
+                additionalProperties:
+                  type: object
+                  properties:
+                    conditions:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          type:
+                            type: string
+                            description: Type of this condition
+                          status:
+                            type: string
+                            description: Status of this condition (True, False, Unknown)
+                          lastTransitionTime:
+                            type: string
+                            format: date-time
+                            description: Last time this condition transitioned
+                          reason:
+                            type: string
+                            description: Reason for this condition's last transition
+                          message:
+                            type: string
+                            description: Message about this condition's last transition
+                    status:
+                      type: string
+                      description: Profile state
+                    path:
+                      type: string
+                      description: Path to the seccomp profile
+                    activeWorkloads:
+                      type: array
+                      items:
+                        type: string
+                      description: Active workloads using this profile
+                    localhostProfile:
+                      type: string
+                      description: Path for securityContext.seccompProfile.localhostProfile
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - name: Age
+      type: date
+      jsonPath: .metadata.creationTimestamp
+---
+kind: ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: kubescape
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: kubescape
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: kubescape
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - pods
+  - pods/proxy
+  - namespaces
+  - nodes
+  - configmaps
+  - services
+  - serviceaccounts
+  - endpoints
+  - persistentvolumeclaims
+  - persistentvolumes
+  - limitranges
+  - replicationcontrollers
+  - podtemplates
+  - resourcequotas
+  - events
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - ''
+  resources:
+  - secrets
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - admissionregistration.k8s.io
+  resources:
+  - mutatingwebhookconfigurations
+  - validatingwebhookconfigurations
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - apiregistration.k8s.io
+  resources:
+  - apiservices
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  - statefulsets
+  - daemonsets
+  - replicasets
+  - controllerrevisions
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - autoscaling
+  resources:
+  - horizontalpodautoscalers
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  - cronjobs
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - coordination.k8s.io
+  resources:
+  - leases
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - discovery.k8s.io
+  resources:
+  - endpointslices
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - events.k8s.io
+  resources:
+  - events
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - hostdata.kubescape.cloud
+  resources:
+  - APIServerInfo
+  - ControlPlaneInfo
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - networking.k8s.io
+  resources:
+  - networkpolicies
+  - Ingress
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - cilium.io
+  resources:
+  - ciliumnetworkpolicies
+  - ciliumclusterwidenetworkpolicies
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - projectcalico.org
+  resources:
+  - networkpolicies
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - networking.istio.io
+  resources:
+  - gateways
+  - virtualservices
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - security.istio.io
+  resources:
+  - authorizationpolicies
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - policy
+  resources:
+  - poddisruptionbudgets
+  - podsecuritypolicies
+  - PodSecurityPolicy
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - rbac.authorization.k8s.io
+  resources:
+  - clusterroles
+  - clusterrolebindings
+  - roles
+  - rolebindings
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - storage.k8s.io
+  resources:
+  - csistoragecapacities
+  - storageclasses
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - networking.k8s.io
+  resources:
+  - ingresses
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - extensions
+  resources:
+  - Ingress
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - gateway.networking.k8s.io
+  resources:
+  - httproutes
+  - gateways
+  - gatewayclasses
+  - tcproutes
+  - tlsroutes
+  - udproutes
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - ''
+  resources:
+  - namespaces
+  verbs:
+  - update
+- apiGroups:
+  - spdx.softwarecomposition.kubescape.io
+  resources:
+  - workloadconfigurationscans
+  - workloadconfigurationscansummaries
+  verbs:
+  - create
+  - get
+  - update
+  - patch
+- apiGroups:
+  - kubescape.io
+  resources:
+  - servicesscanresults
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - hostdata.kubescape.cloud
+  resources:
+  - osreleasefiles
+  - kernelversions
+  - linuxsecurityhardeningstatuses
+  - openportslists
+  - linuxkernelvariables
+  - kubeletinfos
+  - kubeproxyinfos
+  - controlplaneinfos
+  - cloudproviderinfos
+  - cniinfos
+  verbs:
+  - get
+  - list
+  - watch
+---
+kind: ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: kubevuln
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: kubevuln
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: kubevuln
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+rules:
+- apiGroups:
+  - spdx.softwarecomposition.kubescape.io
+  resources:
+  - vulnerabilitymanifests
+  - vulnerabilitymanifestsummaries
+  - openvulnerabilityexchangecontainers
+  - sbomsyfts
+  - sbomsyftfiltereds
+  verbs:
+  - create
+  - get
+  - update
+  - watch
+  - list
+  - patch
+- apiGroups:
+  - spdx.softwarecomposition.kubescape.io
+  resources:
+  - containerprofiles
+  verbs:
+  - get
+  - watch
+  - list
+---
+kind: ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: node-agent
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: node-agent
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: node-agent
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - nodes
+  - nodes/proxy
+  - services
+  - endpoints
+  - namespaces
+  - configmaps
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - ''
+  resources:
+  - pods
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - ''
+  resources:
+  - events
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  - cronjobs
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  - daemonsets
+  - statefulsets
+  - replicasets
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - kubescape.io
+  resources:
+  - seccompprofiles
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - spdx.softwarecomposition.kubescape.io
+  resources:
+  - containerprofiles
+  - sbomsyfts
+  verbs:
+  - create
+  - get
+  - update
+  - watch
+  - list
+  - patch
+- apiGroups:
+  - kubescape.io
+  resources:
+  - runtimerulealertbindings
+  verbs:
+  - list
+  - watch
+- apiGroups:
+  - kubescape.io
+  resources:
+  - operatorcommands
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - kubescape.io
+  resources:
+  - operatorcommands/status
+  verbs:
+  - get
+  - watch
+  - list
+  - update
+  - patch
+- apiGroups:
+  - events.k8s.io
+  resources:
+  - events
+  verbs:
+  - create
+  - patch
+  - get
+- apiGroups:
+  - kubescape.io
+  resources:
+  - rules
+  verbs:
+  - list
+  - watch
+- apiGroups:
+  - hostdata.kubescape.cloud
+  resources:
+  - osreleasefiles
+  - kernelversions
+  - linuxsecurityhardeningstatuses
+  - openportslists
+  - linuxkernelvariables
+  - kubeletinfos
+  - kubeproxyinfos
+  - controlplaneinfos
+  - cloudproviderinfos
+  - cniinfos
+  verbs:
+  - create
+  - get
+  - update
+  - patch
+  - list
+  - watch
+---
+kind: ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: operator
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: operator
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: operator
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - pods
+  - nodes
+  - namespaces
+  - configmaps
+  - services
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - ''
+  resources:
+  - events
+  verbs:
+  - create
+  - patch
+- apiGroups:
+  - ''
+  resources:
+  - secrets
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  - cronjobs
+  verbs:
+  - get
+  - watch
+  - list
+  - create
+  - update
+  - delete
+  - patch
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  - daemonsets
+  - statefulsets
+  - replicasets
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - spdx.softwarecomposition.kubescape.io
+  resources:
+  - vulnerabilitymanifests
+  - vulnerabilitymanifestsummaries
+  - workloadconfigurationscans
+  - workloadconfigurationscansummaries
+  - openvulnerabilityexchangecontainers
+  - containerprofiles
+  - sbomsyfts
+  verbs:
+  - get
+  - watch
+  - list
+  - delete
+- apiGroups:
+  - kubescape.io
+  resources:
+  - runtimerulealertbindings
+  - rules
+  verbs:
+  - list
+  - watch
+  - get
+- apiGroups:
+  - kubescape.io
+  resources:
+  - servicesscanresults
+  verbs:
+  - get
+  - watch
+  - list
+  - create
+  - update
+  - delete
+  - patch
+- apiGroups:
+  - kubescape.io
+  resources:
+  - operatorcommands
+  verbs:
+  - get
+  - watch
+  - list
+  - create
+  - update
+  - patch
+- apiGroups:
+  - kubescape.io
+  resources:
+  - operatorcommands/status
+  verbs:
+  - get
+  - watch
+  - list
+  - update
+  - patch
+---
+kind: ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: prometheus-exporter
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: prometheus-exporter
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: prometheus-exporter
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+  annotations:
+    unified-agent.io/module: kubescape
+rules:
+- apiGroups:
+  - spdx.softwarecomposition.kubescape.io
+  resources:
+  - configurationscansummaries
+  - vulnerabilitysummaries
+  verbs:
+  - get
+  - watch
+  - list
+---
+kind: ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: storage
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: storage
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: storage
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - namespaces
+  - pods
+  - services
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - admissionregistration.k8s.io
+  resources:
+  - mutatingwebhookconfigurations
+  - validatingwebhookconfigurations
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - apps
+  resources:
+  - daemonsets
+  - deployments
+  - replicasets
+  - statefulsets
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - batch
+  resources:
+  - cronjobs
+  - jobs
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - flowcontrol.apiserver.k8s.io
+  resources:
+  - prioritylevelconfigurations
+  - flowschemas
+  verbs:
+  - get
+  - watch
+  - list
+---
+kind: ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: kubescape
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: kubescape
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: kubescape
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kubescape
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+---
+kind: ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: kubevuln
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: kubevuln
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: kubevuln
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kubevuln
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+---
+kind: ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: node-agent
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: node-agent
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: node-agent
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+- kind: ServiceAccount
+  name: artemis-sensor
+  namespace: plc
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: node-agent
+---
+kind: ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: operator
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: operator
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: operator
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: operator
+---
+kind: ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: prometheus-exporter
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: prometheus-exporter
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: prometheus-exporter
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+  annotations:
+    unified-agent.io/module: kubescape
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: prometheus-exporter
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: storage:system:auth-delegator
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: storage
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: storage
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:auth-delegator
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: storage
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: storage
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: storage
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: storage
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+---
+kind: Role
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: kubescape
+  namespace: plc
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: kubescape
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: kubescape
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+rules:
+- apiGroups:
+  - apps
+  resources:
+  - daemonsets
+  verbs:
+  - create
+  - get
+  - update
+  - watch
+  - list
+  - patch
+  - delete
+---
+kind: Role
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: operator
+  namespace: plc
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: operator
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: operator
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  - secrets
+  verbs:
+  - create
+  - get
+  - update
+  - watch
+  - list
+  - patch
+  - delete
+- apiGroups:
+  - batch
+  resources:
+  - cronjobs
+  verbs:
+  - create
+  - get
+  - update
+  - watch
+  - list
+  - patch
+  - delete
+---
+kind: RoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: kubescape
+  namespace: plc
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: kubescape
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: kubescape
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: kubescape
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+---
+kind: RoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: operator
+  namespace: plc
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: operator
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: operator
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: operator
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: storage-auth-reader
+  namespace: kube-system
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: storage
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: storage
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: extension-apiserver-authentication-reader
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+---
+apiVersion: apiregistration.k8s.io/v1
+kind: APIService
+metadata:
+  name: v1beta1.spdx.softwarecomposition.kubescape.io
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: storage
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: storage
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+spec:
+  group: spdx.softwarecomposition.kubescape.io
+  groupPriorityMinimum: 1000
+  versionPriority: 15
+  version: v1beta1
+  service:
+    name: storage
+    namespace: plc
+  caBundle: __STORAGE_CA_BASE64__
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+    vizier-bootstrap: 'true'
+  name: pl-cert-provisioner-role
+  namespace: plc
+  annotations:
+    unified-agent.io/module: pixie
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - secrets
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+    vizier-bootstrap: 'true'
+  name: pl-cloud-connector-ns-role
+  namespace: plc
+  annotations:
+    unified-agent.io/module: pixie
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - services
+  - events
+  - pods/log
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - ''
+  resources:
+  - secrets
+  - pods
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - px.dev
+  resources:
+  - viziers
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - coordination.k8s.io
+  resources:
+  - leases
+  verbs:
+  - create
+- apiGroups:
+  - coordination.k8s.io
+  resourceNames:
+  - cloud-conn-election
+  resources:
+  - leases
+  verbs:
+  - get
+  - update
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+    vizier-bootstrap: 'true'
+  name: pl-updater-role
+  namespace: plc
+  annotations:
+    unified-agent.io/module: pixie
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  - secrets
+  - pods
+  - services
+  - persistentvolumes
+  - persistentvolumeclaims
+  - serviceaccounts
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - ''
+  resources:
+  - events
+  - pods/log
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  - daemonsets
+  - statefulsets
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - batch
+  resources:
+  - cronjobs
+  - jobs
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - coordination.k8s.io
+  resourceNames:
+  - cloud-conn-election
+  - metadata-election
+  resources:
+  - leases
+  verbs:
+  - get
+  - update
+- apiGroups:
+  - coordination.k8s.io
+  resources:
+  - leases
+  verbs:
+  - create
+- apiGroups:
+  - px.dev
+  resources:
+  - viziers
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - px.dev
+  resources:
+  - viziers/status
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - rbac.authorization.k8s.io
+  resources:
+  - roles
+  - rolebindings
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+    vizier-bootstrap: 'true'
+  name: pl-vizier-crd-role
+  namespace: plc
+  annotations:
+    unified-agent.io/module: pixie
+rules:
+- apiGroups:
+  - px.dev
+  resources:
+  - viziers
+  - viziers/status
+  verbs:
+  - get
+  - list
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+  name: pl-vizier-metadata-role
+  namespace: plc
+  annotations:
+    unified-agent.io/module: pixie
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - endpoints
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - coordination.k8s.io
+  resources:
+  - leases
+  verbs:
+  - create
+- apiGroups:
+  - coordination.k8s.io
+  resourceNames:
+  - metadata-election
+  resources:
+  - leases
+  verbs:
+  - get
+  - update
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  creationTimestamp: null
+  labels:
+    app: pl-monitoring
+    component: vizier
+  name: pl-vizier-query-broker-role
+  namespace: plc
+  annotations:
+    unified-agent.io/module: pixie
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  verbs:
+  - get
+  - list
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+    vizier-bootstrap: 'true'
+  name: pl-cloud-connector-role
+  annotations:
+    unified-agent.io/module: pixie
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - nodes
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - ''
+  resourceNames:
+  - kube-system
+  resources:
+  - namespaces
+  verbs:
+  - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+  name: pl-node-view
+  annotations:
+    unified-agent.io/module: pixie
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - nodes
+  verbs:
+  - get
+  - watch
+  - list
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+    vizier-bootstrap: 'true'
+  name: pl-updater-cluster-role
+  annotations:
+    unified-agent.io/module: pixie
+rules:
+- apiGroups:
+  - rbac.authorization.k8s.io
+  resources:
+  - clusterroles
+  - clusterrolebindings
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - ''
+  resourceNames:
+  - kube-system
+  resources:
+  - namespaces
+  verbs:
+  - get
+- apiGroups:
+  - ''
+  resources:
+  - nodes
+  - pods
+  - services
+  - endpoints
+  - namespaces
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - apps
+  resources:
+  - replicasets
+  - deployments
+  verbs:
+  - get
+  - watch
+  - list
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+  name: pl-vizier-metadata
+  annotations:
+    unified-agent.io/module: pixie
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - pods
+  - services
+  - endpoints
+  - namespaces
+  verbs:
+  - watch
+  - get
+  - list
+- apiGroups:
+  - apps
+  resources:
+  - replicasets
+  - deployments
+  verbs:
+  - watch
+  - get
+  - list
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+    vizier-bootstrap: 'true'
+  name: pl-cert-provisioner-binding
+  namespace: plc
+  annotations:
+    unified-agent.io/module: pixie
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pl-cert-provisioner-role
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+- kind: ServiceAccount
+  name: artemis-sensor
+  namespace: plc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+    vizier-bootstrap: 'true'
+  name: pl-cloud-connector-binding
+  namespace: plc
+  annotations:
+    unified-agent.io/module: pixie
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pl-cloud-connector-ns-role
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+- kind: ServiceAccount
+  name: artemis-sensor
+  namespace: plc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+    vizier-bootstrap: 'true'
+  name: pl-updater-binding
+  namespace: plc
+  annotations:
+    unified-agent.io/module: pixie
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pl-updater-role
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+- kind: ServiceAccount
+  name: artemis-sensor
+  namespace: plc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+  name: pl-vizier-crd-binding
+  namespace: plc
+  annotations:
+    unified-agent.io/module: pixie
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pl-vizier-crd-role
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+- kind: ServiceAccount
+  name: artemis-sensor
+  namespace: plc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+  name: pl-vizier-crd-metadata-binding
+  namespace: plc
+  annotations:
+    unified-agent.io/module: pixie
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pl-vizier-crd-role
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+- kind: ServiceAccount
+  name: artemis-sensor
+  namespace: plc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+  name: pl-vizier-metadata-binding
+  namespace: plc
+  annotations:
+    unified-agent.io/module: pixie
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pl-vizier-metadata-role
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+- kind: ServiceAccount
+  name: artemis-sensor
+  namespace: plc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+  name: pl-vizier-query-broker-binding
+  namespace: plc
+  annotations:
+    unified-agent.io/module: pixie
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pl-vizier-query-broker-role
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+- kind: ServiceAccount
+  name: artemis-sensor
+  namespace: plc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+  name: pl-vizier-query-broker-crd-binding
+  namespace: plc
+  annotations:
+    unified-agent.io/module: pixie
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pl-vizier-crd-role
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+- kind: ServiceAccount
+  name: artemis-sensor
+  namespace: plc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+    vizier-bootstrap: 'true'
+  name: pl-cloud-connector-cluster-binding
+  annotations:
+    unified-agent.io/module: pixie
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pl-cloud-connector-role
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+- kind: ServiceAccount
+  name: artemis-sensor
+  namespace: plc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+  name: pl-node-view-cluster-binding
+  annotations:
+    unified-agent.io/module: pixie
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pl-node-view
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+- kind: ServiceAccount
+  name: artemis-sensor
+  namespace: plc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+    vizier-bootstrap: 'true'
+  name: pl-updater-cluster-binding
+  annotations:
+    unified-agent.io/module: pixie
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pl-updater-cluster-role
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+- kind: ServiceAccount
+  name: artemis-sensor
+  namespace: plc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+  name: pl-vizier-metadata-cluster-binding
+  annotations:
+    unified-agent.io/module: pixie
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pl-vizier-metadata
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+- kind: ServiceAccount
+  name: artemis-sensor
+  namespace: plc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app: pl-monitoring
+    component: vizier
+  name: pl-vizier-metadata-node-view-cluster-binding
+  annotations:
+    unified-agent.io/module: pixie
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pl-node-view
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+- kind: ServiceAccount
+  name: artemis-sensor
+  namespace: plc
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: unified-agent-config
+  namespace: plc
+  annotations:
+    unified-agent.io/module: core
+data:
+  alloy.agent: "logging { level = \"info\" }\nprometheus.exporter.unix \"host\" {\n\
+    \  rootfs_path = \"/host\"\n  procfs_path = \"/host/proc\"\n  sysfs_path = \"\
+    /host/sys\"\n}\nprometheus.scrape \"host\" {\n  targets = prometheus.exporter.unix.host.targets\n\
+    \  forward_to = [prometheus.relabel.identity.receiver]\n  scrape_interval = \"\
+    30s\"\n}\nprometheus.scrape \"self\" {\n  targets = [{\"__address__\" = \"127.0.0.1:__ALLOY_PORT__\"\
+    , \"component\" = \"alloy\"}]\n  forward_to = [prometheus.relabel.identity.receiver]\n\
+    \  scrape_interval = \"30s\"\n}\nprometheus.relabel \"identity\" {\n  forward_to\
+    \ = [otelcol.receiver.prometheus.metrics.receiver]\n  rule {\n    target_label\
+    \ = \"cluster\"\n    replacement = \"__AGENT_CLUSTER__\"\n  }\n  rule {\n    target_label\
+    \ = \"node\"\n    replacement = sys.env(\"NODE_NAME\")\n  }\n}\notelcol.receiver.prometheus\
+    \ \"metrics\" {\n  output { metrics = [otelcol.exporter.otlphttp.hub.input] }\n\
+    }\notelcol.exporter.otlphttp \"hub\" {\n  client {\n    endpoint = \"https://__DOMAIN__/agent/otlp\"\
+    \n    tls {\n      ca_file = \"/certs/trust-bundle.crt\"\n      cert_file = \"\
+    /certs/collector.crt\"\n      key_file = \"/certs/collector.key\"\n      // Re-read\
+    \ the client certificate so Secret rotation needs no pod restart.\n      reload_interval\
+    \ = \"5m\"\n    }\n  }\n}\n\nprometheus.scrape \"tetragon\" {\n  targets = [{\"\
+    __address__\" = \"127.0.0.1:__TETRAGON_METRICS_PORT__\", \"component\" = \"tetragon\"\
+    }]\n  forward_to = [prometheus.relabel.identity.receiver]\n  scrape_interval =\
+    \ \"30s\"\n}\n\nprometheus.scrape \"profiler\" {\n  targets = [{\"__address__\"\
+    \ = \"127.0.0.1:__PROFILER_PORT__\", \"component\" = \"pyroscope-profiler\"}]\n\
+    \  forward_to = [prometheus.relabel.identity.receiver]\n  scrape_interval = \"\
+    30s\"\n}\n\n// Each node scrapes only its own kubelet through the verified Kubernetes\
+    \ API.\nprometheus.scrape \"cadvisor\" {\n  targets = [{\n    \"__address__\"\
+    \ = \"kubernetes.default.svc:443\",\n    \"__metrics_path__\" = \"/api/v1/nodes/\"\
+    \ + sys.env(\"NODE_NAME\") + \"/proxy/metrics/cadvisor\",\n    \"component\" =\
+    \ \"cadvisor\",\n  }]\n  scheme = \"https\"\n  bearer_token_file = \"/var/run/secrets/kubernetes.io/serviceaccount/token\"\
+    \n  tls_config {\n    ca_file = \"/var/run/secrets/kubernetes.io/serviceaccount/ca.crt\"\
+    \n  }\n  honor_timestamps = false\n  scrape_interval = \"30s\"\n  scrape_timeout\
+    \ = \"15s\"\n  sample_limit = 20000\n  forward_to = [prometheus.relabel.cadvisor.receiver]\n\
+    }\nprometheus.relabel \"cadvisor\" {\n  forward_to = [prometheus.relabel.identity.receiver]\n\
+    \  rule {\n    action = \"keep\"\n    source_labels = [\"__name__\"]\n    regex\
+    \ = \"container_(cpu_usage_seconds_total|cpu_cfs_periods_total|cpu_cfs_throttled_periods_total|cpu_cfs_throttled_seconds_total|memory_working_set_bytes|memory_rss|memory_usage_bytes|spec_memory_limit_bytes|spec_cpu_quota|spec_cpu_period|network_receive_bytes_total|network_transmit_bytes_total|network_receive_errors_total|network_transmit_errors_total|fs_usage_bytes|fs_limit_bytes)|up|scrape_.*\"\
+    \n  }\n  rule {\n    action = \"drop\"\n    source_labels = [\"__name__\", \"\
+    pod\"]\n    separator = \";\"\n    regex = \"container_.*;\"\n  }\n  rule {\n\
+    \    action = \"labeldrop\"\n    regex = \"image|name\"\n  }\n}\n\n// Only explicit\
+    \ prometheus.io annotations opt applications into scraping.\ndiscovery.kubernetes\
+    \ \"metrics_pods\" {\n  role = \"pod\"\n  selectors {\n    role = \"pod\"\n  \
+    \  field = \"spec.nodeName=\" + sys.env(\"NODE_NAME\")\n  }\n}\ndiscovery.relabel\
+    \ \"annotated_metrics\" {\n  targets = discovery.kubernetes.metrics_pods.targets\n\
+    \  rule {\n    action = \"keep\"\n    source_labels = [\"__meta_kubernetes_pod_annotation_prometheus_io_scrape\"\
+    ]\n    regex = \"true\"\n  }\n  rule {\n    action = \"keep\"\n    source_labels\
+    \ = [\"__meta_kubernetes_pod_phase\"]\n    regex = \"Running\"\n  }\n  rule {\n\
+    \    source_labels = [\"__address__\", \"__meta_kubernetes_pod_annotation_prometheus_io_port\"\
+    ]\n    regex = \"([^:]+)(?::[0-9]+)?;([0-9]+)\"\n    replacement = \"${1}:${2}\"\
+    \n    target_label = \"__address__\"\n  }\n  rule {\n    source_labels = [\"__meta_kubernetes_pod_annotation_prometheus_io_path\"\
+    ]\n    regex = \"(.+)\"\n    target_label = \"__metrics_path__\"\n  }\n  rule\
+    \ {\n    source_labels = [\"__meta_kubernetes_pod_annotation_prometheus_io_scheme\"\
+    ]\n    regex = \"https?\"\n    target_label = \"__scheme__\"\n  }\n  rule {\n\
+    \    source_labels = [\"__meta_kubernetes_namespace\"]\n    target_label = \"\
+    namespace\"\n  }\n  rule {\n    source_labels = [\"__meta_kubernetes_pod_name\"\
+    ]\n    target_label = \"pod\"\n  }\n  rule {\n    source_labels = [\"__meta_kubernetes_pod_label_app_kubernetes_io_name\"\
+    ]\n    target_label = \"service\"\n  }\n  rule {\n    target_label = \"component\"\
+    \n    replacement = \"application-exporter\"\n  }\n}\nprometheus.scrape \"annotated_metrics\"\
+    \ {\n  targets = discovery.relabel.annotated_metrics.output\n  forward_to = [prometheus.relabel.identity.receiver]\n\
+    \  scrape_interval = \"30s\"\n  scrape_timeout = \"10s\"\n  sample_limit = 5000\n\
+    }\n\nprometheus.scrape \"telemetry\" {\n  targets = [{\"__address__\" = \"127.0.0.1:__TELEMETRY_PORT__\"\
+    , \"component\" = \"apm-logs\"}]\n  forward_to = [prometheus.relabel.identity.receiver]\n\
+    \  scrape_interval = \"30s\"\n}\n\n// Artemis per-pod tags (artemis.example.com/project|env|service|version)\
+    \ from the pod-tags container.\nprometheus.scrape \"pod_tags\" {\n  targets =\
+    \ [{\"__address__\" = \"127.0.0.1:__POD_TAGS_PORT__\", \"component\" = \"pod-tags\"\
+    }]\n  forward_to = [prometheus.relabel.pod_tags.receiver]\n  scrape_interval =\
+    \ \"60s\"\n}\nprometheus.relabel \"pod_tags\" {\n  forward_to = [prometheus.relabel.identity.receiver]\n\
+    \  rule {\n    source_labels = [\"__name__\"]\n    regex = \"kube_pod_labels\"\
+    \n    action = \"keep\"\n  }\n  rule {\n    source_labels = [\"label_artemis_example_com_project\"\
+    ]\n    target_label = \"project\"\n  }\n  rule {\n    source_labels = [\"project\"\
+    ]\n    regex = \"^$\"\n    target_label = \"project\"\n    replacement = \"__AGENT_PROJECT__\"\
+    \n  }\n  rule {\n    source_labels = [\"label_artemis_example_com_env\"]\n    target_label\
+    \ = \"env\"\n  }\n  rule {\n    source_labels = [\"env\"]\n    regex = \"^$\"\n\
+    \    target_label = \"env\"\n    replacement = \"__AGENT_ENVIRONMENT__\"\n  }\n\
+    \  rule {\n    source_labels = [\"label_artemis_example_com_service\", \"label_app_kubernetes_io_name\"\
+    ]\n    separator = \";\"\n    regex = \"^([^;]+);.*$|^;(.+)$\"\n    target_label\
+    \ = \"service\"\n    replacement = \"${1}${2}\"\n  }\n  rule {\n    source_labels\
+    \ = [\"label_artemis_example_com_version\", \"label_app_kubernetes_io_version\"\
+    ]\n    separator = \";\"\n    regex = \"^([^;]+);.*$|^;(.+)$\"\n    target_label\
+    \ = \"version\"\n    replacement = \"${1}${2}\"\n  }\n  rule {\n    source_labels\
+    \ = [\"__name__\"]\n    target_label = \"__name__\"\n    replacement = \"artemis_pod_tags\"\
+    \n  }\n  rule {\n    regex = \"label_.*|uid\"\n    action = \"labeldrop\"\n  }\n\
+    }\n// Owner workload per pod; Prometheus rule artemis:pod_service:info uses it\
+    \ when a pod has\n// neither an Artemis service label nor app.kubernetes.io/name\
+    \ (same fallback as Beyla).\nprometheus.scrape \"pod_tags_owner\" {\n  targets\
+    \ = [{\"__address__\" = \"127.0.0.1:__POD_TAGS_PORT__\", \"component\" = \"pod-tags\"\
+    }]\n  forward_to = [prometheus.relabel.pod_owner.receiver]\n  scrape_interval\
+    \ = \"60s\"\n}\nprometheus.relabel \"pod_owner\" {\n  forward_to = [prometheus.relabel.identity.receiver]\n\
+    \  rule {\n    source_labels = [\"__name__\"]\n    regex = \"kube_pod_owner\"\n\
+    \    action = \"keep\"\n  }\n  rule {\n    source_labels = [\"__name__\"]\n  \
+    \  target_label = \"__name__\"\n    replacement = \"artemis_pod_owner\"\n  }\n\
+    \  rule {\n    regex = \"uid|owner_is_controller\"\n    action = \"labeldrop\"\
+    \n  }\n}\n"
+  nginx.agent: "pid /tmp/nginx-agent.pid;\nerror_log /dev/stderr info;\nevents { worker_connections\
+    \ 1024; }\nhttp {\n  client_max_body_size 64m;\n  access_log /dev/stdout;\n  client_body_temp_path\
+    \ /tmp/client_body;\n  proxy_temp_path /tmp/proxy;\n  server {\n    listen 18443\
+    \ ssl;\n    ssl_certificate /certs/server.crt;\n    ssl_certificate_key /certs/server.key;\n\
+    \    ssl_client_certificate /aggregator/requestheader-ca.crt;\n    ssl_verify_client\
+    \ on;\n    location / {\n      proxy_pass https://__DOMAIN__/agent/storage/;\n\
+    \      proxy_ssl_server_name on;\n      proxy_ssl_name __DOMAIN__;\n      proxy_ssl_verify\
+    \ on;\n      proxy_ssl_trusted_certificate /certs/trust-bundle.crt;\n      proxy_ssl_certificate\
+    \ /certs/storage-proxy.crt;\n      proxy_ssl_certificate_key /certs/storage-proxy.key;\n\
+    \      proxy_http_version 1.1;\n      proxy_buffering off;\n      proxy_read_timeout\
+    \ 3600s;\n    }\n  }\n  server {\n    listen 18444;\n    location / {\n      proxy_pass\
+    \ https://__DOMAIN__/agent/kubevuln/;\n      proxy_ssl_server_name on;\n     \
+    \ proxy_ssl_name __DOMAIN__;\n      proxy_ssl_verify on;\n      proxy_ssl_trusted_certificate\
+    \ /certs/trust-bundle.crt;\n      proxy_ssl_certificate /certs/collector.crt;\n\
+    \      proxy_ssl_certificate_key /certs/collector.key;\n      proxy_read_timeout\
+    \ 600s;\n    }\n  }\n  server {\n    listen 18445;\n    location / {\n      proxy_pass\
+    \ https://__DOMAIN__/agent/kubescape/;\n      proxy_ssl_server_name on;\n    \
+    \  proxy_ssl_name __DOMAIN__;\n      proxy_ssl_verify on;\n      proxy_ssl_trusted_certificate\
+    \ /certs/trust-bundle.crt;\n      proxy_ssl_certificate /certs/collector.crt;\n\
+    \      proxy_ssl_certificate_key /certs/collector.key;\n      proxy_read_timeout\
+    \ 600s;\n    }\n  }\n}\n"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: storage
+  namespace: plc
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  selector:
+    unified-role: agent
+  ports:
+  - name: storage
+    port: 443
+    targetPort: 18443
+  publishNotReadyAddresses: true
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pl-cluster-config
+  namespace: plc
+  annotations:
+    unified-agent.io/module: pixie
+data:
+  PL_CLOUD_ADDR: __DOMAIN__:443
+  PL_ETCD_OPERATOR_ENABLED: 'false'
+  PL_USE_ETCD_OPERATOR: 'false'
+  PL_DATA_ACCESS: Full
+  PL_COLLECT_DATA: 'true'
+  PL_MD_PVC_ENABLED: 'true'
+  PL_NATS_URL: pl-nats:4222
+  PL_CLUSTER_NAME: __TARGET_CLUSTER__
+  PL_POD_NAMESPACE: plc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kubevuln
+  namespace: plc
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  selector:
+    unified-role: agent
+  publishNotReadyAddresses: true
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 18444
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kubescape
+  namespace: plc
+  annotations:
+    unified-agent.io/module: kubescape
+spec:
+  selector:
+    unified-role: agent
+  publishNotReadyAddresses: true
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 18445
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: unified-security-exception-reader
+  annotations:
+    unified-agent.io/module: kubescape
+rules:
+- apiGroups:
+  - kubescape.io
+  resources:
+  - securityexceptions
+  - clustersecurityexceptions
+  verbs:
+  - get
+  - list
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: unified-security-exception-reader
+  annotations:
+    unified-agent.io/module: kubescape
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: unified-security-exception-reader
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: unified-profile-config
+  namespace: plc
+  annotations:
+    unified-agent.io/module: profiling
+data:
+  alloy.profile: "logging { level = \"info\" }\ndiscovery.kubernetes \"local_pods\"\
+    \ {\n  role = \"pod\"\n  selectors {\n    role = \"pod\"\n    field = \"spec.nodeName=\"\
+    \ + sys.env(\"NODE_NAME\")\n  }\n}\ndiscovery.relabel \"profiles\" {\n  targets\
+    \ = discovery.kubernetes.local_pods.targets\n  rule {\n    action = \"drop\"\n\
+    \    source_labels = [\"__meta_kubernetes_pod_phase\"]\n    regex = \"Succeeded|Failed\"\
+    \n  }\n  rule {\n    action = \"replace\"\n    source_labels = [\"__meta_kubernetes_namespace\"\
+    , \"__meta_kubernetes_pod_container_name\"]\n    separator = \"@\"\n    regex\
+    \ = \"(.*)@(.*)\"\n    replacement = \"ebpf/${1}/${2}\"\n    target_label = \"\
+    service_name\"\n  }\n  rule { source_labels = [\"__meta_kubernetes_pod_label_artemis_example_com_project\"\
+    ]\n    target_label = \"project\" }\n  rule { source_labels = [\"project\"]\n\
+    \    regex = \"^$\"\n    target_label = \"project\"\n    replacement = \"__AGENT_PROJECT__\"\
+    \ }\n  rule { source_labels = [\"__meta_kubernetes_pod_label_artemis_example_com_env\"\
+    ]\n    target_label = \"env\" }\n  rule { source_labels = [\"env\"]\n    regex\
+    \ = \"^$\"\n    target_label = \"env\"\n    replacement = \"__AGENT_ENVIRONMENT__\"\
+    \ }\n  rule { source_labels = [\"__meta_kubernetes_pod_label_artemis_example_com_version\"\
+    ]\n    target_label = \"version\" }\n  // Service identity matches Beyla: Artemis\
+    \ label, app.kubernetes.io/name, owner workload, then container.\n  rule { source_labels\
+    \ = [\"__meta_kubernetes_pod_controller_kind\", \"__meta_kubernetes_pod_controller_name\"\
+    ]\n    separator = \";\"\n    regex = \"ReplicaSet;(.+)-[a-z0-9]{5,10}\"\n   \
+    \ target_label = \"__tmp_owner\"\n    replacement = \"$1\" }\n  rule { source_labels\
+    \ = [\"__meta_kubernetes_pod_controller_kind\", \"__meta_kubernetes_pod_controller_name\"\
+    ]\n    separator = \";\"\n    regex = \"(StatefulSet|DaemonSet|Job);(.+)\"\n \
+    \   target_label = \"__tmp_owner\"\n    replacement = \"$2\" }\n  rule { source_labels\
+    \ = [\"__meta_kubernetes_pod_label_artemis_example_com_service\", \"__meta_kubernetes_pod_label_app_kubernetes_io_name\"\
+    , \"__tmp_owner\", \"__meta_kubernetes_pod_container_name\"]\n    separator =\
+    \ \";\"\n    regex = \"^([^;]+);.*$|^;([^;]+);.*$|^;;([^;]+);.*$|^;;;(.*)$\"\n\
+    \    target_label = \"service_name\"\n    replacement = \"${1}${2}${3}${4}\" }\n\
+    \  rule {\n    action = \"replace\"\n    source_labels = [\"__meta_kubernetes_namespace\"\
+    ]\n    target_label = \"namespace\"\n  }\n  rule {\n    action = \"replace\"\n\
+    \    source_labels = [\"__meta_kubernetes_pod_name\"]\n    target_label = \"pod\"\
+    \n  }\n  rule {\n    action = \"replace\"\n    source_labels = [\"__meta_kubernetes_pod_container_name\"\
+    ]\n    target_label = \"container\"\n  }\n}\npyroscope.ebpf \"local_pods\" {\n\
+    \  targets = discovery.relabel.profiles.output\n  forward_to = [pyroscope.write.hub.receiver]\n\
+    \  sample_rate = 19\n}\npyroscope.write \"hub\" {\n  endpoint {\n    url = \"\
+    https://__DOMAIN__/agent/profiles\"\n    tls_config {\n      ca_file = \"/certs/trust-bundle.crt\"\
+    \n      cert_file = \"/certs/collector.crt\"\n      key_file = \"/certs/collector.key\"\
+    \n    }\n  }\n  external_labels = {\n    cluster = \"__AGENT_CLUSTER__\",\n  \
+    \  node = sys.env(\"NODE_NAME\"),\n  }\n}\n"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: unified-cluster-state-reader
+  annotations:
+    unified-agent.io/module: hubTarget
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - pods
+  - nodes
+  - namespaces
+  - persistentvolumes
+  - persistentvolumeclaims
+  - resourcequotas
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  - daemonsets
+  - statefulsets
+  - replicasets
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  - cronjobs
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - autoscaling
+  resources:
+  - horizontalpodautoscalers
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - policy
+  resources:
+  - poddisruptionbudgets
+  verbs:
+  - get
+  - list
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: unified-cluster-state-reader
+  annotations:
+    unified-agent.io/module: hubTarget
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: unified-cluster-state-reader
+subjects:
+- kind: ServiceAccount
+  name: unified-target
+  namespace: plc
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: unified-telemetry-agent-config
+  namespace: plc
+  annotations:
+    unified-agent.io/module: core
+data:
+  alloy.telemetry: "logging { level = \"info\" }\nbeyla.ebpf \"applications\" {\n\
+    \  attributes {\n    kubernetes {\n      enable = \"true\"\n      cluster_name\
+    \ = \"__AGENT_CLUSTER__\"\n      meta_restrict_local_node = true\n    }\n  }\n\
+    \  discovery {\n    exclude_otel_instrumented_services = true\n    instrument\
+    \ {\n      kubernetes { namespace = \"__APM_NAMESPACES__\" }\n    }\n    // Pods\
+    \ that export through an OpenTelemetry SDK opt out of eBPF spans so\n    // the\
+    \ SDK trace is the only one and downstream Beyla spans join it.\n    exclude_instrument\
+    \ {\n      kubernetes {\n        pod_labels = {\"artemis.example.com/instrumentation\"\
+    \ = \"sdk\"}\n      }\n    }\n  }\n  // Read incoming traceparent headers and\
+    \ inject W3C traceparent into outgoing\n  // plaintext HTTP requests (approved\
+    \ 2026-10-10) so cross-node calls join one\n  // trace. Adds one header to application\
+    \ requests; HTTPS from non-Go is untouched.\n  ebpf {\n    track_request_headers\
+    \ = true\n    context_propagation = \"__BEYLA_CONTEXT_PROPAGATION__\"\n  }\n \
+    \ output { traces = [otelcol.processor.k8sattributes.tags.input] }\n}\n// Unauthenticated\
+    \ in-cluster SDK intake on the node IP, like a host APM agent.\notelcol.receiver.otlp\
+    \ \"sdk\" {\n  http { endpoint = sys.env(\"HOST_IP\") + \":34318\" }\n  grpc {\
+    \ endpoint = sys.env(\"HOST_IP\") + \":34317\" }\n  output { traces = [otelcol.processor.k8sattributes.tags.input]\
+    \ }\n}\n// Artemis tags: pod labels artemis.example.com/project|env|service|version\
+    \ become resource\n// attributes on Beyla and SDK spans (unset labels keep the\
+    \ agent defaults).\notelcol.processor.k8sattributes \"tags\" {\n  auth_type =\
+    \ \"serviceAccount\"\n  filter { node = sys.env(\"NODE_NAME\") }\n  extract {\n\
+    \    metadata = [\"k8s.namespace.name\", \"k8s.pod.name\", \"k8s.pod.uid\", \"\
+    k8s.deployment.name\", \"k8s.node.name\"]\n    label {\n      from = \"pod\"\n\
+    \      key = \"artemis.example.com/project\"\n      tag_name = \"artemis.project\"\
+    \n    }\n    label {\n      from = \"pod\"\n      key = \"artemis.example.com/env\"\
+    \n      tag_name = \"artemis.env\"\n    }\n    label {\n      from = \"pod\"\n\
+    \      key = \"artemis.example.com/service\"\n      tag_name = \"artemis.service\"\
+    \n    }\n    label {\n      from = \"pod\"\n      key = \"artemis.example.com/version\"\
+    \n      tag_name = \"artemis.version\"\n    }\n    label {\n      from = \"pod\"\
+    \n      key = \"app.kubernetes.io/name\"\n      tag_name = \"artemis.k8s_app\"\n\
+    \    }\n  }\n  pod_association {\n    source {\n      from = \"resource_attribute\"\
+    \n      name = \"k8s.pod.uid\"\n    }\n  }\n  pod_association {\n    source {\n\
+    \      from = \"resource_attribute\"\n      name = \"k8s.pod.ip\"\n    }\n  }\n\
+    \  pod_association {\n    source { from = \"connection\" }\n  }\n  output { traces\
+    \ = [otelcol.processor.transform.identity.input] }\n}\notelcol.processor.transform\
+    \ \"identity\" {\n  trace_statements {\n    context = \"resource\"\n    statements\
+    \ = [\n      \"set(attributes[\\\"k8s.cluster.name\\\"], \\\"__AGENT_CLUSTER__\\\
+    \")\",\n      \"set(attributes[\\\"deployment.environment.name\\\"], \\\"__AGENT_ENVIRONMENT__\\\
+    \")\",\n      \"set(attributes[\\\"deployment.environment.name\\\"], attributes[\\\
+    \"artemis.env\\\"]) where attributes[\\\"artemis.env\\\"] != nil\",\n      \"set(attributes[\\\
+    \"artemis.project\\\"], \\\"__AGENT_PROJECT__\\\") where attributes[\\\"artemis.project\\\
+    \"] == nil\",\n      // Beyla spans: app.kubernetes.io/name, then the owner workload\
+    \ (same rule as pod tags, logs, profiles).\n      \"set(attributes[\\\"service.name\\\
+    \"], attributes[\\\"k8s.owner.name\\\"]) where attributes[\\\"telemetry.sdk.name\\\
+    \"] == \\\"beyla\\\" and attributes[\\\"k8s.owner.name\\\"] != nil\",\n      \"\
+    set(attributes[\\\"service.name\\\"], attributes[\\\"artemis.k8s_app\\\"]) where\
+    \ attributes[\\\"telemetry.sdk.name\\\"] == \\\"beyla\\\" and attributes[\\\"\
+    artemis.k8s_app\\\"] != nil\",\n      \"set(attributes[\\\"service.name\\\"], attributes[\\\
+    \"artemis.service\\\"]) where attributes[\\\"artemis.service\\\"] != nil\",\n  \
+    \    \"set(attributes[\\\"service.version\\\"], attributes[\\\"artemis.version\\\
+    \"]) where attributes[\\\"artemis.version\\\"] != nil\",\n      \"delete_key(attributes,\
+    \ \\\"artemis.env\\\")\",\n      \"delete_key(attributes, \\\"artemis.service\\\"\
+    )\",\n      \"delete_key(attributes, \\\"artemis.version\\\")\",\n      \"delete_key(attributes,\
+    \ \\\"artemis.k8s_app\\\")\",\n    ]\n  }\n  output { traces = [otelcol.processor.batch.traces.input]\
+    \ }\n}\notelcol.processor.batch \"traces\" {\n  timeout = \"5s\"\n  send_batch_size\
+    \ = 512\n  output { traces = [otelcol.exporter.otlphttp.hub.input] }\n}\n// File-backed\
+    \ OTLP queue on the node hostPath (/var/lib/alloy survives pod\n// replacement).\
+    \ Bounded by queue_size requests; data older than the retry\n// window or beyond\
+    \ capacity is still dropped and counted.\notelcol.storage.file \"otlp_queue\"\
+    \ {\n  directory = \"/var/lib/alloy/otlp-queue\"\n  timeout = \"2s\"\n  compaction\
+    \ {\n    directory = \"/var/lib/alloy/otlp-queue\"\n    on_start = true\n    on_rebound\
+    \ = true\n  }\n}\notelcol.exporter.otlphttp \"hub\" {\n  client {\n    endpoint\
+    \ = \"https://__DOMAIN__/agent/otlp\"\n    tls {\n      ca_file = \"/certs/trust-bundle.crt\"\
+    \n      cert_file = \"/certs/collector.crt\"\n      key_file = \"/certs/collector.key\"\
+    \n      // Re-read the client certificate so Secret rotation needs no pod restart.\n\
+    \      reload_interval = \"5m\"\n    }\n  }\n  sending_queue {\n    queue_size\
+    \ = 1000\n    storage = otelcol.storage.file.otlp_queue.handler\n  }\n  retry_on_failure\
+    \ { max_elapsed_time = \"1h\" }\n}\ndiscovery.kubernetes \"local_logs\" {\n  role\
+    \ = \"pod\"\n  selectors {\n    role = \"pod\"\n    field = \"spec.nodeName=\"\
+    \ + sys.env(\"NODE_NAME\")\n  }\n}\ndiscovery.relabel \"logs\" {\n  targets =\
+    \ discovery.kubernetes.local_logs.targets\n  rule { source_labels = [\"__meta_kubernetes_namespace\"\
+    ]\n    regex = \"__LOG_NAMESPACES__\"\n    action = \"keep\" }\n  rule { source_labels\
+    \ = [\"__meta_kubernetes_pod_uid\", \"__meta_kubernetes_pod_container_name\"]\n\
+    \    separator = \"/\"\n    target_label = \"__path__\"\n    replacement = \"\
+    /var/log/pods/*$1/*.log\" }\n  rule { source_labels = [\"__meta_kubernetes_namespace\"\
+    ]\n    target_label = \"namespace\" }\n  rule { source_labels = [\"__meta_kubernetes_pod_name\"\
+    ]\n    target_label = \"pod\" }\n  rule { source_labels = [\"__meta_kubernetes_pod_container_name\"\
+    ]\n    target_label = \"container\" }\n  rule { source_labels = [\"__meta_kubernetes_pod_container_name\"\
+    ]\n    target_label = \"service_name\" }\n  rule { source_labels = [\"__meta_kubernetes_pod_label_artemis_example_com_project\"\
+    ]\n    target_label = \"project\" }\n  rule { source_labels = [\"project\"]\n\
+    \    regex = \"^$\"\n    target_label = \"project\"\n    replacement = \"__AGENT_PROJECT__\"\
+    \ }\n  rule { source_labels = [\"__meta_kubernetes_pod_label_artemis_example_com_env\"\
+    ]\n    target_label = \"env\" }\n  rule { source_labels = [\"env\"]\n    regex\
+    \ = \"^$\"\n    target_label = \"env\"\n    replacement = \"__AGENT_ENVIRONMENT__\"\
+    \ }\n  rule { source_labels = [\"__meta_kubernetes_pod_label_artemis_example_com_version\"\
+    ]\n    target_label = \"version\" }\n  // Service identity matches Beyla: Artemis\
+    \ label, app.kubernetes.io/name, owner workload, then container.\n  rule { source_labels\
+    \ = [\"__meta_kubernetes_pod_controller_kind\", \"__meta_kubernetes_pod_controller_name\"\
+    ]\n    separator = \";\"\n    regex = \"ReplicaSet;(.+)-[a-z0-9]{5,10}\"\n   \
+    \ target_label = \"__tmp_owner\"\n    replacement = \"$1\" }\n  rule { source_labels\
+    \ = [\"__meta_kubernetes_pod_controller_kind\", \"__meta_kubernetes_pod_controller_name\"\
+    ]\n    separator = \";\"\n    regex = \"(StatefulSet|DaemonSet|Job);(.+)\"\n \
+    \   target_label = \"__tmp_owner\"\n    replacement = \"$2\" }\n  rule { source_labels\
+    \ = [\"__meta_kubernetes_pod_label_artemis_example_com_service\", \"__meta_kubernetes_pod_label_app_kubernetes_io_name\"\
+    , \"__tmp_owner\", \"__meta_kubernetes_pod_container_name\"]\n    separator =\
+    \ \";\"\n    regex = \"^([^;]+);.*$|^;([^;]+);.*$|^;;([^;]+);.*$|^;;;(.*)$\"\n\
+    \    target_label = \"service_name\"\n    replacement = \"${1}${2}${3}${4}\" }\n\
+    \  rule { target_label = \"cluster\"\n    replacement = \"__AGENT_CLUSTER__\"\
+    \ }\n  rule { target_label = \"node\"\n    replacement = sys.env(\"NODE_NAME\"\
+    ) }\n}\nlocal.file_match \"logs\" { path_targets = discovery.relabel.logs.output\
+    \ }\nloki.source.file \"logs\" {\n  targets = local.file_match.logs.targets\n\
+    \  forward_to = [loki.process.sanitize.receiver]\n  tail_from_end = true\n}\n\
+    loki.process \"sanitize\" {\n  stage.cri {}\n  stage.replace {\n    expression\
+    \ = \"(?i)Bearer\\\\s+([A-Za-z0-9._~+/=-]+)\"\n    replace = \"[REDACTED]\"\n\
+    \  }\n  stage.replace {\n    expression = \"(?i)(?:authorization|password|token|secret|api[_-]?key)[\\\
+    \\\\\"' :=]+([^\\\\\\\"' ,}]+)\"\n    replace = \"[REDACTED]\"\n  }\n  stage.replace\
+    \ {\n    expression = \"(-----BEGIN [A-Z ]*PRIVATE KEY-----[\\\\s\\\\S]*?(?:-----END\
+    \ [A-Z ]*PRIVATE KEY-----|$))\"\n    replace = \"[REDACTED-PRIVATE-KEY]\"\n  }\n\
+    \  stage.replace {\n    expression = \"^\\\\s*([A-Za-z0-9+/]{60,}={0,2})\\\\s*$\"\
+    \n    replace = \"[REDACTED-BASE64]\"\n  }\n  stage.replace {\n    expression\
+    \ = \"(eyJ[A-Za-z0-9_-]{8,}\\\\.[A-Za-z0-9_-]{8,}\\\\.[A-Za-z0-9_-]{8,})\"\n \
+    \   replace = \"[REDACTED-JWT]\"\n  }\n  stage.replace {\n    expression = \"\
+    (?i)(?:set-cookie|cookie)[\\\"' :=]+([^\\\"'\\\\n]+)\"\n    replace = \"[REDACTED]\"\
+    \n  }\n  forward_to = [otelcol.receiver.loki.logs.receiver]\n}\n// Logs leave\
+    \ the node through OTLP so they share the file-backed persistent queue\n// (survives\
+    \ hub outages and agent pod replacement). Loki labels become resource\n// attributes,\
+    \ which Loki indexes as the same label names (hub otlp_config).\notelcol.receiver.loki\
+    \ \"logs\" {\n  output { logs = [otelcol.processor.groupbyattrs.logs.input] }\n\
+    }\notelcol.processor.groupbyattrs \"logs\" {\n  keys = [\"cluster\", \"namespace\"\
+    , \"pod\", \"container\", \"node\", \"service_name\", \"source\", \"project\"\
+    , \"env\", \"version\"]\n  output { logs = [otelcol.processor.batch.logs.input]\
+    \ }\n}\notelcol.processor.batch \"logs\" {\n  timeout = \"2s\"\n  send_batch_size\
+    \ = 1024\n  output { logs = [otelcol.exporter.otlphttp.logs.input] }\n}\notelcol.exporter.otlphttp\
+    \ \"logs\" {\n  client {\n    endpoint = \"https://__DOMAIN__/agent/logs/otlp\"\
+    \n    tls {\n      ca_file = \"/certs/trust-bundle.crt\"\n      cert_file = \"\
+    /certs/collector.crt\"\n      key_file = \"/certs/collector.key\"\n      // Re-read\
+    \ the client certificate so Secret rotation needs no pod restart.\n      reload_interval\
+    \ = \"5m\"\n    }\n  }\n  sending_queue {\n    queue_size = 2000\n    storage\
+    \ = otelcol.storage.file.otlp_queue.handler\n  }\n  retry_on_failure { max_elapsed_time\
+    \ = \"1h\" }\n}\n\nlocal.file_match \"runtime_events\" {\n  path_targets = [{\"\
+    __path__\" = \"/var/run/tetragon/tetragon.log\", \"cluster\" = \"__AGENT_CLUSTER__\"\
+    , \"node\" = sys.env(\"NODE_NAME\"), \"source\" = \"tetragon\"}]\n}\nloki.source.file\
+    \ \"runtime_events\" {\n  targets = local.file_match.runtime_events.targets\n\
+    \  tail_from_end = true\n  forward_to = [loki.process.runtime_events.receiver]\n\
+    }\nloki.process \"runtime_events\" {\n  stage.json {\n    expressions = {\n  \
+    \    event = \"keys(@)[?@ == 'process_exec' || @ == 'process_exit' || @ == 'process_kprobe']\
+    \ | [0]\",\n      binary = \"process_exec.process.binary || process_exit.process.binary\
+    \ || process_kprobe.process.binary\",\n      namespace = \"process_exec.process.pod.namespace\
+    \ || process_exit.process.pod.namespace || process_kprobe.process.pod.namespace\"\
+    ,\n      pod = \"process_exec.process.pod.name || process_exit.process.pod.name\
+    \ || process_kprobe.process.pod.name\",\n    }\n  }\n  stage.labels { values =\
+    \ {namespace = \"namespace\", pod = \"pod\"} }\n  stage.match {\n    selector\
+    \ = \"{source=\\\"tetragon\\\",namespace!~\\\"__LOG_NAMESPACES__\\\"}\"\n    action\
+    \ = \"drop\"\n    drop_counter_reason = \"runtime_namespace_excluded\"\n  }\n\
+    \  stage.template {\n    source = \"sanitized\"\n    template = \"event={{ .event\
+    \ }} binary={{ .binary }} namespace={{ .namespace }} pod={{ .pod }}\"\n  }\n \
+    \ stage.output { source = \"sanitized\" }\n  forward_to = [otelcol.receiver.loki.logs.receiver]\n\
+    }\n"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: unified-apm-reader
+  annotations:
+    unified-agent.io/module: core
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - pods
+  - nodes
+  - services
+  - namespaces
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - apps
+  resources:
+  - replicasets
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - ''
+  resources:
+  - nodes/proxy
+  - nodes/metrics
+  verbs:
+  - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: unified-apm-reader
+  annotations:
+    unified-agent.io/module: core
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: unified-apm-reader
+subjects:
+- kind: ServiceAccount
+  name: artemis-sensor
+  namespace: plc
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: artemis-sensor
+  namespace: plc
+  annotations:
+    unified-agent.io/module: core
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: unified-target
+  namespace: plc
+  annotations:
+    unified-agent.io/module: hubTarget
+---
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: ks-cloud-config
+  namespace: plc
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: ks-cloud-config
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: ks-cloud-config
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+    kubescape.io/tier: core
+    kubescape.io/infra: config
+data:
+  clusterData: "{\n  \"serviceDiscovery\": false,\n  \"vulnScanURL\": \"kubevuln:8080\"\
+    ,\n  \"kubevulnURL\": \"kubevuln:8080\",\n  \"kubescapeURL\": \"kubescape:8080\"\
+    ,\n  \"clusterName\": \"demo-prod\",\n  \"storage\": true,\n  \"relevantImageVulnerabilitiesEnabled\"\
+    : true,\n  \"namespace\": \"plc\",\n  \"imageVulnerabilitiesScanningEnabled\"\
+    : true,\n  \"postureScanEnabled\": true,\n  \"nodeAgent\": \"true\",\n  \"maxImageSize\"\
+    : 5.36870912e+09,\n  \"maxSBOMSize\": 2.097152e+07,\n  \"keepLocal\": true,\n\
+    \  \"scanTimeout\": \"5m\",\n  \"scanEmbeddedSBOMs\": false,\n  \"vexGeneration\"\
+    : false,\n  \"cveMatchingMode\": \"adaptive\",\n  \"useDefaultMatchers\": false,\n\
+    \  \"storeFilteredSbom\": false,\n  \"continuousPostureScan\": false,\n  \"relevantImageVulnerabilitiesConfiguration\"\
+    : \"enable\",\n  \"riskAcceptance\": false,\n  \"defaultFrameworks\": [\"allcontrols\"\
+    ,\"nsa\",\"mitre\"]\n}\n"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: node-agent
+  namespace: plc
+  annotations:
+    unified-agent.io/module: kubescape
+  labels:
+    helm.sh/chart: kubescape-operator-1.40.4
+    app.kubernetes.io/name: kubescape-operator
+    app.kubernetes.io/instance: kubescape
+    app.kubernetes.io/component: node-agent
+    app.kubernetes.io/version: 1.40.4
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: kubescape
+    app: node-agent
+    tier: ks-control-plane
+    kubescape.io/ignore: 'true'
+    kubescape.io/tier: core
+data:
+  config.json: "{\n    \"applicationProfileServiceEnabled\": true,\n    \"prometheusExporterEnabled\"\
+    : false,\n    \"runtimeDetectionEnabled\": false,\n    \"httpDetectionEnabled\"\
+    : false,\n    \"networkServiceEnabled\": true,\n    \"malwareDetectionEnabled\"\
+    : false,\n    \"hostSensorEnabled\": true,\n    \"hostSensorInterval\": \"5m\"\
+    ,\n    \"nodeProfileServiceEnabled\": false,\n    \"networkStreamingEnabled\"\
+    : false,\n    \"maxImageSize\": 5.36870912e+09,\n    \"maxSBOMSize\": 2.097152e+07,\n\
+    \    \"sbomGenerationEnabled\": false,\n    \"enableEmbeddedSBOMs\": false,\n\
+    \    \"seccompServiceEnabled\": true,\n    \"seccompProfileBackend\": \"crd\"\
+    ,\n    \"initialDelay\": \"2m\",\n    \"updateDataPeriod\": \"10m\",\n    \"nodeProfileInterval\"\
+    : \"10m\",\n    \"networkStreamingInterval\": \"2m\",\n    \"maxSniffingTimePerContainer\"\
+    : \"24h\",\n    \"excludeNamespaces\": \"kubescape,kube-system,kube-public,kube-node-lease,kubeconfig,gmp-system,gmp-public\"\
+    ,\n    \"excludeLabels\":null,\n    \"exporters\": {\n      \"alertManagerExporterUrls\"\
+    :[],\n      \"stdoutExporter\":true,\n      \"syslogExporterURL\": \"\"\n    },\n\
+    \    \"excludeJsonPaths\":null,\n    \"ruleCooldown\": {\n        \"ruleCooldownDuration\"\
+    : \"1h\",\n        \"ruleCooldownAfterCount\": 1,\n        \"ruleCooldownOnProfileFailure\"\
+    : true,\n        \"ruleCooldownMaxSize\": 20000\n    },\n    \"alertDeduplication\"\
+    : {\n        \"bypass\": false\n    },\n    \"dCapSys\": false,\n    \"dDns\"\
+    : false,\n    \"dExec\": false,\n    \"dExit\": false,\n    \"dFork\": false,\n\
+    \    \"dHardlink\": false,\n    \"dHttp\": false,\n    \"dIouring\": false,\n\
+    \    \"dNetwork\": false,\n    \"dOpen\": false,\n    \"dPtrace\": false,\n  \
+    \  \"dRandomx\": false,\n    \"dSeccomp\": false,\n    \"dSsh\": false,\n    \"\
+    dSymlink\": false,\n    \"dKmod\": false,\n    \"dUnshare\": false,\n    \"dBpf\"\
+    : false,\n    \"dTop\": false\n}\n"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tetragon-config
+  namespace: plc
+  annotations:
+    unified-agent.io/module: tetragon
+data:
+  cluster-name: __AGENT_CLUSTER__
+  procfs: /procRoot
+  debug: 'false'
+  enable-process-cred: 'false'
+  enable-process-ns: 'false'
+  enable-ancestors: ''
+  process-cache-size: '65536'
+  export-filename: /var/run/cilium/tetragon/tetragon.log
+  export-file-perm: '600'
+  export-file-max-size-mb: '10'
+  export-file-max-backups: '5'
+  export-file-compress: 'false'
+  export-allowlist: '{"event_set":["PROCESS_EXEC", "PROCESS_EXIT", "PROCESS_KPROBE",
+    "PROCESS_UPROBE", "PROCESS_TRACEPOINT", "PROCESS_LSM"]}'
+  export-denylist: '{"health_check":true}
+
+    {"namespace":["", "cilium", "kube-system"]}'
+  field-filters: ''
+  redaction-filters: ''
+  export-rate-limit: '1000'
+  enable-k8s-api: 'true'
+  metrics-server: 127.0.0.1:__TETRAGON_METRICS_PORT__
+  metrics-label-filter: namespace,workload
+  server-address: unix:///var/run/tetragon/tetragon.sock
+  health-server-address: :6789
+  health-server-interval: '10'
+  gops-address: localhost:8118
+  enable-policy-filter: 'false'
+  enable-pod-info: 'false'
+  enable-tracing-policy-crd: 'false'
+  event-cache-retries: '15'
+  event-cache-retry-delay: '2'
+  process-cache-gc-interval: 30s
+  enable-cri: 'false'
+  enable-cgidmap: 'false'
+  enable-pod-annotations: 'false'
+  use-perf-ring-buffer: 'false'

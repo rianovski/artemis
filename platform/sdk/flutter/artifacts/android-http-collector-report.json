@@ -1,0 +1,23 @@
+{
+  "status": "pass",
+  "platforms": [
+    "flutter"
+  ],
+  "events_per_sdk": 5,
+  "checks": [
+    "HTTPS SDK upload",
+    "SDK rejects untrusted CA and hostname",
+    "default-off consent and revoke",
+    "prequeue privacy",
+    "project isolation",
+    "indexed session summary and timeline",
+    "native request to durable backend trace",
+    "SIGKILL recovery",
+    "durable logical erase",
+    "identical immutable retry after committed response loss",
+    "explicit project-scope probe",
+    "Dart http redirect removes distributed trace context"
+  ],
+  "runtime": "Flutter3.50.1/Dart3.14 http fixture on android",
+  "pilot": false
+}

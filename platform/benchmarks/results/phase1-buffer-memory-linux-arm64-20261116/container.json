@@ -1,0 +1,243 @@
+[
+    {
+        "Id": "e67148429af03c5e1433527dd9a7077c035a617775e890c406c87f5026ddac57",
+        "Created": "2026-11-16T03:30:59.268124874Z",
+        "Path": "/opt/test-venv/bin/python",
+        "Args": [
+            "/workspace/benchmarks/agent_buffer_memory.py",
+            "/bench/artemis-agent",
+            "/output/final",
+            "--runs",
+            "5"
+        ],
+        "State": {
+            "Status": "running",
+            "Running": true,
+            "Paused": false,
+            "Restarting": false,
+            "OOMKilled": false,
+            "Dead": false,
+            "Pid": 12381,
+            "ExitCode": 0,
+            "Error": "",
+            "StartedAt": "2026-11-16T03:30:59.283229171Z",
+            "FinishedAt": "0001-01-01T00:00:00Z"
+        },
+        "Image": "sha256:64608f4d3b966850a4276b949a233b2cfa95e9e781f0e68da42d4b5e21e95698",
+        "ResolvConfPath": "/var/lib/docker/containers/e67148429af03c5e1433527dd9a7077c035a617775e890c406c87f5026ddac57/resolv.conf",
+        "HostnamePath": "/var/lib/docker/containers/e67148429af03c5e1433527dd9a7077c035a617775e890c406c87f5026ddac57/hostname",
+        "HostsPath": "/var/lib/docker/containers/e67148429af03c5e1433527dd9a7077c035a617775e890c406c87f5026ddac57/hosts",
+        "LogPath": "/var/lib/docker/containers/e67148429af03c5e1433527dd9a7077c035a617775e890c406c87f5026ddac57/e67148429af03c5e1433527dd9a7077c035a617775e890c406c87f5026ddac57-json.log",
+        "Name": "/artemis-buffer-memory-final",
+        "RestartCount": 0,
+        "Driver": "overlayfs",
+        "Platform": "linux",
+        "MountLabel": "",
+        "ProcessLabel": "",
+        "AppArmorProfile": "docker-default",
+        "ExecIDs": null,
+        "HostConfig": {
+            "Binds": [
+                "/Users/cstmohfe0105/Research/Artemis/artifacts/release-20261115/arm64/bin/artemis-agent:/bench/artemis-agent:ro",
+                "/Users/cstmohfe0105/Research/Artemis/artifacts/agent-buffer-memory:/output",
+                "/Users/cstmohfe0105/Research/Artemis/benchmarks/agent_buffer_memory.py:/workspace/benchmarks/agent_buffer_memory.py:ro"
+            ],
+            "ContainerIDFile": "",
+            "LogConfig": {
+                "Type": "json-file",
+                "Config": {}
+            },
+            "NetworkMode": "none",
+            "PortBindings": {},
+            "RestartPolicy": {
+                "Name": "no",
+                "MaximumRetryCount": 0
+            },
+            "AutoRemove": false,
+            "VolumeDriver": "",
+            "VolumesFrom": null,
+            "ConsoleSize": [
+                0,
+                0
+            ],
+            "CapAdd": null,
+            "CapDrop": [
+                "ALL"
+            ],
+            "CgroupnsMode": "private",
+            "Dns": null,
+            "DnsOptions": [],
+            "DnsSearch": [],
+            "ExtraHosts": null,
+            "GroupAdd": null,
+            "IpcMode": "private",
+            "Cgroup": "",
+            "Links": null,
+            "OomScoreAdj": 0,
+            "PidMode": "",
+            "Privileged": false,
+            "PublishAllPorts": false,
+            "ReadonlyRootfs": true,
+            "SecurityOpt": [
+                "no-new-privileges:true"
+            ],
+            "Tmpfs": {
+                "/tmp": "mode=1777,size=128m"
+            },
+            "UTSMode": "",
+            "UsernsMode": "",
+            "ShmSize": 67108864,
+            "Runtime": "runc",
+            "Isolation": "",
+            "CpuShares": 0,
+            "Memory": 536870912,
+            "NanoCpus": 2000000000,
+            "CgroupParent": "",
+            "BlkioWeight": 0,
+            "BlkioWeightDevice": [],
+            "BlkioDeviceReadBps": [],
+            "BlkioDeviceWriteBps": [],
+            "BlkioDeviceReadIOps": [],
+            "BlkioDeviceWriteIOps": [],
+            "CpuPeriod": 0,
+            "CpuQuota": 0,
+            "CpuRealtimePeriod": 0,
+            "CpuRealtimeRuntime": 0,
+            "CpusetCpus": "",
+            "CpusetMems": "",
+            "Devices": [],
+            "DeviceCgroupRules": null,
+            "DeviceRequests": null,
+            "MemoryReservation": 0,
+            "MemorySwap": 1073741824,
+            "MemorySwappiness": null,
+            "OomKillDisable": null,
+            "PidsLimit": 64,
+            "Ulimits": null,
+            "CpuCount": 0,
+            "CpuPercent": 0,
+            "IOMaximumIOps": 0,
+            "IOMaximumBandwidth": 0,
+            "MaskedPaths": [
+                "/proc/acpi",
+                "/proc/asound",
+                "/proc/interrupts",
+                "/proc/kcore",
+                "/proc/keys",
+                "/proc/latency_stats",
+                "/proc/sched_debug",
+                "/proc/scsi",
+                "/proc/timer_list",
+                "/proc/timer_stats",
+                "/sys/devices/virtual/powercap",
+                "/sys/firmware"
+            ],
+            "ReadonlyPaths": [
+                "/proc/bus",
+                "/proc/fs",
+                "/proc/irq",
+                "/proc/sys",
+                "/proc/sysrq-trigger"
+            ]
+        },
+        "Storage": {
+            "RootFS": {
+                "Snapshot": {
+                    "Name": "overlayfs"
+                }
+            }
+        },
+        "Mounts": [
+            {
+                "Type": "bind",
+                "Source": "/Users/cstmohfe0105/Research/Artemis/artifacts/release-20261115/arm64/bin/artemis-agent",
+                "Destination": "/bench/artemis-agent",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/Users/cstmohfe0105/Research/Artemis/artifacts/agent-buffer-memory",
+                "Destination": "/output",
+                "Mode": "",
+                "RW": true,
+                "Propagation": "rprivate"
+            },
+            {
+                "Type": "bind",
+                "Source": "/Users/cstmohfe0105/Research/Artemis/benchmarks/agent_buffer_memory.py",
+                "Destination": "/workspace/benchmarks/agent_buffer_memory.py",
+                "Mode": "ro",
+                "RW": false,
+                "Propagation": "rprivate"
+            }
+        ],
+        "Config": {
+            "Hostname": "e67148429af0",
+            "Domainname": "",
+            "User": "501:20",
+            "AttachStdin": false,
+            "AttachStdout": false,
+            "AttachStderr": false,
+            "Tty": false,
+            "OpenStdin": false,
+            "StdinOnce": false,
+            "Env": [
+                "PYTHONDONTWRITEBYTECODE=1",
+                "PATH=/usr/local/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "RUSTUP_HOME=/usr/local/rustup",
+                "CARGO_HOME=/usr/local/cargo",
+                "RUST_VERSION=1.99.1"
+            ],
+            "Cmd": [
+                "/opt/test-venv/bin/python",
+                "/workspace/benchmarks/agent_buffer_memory.py",
+                "/bench/artemis-agent",
+                "/output/final",
+                "--runs",
+                "5"
+            ],
+            "Image": "artemis-metrics:otlp-histogram-integration",
+            "Volumes": null,
+            "WorkingDir": "/workspace",
+            "Entrypoint": null,
+            "Labels": {
+                "org.opencontainers.image.source": "https://github.com/rust-lang/docker-rust"
+            }
+        },
+        "NetworkSettings": {
+            "SandboxID": "8b7fc7c86708f5bbea808a886ddd8ee9cb80762de0c47958bfcbee90e8f25345",
+            "SandboxKey": "/var/run/docker/netns/8b7fc7c86708",
+            "Ports": {},
+            "Networks": {
+                "none": {
+                    "IPAMConfig": null,
+                    "Links": null,
+                    "Aliases": null,
+                    "DriverOpts": null,
+                    "GwPriority": 0,
+                    "NetworkID": "f606d52d7bcce9b01ba53421614d0820c87a0b14a789a961910da2473131ec06",
+                    "EndpointID": "299f84092ffaa67ebc5d5fb90cf737386cffdcea267ca1c75b84602f35e4e148",
+                    "Gateway": "",
+                    "IPAddress": "",
+                    "MacAddress": "",
+                    "IPPrefixLen": 0,
+                    "IPv6Gateway": "",
+                    "GlobalIPv6Address": "",
+                    "GlobalIPv6PrefixLen": 0,
+                    "DNSNames": null
+                }
+            }
+        },
+        "ImageManifestDescriptor": {
+            "mediaType": "application/vnd.oci.image.manifest.v1+json",
+            "digest": "sha256:b4f6f072d0264fbe583e7475ada25a0bae262ee4247b9e2f66eeb5c89eab1c89",
+            "size": 2017,
+            "platform": {
+                "architecture": "arm64",
+                "os": "linux"
+            }
+        }
+    }
+]

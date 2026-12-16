@@ -1,0 +1,24 @@
+[Unit]
+Description=Artemis %i container
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=exec
+EnvironmentFile=/etc/artemis-container/%i.image
+ExecStart=/usr/bin/docker run --rm --name artemis-flatcar-%i --pull=never \
+    --network=host --user=65532:65532 --read-only --cap-drop=ALL \
+    --security-opt=no-new-privileges:true --cpus=1 --memory=512m --memory-swap=512m --pids-limit=64 \
+    --ulimit=nofile=8192:8192 --stop-timeout=20 --log-driver=journald \
+    --env-file=/etc/artemis-container/%i.env --workdir=/var/lib/artemis \
+    --mount=type=bind,source=/etc/artemis-container/%i,destination=/etc/artemis,readonly \
+    --mount=type=bind,source=/var/lib/artemis-container/%i,destination=/var/lib/artemis \
+    ${ARTEMIS_IMAGE} --config /etc/artemis/%i.toml
+ExecStop=/usr/bin/docker stop --time=20 artemis-flatcar-%i
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=30s
+
+[Install]
+WantedBy=multi-user.target

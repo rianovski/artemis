@@ -1,0 +1,2052 @@
+{
+  "readiness_poll_ns": 847715,
+  "phase": {
+    "wall_ns": 308926244,
+    "process_cpu_seconds": 0.37,
+    "peak_sampled_rss_bytes": 166617088,
+    "samples": 29,
+    "before": {
+      "cpu_ticks": 43,
+      "start_ticks": 459845,
+      "rss_bytes": 158978048,
+      "lifetime_hwm_bytes": 158978048,
+      "threads": 8,
+      "io": {
+        "rchar": 2209901,
+        "wchar": 2927892,
+        "syscr": 4515,
+        "syscw": 2245,
+        "read_bytes": 0,
+        "write_bytes": 0,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "after": {
+      "cpu_ticks": 80,
+      "start_ticks": 459845,
+      "rss_bytes": 166617088,
+      "lifetime_hwm_bytes": 166617088,
+      "threads": 8,
+      "io": {
+        "rchar": 13817627,
+        "wchar": 19792631,
+        "syscr": 24409,
+        "syscw": 12553,
+        "read_bytes": 0,
+        "write_bytes": 0,
+        "cancelled_write_bytes": 0
+      }
+    },
+    "process_io_delta": {
+      "rchar": 11607726,
+      "wchar": 16864739,
+      "syscr": 19894,
+      "syscw": 10308,
+      "read_bytes": 0,
+      "write_bytes": 0,
+      "cancelled_write_bytes": 0
+    }
+  },
+  "samples": [
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2488268,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0000\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "333969c739851c93805509bfdc3bb6dff2397475013321330769c00e003a5e94",
+      "latency_ns": 805548,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 711338,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0004\"}",
+      "events": 64,
+      "sha256": "fb17631c31c07bcad22bf69a33775fbe46a80ef53e6ec79bc5246546ee8366b6",
+      "latency_ns": 1101508,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0007\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "5d1539cf146ec0f6ab7a4f4f0bace2ecd6e5ccac567c9392108be70080ae0c96",
+      "latency_ns": 765464,
+      "bytes": 5797
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2323892,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0007\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "5d1539cf146ec0f6ab7a4f4f0bace2ecd6e5ccac567c9392108be70080ae0c96",
+      "latency_ns": 760922,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0001\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 643004,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0000\"}",
+      "events": 64,
+      "sha256": "06215902e0e4236db14e10667ad85bc91fc027dd3b7cf8282bab741183813409",
+      "latency_ns": 1071632,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0000\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "333969c739851c93805509bfdc3bb6dff2397475013321330769c00e003a5e94",
+      "latency_ns": 782464,
+      "bytes": 5797
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2386059,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0000\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "333969c739851c93805509bfdc3bb6dff2397475013321330769c00e003a5e94",
+      "latency_ns": 802673,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0001\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 668755,
+      "bytes": 3655
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0006\"}",
+      "events": 64,
+      "sha256": "6aff328c348e9a6f549242901738fa57f75086d3f67836358fa56a1933e658dd",
+      "latency_ns": 1051799,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "bc38e4d482fcd0ec6ac98a28e65b1f17ab23d3b4e950f87c4976f00a3e7d9af5",
+      "latency_ns": 755297,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2434476,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0002\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "5935613bfedb8e739b81fcdfb7655f47c08bc68ce580f73b3c0dd46960b47741",
+      "latency_ns": 850964,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0006\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 1227009,
+      "bytes": 3655
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0003\"}",
+      "events": 64,
+      "sha256": "20aa5245ae175c7a1b621997298b8fc68cfa1760b7ba37dfb68446867b584b6b",
+      "latency_ns": 2420267,
+      "bytes": 19849
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "bc38e4d482fcd0ec6ac98a28e65b1f17ab23d3b4e950f87c4976f00a3e7d9af5",
+      "latency_ns": 737547,
+      "bytes": 5796
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2458351,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0001\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "d8407a97f9320f7d8e8f5bca5fb0dfda0973f8f96591890e3758d030d5398b30",
+      "latency_ns": 740006,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0002\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 712547,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0001\"}",
+      "events": 64,
+      "sha256": "820ccd84d3a381a20f77249bef5a8a71ba90e0f2b031ca80dd1104af3395e8b5",
+      "latency_ns": 1111299,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0007\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "5d1539cf146ec0f6ab7a4f4f0bace2ecd6e5ccac567c9392108be70080ae0c96",
+      "latency_ns": 739839,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2414725,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0002\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "5935613bfedb8e739b81fcdfb7655f47c08bc68ce580f73b3c0dd46960b47741",
+      "latency_ns": 731547,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 635379,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0000\"}",
+      "events": 64,
+      "sha256": "06215902e0e4236db14e10667ad85bc91fc027dd3b7cf8282bab741183813409",
+      "latency_ns": 1087341,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0004\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "eacd17ca77070430eabf61bb8faa8b740efa80125adfd8cecd2b61be598ee0e0",
+      "latency_ns": 746880,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2344517,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0004\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "eacd17ca77070430eabf61bb8faa8b740efa80125adfd8cecd2b61be598ee0e0",
+      "latency_ns": 809922,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0007\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 621338,
+      "bytes": 3655
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0006\"}",
+      "events": 64,
+      "sha256": "6aff328c348e9a6f549242901738fa57f75086d3f67836358fa56a1933e658dd",
+      "latency_ns": 1062133,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0000\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "333969c739851c93805509bfdc3bb6dff2397475013321330769c00e003a5e94",
+      "latency_ns": 738464,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2271767,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0005\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "a31f555b6d99ceee239a9db8f3e8ca52f6d25e3142ca29c0b8cc8ef15b30e15f",
+      "latency_ns": 755089,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 623088,
+      "bytes": 3655
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0001\"}",
+      "events": 64,
+      "sha256": "820ccd84d3a381a20f77249bef5a8a71ba90e0f2b031ca80dd1104af3395e8b5",
+      "latency_ns": 1529303,
+      "bytes": 19852
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0007\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "5d1539cf146ec0f6ab7a4f4f0bace2ecd6e5ccac567c9392108be70080ae0c96",
+      "latency_ns": 1546469,
+      "bytes": 5796
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2752854,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0001\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "d8407a97f9320f7d8e8f5bca5fb0dfda0973f8f96591890e3758d030d5398b30",
+      "latency_ns": 704463,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0002\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 608505,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0005\"}",
+      "events": 64,
+      "sha256": "64e7ea7c01339a134e647df033b2c6435a469ebaa79df8aa60e09fa29780e765",
+      "latency_ns": 1018508,
+      "bytes": 19852
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "bc38e4d482fcd0ec6ac98a28e65b1f17ab23d3b4e950f87c4976f00a3e7d9af5",
+      "latency_ns": 748713,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2258475,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0002\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "5935613bfedb8e739b81fcdfb7655f47c08bc68ce580f73b3c0dd46960b47741",
+      "latency_ns": 681755,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0006\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 576588,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0004\"}",
+      "events": 64,
+      "sha256": "fb17631c31c07bcad22bf69a33775fbe46a80ef53e6ec79bc5246546ee8366b6",
+      "latency_ns": 1020841,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0006\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "0f1825f99ebeffefae0f5c801fbc31751b79c51f7ebd89687288d8e71f4e3a87",
+      "latency_ns": 656963,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2162349,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0001\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "d8407a97f9320f7d8e8f5bca5fb0dfda0973f8f96591890e3758d030d5398b30",
+      "latency_ns": 717547,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 621380,
+      "bytes": 3655
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0007\"}",
+      "events": 64,
+      "sha256": "54d820e395a31cf5c5ce38b821a2aabff6444fa7697c93331b4e3354c00c89bb",
+      "latency_ns": 974548,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0007\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "5d1539cf146ec0f6ab7a4f4f0bace2ecd6e5ccac567c9392108be70080ae0c96",
+      "latency_ns": 688505,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2149349,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0001\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "d8407a97f9320f7d8e8f5bca5fb0dfda0973f8f96591890e3758d030d5398b30",
+      "latency_ns": 654088,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 623880,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0002\"}",
+      "events": 64,
+      "sha256": "30d6487bf3d94770d551c030416e15406f67e4f5e0a50b76f11dd0b746df5eb1",
+      "latency_ns": 1015008,
+      "bytes": 19852
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0002\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "5935613bfedb8e739b81fcdfb7655f47c08bc68ce580f73b3c0dd46960b47741",
+      "latency_ns": 1166008,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 3393025,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0007\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "5d1539cf146ec0f6ab7a4f4f0bace2ecd6e5ccac567c9392108be70080ae0c96",
+      "latency_ns": 704505,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 614630,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0007\"}",
+      "events": 64,
+      "sha256": "54d820e395a31cf5c5ce38b821a2aabff6444fa7697c93331b4e3354c00c89bb",
+      "latency_ns": 1009466,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0007\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "5d1539cf146ec0f6ab7a4f4f0bace2ecd6e5ccac567c9392108be70080ae0c96",
+      "latency_ns": 683546,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2213891,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0004\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "eacd17ca77070430eabf61bb8faa8b740efa80125adfd8cecd2b61be598ee0e0",
+      "latency_ns": 708006,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 1307593,
+      "bytes": 3653
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0004\"}",
+      "events": 64,
+      "sha256": "fb17631c31c07bcad22bf69a33775fbe46a80ef53e6ec79bc5246546ee8366b6",
+      "latency_ns": 1508719,
+      "bytes": 19852
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0002\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "5935613bfedb8e739b81fcdfb7655f47c08bc68ce580f73b3c0dd46960b47741",
+      "latency_ns": 983341,
+      "bytes": 5797
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2593602,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0004\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "eacd17ca77070430eabf61bb8faa8b740efa80125adfd8cecd2b61be598ee0e0",
+      "latency_ns": 1108299,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0004\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 921257,
+      "bytes": 3654
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0000\"}",
+      "events": 64,
+      "sha256": "06215902e0e4236db14e10667ad85bc91fc027dd3b7cf8282bab741183813409",
+      "latency_ns": 1380926,
+      "bytes": 19851
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0004\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "eacd17ca77070430eabf61bb8faa8b740efa80125adfd8cecd2b61be598ee0e0",
+      "latency_ns": 1025466,
+      "bytes": 5797
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2525394,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0007\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "5d1539cf146ec0f6ab7a4f4f0bace2ecd6e5ccac567c9392108be70080ae0c96",
+      "latency_ns": 800631,
+      "bytes": 5795
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 639921,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0001\"}",
+      "events": 64,
+      "sha256": "820ccd84d3a381a20f77249bef5a8a71ba90e0f2b031ca80dd1104af3395e8b5",
+      "latency_ns": 1058966,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0002\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "5935613bfedb8e739b81fcdfb7655f47c08bc68ce580f73b3c0dd46960b47741",
+      "latency_ns": 1460219,
+      "bytes": 5796
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 3514692,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0004\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "eacd17ca77070430eabf61bb8faa8b740efa80125adfd8cecd2b61be598ee0e0",
+      "latency_ns": 858423,
+      "bytes": 5794
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0004\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 644505,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0004\"}",
+      "events": 64,
+      "sha256": "fb17631c31c07bcad22bf69a33775fbe46a80ef53e6ec79bc5246546ee8366b6",
+      "latency_ns": 1047924,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0001\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "d8407a97f9320f7d8e8f5bca5fb0dfda0973f8f96591890e3758d030d5398b30",
+      "latency_ns": 751922,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2483518,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0001\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "d8407a97f9320f7d8e8f5bca5fb0dfda0973f8f96591890e3758d030d5398b30",
+      "latency_ns": 845173,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 659713,
+      "bytes": 3655
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0007\"}",
+      "events": 64,
+      "sha256": "54d820e395a31cf5c5ce38b821a2aabff6444fa7697c93331b4e3354c00c89bb",
+      "latency_ns": 990674,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "a31f555b6d99ceee239a9db8f3e8ca52f6d25e3142ca29c0b8cc8ef15b30e15f",
+      "latency_ns": 669963,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2288642,
+      "bytes": 68443
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0005\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "a31f555b6d99ceee239a9db8f3e8ca52f6d25e3142ca29c0b8cc8ef15b30e15f",
+      "latency_ns": 725463,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0000\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 540588,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0004\"}",
+      "events": 64,
+      "sha256": "fb17631c31c07bcad22bf69a33775fbe46a80ef53e6ec79bc5246546ee8366b6",
+      "latency_ns": 1104966,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "a31f555b6d99ceee239a9db8f3e8ca52f6d25e3142ca29c0b8cc8ef15b30e15f",
+      "latency_ns": 703713,
+      "bytes": 5796
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2272934,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0001\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "d8407a97f9320f7d8e8f5bca5fb0dfda0973f8f96591890e3758d030d5398b30",
+      "latency_ns": 735672,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 719172,
+      "bytes": 3655
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0007\"}",
+      "events": 64,
+      "sha256": "54d820e395a31cf5c5ce38b821a2aabff6444fa7697c93331b4e3354c00c89bb",
+      "latency_ns": 1162425,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "bc38e4d482fcd0ec6ac98a28e65b1f17ab23d3b4e950f87c4976f00a3e7d9af5",
+      "latency_ns": 1458094,
+      "bytes": 5796
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 3478650,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0006\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "0f1825f99ebeffefae0f5c801fbc31751b79c51f7ebd89687288d8e71f4e3a87",
+      "latency_ns": 802714,
+      "bytes": 5794
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0001\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 611379,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0007\"}",
+      "events": 64,
+      "sha256": "54d820e395a31cf5c5ce38b821a2aabff6444fa7697c93331b4e3354c00c89bb",
+      "latency_ns": 1048466,
+      "bytes": 19851
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0001\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "d8407a97f9320f7d8e8f5bca5fb0dfda0973f8f96591890e3758d030d5398b30",
+      "latency_ns": 709172,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2250474,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0003\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "bc38e4d482fcd0ec6ac98a28e65b1f17ab23d3b4e950f87c4976f00a3e7d9af5",
+      "latency_ns": 765505,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0002\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 600088,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0004\"}",
+      "events": 64,
+      "sha256": "fb17631c31c07bcad22bf69a33775fbe46a80ef53e6ec79bc5246546ee8366b6",
+      "latency_ns": 1021882,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0001\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "d8407a97f9320f7d8e8f5bca5fb0dfda0973f8f96591890e3758d030d5398b30",
+      "latency_ns": 748297,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2150683,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0005\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "a31f555b6d99ceee239a9db8f3e8ca52f6d25e3142ca29c0b8cc8ef15b30e15f",
+      "latency_ns": 731297,
+      "bytes": 5795
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 576671,
+      "bytes": 3655
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0000\"}",
+      "events": 64,
+      "sha256": "06215902e0e4236db14e10667ad85bc91fc027dd3b7cf8282bab741183813409",
+      "latency_ns": 1050800,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0006\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "0f1825f99ebeffefae0f5c801fbc31751b79c51f7ebd89687288d8e71f4e3a87",
+      "latency_ns": 695547,
+      "bytes": 5797
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2201057,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0001\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "d8407a97f9320f7d8e8f5bca5fb0dfda0973f8f96591890e3758d030d5398b30",
+      "latency_ns": 705213,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 651505,
+      "bytes": 3654
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0002\"}",
+      "events": 64,
+      "sha256": "30d6487bf3d94770d551c030416e15406f67e4f5e0a50b76f11dd0b746df5eb1",
+      "latency_ns": 1015257,
+      "bytes": 19852
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "a31f555b6d99ceee239a9db8f3e8ca52f6d25e3142ca29c0b8cc8ef15b30e15f",
+      "latency_ns": 1111508,
+      "bytes": 5796
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 3373150,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0005\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "a31f555b6d99ceee239a9db8f3e8ca52f6d25e3142ca29c0b8cc8ef15b30e15f",
+      "latency_ns": 694214,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 541045,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0003\"}",
+      "events": 64,
+      "sha256": "20aa5245ae175c7a1b621997298b8fc68cfa1760b7ba37dfb68446867b584b6b",
+      "latency_ns": 1064008,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0004\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "eacd17ca77070430eabf61bb8faa8b740efa80125adfd8cecd2b61be598ee0e0",
+      "latency_ns": 677672,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2224266,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0005\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "a31f555b6d99ceee239a9db8f3e8ca52f6d25e3142ca29c0b8cc8ef15b30e15f",
+      "latency_ns": 667213,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 603254,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0001\"}",
+      "events": 64,
+      "sha256": "820ccd84d3a381a20f77249bef5a8a71ba90e0f2b031ca80dd1104af3395e8b5",
+      "latency_ns": 1035924,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0006\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "0f1825f99ebeffefae0f5c801fbc31751b79c51f7ebd89687288d8e71f4e3a87",
+      "latency_ns": 680297,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2228891,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0001\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "d8407a97f9320f7d8e8f5bca5fb0dfda0973f8f96591890e3758d030d5398b30",
+      "latency_ns": 731881,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 615754,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0001\"}",
+      "events": 64,
+      "sha256": "820ccd84d3a381a20f77249bef5a8a71ba90e0f2b031ca80dd1104af3395e8b5",
+      "latency_ns": 987091,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0002\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "5935613bfedb8e739b81fcdfb7655f47c08bc68ce580f73b3c0dd46960b47741",
+      "latency_ns": 660255,
+      "bytes": 5797
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2183932,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0004\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "eacd17ca77070430eabf61bb8faa8b740efa80125adfd8cecd2b61be598ee0e0",
+      "latency_ns": 697171,
+      "bytes": 5794
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0007\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 594755,
+      "bytes": 3655
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0000\"}",
+      "events": 64,
+      "sha256": "06215902e0e4236db14e10667ad85bc91fc027dd3b7cf8282bab741183813409",
+      "latency_ns": 998382,
+      "bytes": 19851
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "bc38e4d482fcd0ec6ac98a28e65b1f17ab23d3b4e950f87c4976f00a3e7d9af5",
+      "latency_ns": 675130,
+      "bytes": 5797
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 4131989,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0000\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "333969c739851c93805509bfdc3bb6dff2397475013321330769c00e003a5e94",
+      "latency_ns": 700589,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0002\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 575296,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0003\"}",
+      "events": 64,
+      "sha256": "20aa5245ae175c7a1b621997298b8fc68cfa1760b7ba37dfb68446867b584b6b",
+      "latency_ns": 948924,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0000\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "333969c739851c93805509bfdc3bb6dff2397475013321330769c00e003a5e94",
+      "latency_ns": 637796,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2191891,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0000\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "333969c739851c93805509bfdc3bb6dff2397475013321330769c00e003a5e94",
+      "latency_ns": 685088,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 571046,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0003\"}",
+      "events": 64,
+      "sha256": "20aa5245ae175c7a1b621997298b8fc68cfa1760b7ba37dfb68446867b584b6b",
+      "latency_ns": 973715,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "bc38e4d482fcd0ec6ac98a28e65b1f17ab23d3b4e950f87c4976f00a3e7d9af5",
+      "latency_ns": 626046,
+      "bytes": 5797
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2153766,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0005\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "a31f555b6d99ceee239a9db8f3e8ca52f6d25e3142ca29c0b8cc8ef15b30e15f",
+      "latency_ns": 611921,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0006\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 603921,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0005\"}",
+      "events": 64,
+      "sha256": "64e7ea7c01339a134e647df033b2c6435a469ebaa79df8aa60e09fa29780e765",
+      "latency_ns": 997216,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "a31f555b6d99ceee239a9db8f3e8ca52f6d25e3142ca29c0b8cc8ef15b30e15f",
+      "latency_ns": 587046,
+      "bytes": 5797
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2168599,
+      "bytes": 68443
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0002\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "5935613bfedb8e739b81fcdfb7655f47c08bc68ce580f73b3c0dd46960b47741",
+      "latency_ns": 661005,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 594838,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0001\"}",
+      "events": 64,
+      "sha256": "820ccd84d3a381a20f77249bef5a8a71ba90e0f2b031ca80dd1104af3395e8b5",
+      "latency_ns": 992341,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0002\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "5935613bfedb8e739b81fcdfb7655f47c08bc68ce580f73b3c0dd46960b47741",
+      "latency_ns": 712547,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 3998445,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0004\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "eacd17ca77070430eabf61bb8faa8b740efa80125adfd8cecd2b61be598ee0e0",
+      "latency_ns": 745755,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0000\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 689172,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0004\"}",
+      "events": 64,
+      "sha256": "fb17631c31c07bcad22bf69a33775fbe46a80ef53e6ec79bc5246546ee8366b6",
+      "latency_ns": 1025841,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0002\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "5935613bfedb8e739b81fcdfb7655f47c08bc68ce580f73b3c0dd46960b47741",
+      "latency_ns": 708255,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2276308,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0002\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "5935613bfedb8e739b81fcdfb7655f47c08bc68ce580f73b3c0dd46960b47741",
+      "latency_ns": 705422,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0000\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 580630,
+      "bytes": 3655
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0003\"}",
+      "events": 64,
+      "sha256": "20aa5245ae175c7a1b621997298b8fc68cfa1760b7ba37dfb68446867b584b6b",
+      "latency_ns": 1003466,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "bc38e4d482fcd0ec6ac98a28e65b1f17ab23d3b4e950f87c4976f00a3e7d9af5",
+      "latency_ns": 615296,
+      "bytes": 5795
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2250559,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0006\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "0f1825f99ebeffefae0f5c801fbc31751b79c51f7ebd89687288d8e71f4e3a87",
+      "latency_ns": 668588,
+      "bytes": 5795
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0004\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 596713,
+      "bytes": 3655
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0007\"}",
+      "events": 64,
+      "sha256": "54d820e395a31cf5c5ce38b821a2aabff6444fa7697c93331b4e3354c00c89bb",
+      "latency_ns": 989757,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0004\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "eacd17ca77070430eabf61bb8faa8b740efa80125adfd8cecd2b61be598ee0e0",
+      "latency_ns": 687755,
+      "bytes": 5797
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2232642,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0002\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "5935613bfedb8e739b81fcdfb7655f47c08bc68ce580f73b3c0dd46960b47741",
+      "latency_ns": 700880,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0004\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 572962,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0005\"}",
+      "events": 64,
+      "sha256": "64e7ea7c01339a134e647df033b2c6435a469ebaa79df8aa60e09fa29780e765",
+      "latency_ns": 1017757,
+      "bytes": 19852
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0001\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "d8407a97f9320f7d8e8f5bca5fb0dfda0973f8f96591890e3758d030d5398b30",
+      "latency_ns": 618838,
+      "bytes": 5797
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 4140155,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0005\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "a31f555b6d99ceee239a9db8f3e8ca52f6d25e3142ca29c0b8cc8ef15b30e15f",
+      "latency_ns": 720756,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0001\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 627379,
+      "bytes": 3655
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0005\"}",
+      "events": 64,
+      "sha256": "64e7ea7c01339a134e647df033b2c6435a469ebaa79df8aa60e09fa29780e765",
+      "latency_ns": 959048,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0004\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "eacd17ca77070430eabf61bb8faa8b740efa80125adfd8cecd2b61be598ee0e0",
+      "latency_ns": 664963,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2220932,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0000\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "333969c739851c93805509bfdc3bb6dff2397475013321330769c00e003a5e94",
+      "latency_ns": 687172,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 590921,
+      "bytes": 3655
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0002\"}",
+      "events": 64,
+      "sha256": "30d6487bf3d94770d551c030416e15406f67e4f5e0a50b76f11dd0b746df5eb1",
+      "latency_ns": 952965,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "bc38e4d482fcd0ec6ac98a28e65b1f17ab23d3b4e950f87c4976f00a3e7d9af5",
+      "latency_ns": 611046,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2194433,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0000\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "333969c739851c93805509bfdc3bb6dff2397475013321330769c00e003a5e94",
+      "latency_ns": 641046,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0006\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 589505,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0006\"}",
+      "events": 64,
+      "sha256": "6aff328c348e9a6f549242901738fa57f75086d3f67836358fa56a1933e658dd",
+      "latency_ns": 895965,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0006\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "0f1825f99ebeffefae0f5c801fbc31751b79c51f7ebd89687288d8e71f4e3a87",
+      "latency_ns": 671297,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2151724,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0003\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "bc38e4d482fcd0ec6ac98a28e65b1f17ab23d3b4e950f87c4976f00a3e7d9af5",
+      "latency_ns": 639754,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0002\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 590796,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0001\"}",
+      "events": 64,
+      "sha256": "820ccd84d3a381a20f77249bef5a8a71ba90e0f2b031ca80dd1104af3395e8b5",
+      "latency_ns": 970382,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0001\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "d8407a97f9320f7d8e8f5bca5fb0dfda0973f8f96591890e3758d030d5398b30",
+      "latency_ns": 664255,
+      "bytes": 5796
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 4033071,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0005\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "a31f555b6d99ceee239a9db8f3e8ca52f6d25e3142ca29c0b8cc8ef15b30e15f",
+      "latency_ns": 747839,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 623796,
+      "bytes": 3655
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0002\"}",
+      "events": 64,
+      "sha256": "30d6487bf3d94770d551c030416e15406f67e4f5e0a50b76f11dd0b746df5eb1",
+      "latency_ns": 1024508,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0007\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "5d1539cf146ec0f6ab7a4f4f0bace2ecd6e5ccac567c9392108be70080ae0c96",
+      "latency_ns": 697755,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2207891,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0006\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "0f1825f99ebeffefae0f5c801fbc31751b79c51f7ebd89687288d8e71f4e3a87",
+      "latency_ns": 678796,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 598713,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0006\"}",
+      "events": 64,
+      "sha256": "6aff328c348e9a6f549242901738fa57f75086d3f67836358fa56a1933e658dd",
+      "latency_ns": 995132,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "a31f555b6d99ceee239a9db8f3e8ca52f6d25e3142ca29c0b8cc8ef15b30e15f",
+      "latency_ns": 733256,
+      "bytes": 5797
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2216391,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0001\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "d8407a97f9320f7d8e8f5bca5fb0dfda0973f8f96591890e3758d030d5398b30",
+      "latency_ns": 681672,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0006\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 630046,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0000\"}",
+      "events": 64,
+      "sha256": "06215902e0e4236db14e10667ad85bc91fc027dd3b7cf8282bab741183813409",
+      "latency_ns": 978590,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0002\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "5935613bfedb8e739b81fcdfb7655f47c08bc68ce580f73b3c0dd46960b47741",
+      "latency_ns": 674047,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2148682,
+      "bytes": 68442
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0003\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "bc38e4d482fcd0ec6ac98a28e65b1f17ab23d3b4e950f87c4976f00a3e7d9af5",
+      "latency_ns": 894256,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0007\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 579921,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0003\"}",
+      "events": 64,
+      "sha256": "20aa5245ae175c7a1b621997298b8fc68cfa1760b7ba37dfb68446867b584b6b",
+      "latency_ns": 1041508,
+      "bytes": 19852
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0004\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "eacd17ca77070430eabf61bb8faa8b740efa80125adfd8cecd2b61be598ee0e0",
+      "latency_ns": 670214,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 3273983,
+      "bytes": 68443
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0003\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "bc38e4d482fcd0ec6ac98a28e65b1f17ab23d3b4e950f87c4976f00a3e7d9af5",
+      "latency_ns": 1125675,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0007\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 585421,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0004\"}",
+      "events": 64,
+      "sha256": "fb17631c31c07bcad22bf69a33775fbe46a80ef53e6ec79bc5246546ee8366b6",
+      "latency_ns": 1050258,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0001\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "d8407a97f9320f7d8e8f5bca5fb0dfda0973f8f96591890e3758d030d5398b30",
+      "latency_ns": 747380,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2240266,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0002\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "5935613bfedb8e739b81fcdfb7655f47c08bc68ce580f73b3c0dd46960b47741",
+      "latency_ns": 682755,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0001\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 600129,
+      "bytes": 3655
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0003\"}",
+      "events": 64,
+      "sha256": "20aa5245ae175c7a1b621997298b8fc68cfa1760b7ba37dfb68446867b584b6b",
+      "latency_ns": 950132,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "a31f555b6d99ceee239a9db8f3e8ca52f6d25e3142ca29c0b8cc8ef15b30e15f",
+      "latency_ns": 668589,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2186308,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0004\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "eacd17ca77070430eabf61bb8faa8b740efa80125adfd8cecd2b61be598ee0e0",
+      "latency_ns": 688213,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 556713,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0003\"}",
+      "events": 64,
+      "sha256": "20aa5245ae175c7a1b621997298b8fc68cfa1760b7ba37dfb68446867b584b6b",
+      "latency_ns": 956924,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "bc38e4d482fcd0ec6ac98a28e65b1f17ab23d3b4e950f87c4976f00a3e7d9af5",
+      "latency_ns": 680296,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2241933,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0000\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "333969c739851c93805509bfdc3bb6dff2397475013321330769c00e003a5e94",
+      "latency_ns": 673046,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0003\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 617004,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0007\"}",
+      "events": 64,
+      "sha256": "54d820e395a31cf5c5ce38b821a2aabff6444fa7697c93331b4e3354c00c89bb",
+      "latency_ns": 1071258,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0006\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "0f1825f99ebeffefae0f5c801fbc31751b79c51f7ebd89687288d8e71f4e3a87",
+      "latency_ns": 730964,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0004|w0005|w0006|w0007\"}",
+      "events": 256,
+      "sha256": "b66e2de83158f0b027caa49d1a0df81f0ea01c7d148d1add34371bb1d1e80a26",
+      "latency_ns": 2282850,
+      "bytes": 68445
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0007\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "5d1539cf146ec0f6ab7a4f4f0bace2ecd6e5ccac567c9392108be70080ae0c96",
+      "latency_ns": 691047,
+      "bytes": 5796
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0005\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 1626137,
+      "bytes": 3653
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0004\"}",
+      "events": 64,
+      "sha256": "fb17631c31c07bcad22bf69a33775fbe46a80ef53e6ec79bc5246546ee8366b6",
+      "latency_ns": 1753930,
+      "bytes": 19852
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0006\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "0f1825f99ebeffefae0f5c801fbc31751b79c51f7ebd89687288d8e71f4e3a87",
+      "latency_ns": 720380,
+      "bytes": 5798
+    },
+    {
+      "kind": "label_regex",
+      "query": "{app=\"checkout\",worker=~\"w0000|w0001|w0002|w0003\"}",
+      "events": 256,
+      "sha256": "bdc5fff0e3db17e6cf9917605ae688e3b868c7e411c3e2d22c8e3e19a3191c44",
+      "latency_ns": 2344184,
+      "bytes": 68444
+    },
+    {
+      "kind": "metadata",
+      "query": "{app=\"checkout\",worker=\"w0005\"} | status=\"failed\"",
+      "events": 8,
+      "sha256": "a31f555b6d99ceee239a9db8f3e8ca52f6d25e3142ca29c0b8cc8ef15b30e15f",
+      "latency_ns": 737422,
+      "bytes": 5797
+    },
+    {
+      "kind": "miss",
+      "query": "{app=\"checkout\",worker=\"w0004\"} |= \"absent_marker\"",
+      "events": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "latency_ns": 673463,
+      "bytes": 3656
+    },
+    {
+      "kind": "stream",
+      "query": "{app=\"checkout\",worker=\"w0004\"}",
+      "events": 64,
+      "sha256": "fb17631c31c07bcad22bf69a33775fbe46a80ef53e6ec79bc5246546ee8366b6",
+      "latency_ns": 1093966,
+      "bytes": 19853
+    },
+    {
+      "kind": "line",
+      "query": "{app=\"checkout\",worker=\"w0001\"} |= \"error request=\"",
+      "events": 8,
+      "sha256": "d8407a97f9320f7d8e8f5bca5fb0dfda0973f8f96591890e3758d030d5398b30",
+      "latency_ns": 738588,
+      "bytes": 5798
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+[package]
+name = "artemis-agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+artemis-auth.workspace = true
+artemis-config.workspace = true
+artemis-protocol.workspace = true
+artemis-storage.workspace = true
+axum.workspace = true
+bytes.workspace = true
+fastrand.workspace = true
+flate2.workspace = true
+httpdate.workspace = true
+opentelemetry-proto = { workspace = true, features = ["logs", "trace", "gen-tonic"] }
+prost.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "process"] }
+tokio-stream = { version = "0.1", features = ["net"] }
+tonic = { version = "0.14.9", features = ["gzip"] }
+tower = { version = "0.5", features = ["util"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+zeroize.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", features = ["fs"] }
+
+[dev-dependencies]
+proptest = "1.9"
+
+[lints]
+workspace = true

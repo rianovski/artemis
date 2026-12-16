@@ -1,0 +1,25 @@
+[server]
+bind = "0.0.0.0:8080"
+shutdown_timeout_secs = 10
+allow_remote_metrics = true
+
+[metrics]
+exporter_url = "http://collector:4318/v1/metrics"
+allow_insecure_http = true
+
+[metrics.limits]
+flush_interval_ms = 100
+
+[metrics.filter]
+drop_names = ["discarded_metric"]
+
+[[metrics.scrape]]
+url = "http://fixture:9090/metrics"
+job = "fixture"
+interval_ms = 250
+
+[[metrics.scrape.metric_relabel_configs]]
+source_labels = ["rack"]
+regex = "([a-z]+)"
+target_label = "scrape_rack"
+replacement = "rack-${1}"

@@ -1,0 +1,498 @@
+{
+ "node": "node-drsmoke01",
+ "window": "10m",
+ "metrics": {
+  "unified_pixie_conn_bytes_sent_30s": {
+   "pixie_groups": 67,
+   "artemis_groups": 66,
+   "common": 61,
+   "pixie_total": 1492707.3560371515,
+   "artemis_total": 3635375.043062201,
+   "common_ratio": 2.4173127607413445,
+   "missing_share": 0.013789885254228237,
+   "missing": [
+    {
+     "src_pod": "longhorn-system/longhorn-manager-6929q",
+     "remote_pod": "plc/unified-cluster-agent-0",
+     "remote_service": "",
+     "role": "server",
+     "value": 10209.263157894737
+    },
+    {
+     "src_pod": "longhorn-system/instance-manager-2ffbf423f4cac4b19381d3a78b6ee30e",
+     "remote_pod": "longhorn-system/longhorn-manager-6929q",
+     "remote_service": "",
+     "role": "server",
+     "value": 4451.578947368421
+    },
+    {
+     "src_pod": "unified-agent/unified-agent-p4ggz",
+     "remote_pod": "unified-agent/artemis-pixie-5c74d9c4c5-9j67r",
+     "remote_service": "",
+     "role": "client",
+     "value": 3258.8947368421054
+    },
+    {
+     "src_pod": "unified-agent/artemis-sensor-next-tws8r",
+     "remote_pod": "",
+     "remote_service": "default/kubernetes",
+     "role": "client",
+     "value": 2664.5263157894738
+    },
+    {
+     "src_pod": "unified-agent/pixie-flows-exporter-7f9b768788-jt52s",
+     "remote_pod": "",
+     "remote_service": "unified-agent/vizier-query-broker-svc",
+     "role": "client",
+     "value": 0.0
+    },
+    {
+     "src_pod": "monitoring-ibm-prod/promtail-ibm-prod-gh7g6",
+     "remote_pod": "",
+     "remote_service": "monitoring-ibm-prod/loki-loki-distributed-gateway",
+     "role": "client",
+     "value": 0.0
+    }
+   ],
+   "extra": [
+    {
+     "src_pod": "unified-agent/unified-agent-p4ggz",
+     "remote_pod": "unified-agent/artemis-pixie-5c74d9c4c5-9j67r",
+     "remote_service": "unified-agent/artemis-pixie-exporter",
+     "role": "server",
+     "value": 56162.36842105263
+    },
+    {
+     "src_pod": "longhorn-system/longhorn-manager-6929q",
+     "remote_pod": "plc/unified-cluster-agent-0",
+     "remote_service": "plc/artemis-hub-gateway",
+     "role": "server",
+     "value": 11482.157894736842
+    },
+    {
+     "src_pod": "longhorn-system/instance-manager-2ffbf423f4cac4b19381d3a78b6ee30e",
+     "remote_pod": "longhorn-system/longhorn-manager-6929q",
+     "remote_service": "longhorn-system/longhorn-admission-webhook",
+     "role": "server",
+     "value": 4319.0526315789475
+    },
+    {
+     "src_pod": "unified-agent/pixie-flows-exporter-7f9b768788-jt52s",
+     "remote_pod": "",
+     "remote_service": "unified-agent/vizier-query-broker-svc",
+     "role": "server",
+     "value": 2465.6315789473683
+    },
+    {
+     "src_pod": "artemis-demo/demo-postgres-586586fbd8-jp8dz",
+     "remote_pod": "unified-agent/artemis-integrations-76db9fd858-57bt8",
+     "remote_service": "unified-agent/artemis-rum",
+     "role": "client",
+     "value": 2363.8947368421054
+    }
+   ]
+  },
+  "unified_pixie_conn_bytes_recv_30s": {
+   "pixie_groups": 67,
+   "artemis_groups": 66,
+   "common": 61,
+   "pixie_total": 3678092.712550607,
+   "artemis_total": 6871456.708133971,
+   "common_ratio": 1.9444218294635771,
+   "missing_share": 0.07001987145907893,
+   "missing": [
+    {
+     "src_pod": "unified-agent/artemis-sensor-next-tws8r",
+     "remote_pod": "",
+     "remote_service": "default/kubernetes",
+     "role": "client",
+     "value": 256291.1052631579
+    },
+    {
+     "src_pod": "longhorn-system/instance-manager-2ffbf423f4cac4b19381d3a78b6ee30e",
+     "remote_pod": "longhorn-system/longhorn-manager-6929q",
+     "remote_service": "",
+     "role": "server",
+     "value": 903.8421052631579
+    },
+    {
+     "src_pod": "unified-agent/unified-agent-p4ggz",
+     "remote_pod": "unified-agent/artemis-pixie-5c74d9c4c5-9j67r",
+     "remote_service": "",
+     "role": "client",
+     "value": 191.3684210526316
+    },
+    {
+     "src_pod": "longhorn-system/longhorn-manager-6929q",
+     "remote_pod": "plc/unified-cluster-agent-0",
+     "remote_service": "",
+     "role": "server",
+     "value": 153.26315789473685
+    },
+    {
+     "src_pod": "unified-agent/pixie-flows-exporter-7f9b768788-jt52s",
+     "remote_pod": "",
+     "remote_service": "unified-agent/vizier-query-broker-svc",
+     "role": "client",
+     "value": 0.0
+    },
+    {
+     "src_pod": "monitoring-ibm-prod/promtail-ibm-prod-gh7g6",
+     "remote_pod": "",
+     "remote_service": "monitoring-ibm-prod/loki-loki-distributed-gateway",
+     "role": "client",
+     "value": 0.0
+    }
+   ],
+   "extra": [
+    {
+     "src_pod": "artemis-demo/demo-postgres-586586fbd8-jp8dz",
+     "remote_pod": "unified-agent/artemis-integrations-76db9fd858-57bt8",
+     "remote_service": "unified-agent/artemis-rum",
+     "role": "client",
+     "value": 204565.63157894736
+    },
+    {
+     "src_pod": "unified-agent/pixie-flows-exporter-7f9b768788-jt52s",
+     "remote_pod": "",
+     "remote_service": "unified-agent/vizier-query-broker-svc",
+     "role": "server",
+     "value": 11650.105263157895
+    },
+    {
+     "src_pod": "unified-agent/unified-agent-p4ggz",
+     "remote_pod": "unified-agent/artemis-pixie-5c74d9c4c5-9j67r",
+     "remote_service": "unified-agent/artemis-pixie-exporter",
+     "role": "server",
+     "value": 3345.0526315789475
+    },
+    {
+     "src_pod": "longhorn-system/instance-manager-2ffbf423f4cac4b19381d3a78b6ee30e",
+     "remote_pod": "longhorn-system/longhorn-manager-6929q",
+     "remote_service": "longhorn-system/longhorn-admission-webhook",
+     "role": "server",
+     "value": 725.3157894736842
+    },
+    {
+     "src_pod": "longhorn-system/longhorn-manager-6929q",
+     "remote_pod": "plc/unified-cluster-agent-0",
+     "remote_service": "plc/artemis-hub-gateway",
+     "role": "server",
+     "value": 172.42105263157896
+    }
+   ]
+  },
+  "unified_pixie_conn_active": {
+   "pixie_groups": 67,
+   "artemis_groups": 66,
+   "common": 61,
+   "pixie_total": 105.55,
+   "artemis_total": 84.1,
+   "common_ratio": 0.7945755901557007,
+   "missing_share": 0.056845097110374235,
+   "missing": [
+    {
+     "src_pod": "unified-agent/artemis-sensor-next-tws8r",
+     "remote_pod": "",
+     "remote_service": "default/kubernetes",
+     "role": "client",
+     "value": 1.0
+    },
+    {
+     "src_pod": "longhorn-system/longhorn-manager-6929q",
+     "remote_pod": "plc/unified-cluster-agent-0",
+     "remote_service": "",
+     "role": "server",
+     "value": 1.0
+    },
+    {
+     "src_pod": "unified-agent/pixie-flows-exporter-7f9b768788-jt52s",
+     "remote_pod": "",
+     "remote_service": "unified-agent/vizier-query-broker-svc",
+     "role": "client",
+     "value": 1.0
+    },
+    {
+     "src_pod": "longhorn-system/instance-manager-2ffbf423f4cac4b19381d3a78b6ee30e",
+     "remote_pod": "longhorn-system/longhorn-manager-6929q",
+     "remote_service": "",
+     "role": "server",
+     "value": 1.0
+    },
+    {
+     "src_pod": "monitoring-ibm-prod/promtail-ibm-prod-gh7g6",
+     "remote_pod": "",
+     "remote_service": "monitoring-ibm-prod/loki-loki-distributed-gateway",
+     "role": "client",
+     "value": 1.0
+    },
+    {
+     "src_pod": "unified-agent/unified-agent-p4ggz",
+     "remote_pod": "unified-agent/artemis-pixie-5c74d9c4c5-9j67r",
+     "remote_service": "",
+     "role": "client",
+     "value": 1.0
+    }
+   ],
+   "extra": [
+    {
+     "src_pod": "unified-agent/pixie-flows-exporter-7f9b768788-jt52s",
+     "remote_pod": "",
+     "remote_service": "unified-agent/vizier-query-broker-svc",
+     "role": "server",
+     "value": 1.0
+    },
+    {
+     "src_pod": "artemis-demo/demo-postgres-586586fbd8-jp8dz",
+     "remote_pod": "unified-agent/artemis-integrations-76db9fd858-57bt8",
+     "remote_service": "unified-agent/artemis-rum",
+     "role": "client",
+     "value": 1.0
+    },
+    {
+     "src_pod": "unified-agent/unified-agent-p4ggz",
+     "remote_pod": "unified-agent/artemis-pixie-5c74d9c4c5-9j67r",
+     "remote_service": "unified-agent/artemis-pixie-exporter",
+     "role": "server",
+     "value": 1.0
+    },
+    {
+     "src_pod": "longhorn-system/instance-manager-2ffbf423f4cac4b19381d3a78b6ee30e",
+     "remote_pod": "longhorn-system/longhorn-manager-6929q",
+     "remote_service": "longhorn-system/longhorn-admission-webhook",
+     "role": "server",
+     "value": 1.0
+    },
+    {
+     "src_pod": "longhorn-system/longhorn-manager-6929q",
+     "remote_pod": "plc/unified-cluster-agent-0",
+     "remote_service": "plc/artemis-hub-gateway",
+     "role": "server",
+     "value": 1.0
+    }
+   ]
+  },
+  "unified_pixie_conn_requests_30s": {
+   "pixie_groups": 32,
+   "artemis_groups": 48,
+   "common": 26,
+   "pixie_total": 154.39777327935224,
+   "artemis_total": 437.55,
+   "common_ratio": 1.2690622095257567,
+   "missing_share": 0.30744239404765805,
+   "missing": [
+    {
+     "src_pod": "artemis-demo/demo-orders-66676bcc6b-lwp8f",
+     "remote_pod": "",
+     "remote_service": "unresolved",
+     "role": "client",
+     "value": 13.5
+    },
+    {
+     "src_pod": "artemis-demo/demo-inventory-5c797bb798-zzzth",
+     "remote_pod": "",
+     "remote_service": "unresolved",
+     "role": "client",
+     "value": 13.4
+    },
+    {
+     "src_pod": "artemis-demo/demo-payments-7d96657dfc-bsmc5",
+     "remote_pod": "",
+     "remote_service": "unresolved",
+     "role": "client",
+     "value": 12.2
+    },
+    {
+     "src_pod": "artemis-demo/demo-postgres-586586fbd8-jp8dz",
+     "remote_pod": "",
+     "remote_service": "unresolved",
+     "role": "server",
+     "value": 6.368421052631579
+    },
+    {
+     "src_pod": "longhorn-system/longhorn-manager-6929q",
+     "remote_pod": "plc/unified-cluster-agent-0",
+     "remote_service": "",
+     "role": "server",
+     "value": 1.0
+    },
+    {
+     "src_pod": "artemis-demo/demo-redis-7b7b67f8d8-rzm7s",
+     "remote_pod": "unified-agent/artemis-integrations-76db9fd858-57bt8",
+     "remote_service": "unified-agent/artemis-rum",
+     "role": "client",
+     "value": 1.0
+    }
+   ],
+   "extra": [
+    {
+     "src_pod": "longhorn-system/instance-manager-2ffbf423f4cac4b19381d3a78b6ee30e",
+     "remote_pod": "longhorn-system/instance-manager-486200a9868d2bd6fa3848796f97b8f3",
+     "remote_service": "",
+     "role": "server",
+     "value": 203.55
+    },
+    {
+     "src_pod": "artemis-demo/demo-inventory-5c797bb798-zzzth",
+     "remote_pod": "",
+     "remote_service": "artemis-demo/demo-rabbitmq",
+     "role": "client",
+     "value": 20.8
+    },
+    {
+     "src_pod": "artemis-demo/demo-payments-7d96657dfc-bsmc5",
+     "remote_pod": "",
+     "remote_service": "artemis-demo/demo-rabbitmq",
+     "role": "client",
+     "value": 17.9
+    },
+    {
+     "src_pod": "artemis-demo/demo-postgres-586586fbd8-jp8dz",
+     "remote_pod": "artemis-demo/demo-inventory-5c797bb798-zzzth",
+     "remote_service": "artemis-demo/demo-inventory",
+     "role": "server",
+     "value": 10.95
+    },
+    {
+     "src_pod": "artemis-demo/demo-inventory-5c797bb798-zzzth",
+     "remote_pod": "",
+     "remote_service": "artemis-demo/demo-postgres",
+     "role": "client",
+     "value": 10.95
+    },
+    {
+     "src_pod": "artemis-demo/demo-inventory-5c797bb798-zzzth",
+     "remote_pod": "",
+     "remote_service": "artemis-demo/demo-redis",
+     "role": "client",
+     "value": 6.15
+    },
+    {
+     "src_pod": "artemis-demo/demo-orders-66676bcc6b-lwp8f",
+     "remote_pod": "",
+     "remote_service": "artemis-demo/demo-inventory",
+     "role": "client",
+     "value": 5.5
+    },
+    {
+     "src_pod": "longhorn-system/longhorn-manager-6929q",
+     "remote_pod": "longhorn-system/instance-manager-2ffbf423f4cac4b19381d3a78b6ee30e",
+     "remote_service": "",
+     "role": "client",
+     "value": 5.15
+    }
+   ]
+  },
+  "unified_pixie_conn_latency_mean_seconds_30s": {
+   "pixie_groups": 33,
+   "artemis_groups": 48,
+   "common": 27,
+   "pixie_total": 8.097034097396465,
+   "artemis_total": 17.100252253727593,
+   "common_ratio": 2.0712068371865664,
+   "missing_share": 0.004539410478008843,
+   "missing": [
+    {
+     "src_pod": "longhorn-system/longhorn-manager-6929q",
+     "remote_pod": "plc/unified-cluster-agent-0",
+     "remote_service": "",
+     "role": "server",
+     "value": 0.02469218047368421
+    },
+    {
+     "src_pod": "artemis-demo/demo-inventory-5c797bb798-zzzth",
+     "remote_pod": "",
+     "remote_service": "unresolved",
+     "role": "client",
+     "value": 0.003570781830860806
+    },
+    {
+     "src_pod": "artemis-demo/demo-payments-7d96657dfc-bsmc5",
+     "remote_pod": "",
+     "remote_service": "unresolved",
+     "role": "client",
+     "value": 0.003345509146227106
+    },
+    {
+     "src_pod": "artemis-demo/demo-orders-66676bcc6b-lwp8f",
+     "remote_pod": "",
+     "remote_service": "unresolved",
+     "role": "client",
+     "value": 0.0033009232850274724
+    },
+    {
+     "src_pod": "artemis-demo/demo-postgres-586586fbd8-jp8dz",
+     "remote_pod": "",
+     "remote_service": "unresolved",
+     "role": "server",
+     "value": 0.001846366686716792
+    },
+    {
+     "src_pod": "artemis-demo/demo-redis-7b7b67f8d8-rzm7s",
+     "remote_pod": "unified-agent/artemis-integrations-76db9fd858-57bt8",
+     "remote_service": "unified-agent/artemis-rum",
+     "role": "client",
+     "value": 0.0
+    }
+   ],
+   "extra": [
+    {
+     "src_pod": "artemis-demo/demo-orders-66676bcc6b-lwp8f",
+     "remote_pod": "",
+     "remote_service": "artemis-demo/demo-inventory",
+     "role": "client",
+     "value": 0.1278402300575
+    },
+    {
+     "src_pod": "artemis-demo/demo-orders-66676bcc6b-lwp8f",
+     "remote_pod": "",
+     "remote_service": "artemis-demo/demo-payments",
+     "role": "client",
+     "value": 0.07946154698666666
+    },
+    {
+     "src_pod": "unified-agent/unified-agent-p4ggz",
+     "remote_pod": "unified-agent/k8s-events-exporter-5d4b54cf8b-qxvm6",
+     "remote_service": "",
+     "role": "client",
+     "value": 0.04941353795
+    },
+    {
+     "src_pod": "unified-agent/artemis-sensor-next-tws8r",
+     "remote_pod": "unified-agent/k8s-events-exporter-5d4b54cf8b-qxvm6",
+     "remote_service": "",
+     "role": "client",
+     "value": 0.04939644085
+    },
+    {
+     "src_pod": "artemis-demo/demo-inventory-5c797bb798-zzzth",
+     "remote_pod": "",
+     "remote_service": "artemis-demo/demo-postgres",
+     "role": "client",
+     "value": 0.021276854702053226
+    },
+    {
+     "src_pod": "artemis-demo/demo-postgres-586586fbd8-jp8dz",
+     "remote_pod": "artemis-demo/demo-inventory-5c797bb798-zzzth",
+     "remote_service": "artemis-demo/demo-inventory",
+     "role": "server",
+     "value": 0.021106684818348872
+    },
+    {
+     "src_pod": "longhorn-system/longhorn-manager-6929q",
+     "remote_pod": "plc/unified-cluster-agent-0",
+     "remote_service": "plc/artemis-hub-gateway",
+     "role": "server",
+     "value": 0.0122812563
+    },
+    {
+     "src_pod": "artemis-demo/demo-inventory-5c797bb798-zzzth",
+     "remote_pod": "",
+     "remote_service": "artemis-errors/glitchtip",
+     "role": "client",
+     "value": 0.011402681275
+    }
+   ]
+  }
+ }
+}

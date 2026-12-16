@@ -1,0 +1,311 @@
+diff -ruN --ex artemis-charts-0.10.9/artemis-sensor/Chart.yaml artemis-charts-0.11.1/artemis-sensor/Chart.yaml
+--- artemis-charts-0.10.9/artemis-sensor/Chart.yaml	2026-11-02 17:15:33
++++ artemis-charts-0.11.1/artemis-sensor/Chart.yaml	2026-11-02 20:29:44
+@@ -1,6 +1,6 @@
+ apiVersion: v2
+ name: artemis-sensor
+-version: 0.10.9
++version: 0.11.1
+ appVersion: 0.8.4
+ type: application
+ kubeVersion: '>=1.28.0-0'
+diff -ruN --ex artemis-charts-0.10.9/artemis-sensor/templates/NOTES.txt artemis-charts-0.11.1/artemis-sensor/templates/NOTES.txt
+--- artemis-charts-0.10.9/artemis-sensor/templates/NOTES.txt	2026-11-02 17:15:33
++++ artemis-charts-0.11.1/artemis-sensor/templates/NOTES.txt	2026-11-02 20:29:44
+@@ -1,4 +1,4 @@
+ Artemis Sensor for cluster {{ .Values.agent.clusterName }} (env {{ .Values.agent.environment }}) in namespace {{ .Release.Namespace }}.
+ Check:  kubectl -n {{ .Release.Namespace }} get pods -o wide   (one pod per node, all containers Ready)
+-Needs Secret {{ .Values.tls.existingSecret }} in {{ .Release.Namespace }} (collector.crt, collector.key, trust-bundle.crt).
+-Next:   scripts/artemis install-dashboards --cluster {{ .Values.agent.clusterName }}
++Next:   grant the workspace to a team on the Observability Akses tab.
++If enrollment failed: kubectl -n {{ .Release.Namespace }} logs job/artemis-enroll
+diff -ruN --ex artemis-charts-0.10.9/artemis-sensor/templates/enroll.yaml artemis-charts-0.11.1/artemis-sensor/templates/enroll.yaml
+--- artemis-charts-0.10.9/artemis-sensor/templates/enroll.yaml	1970-01-01 07:00:00
++++ artemis-charts-0.11.1/artemis-sensor/templates/enroll.yaml	2026-11-02 20:29:57
+@@ -0,0 +1,143 @@
++{{- define "artemis-sensor.enrollPod" -}}
++restartPolicy: Never
++automountServiceAccountToken: true
++{{- with .root.Values.imagePullSecrets }}
++imagePullSecrets: {{ toYaml . | nindent 2 }}
++{{- end }}
++{{- if .root.Values.agent.bootstrapNodeDNS }}
++hostAliases:
++- ip: {{ .root.Values.gateway.ip | quote }}
++  hostnames: [{{ .root.Values.gateway.domain | quote }}]
++{{- end }}
++securityContext:
++  runAsNonRoot: true
++  runAsUser: 65532
++  seccompProfile: {type: RuntimeDefault}
++nodeSelector: {kubernetes.io/os: linux}
++containers:
++- name: {{ .command }}
++  image: {{ .root.Values.agent.rust.image | quote }}
++  args: [{{ .command | quote }}]
++  terminationMessagePolicy: FallbackToLogsOnError
++  env:
++  - {name: POD_NAMESPACE, value: {{ .root.Release.Namespace | quote }}}
++  - {name: ARTEMIS_TLS_SECRET, value: {{ .root.Values.tls.existingSecret | quote }}}
++  - {name: ARTEMIS_CLUSTER, value: {{ .root.Values.agent.clusterName | quote }}}
++  - {name: ARTEMIS_ENROLL_URL, value: {{ .url | quote }}}
++  {{- if eq .command "enroll" }}
++  - {name: ARTEMIS_ENROLL_TOKEN, value: {{ .root.Values.enroll.token | quote }}}
++  {{- end }}
++  securityContext:
++    allowPrivilegeEscalation: false
++    readOnlyRootFilesystem: true
++    capabilities: {drop: [ALL]}
++  resources:
++    requests: {cpu: 10m, memory: 32Mi}
++    limits: {memory: 64Mi}
++{{- end }}
++{{- if and (eq .Values.role "agent") .Values.agent.rust.enabled }}
++{{- $url := default (printf "https://%s" .Values.gateway.domain) .Values.enroll.url }}
++apiVersion: v1
++kind: ServiceAccount
++metadata:
++  name: artemis-enroll
++  namespace: {{ .Release.Namespace }}
++  annotations:
++    helm.sh/hook: pre-install,pre-upgrade
++    helm.sh/hook-weight: "-10"
++    helm.sh/hook-delete-policy: before-hook-creation
++---
++apiVersion: rbac.authorization.k8s.io/v1
++kind: Role
++metadata:
++  name: artemis-enroll
++  namespace: {{ .Release.Namespace }}
++  annotations:
++    helm.sh/hook: pre-install,pre-upgrade
++    helm.sh/hook-weight: "-10"
++    helm.sh/hook-delete-policy: before-hook-creation
++rules:
++- apiGroups: [""]
++  resources: [secrets]
++  verbs: [create]
++- apiGroups: [""]
++  resources: [secrets]
++  resourceNames: [{{ .Values.tls.existingSecret | quote }}]
++  verbs: [get, patch]
++---
++apiVersion: rbac.authorization.k8s.io/v1
++kind: RoleBinding
++metadata:
++  name: artemis-enroll
++  namespace: {{ .Release.Namespace }}
++  annotations:
++    helm.sh/hook: pre-install,pre-upgrade
++    helm.sh/hook-weight: "-10"
++    helm.sh/hook-delete-policy: before-hook-creation
++roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: artemis-enroll}
++subjects:
++- {kind: ServiceAccount, name: artemis-enroll, namespace: {{ .Release.Namespace }}}
++---
++apiVersion: batch/v1
++kind: Job
++metadata:
++  name: artemis-enroll
++  namespace: {{ .Release.Namespace }}
++  annotations:
++    helm.sh/hook: pre-install,pre-upgrade
++    helm.sh/hook-weight: "0"
++    # Kept after a failure: kubectl -n {{ .Release.Namespace }} logs job/artemis-enroll says why.
++    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
++spec:
++  backoffLimit: 0
++  activeDeadlineSeconds: 300
++  template:
++    spec:
++      serviceAccountName: artemis-enroll
++      {{- include "artemis-sensor.enrollPod" (dict "root" . "command" "enroll" "url" $url) | nindent 6 }}
++---
++apiVersion: v1
++kind: ServiceAccount
++metadata:
++  name: artemis-renew
++  namespace: {{ .Release.Namespace }}
++---
++apiVersion: rbac.authorization.k8s.io/v1
++kind: Role
++metadata:
++  name: artemis-renew
++  namespace: {{ .Release.Namespace }}
++rules:
++- apiGroups: [""]
++  resources: [secrets]
++  resourceNames: [{{ .Values.tls.existingSecret | quote }}]
++  verbs: [get, patch]
++---
++apiVersion: rbac.authorization.k8s.io/v1
++kind: RoleBinding
++metadata:
++  name: artemis-renew
++  namespace: {{ .Release.Namespace }}
++roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: artemis-renew}
++subjects:
++- {kind: ServiceAccount, name: artemis-renew, namespace: {{ .Release.Namespace }}}
++---
++apiVersion: batch/v1
++kind: CronJob
++metadata:
++  name: artemis-renew
++  namespace: {{ .Release.Namespace }}
++spec:
++  schedule: {{ .Values.enroll.renewSchedule | quote }}
++  concurrencyPolicy: Forbid
++  failedJobsHistoryLimit: 3
++  successfulJobsHistoryLimit: 1
++  jobTemplate:
++    spec:
++      backoffLimit: 1
++      activeDeadlineSeconds: 300
++      template:
++        spec:
++          serviceAccountName: artemis-renew
++          {{- include "artemis-sensor.enrollPod" (dict "root" . "command" "renew" "url" $url) | nindent 10 }}
++{{- end }}
+diff -ruN --ex artemis-charts-0.10.9/artemis-sensor/values.schema.json artemis-charts-0.11.1/artemis-sensor/values.schema.json
+--- artemis-charts-0.10.9/artemis-sensor/values.schema.json	2026-11-02 17:15:33
++++ artemis-charts-0.11.1/artemis-sensor/values.schema.json	2026-11-02 20:29:44
+@@ -41,10 +41,7 @@
+   "agent": {
+    "type": "object",
+    "required": [
+-    "clusterName",
+-    "environment",
+-    "apmNamespaces",
+-    "logNamespaces"
++    "clusterName"
+    ],
+    "properties": {
+     "clusterName": {
+@@ -109,6 +106,20 @@
+      "additionalProperties": {
+       "type": "boolean"
+      }
++    }
++   }
++  },
++  "enroll": {
++   "type": "object",
++   "properties": {
++    "token": {
++     "type": "string"
++    },
++    "url": {
++     "type": "string"
++    },
++    "renewSchedule": {
++     "type": "string"
+     }
+    }
+   }
+diff -ruN --ex artemis-charts-0.10.9/artemis-sensor/values.yaml artemis-charts-0.11.1/artemis-sensor/values.yaml
+--- artemis-charts-0.10.9/artemis-sensor/values.yaml	2026-11-02 17:15:33
++++ artemis-charts-0.11.1/artemis-sensor/values.yaml	2026-11-02 20:29:44
+@@ -1,4 +1,4 @@
+-# artemis-sensor values. Required: agent.clusterName, agent.environment, agent.apmNamespaces, agent.logNamespaces.
++# artemis-sensor values. Required: agent.clusterName.
+ # hub.* is only read when pixie/kubescape/hubTarget are enabled on the hub's single target cluster.
+ role: agent
+ tenantIsolation:
+@@ -22,7 +22,8 @@
+   registryIP: 10.0.1.12
+ agent:
+   clusterName: ''
+-  environment: ''
++  # Default env and project of pods without artemis.example.com/env or /project; project '' = clusterName.
++  environment: default
+   project: ''
+   contextPropagation: headers
+   localPorts:
+@@ -32,7 +33,8 @@
+     tetragonMetrics: 2112
+     podTags: 12349
+     podTagsTelemetry: 12350
+-  ebpfApm: true
++  # Beyla. Off by default: an EDR such as Cortex XDR kills it on some nodes.
++  ebpfApm: false
+   sdkIntake:
+     authSecret: ''
+   modules:
+@@ -48,30 +50,29 @@
+   # The Rust agent (artemis-sensor) in place of the Alloy collectors. On: the DaemonSet's agent-alloy,
+   # agent-telemetry and pod-tags containers become one "artemis-sensor" container, and
+   # artemis-cluster-state + artemis-integrations become one artemis-sensor-cluster Deployment
+-  # (templates/artemis-rust.yaml). Pixie, Tetragon, the profiler and Kubescape are unchanged.
+-  # Pixie keeps network flows (TLS), so the agent's own flows stay off.
++  # (templates/artemis-rust.yaml).
+   rust:
+-    enabled: false
+-    image: registry.example.com/platform/artemis-sensor:v0.1.0-shadow.66@sha256:285dfebb08d18edf5ee9a06b8dfd020ebb65d9f9343e228d677cbb7d92ce41f6
+-    flows: "off"
++    enabled: true
++    image: registry.example.com/artemis/artemis-sensor:v0.1.0-shadow.90@sha256:34d44be14d6c70c1e2582dd4335a831979d2f1d195423fd1d18decdbb5a74f91
++    flows: "on"
+     # "native": exec/exit events and the tetragon_* series from the agent's own eBPF probe,
+     # without the tetragon-agent container. "tetragon": keep Tetragon (agent.modules.tetragon).
+-    runtime: tetragon
++    runtime: native
+     # "native": CPU profiles of every process but interpreters from the agent itself; the
+     # agent-profiler container (agent.modules.profiling) keeps only interpreter processes.
+     # "module": agent-profiler profiles everything, as before. With "native", give the agent
+     # limits.memory: 256Mi: the profiled binaries' pages count against it (reclaimable).
+-    profiler: module
++    profiler: native
+     # Probability (0-1) that agent-profiler records one off-CPU wait; 0 is off. Measures where
+     # interpreted processes wait, as profile type offcpu. Adds probes on the scheduler: canary first.
+-    offCpuThreshold: 0
++    offCpuThreshold: 0.01
+     # "remote": metrics go straight into the hub's Prometheus (remote write 2.0, gateway
+     # /agent/prom/write; the hub needs prometheus.remoteWriteReceiver). "otlp": OTLP to
+     # the hub's collector (metrics-bridge, or hub Alloy once the bridge is gone).
+     metricsWrite: remote
+     resources:
+-      requests: {cpu: 10m, memory: 40Mi}
+-      limits: {memory: 128Mi}
++      requests: {cpu: 10m, memory: 64Mi}
++      limits: {memory: 512Mi}
+     clusterResources:
+       requests: {cpu: 10m, memory: 64Mi}
+       limits: {memory: 192Mi}
+@@ -136,8 +137,8 @@
+   bootstrapNodeDNS: false
+   canaryNode: ''
+   pixieLocal: false
+-  apmNamespaces: ''
+-  logNamespaces: ''
++  apmNamespaces: '*'
++  logNamespaces: '*'
+   # Namespaces never collected, even with logNamespaces '*' (comma or | separated).
+   # A pod opts out with the label or annotation artemis.example.com/logs: "false".
+   logExcludeNamespaces: ''
+@@ -157,7 +158,7 @@
+   metricsBridge: {}
+ images:
+   kubeStateMetrics: registry.example.com/platform/kube-state-metrics:v2.17.0@sha256:2bbc915567334b13632bf62c0a97084aff72a36e13c4dabd5f2f11c898c5bacd
+-  alloy: docker.io/grafana/alloy:v1.20.1@sha256:2aa2099af76c0098d4af7a4d6e48f86cb66dc1a000222ad927a1c67c6542d13f
++  alloy: registry.example.com/artemis/alloy:v1.20.1@sha256:5133c159d34c7acf37a1b6d91682abcb6b28b2a29bae152ff5cf4753296f956c
+   kafkaExporter: docker.io/danielqsj/kafka-exporter:v1.9.0@sha256:4150e46b2e9697ac30e4be8de03ec1704b4bdc7037577b83b8d35a32be298c16
+   tetragon: quay.io/cilium/tetragon:v1.7.1@sha256:afc9458ba4bc3f2795da3df6b03d88ce50e175ac3903027de8036e2046b84a02
+   pyroscope: docker.io/grafana/pyroscope:1.18.1@sha256:0ad897bb457228c7d1133ce7004f83052e635be9daf4a7cc90364317637e9754
+@@ -255,8 +256,15 @@
+       tag: v0.2.23@sha256:367a4f59fb4c9237d906e4582334609592e64b99ee095a67414730d1d6f4e98e
+ tls:
+   existingSecret: unified-collector-tls
+-imagePullSecrets:
+-- name: unified-registry
++# The certificate in that Secret. A Job spends enroll.token for it before the
++# agents start, unless the Secret already holds a valid one; a CronJob renews it.
++# Create the token on the Observability Agents tab.
++enroll:
++  token: ''
++  url: ''  # default https://<gateway.domain>
++  renewSchedule: "17 3 * * *"
++# The agent's images are in a public project, so nothing is needed by default.
++imagePullSecrets: []
+ networkPolicy:
+   enabled: true
+   backendPorts:

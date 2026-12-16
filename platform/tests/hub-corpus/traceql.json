@@ -1,0 +1,2282 @@
+[
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && status=error } | count_over_time() by (resource.service.name, name, statusMessage, span.http.response.status_code, span.http.status_code)",
+  "served": 142,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && status=error } | count_over_time() by (resource.service.name, name, statusMessage, span.http.response.status_code, span.http.status_code)",
+  "served": 115,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && status=error } | count_over_time() by (resource.service.name, name, statusMessage, span.http.response.status_code, span.http.status_code)",
+  "served": 54,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && status=error } | count_over_time() by (resource.service.name, name, statusMessage, span.http.response.status_code, span.http.status_code)",
+  "served": 47,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && kind=client } | rate() by (span.server.address, span.server.port, span.messaging.system, span.rpc.system)",
+  "served": 34,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && kind=server && span.artemis.http.host != nil } | rate() by (resource.service.name, span.artemis.http.host)",
+  "served": 34,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && kind=client } | rate() by (span.server.address, span.server.port, span.db.name)",
+  "served": 30,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && kind=client } | rate() by (span.server.address, span.server.port, span.db.system.name, span.db.system, span.db.namespace)",
+  "served": 30,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && kind=client } | rate() by (span.network.peer.address, span.server.port, span.db.system.name, span.db.system, span.db.namespace)",
+  "served": 28,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && kind=client && span.artemis.http.host != nil } | rate() by (resource.service.name, span.server.address, span.artemis.http.host)",
+  "served": 25,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && (kind=server || kind=consumer) && resource.service.name=\"payroll-be\" && resource.k8s.pod.name=\"payroll-be-85bcc6d4b8-nqw4h\" }",
+  "served": 25,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && kind=client && span.artemis.http.host != nil } | rate() by (resource.service.name, span.server.address, span.artemis.http.host)",
+  "served": 20,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && (kind=server || kind=consumer) && resource.service.name=\"configuration-service-be\" && resource.k8s.pod.name=\"configuration-service-be-565c744879-dtdwz\" }",
+  "served": 19,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && kind=client } | rate() by (span.server.address, span.server.port, span.db.system.name, span.db.system, span.db.namespace)",
+  "served": 17,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-branch-sales\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" } | select(span.http.route, span.url.path, span.http.target, span.url.full, span.http.response.status_code, span.http.status_code, span.server.address, span.server.port, resource.service.name, name)",
+  "served": 16,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && kind=client } | rate() by (span.network.peer.address, span.server.port, span.db.system.name, span.db.system, span.db.namespace)",
+  "served": 15,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && kind=client } | rate() by (span.server.address, span.server.port, span.messaging.system, span.rpc.system)",
+  "served": 15,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && resource.telemetry.sdk.language =~ \".+\" } | select(resource.service.name, resource.telemetry.sdk.language)",
+  "served": 15,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name=\"configuration-service-be\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" } | select(span.http.route, span.url.path, span.http.target, span.url.full, span.http.response.status_code, span.http.status_code, span.server.address, span.server.port, resource.service.name, name)",
+  "served": 15,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && kind=client } | rate() by (span.server.address, span.server.port, span.db.name)",
+  "served": 14,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && kind=server && span.artemis.http.host != nil } | rate() by (resource.service.name, span.artemis.http.host)",
+  "served": 14,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && kind=client } | rate() by (span.network.peer.address, span.server.port, span.db.system.name, span.db.system, span.db.namespace)",
+  "served": 14,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && kind=server && span.artemis.http.host != nil } | rate() by (resource.service.name, span.artemis.http.host)",
+  "served": 14,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && kind=client } | rate() by (span.server.address, span.server.port, span.messaging.system, span.rpc.system)",
+  "served": 13,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name=\"configuration-service-be\" } | count_over_time() by (resource.service.version)",
+  "served": 12,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && kind=client } | rate() by (span.server.address, span.server.port, span.db.system.name, span.db.system, span.db.namespace)",
+  "served": 12,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-uat\" && status=error } | count_over_time() by (resource.service.name, name, statusMessage, span.http.response.status_code, span.http.status_code)",
+  "served": 12,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name=\"configuration-service-be\" } | count_over_time() by (name)",
+  "served": 10,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name=\"configuration-service-be\" } | count_over_time() by (resource.deployment.environment.name)",
+  "served": 10,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name=\"configuration-service-be\" } | count_over_time() by (status)",
+  "served": 10,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && kind=client && span.artemis.http.host != nil } | rate() by (resource.service.name, span.server.address, span.artemis.http.host)",
+  "served": 10,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && kind=client } | rate() by (span.server.address, span.server.port, span.db.name)",
+  "served": 9,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name=\"configuration-service-be\" } | count_over_time() by (resource.service.name)",
+  "served": 9,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && kind=client } | rate() by (span.network.peer.address, span.server.port, span.db.system.name, span.db.system, span.db.namespace)",
+  "served": 8,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && kind=client } | rate() by (span.server.address, span.server.port, span.messaging.system, span.rpc.system)",
+  "served": 8,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"configuration-service-be\" && kind=client && name =~ \"(?i)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|request)\" } | rate() by (name, span.server.address, span.network.peer.address, span.server.port, span.rpc.system)",
+  "served": 8,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name=\"configuration-service-be\" } | count_over_time() by (kind)",
+  "served": 8,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name=\"configuration-service-be\" } | count_over_time() by (span.http.method)",
+  "served": 8,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && resource.service.name = \"be-demo-app\" && kind=server && name !~ \"(?i:.*(/[.](env|git|aws|ssh|svn|htaccess|htpasswd|ds_store)|/wp-|wordpress|phpmyadmin|[.]php|cgi-bin|/admin/config|/server-status|/actuator/env|/hnap1|boaform).*|(CONNECT|PROPFIND)( .*)?)\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" } | rate() by (span.http.response.status_code, span.http.status_code)",
+  "served": 8,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && (kind=client || kind=producer) && resource.service.name=\"configuration-service-be\" && resource.k8s.pod.name=\"configuration-service-be-565c744879-dtdwz\" && span:duration <= 101ms }",
+  "served": 8,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && resource.telemetry.sdk.language =~ \".+\" } | select(resource.service.name, resource.telemetry.sdk.language)",
+  "served": 8,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && kind=client && span.artemis.http.host != nil } | rate() by (resource.service.name, span.server.address, span.artemis.http.host)",
+  "served": 7,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" } | rate()",
+  "served": 7,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"configuration-service-be\" && kind=server } | rate() by (name, span.client.address, span.network.peer.address, span.user_agent.original)",
+  "served": 7,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"payroll-be\" && kind=client && name =~ \"(?i)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|request)\" } | rate() by (name, span.server.address, span.network.peer.address, span.server.port, span.rpc.system)",
+  "served": 7,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"payroll-be\" && kind=server } | rate() by (name, span.client.address, span.network.peer.address, span.user_agent.original)",
+  "served": 7,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && kind=client } | rate() by (span.server.address, span.server.port, span.db.name)",
+  "served": 7,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-branch-sales\" } | count_over_time() by (span.http.response.status_code)",
+  "served": 7,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=server || kind=consumer) && resource.service.name=\"demo-shop-gateway-nginx\" && resource.k8s.pod.name=\"demo-shop-gateway-nginx-5c886c9c5d-8txkp\" }",
+  "served": 7,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && kind=client } | rate() by (span.server.address, span.server.port, span.db.system.name, span.db.system, span.db.namespace)",
+  "served": 6,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && kind=server && span.artemis.http.host != nil } | rate() by (resource.service.name, span.artemis.http.host)",
+  "served": 6,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && resource.service.name = \"be-demo-app\" && kind=server && span.http.response.status_code >= 400 && name !~ \"(?i:.*(/[.](env|git|aws|ssh|svn|htaccess|htpasswd|ds_store)|/wp-|wordpress|phpmyadmin|[.]php|cgi-bin|/admin/config|/server-status|/actuator/env|/hnap1|boaform).*|(CONNECT|PROPFIND)( .*)?)\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" } | rate() by (name, span.http.response.status_code)",
+  "served": 6,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && resource.service.name = \"be-demo-app\" && kind=server } | rate() by (name, span.client.address, span.network.peer.address, span.user_agent.original)",
+  "served": 6,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-branch-sales\" } | count_over_time() by (resource.deployment.environment.name)",
+  "served": 6,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" } | rate()",
+  "served": 6,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-uat\" && kind=client } | rate() by (span.server.address, span.server.port, span.db.system.name, span.db.system, span.db.namespace)",
+  "served": 6,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && (kind=server || kind=consumer) && resource.service.name=\"chat-gateway\" && resource.k8s.pod.name=\"chat-gateway-78447bf8f5-4r7cp\" }",
+  "served": 6,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-service-brand-a\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" } | select(span.http.route, span.url.path, span.http.target, span.url.full, span.http.response.status_code, span.http.status_code, span.server.address, span.server.port, resource.service.name, name)",
+  "served": 6,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"redis-insight-dev\" && kind=server } | rate() by (name, span.client.address, span.network.peer.address, span.user_agent.original)",
+  "served": 5,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name=\"configuration-service-be\" } | count_over_time() by (span.http.response.status_code)",
+  "served": 5,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && resource.service.name = \"be-auth-idp\" && kind=client && name =~ \"(?i)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|request)\" } | rate() by (name, span.server.address, span.network.peer.address, span.server.port, span.rpc.system)",
+  "served": 5,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && resource.service.name = \"be-auth-idp\" && kind=server } | rate() by (name, span.client.address, span.network.peer.address, span.user_agent.original)",
+  "served": 5,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-fe-news\" && kind=client && name =~ \"(?i)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|request)\" } | rate() by (name, span.server.address, span.network.peer.address, span.server.port, span.rpc.system)",
+  "served": 5,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-branch-sales\" } | count_over_time() by (kind)",
+  "served": 5,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-branch-sales\" } | count_over_time() by (resource.service.version)",
+  "served": 5,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-uat\" && kind=client && span.artemis.http.host != nil } | rate() by (resource.service.name, span.server.address, span.artemis.http.host)",
+  "served": 5,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && (kind=server || kind=consumer) && resource.service.name=\"chat-backend\" && resource.k8s.pod.name=\"chat-backend-5dc688f44-9sz6c\" }",
+  "served": 5,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && (kind=server || kind=consumer) && resource.service.name=\"chat-backend\" && resource.k8s.pod.name=\"chat-backend-5dc688f44-lsm4t\" }",
+  "served": 5,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && resource.service.name = \"chat-backend\" && kind=client && name =~ \"(?i)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|request)\" } | rate() by (name, span.server.address, span.network.peer.address, span.server.port, span.rpc.system)",
+  "served": 4,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"configuration-service-be\" && kind=client && span.db.operation.name != nil } | rate() by (span.db.system.name, span.db.system, span.db.operation.name, span.db.collection.name)",
+  "served": 4,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"identity-server\" && kind=server && name !~ \"(?i:.*(/[.](env|git|aws|ssh|svn|htaccess|htpasswd|ds_store)|/wp-|wordpress|phpmyadmin|[.]php|cgi-bin|/admin/config|/server-status|/actuator/env|/hnap1|boaform).*|(CONNECT|PROPFIND)( .*)?)\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" } | rate() by (span.http.response.status_code, span.http.status_code)",
+  "served": 4,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"identity-server\" && kind=server } | rate() by (name, span.client.address, span.network.peer.address, span.user_agent.original)",
+  "served": 4,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"payroll-be\" && kind=server && name !~ \"(?i:.*(/[.](env|git|aws|ssh|svn|htaccess|htpasswd|ds_store)|/wp-|wordpress|phpmyadmin|[.]php|cgi-bin|/admin/config|/server-status|/actuator/env|/hnap1|boaform).*|(CONNECT|PROPFIND)( .*)?)\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" } | rate() by (span.http.response.status_code, span.http.status_code)",
+  "served": 4,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"redis-insight-dev\" && kind=client && name =~ \"(?i)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|request)\" } | rate() by (name, span.server.address, span.network.peer.address, span.server.port, span.rpc.system)",
+  "served": 4,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"redis-insight-dev\" && kind=client && span.db.operation.name != nil } | rate() by (span.db.system.name, span.db.system, span.db.operation.name, span.db.collection.name)",
+  "served": 4,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && resource.service.name = \"be-demo-app\" && kind=client && span.db.operation.name != nil } | rate() by (span.db.system.name, span.db.system, span.db.operation.name, span.db.collection.name)",
+  "served": 4,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-fe-branch-sales\" && kind=server } | rate() by (name, span.client.address, span.network.peer.address, span.user_agent.original)",
+  "served": 4,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-branch-sales\" } | count_over_time() by (name)",
+  "served": 4,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-branch-sales\" } | count_over_time() by (resource.service.name)",
+  "served": 4,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-branch-sales\" } | count_over_time() by (span.http.method)",
+  "served": 4,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-service-brand-a\" } | count_over_time() by (resource.service.version)",
+  "served": 4,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-uat\" && kind=client } | rate() by (span.network.peer.address, span.server.port, span.db.system.name, span.db.system, span.db.namespace)",
+  "served": 4,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-uat\" && kind=client } | rate() by (span.server.address, span.server.port, span.db.name)",
+  "served": 4,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-uat\" && kind=server && span.artemis.http.host != nil } | rate() by (resource.service.name, span.artemis.http.host)",
+  "served": 4,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"payroll-be\" && name=\"GET api/v1/personnel-area\" && (kind=server || kind=consumer) }",
+  "served": 4,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-fe-news\" && name=\"GET /berita-dan-tips\" && (kind=server || kind=consumer) }",
+  "served": 4,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && resource.service.name = \"chat-backend\" && kind=server && name !~ \"(?i:.*(/[.](env|git|aws|ssh|svn|htaccess|htpasswd|ds_store)|/wp-|wordpress|phpmyadmin|[.]php|cgi-bin|/admin/config|/server-status|/actuator/env|/hnap1|boaform).*|(CONNECT|PROPFIND)( .*)?)\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" && name !~ \"GET /portal/usage\" } | rate() by (span.http.response.status_code, span.http.status_code)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"configuration-service-be\" && kind=server && name !~ \"(?i:.*(/[.](env|git|aws|ssh|svn|htaccess|htpasswd|ds_store)|/wp-|wordpress|phpmyadmin|[.]php|cgi-bin|/admin/config|/server-status|/actuator/env|/hnap1|boaform).*|(CONNECT|PROPFIND)( .*)?)\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" && name !~ \"GET /health\" } | rate() by (span.http.response.status_code, span.http.status_code)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"configuration-service-be\" && kind=server && name !~ \"(?i:.*(/[.](env|git|aws|ssh|svn|htaccess|htpasswd|ds_store)|/wp-|wordpress|phpmyadmin|[.]php|cgi-bin|/admin/config|/server-status|/actuator/env|/hnap1|boaform).*|(CONNECT|PROPFIND)( .*)?)\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" } | rate() by (span.http.response.status_code, span.http.status_code)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"payroll-be\" && kind=client && name =~ \"(?i)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|request)\" } | quantile_over_time(duration, 0.2, 0.5, 0.95) by (name, span.server.address, span.network.peer.address, span.server.port)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"payroll-be\" && kind=client && span.db.operation.name != nil } | rate() by (span.db.system.name, span.db.system, span.db.operation.name, span.db.collection.name)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && resource.service.name = \"be-demo-app\" && kind=client && name =~ \"(?i)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|request)\" } | rate() by (name, span.server.address, span.network.peer.address, span.server.port, span.rpc.system)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && resource.service.name = \"be-auth-idp\" && kind=server && name !~ \"(?i:.*(/[.](env|git|aws|ssh|svn|htaccess|htpasswd|ds_store)|/wp-|wordpress|phpmyadmin|[.]php|cgi-bin|/admin/config|/server-status|/actuator/env|/hnap1|boaform).*|(CONNECT|PROPFIND)( .*)?)\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" } | rate() by (span.http.response.status_code, span.http.status_code)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && resource.service.name = \"be-auth-idp\" && kind=server && span.http.response.status_code >= 400 && name !~ \"(?i:.*(/[.](env|git|aws|ssh|svn|htaccess|htpasswd|ds_store)|/wp-|wordpress|phpmyadmin|[.]php|cgi-bin|/admin/config|/server-status|/actuator/env|/hnap1|boaform).*|(CONNECT|PROPFIND)( .*)?)\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" } | rate() by (name, span.http.response.status_code)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-be-shop-proxy\" && kind=client && name =~ \"(?i)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|request)\" } | rate() by (name, span.server.address, span.network.peer.address, span.server.port, span.rpc.system)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-fe-news\" && kind=client && span.db.operation.name != nil } | rate() by (span.db.system.name, span.db.system, span.db.operation.name, span.db.collection.name)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-fe-news\" && kind=server && name !~ \"(?i:.*(/[.](env|git|aws|ssh|svn|htaccess|htpasswd|ds_store)|/wp-|wordpress|phpmyadmin|[.]php|cgi-bin|/admin/config|/server-status|/actuator/env|/hnap1|boaform).*|(CONNECT|PROPFIND)( .*)?)\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" } | rate() by (span.http.response.status_code, span.http.status_code)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-fe-news\" && kind=server } | rate() by (name, span.client.address, span.network.peer.address, span.user_agent.original)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-branch-sales\" } | count_over_time() by (status)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-news\" } | count_over_time() by (kind)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-news\" } | count_over_time() by (resource.deployment.environment.name)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-service-brand-a\" } | count_over_time() by (name)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-service-brand-a\" } | count_over_time() by (span.http.method)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-service-brand-a\" } | count_over_time() by (status)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-uat\" && kind=client } | rate() by (span.server.address, span.server.port, span.messaging.system, span.rpc.system)",
+  "served": 3,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && (kind=server || kind=consumer) && resource.service.name=\"chat-gateway\" && resource.k8s.pod.name=\"chat-gateway-78447bf8f5-w4vrl\" }",
+  "served": 3,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && resource.service.name = \"chat-backend\" && name = \"POST /internal/web/retrieve\" && status=error }",
+  "served": 3,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && resource.service.name = \"chat-backend\" && name=\"POST /internal/audit/{kind}\" && (kind=server || kind=consumer) }",
+  "served": 3,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && resource.service.name = \"chat-backend\" && name=\"POST /portal/client-events\" && (kind=server || kind=consumer) }",
+  "served": 3,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" } | select(span.http.route, span.url.path, span.http.target, span.url.full, span.http.response.status_code, span.http.status_code, span.server.address, span.server.port, resource.service.name, name)",
+  "served": 3,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && resource.service.name = \"chat-backend\" && kind=client && span.db.operation.name != nil } | rate() by (span.db.system.name, span.db.system, span.db.operation.name, span.db.collection.name)",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && resource.service.name = \"chat-backend\" && kind=server } | rate() by (name, span.client.address, span.network.peer.address, span.user_agent.original)",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"configuration-service-be\" && kind=server && span.http.response.status_code >= 400 && name !~ \"(?i:.*(/[.](env|git|aws|ssh|svn|htaccess|htpasswd|ds_store)|/wp-|wordpress|phpmyadmin|[.]php|cgi-bin|/admin/config|/server-status|/actuator/env|/hnap1|boaform).*|(CONNECT|PROPFIND)( .*)?)\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" && name !~ \"GET /health\" } | rate() by (name, span.http.response.status_code)",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"identity-server\" && kind=client && name =~ \"(?i)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|request)\" } | rate() by (name, span.server.address, span.network.peer.address, span.server.port, span.rpc.system)",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"redis-insight-dev\" && kind=server && name !~ \"(?i:.*(/[.](env|git|aws|ssh|svn|htaccess|htpasswd|ds_store)|/wp-|wordpress|phpmyadmin|[.]php|cgi-bin|/admin/config|/server-status|/actuator/env|/hnap1|boaform).*|(CONNECT|PROPFIND)( .*)?)\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" } | rate() by (span.http.response.status_code, span.http.status_code)",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" } | rate()",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && resource.service.name = \"be-auth-idp\" && kind=client && span.db.operation.name != nil } | rate() by (span.db.system.name, span.db.system, span.db.operation.name, span.db.collection.name)",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" } | count_over_time() by (span.http.method)",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" } | count_over_time() by (span.http.response.status_code)",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-fe-branch-sales\" && kind=client && name =~ \"(?i)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|request)\" } | rate() by (name, span.server.address, span.network.peer.address, span.server.port, span.rpc.system)",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-fe-branch-sales\" && kind=client && span.db.operation.name != nil } | rate() by (span.db.system.name, span.db.system, span.db.operation.name, span.db.collection.name)",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-fe-service-brand-a\" && kind=client && name =~ \"(?i)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|request)\" } | rate() by (name, span.server.address, span.network.peer.address, span.server.port, span.rpc.system)",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-fe-service-brand-a\" && kind=server } | rate() by (name, span.client.address, span.network.peer.address, span.user_agent.original)",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-news\" } | count_over_time() by (resource.service.name)",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-news\" } | count_over_time() by (resource.service.version)",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-news\" } | count_over_time() by (span.http.method)",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-news\" } | count_over_time() by (span.http.response.status_code)",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-service-brand-a\" } | count_over_time() by (span.http.response.status_code)",
+  "served": 2,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && resource.service.name = \"chat-backend\" && name=\"PATCH /internal/audit/{kind}/{id}\" && (kind=server || kind=consumer) }",
+  "served": 2,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"identity-server\" && name=\"GET /oauth2/auth\" && (kind=server || kind=consumer) }",
+  "served": 2,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"identity-server\" && name=\"POST /oauth2/token\" && (kind=server || kind=consumer) }",
+  "served": 2,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"payroll-be\" && name=\"GET api/v1/business-area\" && (kind=server || kind=consumer) }",
+  "served": 2,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"payroll-be\" && name=\"POST api/v1/reports/wage-type-reporter/execute\" && (kind=server || kind=consumer) }",
+  "served": 2,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name=\"configuration-service-be\" && status=error && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" && kind != client } | select(span.http.route, span.url.path, span.http.target, span.url.full, span.http.response.status_code, span.http.status_code, span.server.address, span.server.port, resource.service.name, name)",
+  "served": 2,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.telemetry.sdk.language =~ \".+\" } | select(resource.service.name, resource.telemetry.sdk.language)",
+  "served": 2,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=client || kind=producer) && span.artemis.conn.key=\"<hexid>\" && span:duration >= 520ms }",
+  "served": 2,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-be-shop-proxy\" && status=error && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" && kind != client } | select(span.http.route, span.url.path, span.http.target, span.url.full, span.http.response.status_code, span.http.status_code, span.server.address, span.server.port, resource.service.name, name)",
+  "served": 2,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-be-shop-proxy\" && status=error && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" && kind = client && span.server.port != 8126 && span.server.port != 8125 } | select(span.http.route, span.url.path, span.http.target, span.url.full, span.http.response.status_code, span.http.status_code, span.server.address, span.server.port, resource.service.name, name)",
+  "served": 2,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.telemetry.sdk.language =~ \".+\" } | select(resource.service.name, resource.telemetry.sdk.language)",
+  "served": 2,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"identity-server\" && kind=client && span.db.operation.name != nil } | rate() by (span.db.system.name, span.db.system, span.db.operation.name, span.db.collection.name)",
+  "served": 1,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" && resource.service.name = \"be-demo-app\" && kind=client && name =~ \"(?i)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|request)\" } | quantile_over_time(duration, 0.2, 0.5, 0.95) by (name, span.server.address, span.network.peer.address, span.server.port)",
+  "served": 1,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" } | count_over_time() by (resource.service.version)",
+  "served": 1,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"daicast-prod\" && resource.artemis.project=\"daicast-prod\" } | rate()",
+  "served": 1,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (span.db.statement =~ \"(?is)\\\\s*select\\\\s+hc1_0\\\\.id,hc1_0\\\\.alt_image,hc1_0\\\\.approval_status,hc1_0\\\\.approved_by,hc1_0\\\\.approved_date,hc1_0\\\\.article_type,hc1_0\\\\.author_name,hc1_0\\\\.banner_link,b1_0\\\\.id,b1_0\\\\..*\" || span.db.query.text =~ \"(?is)\\\\s*select\\\\s+hc1_0\\\\.id,hc1_0\\\\.alt_image,hc1_0\\\\.approval_status,hc1_0\\\\.approved_by,hc1_0\\\\.approved_date,hc1_0\\\\.article_type,hc1_0\\\\.author_name,hc1_0\\\\.banner_link,b1_0\\\\.id,b1_0\\\\..*\" || (span.db.operation.name = \"SELECT\" && span.db.collection.name =~ \"(?i)(.*\\\\.)?header_cms\")) } | count_over_time() by (resource.service.name)",
+  "served": 1,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-be-shop-proxy\" && kind=server && name !~ \"(?i:.*(/[.](env|git|aws|ssh|svn|htaccess|htpasswd|ds_store)|/wp-|wordpress|phpmyadmin|[.]php|cgi-bin|/admin/config|/server-status|/actuator/env|/hnap1|boaform).*|(CONNECT|PROPFIND)( .*)?)\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" } | rate() by (span.http.response.status_code, span.http.status_code)",
+  "served": 1,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-be-shop-proxy\" && kind=server } | rate() by (name, span.client.address, span.network.peer.address, span.user_agent.original)",
+  "served": 1,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-fe-service-brand-a\" && kind=server && name !~ \"(?i:.*(/[.](env|git|aws|ssh|svn|htaccess|htpasswd|ds_store)|/wp-|wordpress|phpmyadmin|[.]php|cgi-bin|/admin/config|/server-status|/actuator/env|/hnap1|boaform).*|(CONNECT|PROPFIND)( .*)?)\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" } | rate() by (span.http.response.status_code, span.http.status_code)",
+  "served": 1,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-news\" } | count_over_time() by (status)",
+  "served": 1,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-service-brand-a\" } | count_over_time() by (kind)",
+  "served": 1,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-service-brand-a\" } | count_over_time() by (resource.deployment.environment.name)",
+  "served": 1,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-service-brand-a\" } | count_over_time() by (resource.service.name)",
+  "served": 1,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/metrics/query_range",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-uat\" } | rate()",
+  "served": 1,
+  "params": [
+   "exemplars",
+   "step"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && (kind=server || kind=consumer) && resource.service.name=\"chat-gateway\" && resource.k8s.pod.name=\"chat-gateway-78447bf8f5-2bpfb\" }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"auth-prod\" && resource.artemis.project=\"auth-prod\" && resource.service.name = \"chat-backend\" && name = \"POST /internal/governance\" && duration > 6250ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && (kind=client || kind=producer) && resource.service.name=\"payroll-be\" && resource.k8s.pod.name=\"payroll-be-85bcc6d4b8-nqw4h\" && span:duration <= 171ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"payroll-be\" && name = \"GET api/v1/employee-group\" && duration > 139ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"payroll-be\" && name = \"GET api/v1/personnel-subarea\" && duration > 146ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"payroll-be\" && name=\"GET api/v1/employee-group\" && (kind=server || kind=consumer) }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"payroll-be\" && name=\"POST api/v1/create-posting-run/{runNumber}/document/{documentNumber}\" && (kind=server || kind=consumer) }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name = \"payroll-be\" && name=\"POST api/v1/reports/tax-withholding-slip-monthly/download/spreadsheet\" && (kind=server || kind=consumer) }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"aureva-dev\" && resource.artemis.project=\"aureva-dev\" && resource.service.name=\"configuration-service-be\" && status=error && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" && kind = client && span.server.port != 8126 && span.server.port != 8125 } | select(span.http.route, span.url.path, span.http.target, span.url.full, span.http.response.status_code, span.http.status_code, span.server.address, span.server.port, resource.service.name, name)",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=client || kind=producer) && (span.thread.id=3217065 || span.artemis.caller.thread.id=3217065) && resource.service.name=\"demo-shop-fe-service-brand-a\" && resource.k8s.pod.name=\"demo-shop-fe-service-brand-a-7685967f9d-r2tmr\" && span:duration <= 451ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=client || kind=producer) && span.artemis.conn.key=\"<hexid>\" && span:duration >= 223ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=client || kind=producer) && span.artemis.conn.key=\"<hexid>\" && span:duration >= 237ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=client || kind=producer) && span.artemis.conn.key=\"<hexid>\" && span:duration >= 250ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=client || kind=producer) && span.artemis.conn.key=\"<hexid>\" && span:duration >= 271ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=client || kind=producer) && span.artemis.conn.key=\"<hexid>\" && span:duration >= 298ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=client || kind=producer) && span.artemis.conn.key=\"<hexid>\" && span:duration >= 374ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=client || kind=producer) && span.artemis.conn.key=\"<hexid>\" && span:duration >= 449ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=client || kind=producer) && span.artemis.conn.key=\"<hexid>\" && span:duration >= 460ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=client || kind=producer) && span.artemis.conn.key=\"<hexid>\" && span:duration >= 503ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=client || kind=producer) && span.artemis.conn.key=\"<hexid>\" && span:duration >= 888ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=client || kind=producer) && span.artemis.conn.key_alt=\"<hexid>\" && span:duration >= 250ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=client || kind=producer) && span.artemis.conn.key_alt=\"<hexid>\" && span:duration >= 520ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=server || kind=consumer) && span.artemis.conn.key=\"<hexid>\" && span:duration <= 115ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=server || kind=consumer) && span.artemis.conn.key=\"<hexid>\" && span:duration <= 123ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=server || kind=consumer) && span.artemis.conn.key=\"<hexid>\" && span:duration <= 132ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=server || kind=consumer) && span.artemis.conn.key=\"<hexid>\" && span:duration <= 140ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=server || kind=consumer) && span.artemis.conn.key=\"<hexid>\" && span:duration <= 146ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=server || kind=consumer) && span.artemis.conn.key_alt=\"<hexid>\" && span:duration <= 123ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=server || kind=consumer) && span.artemis.conn.key_alt=\"<hexid>\" && span:duration <= 125ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=server || kind=consumer) && span.artemis.conn.key_alt=\"<hexid>\" && span:duration <= 132ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=server || kind=consumer) && span.artemis.conn.key_alt=\"<hexid>\" && span:duration <= 140ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=server || kind=consumer) && span.thread.id=1528740 && resource.service.name=\"demo-shop-fe-news\" && resource.k8s.pod.name=\"demo-shop-fe-news-76d7c4bf94-qdw4s\" }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && (kind=server || kind=consumer) && span.thread.id=3217065 && resource.service.name=\"demo-shop-fe-service-brand-a\" && resource.k8s.pod.name=\"demo-shop-fe-service-brand-a-7685967f9d-r2tmr\" }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-be-shop-proxy\" && name=\"OPTIONS /**\" && (kind=server || kind=consumer) }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-be-shop-proxy\" && name=\"POST /**\" && (kind=server || kind=consumer) }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-fe-branch-sales\" && name=\"GET /dealer-brand-a\" && (kind=server || kind=consumer) }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-fe-news\" && name = \"GET /berita-dan-tips\" && duration > 924ms }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-fe-news\" && name = \"GET /berita-dan-tips\" && status=error }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-fe-service-brand-a\" && name = \"GET /services-brand-a\" && status=error }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name = \"demo-shop-fe-service-brand-a\" && name=\"GET /services-brand-a\" && (kind=server || kind=consumer) }",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-dev\" && resource.service.name=\"demo-shop-fe-news\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe|AbstractPollingEndpoint).*)\" } | select(span.http.route, span.url.path, span.http.target, span.url.full, span.http.response.status_code, span.http.status_code, span.server.address, span.server.port, resource.service.name, name)",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "endpoint": "/api/search",
+  "query": "{ resource.k8s.cluster.name=\"demo-shop-dev\" && resource.artemis.project=\"demo-shop-uat\" && resource.telemetry.sdk.language =~ \".+\" } | select(resource.service.name, resource.telemetry.sdk.language)",
+  "served": 1,
+  "params": [
+   "limit",
+   "spss"
+  ],
+  "source": "hub"
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && kind=client && span.artemis.http.host != nil } | rate() by (resource.service.name, span.server.address, span.artemis.http.host)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && kind=client } | rate() by (span.server.address, span.network.peer.address, span.server.port, span.db.system.name, span.db.system, span.messaging.system, span.rpc.system, span.db.namespace)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && kind=server && span.artemis.http.host != nil } | rate() by (resource.service.name, span.artemis.http.host)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && name=~\"(?i).*checkout.*\" } | count_over_time() by (kind)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && name=~\"(?i).*checkout.*\" } | count_over_time() by (name)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && name=~\"(?i).*checkout.*\" } | count_over_time() by (resource.deployment.environment.name)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && name=~\"(?i).*checkout.*\" } | count_over_time() by (resource.service.name)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && name=~\"(?i).*checkout.*\" } | count_over_time() by (resource.service.version)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && name=~\"(?i).*checkout.*\" } | count_over_time() by (span.http.method)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && name=~\"(?i).*checkout.*\" } | count_over_time() by (span.http.response.status_code)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && name=~\"(?i).*checkout.*\" } | count_over_time() by (status)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && kind=client && name =~ \"(?i)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|request)\" } | quantile_over_time(duration, 0.2, 0.5, 0.95) by (name, span.server.address, span.network.peer.address, span.server.port)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && kind=client && name =~ \"(?i)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE|request)\" } | rate() by (name, span.server.address, span.network.peer.address, span.server.port, span.rpc.system)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && kind=client && span.db.operation.name != nil } | rate() by (span.db.system.name, span.db.system, span.db.operation.name, span.db.collection.name)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && kind=server && name !~ \"(?i:.*(/[.](env|git|aws|ssh|svn|htaccess|htpasswd|ds_store)|/wp-|wordpress|phpmyadmin|[.]php|cgi-bin|/admin/config|/server-status|/actuator/env|/hnap1|boaform).*|(CONNECT|PROPFIND)( .*)?)\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe).*)\" } | rate() by (span.http.response.status_code, span.http.status_code)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && kind=server && span.http.response.status_code >= 400 && name !~ \"(?i:.*(/[.](env|git|aws|ssh|svn|htaccess|htpasswd|ds_store)|/wp-|wordpress|phpmyadmin|[.]php|cgi-bin|/admin/config|/server-status|/actuator/env|/hnap1|boaform).*|(CONNECT|PROPFIND)( .*)?)\" && name !~ \"(?i:.*(Poll[A-Za-z]*TaskQueue|PollNexus[A-Za-z]*|/watch|[?&]watch=|long-?poll|/subscribe).*)\" } | rate() by (name, span.http.response.status_code)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && kind=server } | rate() by (name, span.client.address, span.network.peer.address, span.user_agent.original)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && name = \"GET /api/orders\" && status=error }",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/search",
+  "params": [
+   "limit",
+   "spss"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && name=\"GET /api/orders\" && (kind=server || kind=consumer) }",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/search",
+  "params": [
+   "limit",
+   "spss"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && name=\"checkout\" && (kind=server || kind=consumer) && (status=error || span.http.response.status_code >= 500) }",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/search",
+  "params": [
+   "limit",
+   "spss"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && name=\"checkout\" && (kind=server || kind=consumer) && duration > 1000ms }",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/search",
+  "params": [
+   "limit",
+   "spss"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && name=\"checkout\" && (kind=server || kind=consumer) && status=error }",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/search",
+  "params": [
+   "limit",
+   "spss"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && name=\"checkout\" && (kind=server || kind=consumer) }",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/search",
+  "params": [
+   "limit",
+   "spss"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && name=\"checkout\" && (kind=server || kind=consumer) } >> { (kind=client || kind=producer) && resource.service.name = \"checkout\" } | quantile_over_time(duration, .5) by (name, span.db.system, span.messaging.system, span.server.address)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && name=\"checkout\" && (kind=server || kind=consumer) } >> { (kind=client || kind=producer) && resource.service.name = \"checkout\" } | rate() by (name, span.db.system, span.messaging.system, span.server.address)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && name=\"checkout\" && (kind=server || kind=consumer) } >> { kind=client && resource.service.name = \"checkout\" } > { kind=server } | quantile_over_time(duration, .5) by (resource.service.name, name)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && name=\"checkout\" && (kind=server || kind=consumer) } >> { kind=client && resource.service.name = \"checkout\" } > { kind=server } | rate() by (resource.service.name, name)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && name=\"checkout\" && (kind=server || kind=consumer) } | rate()",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.service.name = \"checkout\" && name=\"checkout\" && (kind=server || kind=consumer) } | rate() by (span.http.response.status_code, span.http.status_code)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && resource.telemetry.sdk.language =~ \".+\" } | select(resource.service.name, resource.telemetry.sdk.language)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/search",
+  "params": [
+   "limit",
+   "spss"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" && status=error } | count_over_time() by (resource.service.name, name, statusMessage, span.http.response.status_code, span.http.status_code)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" }",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/search",
+  "params": [
+   "limit",
+   "spss"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" } | rate()",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/metrics/query_range",
+  "params": [
+   "step",
+   "exemplars"
+  ]
+ },
+ {
+  "query": "{ resource.k8s.cluster.name=\"lab\" && resource.artemis.project=\"demo\" } | select(span.http.route, span.url.path, span.http.target, span.url.full, span.http.response.status_code, span.http.status_code, span.server.address, span.server.port, resource.service.name, name)",
+  "served": 0,
+  "source": "console-code",
+  "endpoint": "/api/search",
+  "params": [
+   "limit",
+   "spss"
+  ]
+ }
+]

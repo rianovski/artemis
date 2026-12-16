@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Sending telemetry, and telling wifi from cellular and offline. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application>
+        <!-- Starts the SDK from the app's configuration before Application.onCreate
+             (no code in the app); does nothing without an app key. -->
+        <provider
+            android:name="com.example.artemis.mobile.ArtemisInitProvider"
+            android:authorities="${applicationId}.artemis-init"
+            android:exported="false"
+            android:initOrder="100" />
+    </application>
+</manifest>

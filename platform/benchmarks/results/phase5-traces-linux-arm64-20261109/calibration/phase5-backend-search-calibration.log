@@ -1,0 +1,94 @@
+Traceback (most recent call last):
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 322, in <module>
+    main()
+    ~~~~^^
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 272, in main
+    frozen = freeze(args.output, args.images["driver"]["Id"], args.images["artemis"]["Id"])
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 79, in freeze
+    docker("run", "--rm", "-i", "--network=none", *ISOLATION,
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+           "--entrypoint", "sha256sum", driver_image, "--check", "-", input_data=file_list)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 48, in docker
+    raise RuntimeError(result.stderr + result.stdout)
+RuntimeError: sha256sum: services/artemis-logs/Cargo.toml: No such file or directory
+sha256sum: services/artemis-logs/src/lib.rs: No such file or directory
+sha256sum: services/artemis-logs/src/model.rs: No such file or directory
+sha256sum: services/artemis-logs/src/query.rs: No such file or directory
+sha256sum: WARNING: 4 listed files could not be read
+Cargo.lock: OK
+Cargo.toml: OK
+crates/artemis-auth/Cargo.toml: OK
+crates/artemis-auth/src/lib.rs: OK
+crates/artemis-config/Cargo.toml: OK
+crates/artemis-config/src/gateway.rs: OK
+crates/artemis-config/src/lib.rs: OK
+crates/artemis-protocol/Cargo.toml: OK
+crates/artemis-protocol/src/lib.rs: OK
+crates/artemis-protocol/src/otlp_metrics.rs: OK
+crates/artemis-protocol/src/remote_write.rs: OK
+crates/artemis-protocol/tests/remote_write.rs: OK
+crates/artemis-storage/Cargo.toml: OK
+crates/artemis-storage/src/lib.rs: OK
+crates/artemis-storage/src/segment.rs: OK
+crates/artemis-storage/tests/compression.rs: OK
+crates/artemis-storage/tests/recovery.rs: OK
+deploy/docker/Dockerfile: OK
+rust-toolchain.toml: OK
+services/artemis-agent/Cargo.toml: OK
+services/artemis-agent/src/lib.rs: OK
+services/artemis-agent/src/main.rs: OK
+services/artemis-agent/src/probe.rs: OK
+services/artemis-agent/src/telemetry/exporter.rs: OK
+services/artemis-agent/src/telemetry/http.rs: OK
+services/artemis-agent/src/telemetry/mod.rs: OK
+services/artemis-agent/src/telemetry/model.rs: OK
+services/artemis-agent/src/telemetry/pipeline.rs: OK
+services/artemis-agent/src/telemetry/prometheus.rs: OK
+services/artemis-agent/src/telemetry/scraper.rs: OK
+services/artemis-agent/src/telemetry/stats.rs: OK
+services/artemis-agent/tests/health.rs: OK
+services/artemis-agent/tests/metrics_model.rs: OK
+services/artemis-agent/tests/metrics_pipeline.rs: OK
+services/artemis-gateway/Cargo.toml: OK
+services/artemis-gateway/src/auth.rs: OK
+services/artemis-gateway/src/lib.rs: OK
+services/artemis-gateway/src/limiter.rs: OK
+services/artemis-gateway/src/main.rs: OK
+services/artemis-gateway/src/stats.rs: OK
+services/artemis-gateway/tests/gateway.rs: OK
+services/artemis-logs/Cargo.toml: FAILED open or read
+services/artemis-logs/src/lib.rs: FAILED open or read
+services/artemis-logs/src/model.rs: FAILED open or read
+services/artemis-logs/src/query.rs: FAILED open or read
+services/artemis-metrics/Cargo.toml: OK
+services/artemis-metrics/examples/compression.rs: OK
+services/artemis-metrics/src/cache.rs: OK
+services/artemis-metrics/src/config.rs: OK
+services/artemis-metrics/src/engine.rs: OK
+services/artemis-metrics/src/lib.rs: OK
+services/artemis-metrics/src/main.rs: OK
+services/artemis-metrics/src/otlp.rs: OK
+services/artemis-metrics/src/query.rs: OK
+services/artemis-metrics/src/server.rs: OK
+services/artemis-metrics/tests/engine.rs: OK
+services/artemis-metrics/tests/http.rs: OK
+services/artemis-metrics/tests/otlp.rs: OK
+services/artemis-metrics/tests/query.rs: OK
+services/artemis-profiler/Cargo.toml: OK
+services/artemis-profiler/src/lib.rs: OK
+services/artemis-profiler/src/linux.rs: OK
+services/artemis-profiler/src/main.rs: OK
+services/artemis-traces/Cargo.toml: OK
+services/artemis-traces/src/config.rs: OK
+services/artemis-traces/src/engine.rs: OK
+services/artemis-traces/src/lib.rs: OK
+services/artemis-traces/src/main.rs: OK
+services/artemis-traces/src/model.rs: OK
+services/artemis-traces/src/server.rs: OK
+services/artemis-traces/src/tempo.rs: OK
+services/artemis-traces/tests/engine.rs: OK
+services/artemis-traces/tests/server.rs: OK
+tests/compatibility/requirements-traces.txt: OK
+tests/compatibility/requirements.txt: OK
+

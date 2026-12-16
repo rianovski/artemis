@@ -1,0 +1,27 @@
+{"engine": "artemis", "traces": 64, "repetition": 0, "verified_after_sigkill": {"traces": 96, "spans": 768, "sha256": "315587cecc03c09a21bd477f13823c378c21ae3b8c68c52a954abf884af2d3c7"}}
+Traceback (most recent call last):
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 289, in <module>
+    main()
+    ~~~~^^
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 283, in main
+    identity = run_case(args, size, repetition, engine)
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 178, in run_case
+    ingest = driver("ingest")
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 170, in driver
+    raw = docker(*invocation, token=token)
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 46, in docker
+    raise RuntimeError(result.stderr + result.stdout)
+RuntimeError: Traceback (most recent call last):
+  File "/bench/traces_service_driver.py", line 262, in <module>
+    main()
+  File "/bench/traces_service_driver.py", line 248, in main
+    result = ingest(client, args)
+             ^^^^^^^^^^^^^^^^^^^^
+  File "/bench/traces_service_driver.py", line 195, in ingest
+    verification = verify(client, range(args.traces + WARMUP), args.start_ns)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/bench/traces_service_driver.py", line 164, in verify
+    assert actual == expected, (index, len(actual), len(expected), actual[:1], expected[:1])
+           ^^^^^^^^^^^^^^^^^^
+AssertionError: (0, 8, 8, [(b'\n \n\x0cservice.name\x12\x10\n\x0etrace-bench-00', '', b'\n\x17artemis.trace-benchmark\x12\x011', '', b'\n\x10\x06\x8bM9\xcd\xf0\x1c\x9d\xbb\xe9\xd1\x9en\xdc^\xa5\x12\x08\x00\x00\x00\x00\x00\x00\x00\x01*\x0boperation-00\x039\x00\xea\xc4\x14[A\xe6\x18A\x87\x80]\x15[A\xe6\x18Jm\n\x07payload\x12b\n`5260958cda173b70225f671cbdc5c3683da87b2803c4fc126ade662e6c7a8cb931984ed25c43fb45b42f847303ca7803J\x1a\n\nhttp.route\x12\x0c\n\n/orders/00z\x00')], [(b'\n \n\x0cservice.name\x12\x10\n\x0etrace-bench-00', '', b'\n\x17artemis.trace-benchmark\x12\x011', '', b'\n\x10\x06\x8bM9\xcd\xf0\x1c\x9d\xbb\xe9\xd1\x9en\xdc^\xa5\x12\x08\x00\x00\x00\x00\x00\x00\x00\x01*\x0boperation-00\x039\x00\xea\xc4\x14[A\xe6\x18A\x87\x80]\x15[A\xe6\x18J\x1a\n\nhttp.route\x12\x0c\n\n/orders/00Jm\n\x07payload\x12b\n`5260958cda173b70225f671cbdc5c3683da87b2803c4fc126ade662e6c7a8cb931984ed25c43fb45b42f847303ca7803z\x00')])
+

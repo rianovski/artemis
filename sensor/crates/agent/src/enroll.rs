@@ -1,0 +1,521 @@
+//! `artemis-sensor enroll` and `renew`: the certificate a cluster's agents use.
+//!
+//! `enroll` is a Helm hook: it creates the key here, sends a CSR with a one-time
+//! token, and stores the answer in the Secret the agents mount. The key never
+//! leaves the cluster. `renew` is a CronJob: it proves the current certificate
+//! with a CSR signed by the same key, so it needs no token. The agents reload
+//! the Secret by themselves.
+
+use crate::kube::Kube;
+use ring::rand::SystemRandom;
+use ring::signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
+use serde_json::{json, Value};
+use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+/// `renew` leaves a certificate with more than this alone.
+const RENEW_BEFORE: i64 = 30 * 86_400;
+
+const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+pub(crate) fn base64(data: &[u8]) -> String {
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for chunk in data.chunks(3) {
+        let n = u32::from(chunk[0]) << 16
+            | u32::from(*chunk.get(1).unwrap_or(&0)) << 8
+            | u32::from(*chunk.get(2).unwrap_or(&0));
+        for i in 0..4 {
+            if i <= chunk.len() {
+                out.push(B64[(n >> (18 - 6 * i) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+pub(crate) fn unbase64(text: &str) -> Result<Vec<u8>, String> {
+    let mut out = Vec::with_capacity(text.len() / 4 * 3);
+    let (mut bits, mut n) = (0u32, 0u32);
+    for byte in text
+        .bytes()
+        .filter(|b| *b != b'=' && !b.is_ascii_whitespace())
+    {
+        let value = B64
+            .iter()
+            .position(|c| *c == byte)
+            .ok_or("invalid base64")?;
+        bits = bits << 6 | value as u32;
+        n += 6;
+        if n >= 8 {
+            n -= 8;
+            out.push((bits >> n & 255) as u8);
+        }
+    }
+    Ok(out)
+}
+
+fn pem(label: &str, der: &[u8]) -> String {
+    let body = base64(der);
+    let mut out = format!("-----BEGIN {label}-----\n");
+    for line in body.as_bytes().chunks(64) {
+        out.push_str(std::str::from_utf8(line).unwrap_or_default());
+        out.push('\n');
+    }
+    out.push_str(&format!("-----END {label}-----\n"));
+    out
+}
+
+pub(crate) fn der(tag: u8, content: &[u8]) -> Vec<u8> {
+    let mut out = vec![tag];
+    match content.len() {
+        n if n < 128 => out.push(n as u8),
+        n if n < 256 => out.extend([0x81, n as u8]),
+        n => out.extend([0x82, (n >> 8) as u8, n as u8]),
+    }
+    out.extend_from_slice(content);
+    out
+}
+
+/// A PKCS#10 request with an empty subject: core-api takes only the public key.
+fn csr(pkcs8: &[u8]) -> Result<String, String> {
+    let rng = SystemRandom::new();
+    let pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8, &rng)
+        .map_err(|e| format!("the private key is not P-256: {e}"))?;
+    const SPKI_ALGORITHM: [u8; 21] = [
+        0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, 0x86,
+        0x48, 0xce, 0x3d, 0x03, 0x01, 0x07,
+    ];
+    const ECDSA_SHA256: [u8; 12] = [
+        0x30, 0x0a, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02,
+    ];
+    let bits = |bytes: &[u8]| {
+        let mut content = vec![0u8];
+        content.extend_from_slice(bytes);
+        der(0x03, &content)
+    };
+    let spki = der(
+        0x30,
+        &[&SPKI_ALGORITHM[..], &bits(pair.public_key().as_ref())].concat(),
+    );
+    let info = der(
+        0x30,
+        &[&[0x02, 0x01, 0x00, 0x30, 0x00][..], &spki, &[0xa0, 0x00]].concat(),
+    );
+    let signature = pair.sign(&rng, &info).map_err(|e| e.to_string())?;
+    Ok(pem(
+        "CERTIFICATE REQUEST",
+        &der(
+            0x30,
+            &[&info[..], &ECDSA_SHA256, &bits(signature.as_ref())].concat(),
+        ),
+    ))
+}
+
+pub(crate) fn public_agent() -> ureq::Agent {
+    let mut roots = rustls::RootCertStore::empty();
+    roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    let config = rustls::ClientConfig::builder_with_provider(Arc::new(
+        rustls::crypto::ring::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .map(|builder| builder.with_root_certificates(roots).with_no_client_auth())
+    .expect("the default protocol versions");
+    crate::export::agent(Arc::new(config), Duration::from_secs(30))
+}
+
+struct Issued {
+    certificate: String,
+    trust_bundle: String,
+}
+
+/// Posts to the enrollment route, retrying what may pass. A refusal is final.
+fn post(url: &str, body: &Value) -> Result<Issued, String> {
+    let agent = public_agent();
+    let mut last = String::new();
+    for attempt in 0..5 {
+        if attempt > 0 {
+            std::thread::sleep(Duration::from_secs(5 << attempt));
+        }
+        match agent.post(url).send_json(body) {
+            Ok(response) => {
+                let answer: Value = response.into_json().map_err(|e| e.to_string())?;
+                let field = |name: &str| answer[name].as_str().unwrap_or_default().to_string();
+                let issued = Issued {
+                    certificate: field("certificate"),
+                    trust_bundle: field("trust_bundle"),
+                };
+                if issued.certificate.is_empty() {
+                    return Err("the answer holds no certificate".into());
+                }
+                return Ok(issued);
+            }
+            Err(ureq::Error::Status(403, _)) => {
+                return Err(
+                    "the token was refused: it may be used, expired, revoked or made for another cluster. Create a new one on the Observability Agents tab".into(),
+                );
+            }
+            Err(ureq::Error::Status(code, _)) if code < 500 && code != 429 && code != 404 => {
+                return Err(format!("{url} answered {code}"));
+            }
+            Err(e) => last = e.to_string(),
+        }
+        eprintln!("attempt {} failed: {last}", attempt + 1);
+    }
+    Err(format!(
+        "cannot reach {url}: {last}. Open port 443 from the cluster's nodes"
+    ))
+}
+
+/// The Common Name of the first certificate in a PEM.
+fn common_name(certificate: &str) -> Option<String> {
+    let first = rustls_pemfile::certs(&mut certificate.as_bytes())
+        .next()?
+        .ok()?;
+    let (_, parsed) = x509_parser::parse_x509_certificate(first.as_ref()).ok()?;
+    let name = parsed.subject().iter_common_name().next()?.as_str().ok()?;
+    Some(name.to_string())
+}
+
+/// The seconds until the first certificate in a PEM expires.
+fn seconds_left(certificate: &str) -> Result<i64, String> {
+    let first = rustls_pemfile::certs(&mut certificate.as_bytes())
+        .next()
+        .ok_or("no certificate")?
+        .map_err(|e| e.to_string())?;
+    let (_, parsed) =
+        x509_parser::parse_x509_certificate(first.as_ref()).map_err(|e| e.to_string())?;
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_secs() as i64;
+    Ok(parsed.validity().not_after.timestamp() - now)
+}
+
+pub(crate) fn env(name: &str) -> Result<String, String> {
+    match std::env::var(name) {
+        Ok(value) if !value.trim().is_empty() => Ok(value.trim().to_string()),
+        _ => Err(format!("{name} is not set")),
+    }
+}
+
+/// A field of a Secret, decoded.
+pub(crate) fn field(secret: &Value, name: &str) -> Option<String> {
+    let decoded = unbase64(secret["data"][name].as_str()?).ok()?;
+    String::from_utf8(decoded).ok()
+}
+
+/// Where a certificate is kept: the cluster's Secret, or files on a host.
+pub enum Store {
+    Secret {
+        kube: Kube,
+        namespace: String,
+        name: String,
+    },
+    /// `collector.crt`, `collector.key` and `trust-bundle.crt` in a directory
+    /// (a VM or Windows host, phase 18).
+    Dir(std::path::PathBuf),
+}
+
+const FILES: [&str; 3] = ["collector.crt", "collector.key", "trust-bundle.crt"];
+
+impl Store {
+    /// The Secret in a cluster; the certificate directory on a host.
+    pub fn from_env() -> Result<Store, String> {
+        if is_host() {
+            return Ok(Store::Dir(std::path::PathBuf::from(
+                std::env::var("ARTEMIS_CERTS")
+                    .ok()
+                    .filter(|v| !v.is_empty())
+                    .unwrap_or_else(|| default_certs().into()),
+            )));
+        }
+        Ok(Store::Secret {
+            namespace: env("POD_NAMESPACE")?,
+            name: env("ARTEMIS_TLS_SECRET")?,
+            kube: Kube::in_cluster()?,
+        })
+    }
+
+    fn describe(&self) -> String {
+        match self {
+            Store::Secret {
+                namespace, name, ..
+            } => format!("{namespace}/{name}"),
+            Store::Dir(dir) => dir.display().to_string(),
+        }
+    }
+
+    /// The stored files, or None when there is no certificate yet.
+    fn read(&self) -> Result<Option<std::collections::BTreeMap<String, String>>, String> {
+        match self {
+            Store::Secret {
+                kube,
+                namespace,
+                name,
+            } => Ok(kube.secret(namespace, name)?.map(|secret| {
+                FILES
+                    .iter()
+                    .filter_map(|f| field(&secret, f).map(|v| (f.to_string(), v)))
+                    .collect()
+            })),
+            Store::Dir(dir) => {
+                let found: std::collections::BTreeMap<String, String> = FILES
+                    .iter()
+                    .filter_map(|f| {
+                        std::fs::read_to_string(dir.join(f))
+                            .ok()
+                            .map(|v| (f.to_string(), v))
+                    })
+                    .collect();
+                Ok((!found.is_empty()).then_some(found))
+            }
+        }
+    }
+
+    fn write(&self, data: &Value, exists: bool) -> Result<(), String> {
+        match self {
+            Store::Secret {
+                kube,
+                namespace,
+                name,
+            } => kube.store_secret(namespace, name, data, exists),
+            Store::Dir(dir) => {
+                std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+                for (file, value) in data.as_object().into_iter().flatten() {
+                    let Some(text) = value.as_str() else { continue };
+                    write_private(&dir.join(file), text)?;
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+/// A host install (`ARTEMIS_PLATFORM` vm or windows), not a cluster.
+pub fn is_host() -> bool {
+    cfg!(windows)
+        || matches!(
+            std::env::var("ARTEMIS_PLATFORM").as_deref(),
+            Ok("vm" | "windows")
+        )
+}
+
+pub fn default_certs() -> &'static str {
+    if cfg!(windows) {
+        r"C:\ProgramData\Artemis\certs"
+    } else {
+        "/etc/artemis-sensor/certs"
+    }
+}
+
+/// Writes a file only its owner reads, replacing it whole (written aside,
+/// then renamed, so an agent never reads half a key).
+pub fn write_private(path: &std::path::Path, text: &str) -> Result<(), String> {
+    let tmp = path.with_extension("tmp");
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut f = options
+        .open(&tmp)
+        .map_err(|e| format!("{}: {e}", tmp.display()))?;
+    std::io::Write::write_all(&mut f, text.as_bytes())
+        .map_err(|e| format!("{}: {e}", tmp.display()))?;
+    drop(f);
+    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// This host's name, as the VM package names it (no domain).
+pub fn host_name() -> String {
+    let name = std::env::var("ARTEMIS_HOST_NAME")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .or_else(|| std::env::var("COMPUTERNAME").ok())
+        .or_else(|| {
+            std::fs::read_to_string("/proc/sys/kernel/hostname")
+                .ok()
+                .map(|h| h.trim().to_string())
+        })
+        .unwrap_or_default();
+    name.split('.').next().unwrap_or_default().to_lowercase()
+}
+
+pub fn enroll() -> Result<(), String> {
+    let store = Store::from_env()?;
+    let place = store.describe();
+    let existing = store.read()?;
+    let token = std::env::var("ARTEMIS_ENROLL_TOKEN").unwrap_or_default();
+    // A certificate left from another name is replaced when a token was given.
+    // Without one it stays: a certificate issued by hand has its own name.
+    let other_cluster = !token.trim().is_empty()
+        && existing
+            .as_ref()
+            .and_then(|files| files.get("collector.crt"))
+            .and_then(|c| common_name(c))
+            .is_some_and(|cn| {
+                cn != format!(
+                    "unified-agent-{}",
+                    env("ARTEMIS_CLUSTER").unwrap_or_default()
+                )
+            });
+    if other_cluster {
+        println!("{place} holds a certificate of another cluster; enrolling again");
+    } else if let Some(files) = &existing {
+        match files.get("collector.crt").map(|c| seconds_left(c)) {
+            Some(Ok(left)) if left > 0 => {
+                println!(
+                    "{place} holds a certificate valid for {} more days",
+                    left / 86_400
+                );
+                return Ok(());
+            }
+            _ => println!("{place} holds no valid certificate; enrolling again"),
+        }
+    }
+    if token.trim().is_empty() {
+        return Err(format!(
+            "{place} holds no certificate and no enrollment token was given. Create a token on the Observability Agents tab"
+        ));
+    }
+    let cluster = env("ARTEMIS_CLUSTER")?;
+    let pkcs8 = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &SystemRandom::new())
+        .map_err(|e| e.to_string())?;
+    let mut request =
+        json!({"token": token.trim(), "cluster": cluster, "csr": csr(pkcs8.as_ref())?});
+    if is_host() {
+        request["host"] = json!(host_name());
+    }
+    let issued = post(&format!("{}/agent/enroll", enroll_url()), &request)?;
+    let data = json!({
+        "collector.crt": issued.certificate,
+        "collector.key": pem("PRIVATE KEY", pkcs8.as_ref()),
+        "trust-bundle.crt": issued.trust_bundle,
+    });
+    store.write(&data, existing.is_some())?;
+    println!("enrolled {cluster}; the certificate is in {place}");
+    Ok(())
+}
+
+/// The gateway's base address (`https://<domain>`).
+pub fn enroll_url() -> String {
+    std::env::var("ARTEMIS_ENROLL_URL")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| {
+            let endpoint = std::env::var("ARTEMIS_ENDPOINT")
+                .unwrap_or_else(|_| "https://platform.example.com/agent/otlp".into());
+            endpoint
+                .trim_end_matches('/')
+                .trim_end_matches("/agent/otlp")
+                .to_string()
+        })
+}
+
+pub fn renew() -> Result<(), String> {
+    renew_in(&Store::from_env()?).map(|message| println!("{message}"))
+}
+
+/// Renews the certificate in `store` when it is within 30 days of expiry.
+pub fn renew_in(store: &Store) -> Result<String, String> {
+    let place = store.describe();
+    let files = store
+        .read()?
+        .ok_or_else(|| format!("{place} does not exist"))?;
+    let certificate = files
+        .get("collector.crt")
+        .ok_or_else(|| format!("{place} holds no collector.crt"))?;
+    let left = seconds_left(certificate)?;
+    if left > RENEW_BEFORE {
+        return Ok(format!(
+            "the certificate has {} days left; nothing to do",
+            left / 86_400
+        ));
+    }
+    let key = files
+        .get("collector.key")
+        .ok_or_else(|| format!("{place} holds no collector.key"))?;
+    let pkcs8 = match rustls_pemfile::private_key(&mut key.as_bytes()).map_err(|e| e.to_string())? {
+        Some(rustls_pki_types::PrivateKeyDer::Pkcs8(k)) => k.secret_pkcs8_der().to_vec(),
+        // A key issued by hand before enrollment. Agents keep using it until a
+        // person enrolls the cluster again.
+        _ => return Err("the key is not PKCS#8 P-256, so it cannot sign its own renewal".into()),
+    };
+    let issued = post(
+        &format!("{}/agent/renew", enroll_url()),
+        &json!({"certificate": certificate, "csr": csr(&pkcs8)?}),
+    )?;
+    let data =
+        json!({"collector.crt": issued.certificate, "trust-bundle.crt": issued.trust_bundle});
+    store.write(&data, true)?;
+    Ok(format!(
+        "renewed; {} days left",
+        seconds_left(&issued.certificate)? / 86_400
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn base64_round_trips() {
+        for text in ["", "f", "fo", "foo", "foob", "fooba", "foobar"] {
+            assert_eq!(unbase64(&base64(text.as_bytes())).unwrap(), text.as_bytes());
+        }
+        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert!(unbase64("a!b").is_err());
+    }
+
+    #[test]
+    fn der_lengths() {
+        assert_eq!(der(0x30, &[1, 2]), [0x30, 2, 1, 2]);
+        assert_eq!(der(0x30, &[0; 200])[..3], [0x30, 0x81, 200]);
+        assert_eq!(der(0x30, &[0; 300])[..4], [0x30, 0x82, 1, 44]);
+    }
+
+    #[test]
+    fn csr_is_signed_by_the_key() {
+        use ring::signature::{UnparsedPublicKey, ECDSA_P256_SHA256_ASN1};
+        let rng = SystemRandom::new();
+        let pkcs8 = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &rng).unwrap();
+        let pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8.as_ref(), &rng)
+            .unwrap();
+        let text = csr(pkcs8.as_ref()).unwrap();
+        let body: String = text.lines().filter(|l| !l.starts_with("-----")).collect();
+        let bytes = unbase64(&body).unwrap();
+        // outer SEQUENCE { info SEQUENCE, algorithm, BIT STRING }
+        let info_start = if bytes[1] & 0x80 != 0 {
+            2 + usize::from(bytes[1] & 0x7f)
+        } else {
+            2
+        };
+        let inner = &bytes[info_start..];
+        let (head, len) = if inner[1] & 0x80 != 0 {
+            let n = usize::from(inner[1] & 0x7f);
+            (
+                2 + n,
+                inner[2..2 + n]
+                    .iter()
+                    .fold(0usize, |a, b| a << 8 | usize::from(*b)),
+            )
+        } else {
+            (2, usize::from(inner[1]))
+        };
+        let info = &inner[..head + len];
+        let signature = &inner[head + len + 12 + 3..];
+        UnparsedPublicKey::new(&ECDSA_P256_SHA256_ASN1, pair.public_key().as_ref())
+            .verify(info, signature)
+            .unwrap();
+    }
+
+    #[test]
+    fn seconds_left_refuses_what_is_not_a_certificate() {
+        assert!(seconds_left("not pem").is_err());
+    }
+}

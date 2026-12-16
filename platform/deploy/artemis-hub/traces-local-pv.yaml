@@ -1,0 +1,42 @@
+# artemis-traces data on dr-storage2's local disk (2026-12-02).
+#
+# Longhorn's synchronous replicas capped WAL fsync near 28 ms and made cold
+# block reads slow (Traces-page hours 35-40 s). The data lives in
+# /data/artemis-traces on node-d2, so the pod is pinned to that node
+# and the data has no replica: losing the node's disk loses traces.
+#
+# The StatefulSet's claim template still names longhorn; the claim below
+# carries the template's name, so the pod binds it instead.
+#
+# Rollback: scale artemis-traces to 0, delete this PVC, clear the claimRef
+# of the Longhorn PV pvc-b0e6ef79-08aa-4900-bef4-a0f0b843f3fa (Retain, kept),
+# recreate data-artemis-traces-0 with volumeName set to it, scale to 1.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: artemis-traces-local
+spec:
+  capacity: {storage: 200Gi}
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: artemis-local
+  volumeMode: Filesystem
+  local: {path: /data/artemis-traces}
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - {key: kubernetes.io/hostname, operator: In, values: [node-d2]}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data-artemis-traces-0
+  namespace: artemis
+  labels: {app.kubernetes.io/instance: artemis, app.kubernetes.io/name: artemis-traces}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: artemis-local
+  volumeName: artemis-traces-local
+  resources:
+    requests: {storage: 200Gi}

@@ -1,0 +1,138 @@
+{
+ "synthetics": {
+  "modules": {
+   "http_2xx": {
+    "prober": "http",
+    "timeout_seconds": 10,
+    "follow_redirects": true
+   },
+   "http_any": {
+    "prober": "http",
+    "timeout_seconds": 10,
+    "valid_status_codes": [
+     200,
+     201,
+     204,
+     301,
+     302,
+     401,
+     403
+    ]
+   },
+   "http_body_ok": {
+    "prober": "http",
+    "timeout_seconds": 10,
+    "follow_redirects": true,
+    "valid_status_codes": [
+     200
+    ],
+    "fail_if_body_not_matches": [
+     "^\\s*\"?ok\"?\\s*$"
+    ]
+   },
+   "tcp_connect": {
+    "prober": "tcp",
+    "timeout_seconds": 5
+   },
+   "tls_connect": {
+    "prober": "tcp",
+    "timeout_seconds": 5,
+    "tls": true
+   }
+  },
+  "targets": [
+   {
+    "name": "demo-web",
+    "address": "https://platform.example.com/artemis-demo/",
+    "module": "http_2xx"
+   },
+   {
+    "name": "demo-orders-health",
+    "address": "http://demo-orders.artemis-demo.svc:8080/healthz",
+    "module": "http_2xx"
+   },
+   {
+    "name": "demo-inventory-health",
+    "address": "http://demo-inventory.artemis-demo.svc:8080/healthz",
+    "module": "http_2xx"
+   },
+   {
+    "name": "demo-payments-health",
+    "address": "http://demo-payments.artemis-demo.svc:8080/healthz",
+    "module": "http_2xx"
+   },
+   {
+    "name": "glitchtip",
+    "address": "https://platform.example.com/glitchtip/_health/",
+    "module": "http_body_ok"
+   },
+   {
+    "name": "grafana",
+    "address": "https://grafana.example.com/api/health",
+    "module": "http_2xx"
+   },
+   {
+    "name": "artemis-gateway-tls",
+    "address": "platform.example.com:443",
+    "module": "tls_connect"
+   },
+   {
+    "name": "demo-postgres-tcp",
+    "address": "demo-postgres.artemis-demo.svc:5432",
+    "module": "tcp_connect"
+   }
+  ]
+ },
+ "redis": [
+  {
+   "instance": "demo",
+   "address": "demo-redis.artemis-demo.svc:6379",
+   "namespace": "artemis-demo"
+  }
+ ],
+ "scrape": [
+  {
+   "url": "http://127.0.0.1:19308/metrics",
+   "labels": {
+    "mq_instance": "demo",
+    "mq_system": "kafka",
+    "namespace": "artemis-demo",
+    "component": "queues"
+   }
+  },
+  {
+   "url": "http://demo-rabbitmq.artemis-demo.svc:15692/metrics/per-object",
+   "labels": {
+    "mq_instance": "demo",
+    "mq_system": "rabbitmq",
+    "namespace": "artemis-demo",
+    "component": "queues"
+   }
+  },
+  {
+   "url": "http://prometheus-exporter.artemis-kubescape.svc:8080/metrics",
+   "labels": {
+    "component": "security",
+    "source": "kubescape"
+   }
+  }
+ ],
+ "drop": "go_.*|process_.*|promhttp_.*|erlang_vm_.*|kafka_exporter_build_info|kubescape_vulnerabilities_relevant_.*|kubescape_.*_unknown|kubescape_controls_total_workload_(low|medium)",
+ "postgres": [
+  {
+   "instance": "demo",
+   "dsn_env": "DEMO_PG_DSN",
+   "namespace": "artemis-demo"
+  }
+ ],
+ "rum": {
+  "port": 12347,
+  "cors_origins": [
+   "https://platform.example.com"
+  ],
+  "namespace": "artemis-demo",
+  "max_payload_bytes": 1048576,
+  "rate": 50,
+  "burst": 100
+ }
+}

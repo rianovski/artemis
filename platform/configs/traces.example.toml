@@ -1,0 +1,21 @@
+bind = "127.0.0.1:9011"
+grpc_bind = "127.0.0.1:4317"
+admin_bind = "127.0.0.1:9012"
+data_dir = "data/traces"
+retention_secs = 604800
+maintenance_interval_secs = 60
+max_inflight_requests = 4
+max_tenant_requests = 2
+shutdown_timeout_secs = 15
+sampling_ppm = 1000000
+service_graph_enabled = false
+
+[indexes]
+resource_attributes = ["service.name"]
+span_attributes = []
+
+# Replace the zero verifier with --hash-token output for a random key.
+[[credentials]]
+tenant = "development"
+token_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+access = "read_write"

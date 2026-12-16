@@ -1,0 +1,43 @@
+[package]
+name = "artemis-traces"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+mimalloc = { version = "=0.1.48", default-features = false }
+artemis-auth.workspace = true
+artemis-cluster.workspace = true
+bytes.workspace = true
+artemis-config.workspace = true
+artemis-protocol.workspace = true
+artemis-storage.workspace = true
+axum.workspace = true
+base64 = "0.22"
+opentelemetry-proto = { workspace = true, features = ["trace", "with-serde", "gen-tonic"] }
+prost.workspace = true
+zstd.workspace = true
+reqwest.workspace = true
+regex = "1.12"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-stream = { version = "0.1", features = ["net"] }
+tonic = { version = "0.14.9", features = ["gzip"] }
+toml.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+tempfile = "3.23"
+proptest = "1.9"
+tower = { version = "0.5", features = ["util"] }
+
+[lints]
+workspace = true

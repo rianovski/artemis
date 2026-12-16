@@ -1,0 +1,147 @@
+# Online snapshots of every cluster ingester (2026-12-05), the counterpart of
+# the helm CronJob artemis-snapshots for the history stores (OPERATIONS.md,
+# "Online snapshots"). Distributors and queriers hold no data of their own.
+# Same script, admin token and KEEP; 30 minutes after the helm job so the two
+# never take the same disks at once. The ingester list is fixed: when a
+# cluster scales, add its ingesters here (ArtemisSnapshotMissing names any
+# ingester that is not snapshotted).
+#
+# Snapshots are hard links on the ingester's own volume (single replica,
+# longhorn-single): they undo a bad write or delete, not a lost disk.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: artemis-cluster-snapshots
+  namespace: artemis
+  labels:
+    app.kubernetes.io/name: artemis-snapshots
+    app.kubernetes.io/instance: artemis-cluster
+    app.kubernetes.io/part-of: artemis
+spec:
+  schedule: "47 */6 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 4
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            # The ingesters' NetworkPolicies admit artemis-snapshots pods on
+            # the admin port; the instance keeps the helm job's egress policy
+            # (instance artemis) off these pods.
+            app.kubernetes.io/name: artemis-snapshots
+            app.kubernetes.io/instance: artemis-cluster
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: snapshot
+              image: curlimages/curl:8.11.1
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              env:
+                - name: ADMIN_TOKEN
+                  valueFrom:
+                    secretKeyRef: {name: artemis-admin, key: token}
+                - name: KEEP
+                  value: "4"
+                - name: STORES
+                  value: >-
+                    artemis-metrics-ingester-0.artemis-metrics-ingester:9010
+                    artemis-metrics-ingester-1.artemis-metrics-ingester:9010
+                    artemis-metrics-ingester-2.artemis-metrics-ingester:9010
+                    artemis-metrics-ingester-3.artemis-metrics-ingester:9010
+                    artemis-metrics-ingester-4.artemis-metrics-ingester:9010
+                    artemis-metrics-ingester-5.artemis-metrics-ingester:9010
+                    artemis-logs-ingester-0.artemis-logs-ingester:9014
+                    artemis-logs-ingester-1.artemis-logs-ingester:9014
+                    artemis-logs-ingester-2.artemis-logs-ingester:9014
+                    artemis-traces-ingester-0.artemis-traces-ingester:9012
+                    artemis-traces-ingester-1.artemis-traces-ingester:9012
+                    artemis-traces-ingester-2.artemis-traces-ingester:9012
+                    artemis-profiles-ingester-0.artemis-profiles-ingester:9016
+                    artemis-profiles-ingester-1.artemis-profiles-ingester:9016
+                    artemis-profiles-ingester-2.artemis-profiles-ingester:9016
+              command: [/bin/sh, -c]
+              # As the helm job: per ingester, wait until it answers, take a
+              # snapshot, then delete all but the newest KEEP (names are UTC
+              # times). One failure fails the job, after the others are done.
+              # A snapshot is tried three times, waiting up to three minutes
+              # for the ingester each time: a rolling restart during the job
+              # failed it, and the job's retry took every snapshot again
+              # (2026-12-06, twice).
+              args:
+                - |
+                  set -eu
+                  failed=0
+                  ready() {
+                    tries=0
+                    until curl -fsS --max-time 5 -o /dev/null "http://$1/readyz" 2>/dev/null; do
+                      tries=$((tries + 1)); [ "$tries" -ge 90 ] && return 1; sleep 2
+                    done
+                  }
+                  for store in $STORES; do
+                    attempt=0; taken=0
+                    while [ "$attempt" -lt 3 ]; do
+                      attempt=$((attempt + 1))
+                      ready "$store" || true
+                      if curl -fsS --max-time 900 -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "http://$store/snapshots" >/dev/null; then
+                        taken=1; break
+                      fi
+                      echo "snapshot of $store failed (attempt $attempt)"; sleep 10
+                    done
+                    if [ "$taken" -ne 1 ]; then
+                      echo "snapshot of $store failed"; failed=1; continue
+                    fi
+                    names=$(curl -fsS --max-time 60 "http://$store/snapshots" | grep -o '"name":"[^"]*"' | cut -d'"' -f4 | sort)
+                    total=$(echo "$names" | grep -c . || true)
+                    echo "$names" | head -n $(( total > KEEP ? total - KEEP : 0 )) | while read -r name; do
+                      [ -n "$name" ] && curl -fsS --max-time 60 -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "http://$store/snapshots/$name" >/dev/null
+                    done
+                    echo "snapshot of $store taken; $total kept before pruning to $KEEP"
+                  done
+                  exit $failed
+              resources:
+                requests: {cpu: 10m, memory: 16Mi}
+                limits: {cpu: 200m, memory: 64Mi}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: artemis-cluster-snapshots
+  namespace: artemis
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: artemis-snapshots
+      app.kubernetes.io/instance: artemis-cluster
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+    - to:
+        - podSelector:
+            matchExpressions:
+              - {key: app, operator: In, values: [artemis-metrics-cluster, artemis-logs-cluster, artemis-traces-cluster, artemis-profiles-cluster]}
+              - {key: component, operator: In, values: [ingester]}
+      ports:
+        - {port: 9010, protocol: TCP}
+        - {port: 9014, protocol: TCP}
+        - {port: 9012, protocol: TCP}
+        - {port: 9016, protocol: TCP}

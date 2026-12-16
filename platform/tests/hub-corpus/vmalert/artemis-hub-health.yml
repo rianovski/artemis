@@ -1,0 +1,95 @@
+# The hub's own health: what stops data from being stored. vmalert writes
+# these as ALERTS{alertgroup="artemis-hub-health"}; Artemis Insight' Hub tab
+# reads them (no notifier yet). namespace="artemis-hub" becomes the release namespace.
+groups:
+- name: artemis-hub-health
+  concurrency: 3
+  interval: 1m
+  rules:
+  # Guarded stores saw-tooth between the guard's marks, so only the others are projected.
+  - alert: ArtemisHubVolumeFullSoon
+    expr: |
+      max by (persistentvolumeclaim) (predict_linear(kubelet_volume_stats_available_bytes{namespace=~"artemis-hub|artemis",persistentvolumeclaim!~"unified-tempo-data|unified-pyroscope-data"}[12h], 3 * 86400)) < 0
+      and on (persistentvolumeclaim)
+      max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=~"artemis-hub|artemis"} / kubelet_volume_stats_capacity_bytes{namespace=~"artemis-hub|artemis"}) > 0.5
+    for: 1h
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: 'Volume {{ $labels.persistentvolumeclaim }} will be full within 3 days at the current rate'
+  - alert: ArtemisHubStoreDown
+    expr: max by (store, role, pod) (up{job=~"artemis-(metrics|traces|logs|profiles)"}) == 0 or min by (store, role, pod) ({__name__=~"artemis_.+_healthy",job=~"artemis-(metrics|traces|logs|profiles)"}) == 0
+    for: 5m
+    labels: {severity: critical, scope: artemis-hub}
+    annotations:
+      summary: 'The {{ $labels.store }} store ({{ $labels.pod }}) is not answering'
+  - alert: ArtemisHubTracesNotStored
+    expr: sum(rate(artemis_traces_persisted_spans_total{job="artemis-traces"}[10m])) == 0 or absent(artemis_traces_persisted_spans_total{job="artemis-traces"})
+    for: 10m
+    labels: {severity: critical, scope: artemis-hub}
+    annotations:
+      summary: No traces are being stored
+  - alert: ArtemisHubSpanMetricsStopped
+    expr: absent_over_time(traces_span_metrics_calls_total[15m])
+    for: 5m
+    labels: {severity: critical, scope: artemis-hub}
+    annotations:
+      summary: Request rate, error and latency metrics from traces have stopped
+  # say when that is no longer enough. __TEMPO_*__ come from hub.traceStore.scale.
+  # 1.6.19: the object store under the trace store (SeaweedFS, scraped as
+  # component="object-store"). Sizes count every replica's copy; deleted
+  # bytes awaiting vacuum are left out (type="normal").
+  - alert: ArtemisHubObjectStoreFilling
+    expr: |
+      max by (server_address, name) (SeaweedFS_volumeServer_resource{component="object-store",type="used"} / ignoring(type) SeaweedFS_volumeServer_resource{component="object-store",type="all"}) > 0.80
+    for: 30m
+    labels: {severity: warning, scope: artemis-hub, store: object-store}
+    annotations:
+      summary: 'An object store disk is {{ $value | humanizePercentage }} full'
+  - alert: ArtemisHubObjectStoreFullSoon
+    expr: |
+      max by (server_address, name) (predict_linear(SeaweedFS_volumeServer_resource{component="object-store",type="free"}[24h], 7 * 86400)) < 0
+    for: 2h
+    labels: {severity: warning, scope: artemis-hub, store: object-store}
+    annotations:
+      summary: An object store disk will be full within a week at the current rate
+  - alert: ArtemisHubTraceBucketGrowing
+    expr: |
+      sum(SeaweedFS_volumeServer_total_disk_size{component="object-store",collection="artemis-tempo",type="normal"})
+        > 1.5 * sum(SeaweedFS_volumeServer_total_disk_size{component="object-store",collection="artemis-tempo",type="normal"} offset 7d)
+      and on () sum(SeaweedFS_volumeServer_total_disk_size{component="object-store",collection="artemis-tempo",type="normal"}) > 50 * 1024 * 1024 * 1024
+    for: 6h
+    labels: {severity: info, scope: artemis-hub, store: object-store}
+    annotations:
+      summary: 'The trace bucket grew by half in a week, to {{ $value | humanize1024 }}B with copies'
+
+  # 2026-12-06: Artemis stores (namespace artemis) and the feeds Artemis Insight'
+  # pages read. A scrape port dropped the Gatus mapping and Uptime had no
+  # data for 4.5 days with nothing firing.
+  - alert: ArtemisHubVolumeAlmostFull
+    expr: max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=~"artemis-hub|artemis"} / kubelet_volume_stats_capacity_bytes{namespace=~"artemis-hub|artemis"}) > 0.85
+    for: 30m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: 'Volume {{ $labels.persistentvolumeclaim }} is {{ $value | humanizePercentage }} full'
+  - alert: ArtemisHubStoreMemoryHigh
+    expr: max by (namespace, pod, container) (container_memory_working_set_bytes{job="artemis-hub-pods",namespace=~"artemis-hub|artemis"} / container_spec_memory_limit_bytes{job="artemis-hub-pods",namespace=~"artemis-hub|artemis"} < +Inf) > 0.85
+    for: 15m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: '{{ $labels.pod }} uses {{ $value | humanizePercentage }} of its memory limit; it may be OOM-killed'
+  - alert: ArtemisHubMetricsDropping
+    expr: sum by (job) (increase(artemis_distributor_dropped_series_total[15m]) + increase(artemis_distributor_refused_records_total[15m])) > 0
+    for: 5m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: 'The metrics distributors dropped or refused data in the last 15 minutes ({{ $labels.job }})'
+  - alert: ArtemisHubFeedStopped
+    expr: |
+      label_replace(absent_over_time(probe_success[15m]), "feed", "uptime checks (probe_success)", "", "")
+      or label_replace(absent_over_time(artemis:span_duration_bucket:rate1m[15m]), "feed", "APM latency rollup (rate1m)", "", "")
+      or label_replace(absent_over_time(artemis:span_duration_bucket:increase1h[3h]), "feed", "APM hourly rollup (increase1h)", "", "")
+      or label_replace(absent_over_time(container_memory_working_set_bytes{job="artemis-hub-pods"}[15m]), "feed", "hub pod memory", "", "")
+    for: 10m
+    labels: {severity: warning, scope: artemis-hub}
+    annotations:
+      summary: 'No {{ $labels.feed }} reached the hub recently; the Artemis Insight pages that read it show nothing new'

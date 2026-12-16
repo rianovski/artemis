@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "sdk_version": "1.45.2",
+  "collector_version": "0.164.0",
+  "checks": [
+    "official SDK exports with bearer credentials",
+    "separate credential-derived upstream routes",
+    "wrong/missing credentials",
+    "tenant-header spoof rejected",
+    "unauthorized signal/admin routes rejected",
+    "per-tenant rate limit with another tenant unaffected",
+    "independently captured upstream payloads"
+  ]
+}

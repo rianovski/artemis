@@ -1,0 +1,32 @@
+python3 benchmarks/traces_service.py --output "artifacts/phase5-trace-service-measured"
+{"engine": "artemis", "traces": 128, "repetition": 0, "verified_after_sigkill": {"traces": 160, "spans": 1280, "sha256": "5a7f80d274ff717981a6c57748a2d70d94744fbe4460f764d12b0a8f3209d776"}}
+{"engine": "tempo", "traces": 128, "repetition": 0, "verified_after_sigkill": {"traces": 160, "spans": 1280, "sha256": "5a7f80d274ff717981a6c57748a2d70d94744fbe4460f764d12b0a8f3209d776"}}
+{"engine": "artemis", "traces": 1024, "repetition": 0, "verified_after_sigkill": {"traces": 1056, "spans": 8448, "sha256": "2f42bbcaa3a359460545ddc5afaf07f2e97d5ccb59fa7f88696bf06624d0cd8b"}}
+{"engine": "tempo", "traces": 1024, "repetition": 0, "verified_after_sigkill": {"traces": 1056, "spans": 8448, "sha256": "2f42bbcaa3a359460545ddc5afaf07f2e97d5ccb59fa7f88696bf06624d0cd8b"}}
+{"engine": "artemis", "traces": 4096, "repetition": 0, "verified_after_sigkill": {"traces": 4128, "spans": 33024, "sha256": "6d34905ca6d4b60d36cfe414c68dcb681309c68685bafd9017328a06220015ba"}}
+{"engine": "tempo", "traces": 4096, "repetition": 0, "verified_after_sigkill": {"traces": 4128, "spans": 33024, "sha256": "6d34905ca6d4b60d36cfe414c68dcb681309c68685bafd9017328a06220015ba"}}
+Traceback (most recent call last):
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 325, in <module>
+    main()
+    ~~~~^^
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 319, in main
+    identity = run_case(args, size, repetition, engine)
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 223, in run_case
+    driver("search")
+    ~~~~~~^^^^^^^^^^
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 195, in driver
+    raw = docker(*invocation, token=token)
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 49, in docker
+    raise RuntimeError(result.stderr + result.stdout)
+RuntimeError: Traceback (most recent call last):
+  File "/bench/traces_service_driver.py", line 319, in <module>
+    main()
+  File "/bench/traces_service_driver.py", line 314, in main
+    result = search(client, args)
+             ^^^^^^^^^^^^^^^^^^^^
+  File "/bench/traces_service_driver.py", line 271, in search
+    assert time.perf_counter_ns() - started < 15_000_000_000, "search index did not become ready"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: search index did not become ready
+
+make: *** [traces-benchmark] Error 1

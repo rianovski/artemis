@@ -1,0 +1,36 @@
+# artemis-hub-control (artemis-sensor >= 0.20.3) lists, grows and alerts on the
+# Artemis volumes too, and sets every Artemis store's disk guard and
+# retention from Manage Observability › Hub (2026-12-03).
+#
+# The hub chart owns the Deployment (helm upgrade is blocked, see
+# artemis-hub-helm-drift), so its env is set by hand:
+#
+#   kubectl -n artemis-hub set env deploy/artemis-hub-control \
+#     ARTEMIS_HUB_VOLUME_NAMESPACES=artemis \
+#     ARTEMIS_STORE_ADMIN=metrics=http://artemis-metrics-admin.artemis.svc.cluster.local:9010,metrics=http://artemis-metrics-ingester-0.artemis-metrics-ingester.artemis.svc.cluster.local:9010,...-5...,traces=http://artemis-traces-admin.artemis.svc.cluster.local:9012,profiles=http://artemis-profiles-admin.artemis.svc.cluster.local:9016,logs=http://artemis-logs-admin.artemis.svc.cluster.local:9014
+#
+# Each metric ingester keeps its own settings, so each is listed. The traces
+# volume is a local PV (artemis-local, no expansion): it gets the guard only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: artemis-hub-control-volumes
+  namespace: artemis
+rules:
+  - apiGroups: [""]
+    resources: [persistentvolumeclaims]
+    verbs: [get, list, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: artemis-hub-control-volumes
+  namespace: artemis
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: artemis-hub-control-volumes
+subjects:
+  - kind: ServiceAccount
+    name: artemis-hub-control
+    namespace: artemis-hub

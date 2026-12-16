@@ -1,0 +1,109 @@
+# Durable hop between the vminsert tee and artemis-metrics: vmagent accepts
+# the tee's snappy and zstd remote writes, queues them on disk and resends
+# while artemis-metrics restarts (the tee's nginx mirror cannot retry).
+# Sends Prometheus RW 1.0 (snappy) with the metrics write token.
+# In use since 17:39 UTC 2026-11-30 for 100 % of the tee: artemis-metrics
+# v0.2.34 runs with limits.skip_out_of_order, so a reordered sample is dropped
+# alone (~0.003 %) instead of the whole batch.
+# Since 2026-12-01 it also feeds the sharded store in shadow
+# (metrics-cluster.yaml) through its distributor, each URL with its own
+# queue, and the queues live on a volume (an emptyDir lost a 7.7 GB backlog's
+# worth of risk on every pod replacement).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: artemis-metrics-buffer-queue
+  namespace: artemis-hub
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources: {requests: {storage: 60Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-metrics-buffer
+  namespace: artemis-hub
+spec:
+  selector: {unified-role: hub-artemis-metrics-buffer}
+  ports:
+    - {name: http, port: 8429, targetPort: 8429}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: artemis-metrics-buffer
+  namespace: artemis-hub
+spec:
+  replicas: 1
+  # One pod owns the queue volume.
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {unified-role: hub-artemis-metrics-buffer}
+  template:
+    metadata:
+      labels: {unified-role: hub-artemis-metrics-buffer}
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector: {matchLabels: {unified-role: hub-artemis-metrics-buffer}}
+      # The distributor's queue was the 2nd URL (2_<xxh64(url)>); as the only
+      # URL it is the 1st: move it over instead of starting empty.
+      initContainers:
+        - name: queue-rename
+          image: docker.io/victoriametrics/vmagent:v1.154.1@sha256:970ba603235839655e03501311c683d2269b882f7bcf0ac98892ae422603cb61
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              Q=/data/persistent-queue
+              if [ -d $Q/2_DBF2E670F79F7CC7 ] && [ ! -d $Q/1_DBF2E670F79F7CC7 ]; then
+                mkdir -p /data/retired
+                if [ -d $Q/1_DCAF9628E3F8C077 ]; then mv $Q/1_DCAF9628E3F8C077 /data/retired/; fi
+                mv $Q/2_DBF2E670F79F7CC7 $Q/1_DBF2E670F79F7CC7
+                sed -i 's/"Name":"2:secret-url"/"Name":"1:secret-url"/' $Q/1_DBF2E670F79F7CC7/metainfo.json
+              fi
+          volumeMounts:
+            - {name: data, mountPath: /data}
+      containers:
+        - name: vmagent
+          image: docker.io/victoriametrics/vmagent:v1.154.1@sha256:970ba603235839655e03501311c683d2269b882f7bcf0ac98892ae422603cb61
+          args:
+            - -httpListenAddr=:8429
+            # Only the sharded cluster since 2026-12-01 06:18 UTC; the
+            # single-pod store is frozen as history (its old queue is kept
+            # under /data/retired). One URL per distributor, series sharded
+            # over them: a series always goes through the same distributor
+            # (behind one Service, keep-alive queues sat on one distributor,
+            # and rotated they interleaved series; 2026-12-01).
+            - -remoteWrite.url=http://artemis-metrics-distributor-0.artemis.svc.cluster.local:9009/api/v1/write
+            - -remoteWrite.url=http://artemis-metrics-distributor-1.artemis.svc.cluster.local:9009/api/v1/write
+            - -remoteWrite.shardByURL
+            - -remoteWrite.bearerTokenFile=/etc/artemis/token
+            - -remoteWrite.forcePromProto=true
+            - -remoteWrite.tmpDataPath=/data
+            - -remoteWrite.maxDiskUsagePerURL=25GB
+            # per URL: the distributor answers after its spools sync
+            - -remoteWrite.queues=16
+            - -maxInsertRequestSize=134217728
+          ports: [{containerPort: 8429, name: http}]
+          readinessProbe:
+            httpGet: {path: /health, port: 8429}
+            periodSeconds: 5
+          resources:
+            # 1 Gi OOM-killed at the hub (2026-11-30): its vminserts hold 1.2-2 GiB each.
+            requests: {cpu: 200m, memory: 1Gi}
+            limits: {memory: 4Gi}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: token, mountPath: /etc/artemis, readOnly: true}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: artemis-metrics-buffer-queue}
+        - name: token
+          secret: {secretName: artemis-metrics-buffer-token}

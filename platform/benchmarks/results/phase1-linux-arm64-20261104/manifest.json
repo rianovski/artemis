@@ -1,0 +1,59 @@
+{
+  "captured_at_utc": "2026-11-04T09:56:47.606576+00:00",
+  "project": "artemis",
+  "milestone": "phase-1",
+  "host": {
+    "os": "27.0.1",
+    "kernel": "27.0.0",
+    "cpu_model": "Apple M5",
+    "logical_cpus": 10,
+    "memory_bytes": 25769803776,
+    "storage_device_type": "SSD (diskutil SolidState=true)",
+    "host_filesystem": "APFS"
+  },
+  "vm": {
+    "runtime": "Colima 0.10.3 / Docker Engine 29.5.2",
+    "vm_type": "Apple Virtualization Framework",
+    "architecture": "arm64",
+    "cpus": 4,
+    "memory_gib": 4,
+    "data_disk_gib": 40
+  },
+  "container": {
+    "image_id": "sha256:daa76ec826ecdc422e84a58c0267bc006c0c2490c202cee045b9ef0dfd41087d",
+    "cpus": 2,
+    "memory_limit_bytes": 536870912,
+    "pids_limit": 128,
+    "note": "Producer, verifier, and measured agent share this container; CPU/RSS from wait4 cover only the child agent."
+  },
+  "commands": [
+    "docker build -f deploy/docker/Dockerfile --target pipeline-benchmark -t artemis-pipeline-benchmark:dev .",
+    "docker run --rm --cpus 2 --memory 512m --pids-limit 128 artemis-pipeline-benchmark:dev"
+  ],
+  "payload_sha256": "d44c8fdff3cec0eb41c885e0ef531b5fdedf502622c4272ec1f433ed0d0137f0",
+  "source_sha256": {
+    "Cargo.lock": "e141b2af7a2a7c2f3641aac44a8c5cd0a4c1af800e872f5c507c71f4210ec7e2",
+    "Cargo.toml": "4568b2091deb789b580e3e44d2233a8c74189ea13339576a4a2cfee0cdf43553",
+    "benchmarks/environment.py": "2e74a0096f5c6fc842f202f28a56292b1dc526b6651cc2ed1d70aaf72345c623",
+    "benchmarks/ingestion.py": "5d32d26c15bcd8bd1ccdd0892b4616f75ea3e28f5b2ae834ce28f5c188edb88d",
+    "crates/artemis-config/Cargo.toml": "4c9b771d0083093e282bb6574356ecb8c8874cc041598ffb80d19efa76b06313",
+    "crates/artemis-config/src/lib.rs": "72203814c562ed515f8153ac69d0324ffcf36368628677657b249558c700a139",
+    "deploy/docker/Dockerfile": "949c96af432e6db2c1e66c21ca142d635a21768dad8cabd2c5c0c32a92031664",
+    "rust-toolchain.toml": "d13306be0ecda81ce779baa290ffb417380d525928477f16200884b5169cca33",
+    "services/artemis-agent/Cargo.toml": "5fa01e91cc233f0def57fa8a2f03f085b50720a83370fdea4b5e8c472e296c73",
+    "services/artemis-agent/src/lib.rs": "6c7054b840a50fcaa7f34224c7652c738ba12562cac5d835009acb4b945cf2be",
+    "services/artemis-agent/src/main.rs": "9f195a0f5e8092e3d325c71501b1f3178ed2d05ed3b5df14c0e4f9566f8cca54",
+    "services/artemis-agent/src/probe.rs": "c29564718be3a8a6cb246f31ec485fc5304aee8104b00565249fbe430c7655db",
+    "services/artemis-agent/src/telemetry/exporter.rs": "07b47f579e723bd86b21d3ebf46dc07b928d84fb5f09f7ae77300b8b8abb7b4d",
+    "services/artemis-agent/src/telemetry/http.rs": "836be0498d7ff0b6189792ccc067726effa0bba745995e902196e2b5a77b0468",
+    "services/artemis-agent/src/telemetry/mod.rs": "ed7b45d02d3fdf521487cfb2bf1f8d3cf61b19d8377c49b234fd0305848aa3e1",
+    "services/artemis-agent/src/telemetry/model.rs": "870502be21f269663c4445b5e7421c7fdad2ab0cb4668fc2a2a154c15133ee12",
+    "services/artemis-agent/src/telemetry/pipeline.rs": "10a2f9e5f2dcf20f9c2d8394cebb7c66fda79cece337bd590bd1b39f26a92ada",
+    "services/artemis-agent/src/telemetry/prometheus.rs": "f2d8f96d3c5c5392d4fb8da3fb3f3bb01023b7de680e55607c278c769c6e3aa8",
+    "services/artemis-agent/src/telemetry/scraper.rs": "fe3c462400c3f5c3de84407b2fa16a23991e2586de0ca3cbd6c6f27b9bf7f5df",
+    "services/artemis-agent/src/telemetry/stats.rs": "55d6d1aa43b7e73fa40e762cac6ff7c8f47f70c589b8e7d53c59ad5e64d3e3f5",
+    "tests/compatibility/requirements.txt": "f988a93d763e163e465c60af12344eb10148b7aa02f7e8aa8a365cfdd2adf345"
+  },
+  "git_commit": null,
+  "note": "Source is uncommitted; hashes above identify measured source and lockfile. No upstream performance comparison or storage benchmark."
+}

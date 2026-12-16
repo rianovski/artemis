@@ -1,0 +1,96 @@
+# Images: <registry>/artemis-<store>:<tag>. Prefer digests in production
+# (stores.<name>.image.digest).
+image:
+  registry: registry.example.com/artemis   # scripts/build-images.sh pushes here
+  tag: v0.2.0
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Tenants allowed to write and read, as SHA-256 verifiers of their bearer
+# tokens (`artemis-<store> --hash-token < token`). The same list goes to
+# every enabled store; a store-specific list replaces it
+# (stores.<name>.credentials).
+credentials: []
+#  - {tenant: artemis, tokenSha256: "<64 hex>", access: read_write}
+
+# The admin token guards PUT /settings and POST/DELETE /snapshots on each
+# store's admin port. tokenSha256 is its verifier; existingSecret names a
+# Secret with the token itself under `token`, used by the snapshot CronJob.
+admin:
+  tokenSha256: ""
+  existingSecret: ""
+
+stores:
+  metrics:
+    enabled: true
+    ports: {data: 9009, admin: 9010}
+    retentionSecs: 2592000          # 30 days, as the hub's VictoriaMetrics
+    # Extra TOML appended to the generated config: top-level keys first, then
+    # tables. Credentials are always written last.
+    extraConfig: |
+      dialect = "victoriametrics"
+      [limits]
+      storage = "tsdb"
+    persistence: {size: 50Gi, storageClass: ""}
+    resources:
+      requests: {cpu: 500m, memory: 2Gi}
+      limits: {cpu: "4", memory: 8Gi}
+  logs:
+    enabled: true
+    ports: {data: 9013, grpc: 4319, admin: 9014}
+    retentionSecs: 1296000          # 15 days, as the hub's Loki
+    extraConfig: ""
+    persistence: {size: 50Gi, storageClass: ""}
+    resources:
+      requests: {cpu: 250m, memory: 512Mi}
+      limits: {cpu: "2", memory: 2Gi}
+  traces:
+    enabled: true
+    ports: {data: 9011, grpc: 4317, admin: 9012}
+    retentionSecs: 604800           # 7 days, as the hub's Tempo
+    extraConfig: |
+      sampling_ppm = 1000000
+    persistence: {size: 50Gi, storageClass: ""}
+    resources:
+      requests: {cpu: 250m, memory: 1Gi}
+      limits: {cpu: "2", memory: 4Gi}
+  profiles:
+    enabled: true
+    ports: {data: 9015, admin: 9016}
+    retentionSecs: 1296000          # 15 days (Pyroscope's 360h)
+    extraConfig: ""
+    persistence: {size: 20Gi, storageClass: ""}
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: "1", memory: 1Gi}
+
+# Pod-level defaults for every store.
+maintenanceIntervalSecs: 60
+shutdownTimeoutSecs: 15
+terminationGracePeriodSeconds: 30
+# For every store; `stores.<name>.nodeSelector` replaces it for one store.
+nodeSelector: {}
+tolerations: []
+affinity: {}
+podAnnotations: {}
+
+# Online snapshots (POST /snapshots), the counterpart of the hub's 6-hourly
+# Longhorn backups. Needs admin.existingSecret. Snapshots stay on each
+# store's volume under snapshots/; `keep` newest are kept per store.
+snapshots:
+  enabled: false
+  schedule: "17 */6 * * *"
+  keep: 4
+  image: curlimages/curl:8.11.1
+
+networkPolicy:
+  enabled: true
+  # Who may send data and query (the hub's gateway and query proxy, vmalert,
+  # Grafana): NetworkPolicy peers.
+  dataFrom: []
+  #  - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: artemis-hub}}
+  # Who may reach the admin port (/metrics scrapes, settings). The snapshot
+  # CronJob is always allowed.
+  adminFrom: []
+  # Extra egress the stores need, e.g. traces exporting span metrics.
+  egressTo: []

@@ -1,0 +1,14 @@
+[server]
+bind = "127.0.0.1:33495"
+shutdown_timeout_secs = 5
+[metrics]
+exporter_url = "http://127.0.0.1:34389/v1/metrics"
+[metrics.limits]
+queue_items = 256
+queue_bytes = 67108864
+max_request_bytes = 65536
+batch_bytes = 65536
+batch_samples = 512
+flush_interval_ms = 10
+export_timeout_ms = 30000
+export_attempts = 1

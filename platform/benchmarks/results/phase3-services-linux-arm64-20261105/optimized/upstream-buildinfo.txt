@@ -1,0 +1,30 @@
+artifacts/victoria-metrics-prod-buildinfo: go1.27.3
+	path	github.com/VictoriaMetrics/VictoriaMetrics/app/victoria-metrics
+	mod	github.com/VictoriaMetrics/VictoriaMetrics	(devel)	
+	dep	cloud.google.com/go/compute/metadata	v0.10.0	
+	dep	github.com/VictoriaMetrics/easyproto	v1.2.0	
+	dep	github.com/VictoriaMetrics/fastcache	v1.13.3	
+	dep	github.com/VictoriaMetrics/metrics	v1.44.1	
+	dep	github.com/VictoriaMetrics/metricsql	v0.87.5	
+	dep	github.com/cespare/xxhash/v2	v2.3.0	
+	dep	github.com/golang/snappy	v1.0.0	
+	dep	github.com/klauspost/compress	v1.20.1	
+	dep	github.com/valyala/bytebufferpool	v1.0.0	
+	dep	github.com/valyala/fastjson	v1.6.10	
+	dep	github.com/valyala/fastrand	v1.1.0	
+	dep	github.com/valyala/fasttemplate	v1.2.2	
+	dep	github.com/valyala/gozstd	v1.26.0	
+	dep	github.com/valyala/histogram	v1.2.0	
+	dep	github.com/valyala/quicktemplate	v1.8.0	
+	dep	golang.org/x/net	v0.60.0	
+	dep	golang.org/x/oauth2	v0.37.0	
+	dep	golang.org/x/sys	v0.48.0	
+	dep	gopkg.in/yaml.v2	v2.4.0	
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-tags=netgo,osusergo
+	build	-trimpath=true
+	build	CGO_ENABLED=1
+	build	GOARCH=arm64
+	build	GOOS=linux
+	build	GOARM64=v8.0

@@ -1,0 +1,23 @@
+[package]
+name = "artemis-profiler"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+artemis-protocol.workspace = true
+flate2.workspace = true
+object = { version = "0.40", default-features = false, features = ["elf", "read_core", "std"] }
+prost.workspace = true
+aya = "=0.16.0"
+signal-hook = { version = "=0.4.6", default-features = false }
+rustix = { version = "1.1", features = ["fs", "net", "param", "event", "process", "thread", "time"] }
+
+[lints]
+workspace = true

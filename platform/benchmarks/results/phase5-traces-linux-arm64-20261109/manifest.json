@@ -1,0 +1,40 @@
+{
+  "command": [
+    "benchmarks/traces_service.py",
+    "--output",
+    "artifacts/phase5-trace-service-release"
+  ],
+  "repetitions": 5,
+  "trace_counts": [
+    128,
+    1024,
+    4096
+  ],
+  "spans_per_trace": 8,
+  "traces_per_request": 16,
+  "warmup_traces": 32,
+  "queries_per_case": 512,
+  "warmup_queries": 64,
+  "seed": 56291,
+  "searches_per_case": 128,
+  "warmup_searches": 16,
+  "start_ns": 1794194311000000000,
+  "wire": "OTLP protobuf, gzip level 3, HTTP loopback",
+  "engine_limits": {
+    "cpu": 2,
+    "memory_bytes": 1073741824,
+    "pids": 128
+  },
+  "driver_limits": {
+    "cpu": 1,
+    "memory_bytes": 268435456,
+    "pids": 64
+  },
+  "storage_boundary": {
+    "artemis": "Per-request fsync before ACK",
+    "tempo": "First observed complete object count in published local block metadata",
+    "verification": "All acknowledged spans and their resource/scope metadata checked before and after SIGKILL"
+  },
+  "authentication": "Artemis bearer verifier, Tempo private loopback without bearer authentication",
+  "teardown": "After timed phases, SIGTERM Artemis and SIGKILL Tempo"
+}

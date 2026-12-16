@@ -1,0 +1,27 @@
+{
+  "name": "artemis-mobile-react-native",
+  "version": "0.6.0",
+  "description": "Artemis Mobile for React Native: screens, JavaScript errors and session replay in Artemis Insight",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "react-native": "src/index.ts",
+  "source": "src/index.ts",
+  "files": [
+    "src",
+    "ios",
+    "android/build.gradle",
+    "android/src",
+    "ArtemisMobileReactNative.podspec",
+    "react-native.config.js",
+    "README.md"
+  ],
+  "license": "UNLICENSED",
+  "author": "Artemis",
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.73"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "captured_utc": "2026-11-09T03:21:32.004657+00:00",
+  "host_cpu": "Apple M5",
+  "host_memory_bytes": 25769803776,
+  "host_os": "Darwin 27.0.0 arm64",
+  "controller_python": "3.14.8 (main, Sep 30 2026, 17:55:09) [Clang 21.0.0 (clang-2100.3.34.2)]",
+  "colima": "colima version 0.10.3\ngit commit: 00f6c297e92a82c04a4ab507db0a61435650d7e8\n\nruntime: docker\narch: aarch64\nclient: v29.9.2\nserver: v29.5.2",
+  "docker": {
+    "ServerVersion": "29.5.2",
+    "KernelVersion": "6.8.0-117-generic",
+    "OperatingSystem": "Ubuntu 24.04.4 LTS",
+    "Architecture": "aarch64",
+    "NCPU": 4,
+    "MemTotal": 4095193088,
+    "Driver": "overlayfs",
+    "CgroupVersion": "2"
+  },
+  "vm_volume_filesystem": "ext4",
+  "colima_host_volume": {
+    "FilesystemName": "APFS",
+    "SolidState": true,
+    "Internal": true,
+    "BusProtocol": "Apple Fabric"
+  },
+  "cache": "Filesystem cache left intact. ID queries run after restart, exhaustive verification, and 64 warmup queries.",
+  "cpu_affinity": "Cgroup quotas, no pinned cores",
+  "host_background_activity": "No other running containers. Host activity uncontrolled.",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)\nbinary: rustc\ncommit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67\ncommit-date: 2026-10-13\nhost: aarch64-unknown-linux-gnu\nrelease: 1.99.1\nLLVM version: 23.1.1",
+  "tempo_build": "tempo, version v3.1.1 (branch: HEAD, revision: 9db7df79d)\n  build user:       \n  build date:       \n  go version:       go1.27.3\n  platform:         linux/arm64\n  tags:             unknown",
+  "python_packages": [
+    "certifi==2026.10.23",
+    "charset-normalizer==3.5.2",
+    "googleapis-common-protos==1.76.0",
+    "grpcio==1.85.1",
+    "idna==3.20",
+    "opentelemetry-api==1.45.2",
+    "opentelemetry-exporter-http-transport==0.66b2",
+    "opentelemetry-exporter-otlp-common==0.66b2",
+    "opentelemetry-exporter-otlp-proto-common==1.45.2",
+    "opentelemetry-exporter-otlp-proto-grpc==1.45.2",
+    "opentelemetry-exporter-otlp-proto-http==1.45.2",
+    "opentelemetry-proto==1.45.2",
+    "opentelemetry-sdk==1.45.2",
+    "opentelemetry-semantic-conventions==0.66b2",
+    "protobuf==7.36.2",
+    "requests==2.34.2",
+    "typing_extensions==4.16.0",
+    "urllib3==2.8.0"
+  ],
+  "images": {
+    "artemis": {
+      "Id": "sha256:398d7890d36e8bee836812b6174cfe4e29375db77dbc08ad58717816bff64abb",
+      "RepoDigests": [
+        "artemis-traces@sha256:398d7890d36e8bee836812b6174cfe4e29375db77dbc08ad58717816bff64abb"
+      ],
+      "Architecture": "arm64",
+      "Os": "linux",
+      "Created": "2026-11-09T09:58:33.932091367+07:00",
+      "reference": "artemis-traces:phase5"
+    },
+    "tempo": {
+      "Id": "sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044",
+      "RepoDigests": [
+        "grafana/tempo@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044"
+      ],
+      "Architecture": "arm64",
+      "Os": "linux",
+      "Created": "2026-10-21T15:59:43.480129578Z",
+      "reference": "grafana/tempo:3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044"
+    },
+    "driver": {
+      "Id": "sha256:70d65e624cdc07a9766ef06cd5c5d498058352cf217773dc6c80139d25e9986f",
+      "RepoDigests": [
+        "artemis-traces-fixture@sha256:70d65e624cdc07a9766ef06cd5c5d498058352cf217773dc6c80139d25e9986f"
+      ],
+      "Architecture": "arm64",
+      "Os": "linux",
+      "Created": "2026-11-09T09:58:33.859425183+07:00",
+      "reference": "artemis-traces-fixture:dev"
+    }
+  }
+}

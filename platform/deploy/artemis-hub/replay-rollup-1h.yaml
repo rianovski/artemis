@@ -1,0 +1,55 @@
+# Applied 2026-12-06 with out_of_order_window_secs raised to 777600 on the
+# ingesters for the run (they keep 86400 otherwise: older samples are dropped).
+# Backfill of artemis:span_duration_bucket:increase1h (2026-12-06), 8 days.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: artemis-vmalert-replay-rollup-1h, namespace: artemis-hub}
+data:
+  artemis-apm-rollup-1h.yml: |
+    # APM hourly rollup (2026-12-06): Artemis Insight' 7-day latency SLO summed
+    # 60 * sum_over_time(artemis:span_duration_bucket:rate1m[168h]) for four
+    # buckets, about 25M points, and the querier refused it (query points). This
+    # rule keeps each hour's count, so a 7-day sum reads 168 samples a series.
+    # Each sample at hour H counts (H-62m, H-2m]: the 2 min offset leaves the
+    # minute rule time to write its last samples. Hours tile without gaps or
+    # overlaps. Artemis Insight' spanIncrease reads it for windows of a day or more.
+    groups:
+    - name: artemis-apm-rollup-1h
+      interval: 1h
+      rules:
+      - record: artemis:span_duration_bucket:increase1h
+        expr: 60 * sum_over_time(artemis:span_duration_bucket:rate1m[1h] offset 2m)
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: artemis-vmalert-replay-rollup-1h, namespace: artemis-hub}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext: {seccompProfile: {type: RuntimeDefault}, runAsNonRoot: true, runAsUser: 65532}
+      containers:
+      - name: vmalert
+        image: docker.io/victoriametrics/vmalert:v1.154.1@sha256:aafb962b5a5713c71f0d697d629416f9cccf23aecb74f0ec5e829ddbf3f221f2
+        args:
+        - -rule=/etc/vmalert/*.yml
+        - -datasource.url=http://artemis-metrics-querier.artemis.svc.cluster.local:9009
+        - -datasource.bearerTokenFile=/etc/artemis/read/token
+        - -remoteWrite.url=http://artemis-metrics-distributor-0.artemis.svc.cluster.local:9009
+        - -remoteWrite.bearerTokenFile=/etc/artemis/write/token
+        - -replay.timeFrom=2026-11-28T13:00:00Z
+        - -replay.timeTo=2026-12-06T13:00:00Z
+        - -replay.maxDatapointsPerQuery=2
+        - -replay.ruleRetryAttempts=3
+        resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {memory: 512Mi}}
+        securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+        volumeMounts:
+        - {name: rules, mountPath: /etc/vmalert, readOnly: true}
+        - {name: read, mountPath: /etc/artemis/read, readOnly: true}
+        - {name: write, mountPath: /etc/artemis/write, readOnly: true}
+      volumes:
+      - {name: rules, configMap: {name: artemis-vmalert-replay-rollup-1h}}
+      - {name: read, secret: {secretName: artemis-metrics-read-token}}
+      - {name: write, secret: {secretName: artemis-metrics-buffer-token}}

@@ -1,0 +1,70 @@
+{
+  "captured_utc": "2026-11-09T17:30:02.747040+00:00",
+  "host_cpu": "Apple M5",
+  "host_memory_bytes": 25769803776,
+  "host_os": "Darwin 27.0.0 arm64",
+  "controller_python": "3.14.8 (main, Sep 30 2026, 17:55:09) [Clang 21.0.0 (clang-2100.3.34.2)]",
+  "colima": "colima version 0.10.3\ngit commit: 00f6c297e92a82c04a4ab507db0a61435650d7e8\n\nruntime: docker\narch: aarch64\nclient: v29.9.2\nserver: v29.5.2",
+  "docker": {
+    "ServerVersion": "29.5.2",
+    "KernelVersion": "6.8.0-117-generic",
+    "OperatingSystem": "Ubuntu 24.04.4 LTS",
+    "Architecture": "aarch64",
+    "NCPU": 4,
+    "MemTotal": 4095197184,
+    "Driver": "overlayfs",
+    "CgroupVersion": "2"
+  },
+  "vm_volume_filesystem": "ext4",
+  "colima_host_volume": {
+    "FilesystemName": "APFS",
+    "SolidState": true,
+    "Internal": true,
+    "BusProtocol": "Apple Fabric"
+  },
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)\nbinary: rustc\ncommit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67\ncommit-date: 2026-10-13\nhost: aarch64-unknown-linux-gnu\nrelease: 1.99.1\nLLVM version: 23.1.1",
+  "pyroscope_build": "pyroscope, version 2.4.3 (branch: HEAD, revision: 860ef8d70)\n  build user:       \n  build date:       2026-11-03T20:49:11Z\n  go version:       go1.26.10\n  platform:         linux/arm64\n  tags:             netgo,embedassets",
+  "driver_python": "Python 3.11.2",
+  "images": {
+    "artemis": {
+      "Id": "sha256:2e158195dc6c2eb8533d74d37221a719be08848fbdfd327fcade5d0f6078fcd9",
+      "RepoDigests": [
+        "artemis-profiles@sha256:2e158195dc6c2eb8533d74d37221a719be08848fbdfd327fcade5d0f6078fcd9"
+      ],
+      "Architecture": "arm64",
+      "Os": "linux",
+      "Created": "2026-11-10T00:13:13.553937245+07:00",
+      "reference": "artemis-profiles:phase7-benchmark"
+    },
+    "source": {
+      "Id": "sha256:4e4d18edb5f0229fd6cdb9f6f924b6a979a2159f19ee47a1bc3323731468fe0f",
+      "RepoDigests": [
+        "artemis-profiles-source@sha256:4e4d18edb5f0229fd6cdb9f6f924b6a979a2159f19ee47a1bc3323731468fe0f"
+      ],
+      "Architecture": "arm64",
+      "Os": "linux",
+      "Created": "2026-11-10T00:24:54.67979996+07:00",
+      "reference": "artemis-profiles-source:phase7"
+    },
+    "pyroscope": {
+      "Id": "sha256:bf667534cd403320573063894e3faba20a5a5d1bfb92eddaecfabeb2446c502b",
+      "RepoDigests": [
+        "grafana/pyroscope@sha256:bf667534cd403320573063894e3faba20a5a5d1bfb92eddaecfabeb2446c502b"
+      ],
+      "Architecture": "arm64",
+      "Os": "linux",
+      "Created": "2026-11-03T21:09:06.550010126Z",
+      "reference": "grafana/pyroscope:2.4.3@sha256:bf667534cd403320573063894e3faba20a5a5d1bfb92eddaecfabeb2446c502b"
+    },
+    "driver": {
+      "Id": "sha256:7a1118e328fd8934945f64a21fc21779a937ac958cecae3ad01979a8d05730e9",
+      "RepoDigests": [
+        "artemis-profiles-fixture@sha256:7a1118e328fd8934945f64a21fc21779a937ac958cecae3ad01979a8d05730e9"
+      ],
+      "Architecture": "arm64",
+      "Os": "linux",
+      "Created": "2026-11-10T00:21:26.17606516+07:00",
+      "reference": "artemis-profiles-fixture:dev"
+    }
+  }
+}

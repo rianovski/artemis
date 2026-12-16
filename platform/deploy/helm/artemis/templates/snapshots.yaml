@@ -1,0 +1,85 @@
+{{- if .Values.snapshots.enabled }}
+{{- if not .Values.admin.existingSecret }}
+{{- fail "snapshots.enabled needs admin.existingSecret (a Secret with the admin token under `token`)" }}
+{{- end }}
+{{- $targets := list }}
+{{- range $store, $values := .Values.stores }}
+{{- if $values.enabled }}
+{{- $targets = append $targets (printf "%s-admin:%v" (include "artemis.name" (dict "root" $ "store" $store)) $values.ports.admin) }}
+{{- end }}
+{{- end }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}-snapshots
+  labels:
+    app.kubernetes.io/name: artemis-snapshots
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/part-of: artemis
+spec:
+  schedule: {{ .Values.snapshots.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 4
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: artemis-snapshots
+            app.kubernetes.io/instance: {{ .Release.Name }}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: snapshot
+              image: {{ .Values.snapshots.image }}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              env:
+                - name: ADMIN_TOKEN
+                  valueFrom:
+                    secretKeyRef: {name: {{ .Values.admin.existingSecret }}, key: token}
+                - name: KEEP
+                  value: {{ .Values.snapshots.keep | quote }}
+                - name: STORES
+                  value: {{ join " " $targets | quote }}
+              command: [/bin/sh, -c]
+              # Each store: wait until it answers, take a snapshot, then delete all but the newest
+              # KEEP (names are UTC times, so they sort by age). Any failure
+              # fails the job; the store's snapshot metrics count it too.
+              args:
+                - |
+                  set -eu
+                  failed=0
+                  for store in $STORES; do
+                    # A policy controller may admit a new pod a few seconds
+                    # after it starts: wait up to a minute for the store.
+                    tries=0
+                    until curl -fsS --max-time 5 -o /dev/null "http://$store/readyz" 2>/dev/null; do
+                      tries=$((tries + 1)); [ "$tries" -ge 30 ] && break; sleep 2
+                    done
+                    if ! curl -fsS --max-time 900 -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "http://$store/snapshots" >/dev/null; then
+                      echo "snapshot of $store failed"; failed=1; continue
+                    fi
+                    names=$(curl -fsS --max-time 60 "http://$store/snapshots" | grep -o '"name":"[^"]*"' | cut -d'"' -f4 | sort)
+                    total=$(echo "$names" | grep -c . || true)
+                    echo "$names" | head -n $(( total > KEEP ? total - KEEP : 0 )) | while read -r name; do
+                      [ -n "$name" ] && curl -fsS --max-time 60 -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "http://$store/snapshots/$name" >/dev/null
+                    done
+                    echo "snapshot of $store taken; $total kept before pruning to $KEEP"
+                  done
+                  exit $failed
+              resources:
+                requests: {cpu: 10m, memory: 16Mi}
+                limits: {cpu: 200m, memory: 64Mi}
+{{- end }}

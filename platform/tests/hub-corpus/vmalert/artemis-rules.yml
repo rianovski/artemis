@@ -1,0 +1,230 @@
+groups:
+- name: unified-agent-transport
+  rules:
+  - alert: UnifiedHubScrapeUnavailable
+    expr: absent(sum(rate(vm_rows_inserted_total{job="artemis-victoriametrics",type="promremotewrite"}[5m])) > 0)
+    for: 3m
+    labels: {severity: critical, scope: unified-poc}
+    annotations:
+      summary: No metrics are being written into the hub
+      description: Inspect the consolidated hub pod, gateway TLS and collector exports before interpreting application metrics.
+  - alert: UnifiedAgentNodeMissing
+    expr: count(count by(node)(node_uname_info{cluster="demo-prod"})) < count(kube_node_info{cluster="demo-prod"})
+    for: 5m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: At least one AKS node is missing host metrics
+  - alert: UnifiedTraceExportFailures
+    expr: sum(rate(otelcol_exporter_send_failed_spans_total{cluster="demo-prod"}[5m])) > 0
+    for: 5m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: APM spans failed to export
+  - alert: UnifiedCollectorQueueSaturation
+    expr: max(otelcol_exporter_queue_size / otelcol_exporter_queue_capacity) > 0.8
+    for: 5m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: An OTLP exporter queue is more than 80 percent full
+      description: The agent or hub cannot drain spans/metrics fast enough. Once full, new batches are rejected and counted in otelcol_exporter_enqueue_failed_*.
+  - alert: UnifiedTraceEnqueueDrops
+    expr: sum(rate(otelcol_exporter_enqueue_failed_spans_total[5m])) > 0
+    for: 5m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: APM spans were rejected because an exporter queue was full
+  - alert: UnifiedLogEntriesDropped
+    expr: (sum(rate(otelcol_exporter_enqueue_failed_log_records_total[5m])) > 0) or (sum(rate(otelcol_exporter_send_failed_log_records_total[5m])) > 0)
+    for: 5m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: Collectors dropped log records (log queue full or retries exhausted)
+  - alert: UnifiedPixieDataStale
+    expr: time() - unified_pixie_query_last_success_timestamp_seconds{cluster="demo-prod"} > 180
+    for: 3m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: Pixie query data is stale
+- name: unified-infrastructure
+  rules:
+  - alert: UnifiedNodeMemoryPressure
+    expr: 1 - node_memory_MemAvailable_bytes{cluster="demo-prod"} / node_memory_MemTotal_bytes{cluster="demo-prod"} > 0.9
+    for: 10m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: AKS node memory usage exceeds 90 percent
+  - alert: UnifiedNodeDiskPressure
+    expr: node_filesystem_avail_bytes{cluster="demo-prod",mountpoint="/"} / node_filesystem_size_bytes{cluster="demo-prod",mountpoint="/"} < 0.1
+    for: 10m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: AKS root filesystem has less than 10 percent free space
+  - alert: UnifiedWorkloadRestartBurst
+    expr: increase(kube_pod_container_status_restarts_total{cluster="demo-prod",namespace="prod"}[15m]) > 5
+    for: 5m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: Application container restarted more than five times in 15 minutes
+- name: unified-apm
+  rules:
+  - alert: UnifiedAPMErrorRate
+    expr: (sum by(service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[5m])) / sum by(service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER"}[5m])) > 0.05) and on(service_name) (sum by(service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER"}[5m])) > 1)
+    for: 5m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: Instrumented service error rate exceeds 5 percent with more than one request per second
+  - alert: UnifiedAPMHighLatency
+    expr: (histogram_quantile(0.95, sum by(service_name,le)(rate(traces_span_metrics_duration_seconds_bucket{span_kind="SPAN_KIND_SERVER"}[5m]))) > 1) and on(service_name) (sum by(service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER"}[5m])) > 1)
+    for: 10m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: Instrumented service p95 exceeds one second with sufficient traffic
+  - alert: UnifiedServiceGraphPairingLoss
+    expr: sum(rate(traces_service_graph_unpaired_spans_total[5m])) > 1
+    for: 5m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: Service graph has more than one unpaired span per second
+- name: unified-backends
+  rules:
+  - alert: UnifiedBackendVolumeFilling
+    expr: max by(persistentvolumeclaim)(kubelet_volume_stats_used_bytes{job="kubernetes-nodes",namespace="artemis-hub",persistentvolumeclaim=~"unified-.*|data-artemis-.*|artemis-.*"} / kubelet_volume_stats_capacity_bytes{job="kubernetes-nodes",namespace="artemis-hub",persistentvolumeclaim=~"unified-.*|data-artemis-.*|artemis-.*"}) > 0.8
+    for: 10m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: A unified hub PVC is more than 80 percent full
+      description: Loki/Tempo/Pyroscope retention or queues may stop accepting data. Expand the retained PVC or shorten retention; do not delete PVCs.
+  - alert: UnifiedTraceIngestionStalled
+    expr: sum(rate(tempo_distributor_spans_received_total[15m])) == 0
+    for: 10m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: Tempo has not received spans for 15 minutes
+  - alert: UnifiedTraceIngestionDiscards
+    expr: sum(rate(tempo_discarded_spans_total[5m])) > 0
+    for: 5m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: Tempo is discarding spans (limits or trace size)
+  - alert: UnifiedLogIngestionStalled
+    expr: sum(rate(loki_distributor_lines_received_total[15m])) == 0
+    for: 10m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: Loki has not received log lines for 15 minutes
+  - alert: UnifiedCollectorConfigLoadFailed
+    expr: min by(node, component)(alloy_config_last_load_successful{cluster="demo-prod"}) == 0
+    for: 5m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: An Alloy collector failed to load its latest configuration
+  - alert: UnifiedBackupFailed
+    expr: max by(volume, backup)(longhorn_backup_state{job="unified-longhorn"}) == 4
+    for: 10m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: A Longhorn backup to the unified-poc S3 target is in Error state
+  - alert: UnifiedBackupMissing
+    expr: absent(longhorn_backup_state{job="unified-longhorn",recurring_job="unified-poc-backup"} == 3)
+    for: 7h
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: No completed scheduled backup (every 6h) of the hub data volumes is visible
+  - alert: UnifiedBackendVolumeDegraded
+    expr: max by(pvc)(longhorn_volume_robustness{job="unified-longhorn",pvc_namespace="artemis-hub",state=~"degraded|faulted"}) == 1
+    for: 15m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: A hub Longhorn volume is degraded or faulted
+- name: unified-security
+  rules:
+  - alert: UnifiedPostureScanSilent
+    expr: (time() - max by(cluster)(artemis_posture_scan_timestamp_seconds)) > 1800
+    for: 10m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: A cluster agent has not finished a posture scan in 30 minutes; the Security page is stale
+  - alert: UnifiedVulnMatcherSilent
+    expr: (time() - max(artemis_vulns_match_timestamp_seconds)) > 3600 or absent(artemis_vulns_match_timestamp_seconds)
+    for: 15m
+    labels: {severity: warning, scope: unified-poc}
+    annotations:
+      summary: The hub's CVE matcher has not matched SBOMs in an hour
+- name: unified-slo
+  interval: 1m
+  rules:
+  - record: unified_slo:requests:rate5m
+    expr: sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER"}[5m]))
+  - record: unified_slo:errors:ratio_rate5m
+    expr: sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[5m])) / sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER"}[5m]))
+  - record: unified_slo:slow:ratio_rate5m
+    expr: 1 - sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_duration_seconds_bucket{span_kind="SPAN_KIND_SERVER",le="0.5"}[5m])) / sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_duration_seconds_count{span_kind="SPAN_KIND_SERVER"}[5m]))
+  - record: unified_slo:requests:rate30m
+    expr: sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER"}[30m]))
+  - record: unified_slo:errors:ratio_rate30m
+    expr: sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[30m])) / sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER"}[30m]))
+  - record: unified_slo:slow:ratio_rate30m
+    expr: 1 - sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_duration_seconds_bucket{span_kind="SPAN_KIND_SERVER",le="0.5"}[30m])) / sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_duration_seconds_count{span_kind="SPAN_KIND_SERVER"}[30m]))
+  - record: unified_slo:requests:rate1h
+    expr: sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER"}[1h]))
+  - record: unified_slo:errors:ratio_rate1h
+    expr: sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[1h])) / sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER"}[1h]))
+  - record: unified_slo:slow:ratio_rate1h
+    expr: 1 - sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_duration_seconds_bucket{span_kind="SPAN_KIND_SERVER",le="0.5"}[1h])) / sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_duration_seconds_count{span_kind="SPAN_KIND_SERVER"}[1h]))
+  - record: unified_slo:requests:rate6h
+    expr: sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER"}[6h]))
+  - record: unified_slo:errors:ratio_rate6h
+    expr: sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[6h])) / sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER"}[6h]))
+  - record: unified_slo:slow:ratio_rate6h
+    expr: 1 - sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_duration_seconds_bucket{span_kind="SPAN_KIND_SERVER",le="0.5"}[6h])) / sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_duration_seconds_count{span_kind="SPAN_KIND_SERVER"}[6h]))
+  - record: unified_slo:requests:rate7d
+    expr: sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER"}[7d]))
+  - record: unified_slo:errors:ratio_rate7d
+    expr: sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[7d])) / sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_calls_total{span_kind="SPAN_KIND_SERVER"}[7d]))
+  - record: unified_slo:slow:ratio_rate7d
+    expr: 1 - sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_duration_seconds_bucket{span_kind="SPAN_KIND_SERVER",le="0.5"}[7d])) / sum by(k8s_cluster_name, artemis_project, deployment_environment_name, service_name)(rate(traces_span_metrics_duration_seconds_count{span_kind="SPAN_KIND_SERVER"}[7d]))
+  - alert: UnifiedSLOAvailabilityFastBurn
+    expr: (unified_slo:errors:ratio_rate1h > 14.4 * 0.005 and unified_slo:errors:ratio_rate5m > 14.4 * 0.005) and on(k8s_cluster_name, artemis_project, deployment_environment_name, service_name) unified_slo:requests:rate1h > 0.05
+    for: 2m
+    labels: {severity: warning, scope: unified-poc, slo: draft}
+    annotations:
+      summary: "Service is burning its draft 99.5% availability budget 14.4x faster than sustainable"
+      description: Draft SLO (7d window) from instrumented server spans; target is a PoC default, not an agreed SLA.
+  - alert: UnifiedSLOAvailabilitySlowBurn
+    expr: (unified_slo:errors:ratio_rate6h > 6 * 0.005 and unified_slo:errors:ratio_rate30m > 6 * 0.005) and on(k8s_cluster_name, artemis_project, deployment_environment_name, service_name) unified_slo:requests:rate6h > 0.05
+    for: 2m
+    labels: {severity: info, scope: unified-poc, slo: draft}
+    annotations:
+      summary: "Service is burning its draft 99.5% availability budget 6x faster than sustainable"
+      description: Draft SLO (7d window) from instrumented server spans; target is a PoC default, not an agreed SLA.
+  - alert: UnifiedSLOLatencyFastBurn
+    expr: (unified_slo:slow:ratio_rate1h > 14.4 * 0.05 and unified_slo:slow:ratio_rate5m > 14.4 * 0.05) and on(k8s_cluster_name, artemis_project, deployment_environment_name, service_name) unified_slo:requests:rate1h > 0.05
+    for: 2m
+    labels: {severity: warning, scope: unified-poc, slo: draft}
+    annotations:
+      summary: "More than 72% of requests exceed 500 ms (draft 95% latency SLO fast burn)"
+      description: Draft SLO (7d window) from instrumented server spans; target is a PoC default, not an agreed SLA.
+  - alert: UnifiedSLOLatencySlowBurn
+    expr: (unified_slo:slow:ratio_rate6h > 6 * 0.05 and unified_slo:slow:ratio_rate30m > 6 * 0.05) and on(k8s_cluster_name, artemis_project, deployment_environment_name, service_name) unified_slo:requests:rate6h > 0.05
+    for: 2m
+    labels: {severity: info, scope: unified-poc, slo: draft}
+    annotations:
+      summary: "Requests exceed 500 ms at 6x the draft latency error budget"
+      description: Draft SLO (7d window) from instrumented server spans; target is a PoC default, not an agreed SLA.
+- name: artemis-tags
+  rules:
+  # One series per pod: Artemis tags with the service resolved like Beyla (Artemis label,
+  # app.kubernetes.io/name, owner workload). Join with container metrics on cluster/namespace/pod.
+  - record: artemis:pod_service:info
+    expr: |
+      max by (cluster, namespace, pod, project, env, version, service) (artemis_pod_tags{service!=""})
+      or on (cluster, namespace, pod)
+      max by (cluster, namespace, pod, project, env, version, service) (
+        label_replace(artemis_pod_owner{owner_kind="ReplicaSet"}, "service", "$1", "owner_name", "(.+)-[a-z0-9]{5,10}")
+        * on (cluster, namespace, pod) group_left (project, env, version) max by (cluster, namespace, pod, project, env, version) (artemis_pod_tags{service=""})
+      )
+      or on (cluster, namespace, pod)
+      max by (cluster, namespace, pod, project, env, version, service) (
+        label_replace(artemis_pod_owner{owner_kind=~"StatefulSet|DaemonSet|Job"}, "service", "$1", "owner_name", "(.+)")
+        * on (cluster, namespace, pod) group_left (project, env, version) max by (cluster, namespace, pod, project, env, version) (artemis_pod_tags{service=""})
+      )

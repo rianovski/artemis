@@ -1,0 +1,554 @@
+# Sharded artemis-metrics (docs/development/sharding-plan.md, P1), running in
+# shadow beside the single-pod store: the metrics buffer (vmagent) sends every
+# write to both; reads stay on artemis-metrics until the cut-over (P3).
+#
+#   writes ─► artemis-metrics-distributor ─(ring, RF=2, spool per ingester)─► artemis-metrics-ingester-{0,1,2}
+#   reads  ─► artemis-metrics-querier ─(fan-out, replica merge)───────────────► artemis-metrics-ingester-{0,1,2}
+#
+# The Secret artemis-metrics-cluster-token (`tokens`: "artemis <token>") holds
+# the credential distributor and querier present to the ingesters; its
+# SHA-256 is the read_write credential below. Created by
+# ~/.config/artemis-hub/cluster/make-token.sh, never in git.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-single
+provisioner: driver.longhorn.io
+# The ingesters replicate (RF=2); a second Longhorn copy would make it ×4.
+parameters:
+  numberOfReplicas: "1"
+  dataLocality: best-effort
+  staleReplicaTimeout: "30"
+  fsType: ext4
+reclaimPolicy: Retain
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: artemis-metrics-cluster
+  namespace: artemis
+data:
+  ingester.toml: |
+    bind = "0.0.0.0:9009"
+    admin_bind = "0.0.0.0:9010"
+    allow_remote_ingress = true
+    allow_remote_admin = true
+    data_dir = "/var/lib/artemis/metrics"
+    retention_secs = 2592000
+    maintenance_interval_secs = 60
+    shutdown_timeout_secs = 15
+    admin_token_sha256 = "0000000000000000000000000000000000000000000000000000000000000001"
+    dialect = "victoriametrics"
+    max_inflight_requests = 256
+    max_tenant_requests = 256
+    max_write_bytes = 134217728
+    [cluster]
+    role = "ingester"
+    selects_at_once = 24  # unbounded OOM-killed three ingesters (2026-12-02); at 4 and 8 selects waited ~4.5 s for a slot to do ~0.16 s of work, CPU idle (0.2.147 "slow select", 2026-12-06)
+    # 24 (light lane 12): at the :00 bursts 37 selects reached one ingester
+    # in a second and short ones waited ~2.7 s for a slot at ~400m CPU,
+    # 2-3.5 of 12 GiB used (2026-12-08).
+    [limits]
+    storage = "tsdb"
+    head_block_secs = 3600
+    head_lag_secs = 1800
+    skip_out_of_order = true
+    out_of_order_window_secs = 86400
+    max_tenant_series = 4000000
+    max_total_series = 4000000
+    max_tenant_points = 2000000000
+    max_total_points = 2000000000
+    max_tenant_state_bytes = 5368709120
+    max_total_state_bytes = 5368709120
+    max_batch_bytes = 33554432
+    max_batch_series = 100000
+    max_batch_points = 100000
+    max_wal_bytes = 268435456
+    [query]
+    max_series = 2000000
+    max_input_points = 200000000
+    # Per select, charged as blocks are read (0.2.65); 4 at once stay well
+    # under the 12Gi pod next to a ~4 GiB head.
+    max_input_bytes = 2147483648
+    max_output_points = 10000000
+    max_work = 2000000000
+    [[credentials]]
+    tenant = "artemis"
+    token_sha256 = "b53879c5ba0a1244d6532bef0e2a8587b92e92935b4e60c037142cea80187d7e"
+    access = "read_write"
+    [[credentials]]
+    tenant = "artemis"
+    token_sha256 = "0000000000000000000000000000000000000000000000000000000000000003"
+    access = "read"
+  distributor.toml: |
+    bind = "0.0.0.0:9009"
+    admin_bind = "0.0.0.0:9010"
+    allow_remote_ingress = true
+    allow_remote_admin = true
+    data_dir = "/var/lib/artemis/metrics"
+    shutdown_timeout_secs = 15
+    max_inflight_requests = 256
+    max_tenant_requests = 256
+    max_write_bytes = 134217728
+    [cluster]
+    role = "distributor"
+    ingesters = [
+      "http://artemis-metrics-ingester-0.artemis-metrics-ingester.artemis.svc.cluster.local:9009",
+      "http://artemis-metrics-ingester-1.artemis-metrics-ingester.artemis.svc.cluster.local:9009",
+      "http://artemis-metrics-ingester-2.artemis-metrics-ingester.artemis.svc.cluster.local:9009",
+      "http://artemis-metrics-ingester-3.artemis-metrics-ingester.artemis.svc.cluster.local:9009",
+      "http://artemis-metrics-ingester-4.artemis-metrics-ingester.artemis.svc.cluster.local:9009",
+      "http://artemis-metrics-ingester-5.artemis-metrics-ingester.artemis.svc.cluster.local:9009",
+    ]
+    replication = 2
+    # A fresh directory: the catch-up backlog in .../spool (~9.5 GB, kept on
+    # disk) starved the ingesters' reads; the UI needs live data first
+    # (2026-12-01 03:50 UTC). The same samples are in the single-pod store.
+    spool_dir = "/var/lib/artemis/spool-live"
+    spool_max_bytes = 5368709120   # per ingester, over its queues (snappy records); 2 GiB filled while ingester-2 replayed an interleaved backlog (2026-12-01)
+    # Senders batch a queue's records (0.2.39); more queues only add fsyncs
+    # to each accepted write (32 slowed intake, 2026-12-01). At 8, a write
+    # touched ~48 spool files (6 ingesters x 8, RF 2) and waited for all
+    # their fsyncs on Longhorn: p50 349 ms, p95 823 ms (2026-12-05). Two
+    # match sends_per_ingester, which already capped the parallel sends.
+    # 0.2.115+ drains spools of queues past this count, so lowering it
+    # loses nothing.
+    queues_per_ingester = 2
+    # Concurrent sends to one ingester; each holds its engine lock while it
+    # applies, so more starve the UI's reads during a catch-up (2026-12-01).
+    sends_per_ingester = 2   # per distributor (2 pods → 4 per ingester)
+    # Bigger sends: ingester-0 (busy node) fell behind at 4 MiB (2026-12-01).
+    send_bytes = 8388608
+    close_every = 64
+    tokens_file = "/etc/artemis/cluster/tokens"
+    timeout_ms = 60000
+    # OTLP span metrics arrive in parts of up to 20 000 series (traces'
+    # apm.max_series_per_request); the defaults (1 MiB, 4 096 series) refused
+    # them with 413.
+    [limits]
+    max_batch_bytes = 33554432
+    max_batch_series = 100000
+    max_batch_points = 100000
+    max_wal_bytes = 268435456
+    # Span metrics from artemis-traces' [apm] (replacing alloy-apm), named and
+    # labelled as alloy-apm's prometheus.relabel "hub" writes them.
+    [otlp]
+    projection = "alloy"
+    scope_name_label = true
+    le_format = "prometheus3"
+    exported_job_instance = true
+    drop_target_info_without_job = true
+    [otlp.static_labels]
+    job = "unified-agent"
+    instance = "127.0.0.1:19091"
+    collector_hub = "artemis-traces-0"
+    [[credentials]]
+    tenant = "artemis"
+    token_sha256 = "0000000000000000000000000000000000000000000000000000000000000002"
+    access = "write"
+  querier.toml: |
+    bind = "0.0.0.0:9009"
+    admin_bind = "0.0.0.0:9010"
+    allow_remote_ingress = true
+    allow_remote_admin = true
+    data_dir = "/var/lib/artemis/metrics"
+    shutdown_timeout_secs = 15
+    dialect = "victoriametrics"
+    # A querier slot only waits on the ingesters; 64 ran out under the
+    # hub UI (429, 2026-12-01).
+    max_inflight_requests = 256
+    max_tenant_requests = 256
+    [cluster]
+    role = "querier"
+    ingesters = [
+      "http://artemis-metrics-ingester-0.artemis-metrics-ingester.artemis.svc.cluster.local:9009",
+      "http://artemis-metrics-ingester-1.artemis-metrics-ingester.artemis.svc.cluster.local:9009",
+      "http://artemis-metrics-ingester-2.artemis-metrics-ingester.artemis.svc.cluster.local:9009",
+      "http://artemis-metrics-ingester-3.artemis-metrics-ingester.artemis.svc.cluster.local:9009",
+      "http://artemis-metrics-ingester-4.artemis-metrics-ingester.artemis.svc.cluster.local:9009",
+      "http://artemis-metrics-ingester-5.artemis-metrics-ingester.artemis.svc.cluster.local:9009",
+    ]
+    replication = 2
+    # Keep-alive readers (query-proxy, ruler) stuck to one querier: 313 of
+    # 321 slow reads went through one pod while another idled (2026-12-08).
+    # Closing every 32nd answer's connection lets kube-proxy spread them.
+    close_every = 32
+    tokens_file = "/etc/artemis/cluster/tokens"
+    timeout_ms = 30000
+    # The ring is whole from 03:00 UTC (same series counts as the old
+    # store); before that the single-pod store, frozen 06:18, answers.
+    history = "http://artemis-metrics.artemis.svc.cluster.local:9009"
+    history_until_ms = 1796094000000  # 2026-12-01T03:00:00Z
+    history_tokens_file = "/etc/artemis/history/tokens"
+    # Selections all queries in flight may hold at once (planner estimate);
+    # several heavy ones together OOMed the 8Gi pod (2026-12-01); 3 GiB with
+    # the answers counted before decoding refused histogram panels (12Gi pod).
+    memory_bytes = 6442450944
+    # last_over_time asks for the latest points only (ingesters >= 0.2.55).
+    latest_pushdown = true
+    # rate/increase over >= 1h ask for window-edge samples only (ingesters
+    # >= 0.2.86): the SLO page's 28-day rates were 77M points (2026-12-02).
+    counter_pushdown = true
+    # max/min_over_time over >= 1h ask for each window's largest and
+    # smallest samples only (ingesters >= 0.2.96): the Releases panel's
+    # max_over_time(calls_total[7d]) outgrew the budget (2026-12-02).
+    extrema_pushdown = true
+    # Outermost subqueries' answers at settled instants (>= 15 min old),
+    # kept 30 min (>= 0.2.160): the latency-anomaly panels' [12h:5m] took
+    # 8-10 s each, selecting 12 hours again every minute (2026-12-06).
+    subquery_cache_bytes = 268435456
+    [query]
+    max_series = 2000000
+    # Per ingester answer too; 200M let one day of span series OOM the pod.
+    max_input_points = 20000000
+    max_input_bytes = 4294967296
+    max_output_points = 10000000
+    max_work = 2000000000
+    # Answers to queries the query-proxy lets us round to 15 s
+    # (X-Artemis-Align, >= 0.2.99), kept for that window: every Artemis Insight
+    # replica and viewer asking for "now" shares one answer. Each querier
+    # keeps its own.
+    [cache]
+    max_bytes = 33554432
+    max_tenant_bytes = 33554432
+    max_entries = 1024
+    max_tenant_entries = 1024
+    max_entry_bytes = 4194304
+    [[credentials]]
+    tenant = "artemis"
+    token_sha256 = "0000000000000000000000000000000000000000000000000000000000000003"
+    access = "read"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-metrics-ingester
+  namespace: artemis
+spec:
+  clusterIP: None
+  selector: {app: artemis-metrics-cluster, component: ingester}
+  ports:
+    - {name: data, port: 9009, targetPort: 9009}
+    - {name: admin, port: 9010, targetPort: 9010}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-metrics-distributor
+  namespace: artemis
+spec:
+  selector: {app: artemis-metrics-cluster, component: distributor}
+  ports:
+    - {name: data, port: 9009, targetPort: 9009}
+---
+# One Service per distributor: vmagent shards series over them by URL
+# (-remoteWrite.shardByURL), so a series always takes the same distributor
+# and its spool, and two spools lagging differently never interleave it
+# (half of ingester-0..2's writes dropped as out of order, 2026-12-01).
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-metrics-distributor-0
+  namespace: artemis
+spec:
+  selector: {statefulset.kubernetes.io/pod-name: artemis-metrics-distributor-0}
+  ports:
+    - {name: data, port: 9009, targetPort: 9009}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-metrics-distributor-1
+  namespace: artemis
+spec:
+  selector: {statefulset.kubernetes.io/pod-name: artemis-metrics-distributor-1}
+  ports:
+    - {name: data, port: 9009, targetPort: 9009}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artemis-metrics-querier
+  namespace: artemis
+spec:
+  selector: {app: artemis-metrics-cluster, component: querier}
+  ports:
+    - {name: data, port: 9009, targetPort: 9009}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: artemis-metrics-ingester
+  namespace: artemis
+spec:
+  # 6 since 2026-12-01 11:00 WIB: business hours bring 135k samples/s.
+  replicas: 6
+  serviceName: artemis-metrics-ingester
+  podManagementPolicy: Parallel
+  # A rolled ingester serves for a minute before the next one goes, so
+  # never two are out at once at RF=2 (a fast roll refused 86 queries,
+  # 2026-12-05).
+  minReadySeconds: 60
+  selector:
+    matchLabels: {app: artemis-metrics-cluster, component: ingester}
+  template:
+    metadata:
+      labels: {app: artemis-metrics-cluster, component: ingester}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector: {matchLabels: {app: artemis-metrics-cluster, component: ingester}}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: metrics
+          image: registry.example.com/artemis/artemis-metrics@sha256:cfa5e8cb619426a5dc24ae63c9729379ec03446e5c8ed193f867e0cc33f925cc
+          args: [--config, /etc/artemis/ingester.toml]
+          ports:
+            - {name: data, containerPort: 9009}
+            - {name: admin, containerPort: 9010}
+          readinessProbe:
+            httpGet: {path: /readyz, port: admin}
+            periodSeconds: 5
+          # WAL replay after a backlog takes >60 s; let it finish (2026-12-01).
+          startupProbe:
+            httpGet: {path: /healthz, port: admin}
+            periodSeconds: 10
+            failureThreshold: 90
+          livenessProbe:
+            httpGet: {path: /healthz, port: admin}
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: {cpu: 500m, memory: 3Gi}
+            limits: {memory: 12Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: config, mountPath: /etc/artemis/ingester.toml, subPath: ingester.toml, readOnly: true}
+            - {name: data, mountPath: /var/lib/artemis}
+      volumes:
+        - {name: config, configMap: {name: artemis-metrics-cluster}}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: longhorn-single
+        resources: {requests: {storage: 150Gi}}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: artemis-metrics-distributor
+  namespace: artemis
+spec:
+  # 2 since 2026-12-01 11:05 WIB: one pod could not take 135k samples/s.
+  replicas: 2
+  serviceName: artemis-metrics-distributor
+  selector:
+    matchLabels: {app: artemis-metrics-cluster, component: distributor}
+  template:
+    metadata:
+      labels: {app: artemis-metrics-cluster, component: distributor}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      # Off the node of the remote-write buffer and of each other: an
+      # ingester sharing its node with both fell behind (2026-12-01).
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector: {matchLabels: {app: artemis-metrics-cluster, component: distributor}}
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                namespaces: [artemis-hub]
+                labelSelector: {matchLabels: {unified-role: hub-artemis-metrics-buffer}}
+            - weight: 50
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector: {matchLabels: {app: artemis-metrics-cluster, component: querier}}
+      containers:
+        - name: metrics
+          image: registry.example.com/artemis/artemis-metrics@sha256:cfa5e8cb619426a5dc24ae63c9729379ec03446e5c8ed193f867e0cc33f925cc
+          args: [--config, /etc/artemis/distributor.toml]
+          ports:
+            - {name: data, containerPort: 9009}
+            - {name: admin, containerPort: 9010}
+          readinessProbe:
+            httpGet: {path: /readyz, port: admin}
+            periodSeconds: 5
+          # WAL replay after a backlog takes >60 s; let it finish (2026-12-01).
+          startupProbe:
+            httpGet: {path: /healthz, port: admin}
+            periodSeconds: 10
+            failureThreshold: 90
+          livenessProbe:
+            httpGet: {path: /healthz, port: admin}
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: {cpu: 300m, memory: 512Mi}
+            limits: {memory: 4Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: config, mountPath: /etc/artemis/distributor.toml, subPath: distributor.toml, readOnly: true}
+            - {name: token, mountPath: /etc/artemis/cluster, readOnly: true}
+            - {name: data, mountPath: /var/lib/artemis}
+      volumes:
+        - {name: config, configMap: {name: artemis-metrics-cluster}}
+        - {name: token, secret: {secretName: artemis-metrics-cluster-token, defaultMode: 0440}}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: longhorn
+        resources: {requests: {storage: 20Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: artemis-metrics-querier
+  namespace: artemis
+spec:
+  replicas: 4
+  selector:
+    matchLabels: {app: artemis-metrics-cluster, component: querier}
+  template:
+    metadata:
+      labels: {app: artemis-metrics-cluster, component: querier}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      affinity:
+        podAntiAffinity:
+          # Never beside the remote-write buffer: its ingester is the
+          # busiest already (2026-12-01).
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              namespaces: [artemis-hub]
+              labelSelector: {matchLabels: {unified-role: hub-artemis-metrics-buffer}}
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector: {matchLabels: {app: artemis-metrics-cluster, component: querier}}
+            - weight: 50
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector: {matchLabels: {app: artemis-metrics-cluster, component: distributor}}
+            # Logs ingesters take 2-5 cores under the Logs page's reads; a
+            # querier beside one failed its probes (storage3 at 99%, 2026-12-10).
+            - weight: 80
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector: {matchLabels: {app: artemis-logs-cluster, component: ingester}}
+      containers:
+        - name: metrics
+          image: registry.example.com/artemis/artemis-metrics@sha256:cfa5e8cb619426a5dc24ae63c9729379ec03446e5c8ed193f867e0cc33f925cc
+          args: [--config, /etc/artemis/querier.toml]
+          ports:
+            - {name: data, containerPort: 9009}
+            - {name: admin, containerPort: 9010}
+          # Probes answer slowly while heavy reads run on a busy node: the
+          # 1 s default restarted one querier 9 times in 45 h on a node at
+          # 99% CPU, failing every read through it (2026-12-10).
+          readinessProbe:
+            httpGet: {path: /readyz, port: admin}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          # WAL replay after a backlog takes >60 s; let it finish (2026-12-01).
+          startupProbe:
+            httpGet: {path: /healthz, port: admin}
+            periodSeconds: 10
+            failureThreshold: 90
+          livenessProbe:
+            httpGet: {path: /healthz, port: admin}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            # What it uses under the page's reads, so the scheduler does not
+            # pack it onto a node already full.
+            requests: {cpu: "1", memory: 2Gi}
+            limits: {memory: 12Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: config, mountPath: /etc/artemis/querier.toml, subPath: querier.toml, readOnly: true}
+            - {name: token, mountPath: /etc/artemis/cluster, readOnly: true}
+            - {name: history-token, mountPath: /etc/artemis/history, readOnly: true}
+            - {name: data, mountPath: /var/lib/artemis}
+      volumes:
+        - {name: config, configMap: {name: artemis-metrics-cluster}}
+        - {name: token, secret: {secretName: artemis-metrics-cluster-token, defaultMode: 0440}}
+        - {name: history-token, secret: {secretName: artemis-metrics-history-token, defaultMode: 0440}}
+        - {name: data, emptyDir: {sizeLimit: 1Gi}}
+---
+# Ingesters take writes and reads from distributor and querier only; those
+# two take them from the hub (the metrics buffer, later the query proxy).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: artemis-metrics-cluster
+  namespace: artemis
+spec:
+  podSelector: {matchLabels: {app: artemis-metrics-cluster}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: artemis-metrics-cluster}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: artemis-hub}}
+      ports:
+        - {port: 9009, protocol: TCP}
+        - {port: 9010, protocol: TCP}
+    # Online snapshots (cluster-snapshots.yaml), admin port only.
+    - from:
+        - podSelector: {matchLabels: {app.kubernetes.io/name: artemis-snapshots}}
+      ports:
+        - {port: 9010, protocol: TCP}
+---
+# The querier reads history from the single-pod store.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: artemis-metrics-history-from-querier
+  namespace: artemis
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/instance: artemis, app.kubernetes.io/name: artemis-metrics}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: artemis-metrics-cluster, component: querier}}
+      ports:
+        - {port: 9009, protocol: TCP}

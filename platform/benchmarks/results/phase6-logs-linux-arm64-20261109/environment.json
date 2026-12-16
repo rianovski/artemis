@@ -1,0 +1,70 @@
+{
+  "captured_utc": "2026-11-09T03:49:08.784117+00:00",
+  "host_cpu": "Apple M5",
+  "host_memory_bytes": 25769803776,
+  "host_os": "Darwin 27.0.0 arm64",
+  "controller_python": "3.14.8 (main, Sep 30 2026, 17:55:09) [Clang 21.0.0 (clang-2100.3.34.2)]",
+  "colima": "colima version 0.10.3\ngit commit: 00f6c297e92a82c04a4ab507db0a61435650d7e8\n\nruntime: docker\narch: aarch64\nclient: v29.9.2\nserver: v29.5.2",
+  "docker": {
+    "ServerVersion": "29.5.2",
+    "KernelVersion": "6.8.0-117-generic",
+    "OperatingSystem": "Ubuntu 24.04.4 LTS",
+    "Architecture": "aarch64",
+    "NCPU": 4,
+    "MemTotal": 4095193088,
+    "Driver": "overlayfs",
+    "CgroupVersion": "2"
+  },
+  "vm_volume_filesystem": "ext4",
+  "colima_host_volume": {
+    "FilesystemName": "APFS",
+    "SolidState": true,
+    "Internal": true,
+    "BusProtocol": "Apple Fabric"
+  },
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)\nbinary: rustc\ncommit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67\ncommit-date: 2026-10-13\nhost: aarch64-unknown-linux-gnu\nrelease: 1.99.1\nLLVM version: 23.1.1",
+  "loki_build": "loki, version 3.7.9 (branch: release-3.7.x, revision: d3b4a2f7)\n  build user:       root@buildkitsandbox\n  build date:       2026-10-20T21:43:00Z\n  go version:       go1.26.10\n  platform:         linux/arm64\n  tags:             netgo",
+  "driver_python": "Python 3.11.2",
+  "images": {
+    "artemis": {
+      "Id": "sha256:730cf8728dc7f03a8ffbc852f127dbfa8ad83ff582ce94e7b5d6554e7d6d2ef8",
+      "RepoDigests": [
+        "artemis-logs@sha256:730cf8728dc7f03a8ffbc852f127dbfa8ad83ff582ce94e7b5d6554e7d6d2ef8"
+      ],
+      "Architecture": "arm64",
+      "Os": "linux",
+      "Created": "2026-11-09T10:47:00.988239708+07:00",
+      "reference": "artemis-logs:phase6-benchmark"
+    },
+    "source": {
+      "Id": "sha256:671c87976098bb673943632e2b3b3f702c81343ce2e59911c1c2f74394389fea",
+      "RepoDigests": [
+        "artemis-logs-source@sha256:671c87976098bb673943632e2b3b3f702c81343ce2e59911c1c2f74394389fea"
+      ],
+      "Architecture": "arm64",
+      "Os": "linux",
+      "Created": "2026-11-09T10:48:45.291737911+07:00",
+      "reference": "artemis-logs-source:phase6"
+    },
+    "loki": {
+      "Id": "sha256:0db216b630ae1f348a1584c67f3cead8b4c1fc839169a39501db664744158e28",
+      "RepoDigests": [
+        "grafana/loki@sha256:0db216b630ae1f348a1584c67f3cead8b4c1fc839169a39501db664744158e28"
+      ],
+      "Architecture": "arm64",
+      "Os": "linux",
+      "Created": "2026-10-20T21:45:42.003100377Z",
+      "reference": "grafana/loki:3.7.9@sha256:0db216b630ae1f348a1584c67f3cead8b4c1fc839169a39501db664744158e28"
+    },
+    "driver": {
+      "Id": "sha256:27846b9963b6d6860f38c99d27bc3463ce1f489766e37223143c5e44c34be7d8",
+      "RepoDigests": [
+        "artemis-logs-fixture@sha256:27846b9963b6d6860f38c99d27bc3463ce1f489766e37223143c5e44c34be7d8"
+      ],
+      "Architecture": "arm64",
+      "Os": "linux",
+      "Created": "2026-11-09T10:37:40.037299061+07:00",
+      "reference": "artemis-logs-fixture:dev"
+    }
+  }
+}

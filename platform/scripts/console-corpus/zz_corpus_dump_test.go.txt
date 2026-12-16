@@ -1,0 +1,242 @@
+package artemis
+
+// Corpus dump: calls every exported Service method once against a recorder
+// that stands in for the hub, and writes every query text the package sends.
+// Used through `go test -overlay`; never lives in the Artemis Insight tree.
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"reflect"
+	"sort"
+	"sync"
+	"testing"
+	"time"
+)
+
+type corpusRecorder struct {
+	fill bool
+	mu   sync.Mutex
+	got map[string]map[string]int // kind -> query -> calls
+}
+
+func (r *corpusRecorder) add(kind, q string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.got[kind] == nil {
+		r.got[kind] = map[string]int{}
+	}
+	r.got[kind][q]++
+}
+
+func corpusLabels() map[string]string {
+	return map[string]string{"__name__": "x", "service_name": "checkout", "service": "checkout",
+		"resource.service.name": "checkout", "name": "GET /api/orders", "span_name": "GET /api/orders",
+		"cluster": "lab", "project": "demo", "namespace": "demo", "pod": "checkout-0", "container": "checkout",
+		"instance": "10.0.0.1:9100", "job": "checkout", "status_code": "STATUS_CODE_ERROR", "host": "node-1"}
+}
+
+func (r *corpusRecorder) Query(_ context.Context, expr string, at time.Time) ([]Sample, error) {
+	r.add("promql_instant", expr)
+	if r.fill {
+		return []Sample{{Labels: corpusLabels(), Value: 1}}, nil
+	}
+	return nil, nil
+}
+
+func (r *corpusRecorder) QueryRange(_ context.Context, expr string, start, end time.Time, step time.Duration) ([]Series, error) {
+	r.add("promql_range", expr)
+	if r.fill {
+		now := time.Now().Unix()
+		return []Series{{Labels: corpusLabels(), Points: []Point{{T: now - 120, V: 1}, {T: now - 60, V: 2}}}}, nil
+	}
+	return nil, nil
+}
+
+func (r *corpusRecorder) LokiStreams(_ context.Context, q string, _, _ time.Time, _ int) ([]LogStream, error) {
+	r.add("logql_streams", q)
+	return nil, nil
+}
+
+func (r *corpusRecorder) LokiMatrix(_ context.Context, q string, _, _ time.Time, _ time.Duration) ([]Series, error) {
+	r.add("logql_matrix", q)
+	if r.fill {
+		now := time.Now().Unix()
+		return []Series{{Labels: corpusLabels(), Points: []Point{{T: now - 120, V: 1}, {T: now - 60, V: 2}}}}, nil
+	}
+	return nil, nil
+}
+
+func (r *corpusRecorder) LokiVector(_ context.Context, q string, _ time.Time) ([]Sample, error) {
+	r.add("logql_vector", q)
+	if r.fill {
+		return []Sample{{Labels: corpusLabels(), Value: 1}}, nil
+	}
+	return nil, nil
+}
+
+func (r *corpusRecorder) LokiLabelValues(_ context.Context, name, selector string, _, _ time.Time) ([]string, error) {
+	r.add("logql_label_values", name+" "+selector)
+	if r.fill {
+		return []string{"checkout"}, nil
+	}
+	return nil, nil
+}
+
+func (r *corpusRecorder) TempoSearch(_ context.Context, q string, _, _ time.Time, _ int) ([]TraceSummary, error) {
+	r.add("traceql_search", q)
+	if r.fill {
+		return []TraceSummary{{TraceID: "0123456789abcdef0123456789abcdef", RootService: "checkout", RootName: "GET /api/orders",
+			Start: time.Now().Add(-time.Minute), DurationMs: 120, Matched: 1, Spans: 3, SpanName: "GET /api/orders", Route: "/api/orders", Status: "error"}}, nil
+	}
+	return nil, nil
+}
+
+func (r *corpusRecorder) TempoSpans(_ context.Context, q string, _, _ time.Time, _ int) ([]SpanHit, error) {
+	r.add("traceql_spans", q)
+	return nil, nil
+}
+
+func (r *corpusRecorder) TempoTrace(_ context.Context, id string) (*OTLPTrace, error) {
+	r.add("trace_by_id", "<traceid>")
+	return nil, ErrNotFound
+}
+
+func (r *corpusRecorder) TempoMetrics(_ context.Context, q string, _, _ time.Time, _ time.Duration) ([]Series, error) {
+	r.add("traceql_metrics", q)
+	if r.fill {
+		now := time.Now().Unix()
+		return []Series{{Labels: corpusLabels(), Points: []Point{{T: now - 120, V: 1}, {T: now - 60, V: 2}}}}, nil
+	}
+	return nil, nil
+}
+
+func (r *corpusRecorder) ProfileLabelValues(_ context.Context, name, matcher string, _, _ time.Time) ([]string, error) {
+	r.add("profile_label_values", name+" "+matcher)
+	if r.fill {
+		return []string{"checkout"}, nil
+	}
+	return nil, nil
+}
+
+func (r *corpusRecorder) ProfileSeries(_ context.Context, pt, selector, groupBy string, _ time.Duration, _, _ time.Time) ([]Series, error) {
+	r.add("profile_series", pt+" "+selector+" by "+groupBy)
+	if r.fill {
+		now := time.Now().Unix()
+		return []Series{{Labels: corpusLabels(), Points: []Point{{T: now - 120, V: 1}, {T: now - 60, V: 2}}}}, nil
+	}
+	return nil, nil
+}
+
+func (r *corpusRecorder) ProfileMerge(_ context.Context, pt, selector string, _, _ time.Time, _ int) (*Flamebearer, error) {
+	r.add("profile_merge", pt+" "+selector)
+	return nil, nil
+}
+
+func TestZZCorpusDump(t *testing.T) {
+	out := os.Getenv("CORPUS_DUMP_OUT")
+	if out == "" {
+		t.Skip("CORPUS_DUMP_OUT not set")
+	}
+	_ = corpusLabels
+	rec := &corpusRecorder{fill: os.Getenv("CORPUS_DUMP_FILL") == "1", got: map[string]map[string]int{}}
+	var q Querier = rec
+	svc := NewService(q)
+	if svc.lt == nil {
+		// The method set above has to satisfy LogsTraces; fail loudly if the
+		// interface grew.
+		t.Fatalf("recorder does not implement LogsTraces")
+	}
+	ws := Workspace{Cluster: "lab", Project: "demo"}
+	rng, _ := ParseRange("1h")
+	v := reflect.ValueOf(svc)
+	ty := v.Type()
+	called, failed := 0, []string{}
+	for i := 0; i < ty.NumMethod(); i++ {
+		m := ty.Method(i)
+		mt := m.Type
+		args := []reflect.Value{v}
+		ok := true
+		for a := 1; a < mt.NumIn(); a++ {
+			at := mt.In(a)
+			switch {
+			case at == reflect.TypeOf((*context.Context)(nil)).Elem():
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				args = append(args, reflect.ValueOf(ctx))
+			case at == reflect.TypeOf(ws):
+				args = append(args, reflect.ValueOf(ws))
+			case at == reflect.TypeOf(rng):
+				args = append(args, reflect.ValueOf(rng))
+			case at == reflect.TypeOf(time.Time{}):
+				args = append(args, reflect.ValueOf(time.Now()))
+			case at == reflect.TypeOf(time.Duration(0)):
+				args = append(args, reflect.ValueOf(time.Hour))
+			case at.Kind() == reflect.String:
+				args = append(args, reflect.ValueOf("checkout").Convert(at))
+			case at.Kind() == reflect.Int || at.Kind() == reflect.Int64:
+				args = append(args, reflect.ValueOf(int64(20)).Convert(at))
+			case at.Kind() == reflect.Float64:
+				args = append(args, reflect.ValueOf(1.0).Convert(at))
+			case at.Kind() == reflect.Bool:
+				args = append(args, reflect.ValueOf(false))
+			case at.Kind() == reflect.Struct:
+				args = append(args, reflect.New(at).Elem())
+			case at.Kind() == reflect.Ptr && at.Elem().Kind() == reflect.Struct:
+				args = append(args, reflect.New(at.Elem()))
+			case at.Kind() == reflect.Slice || at.Kind() == reflect.Map:
+				args = append(args, reflect.Zero(at))
+			default:
+				ok = false
+			}
+		}
+		if !ok {
+			failed = append(failed, m.Name+" (args)")
+			continue
+		}
+		done := make(chan struct{})
+		go func(name string) {
+			defer close(done)
+			defer func() {
+				if p := recover(); p != nil {
+					failed = append(failed, fmt.Sprintf("%s (panic)", name))
+				}
+			}()
+			m.Func.Call(args)
+		}(m.Name)
+		select {
+		case <-done:
+			called++
+		case <-time.After(10 * time.Second):
+			failed = append(failed, m.Name+" (timeout)")
+		}
+	}
+	time.Sleep(2 * time.Second) // background warmers
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	type entry struct {
+		Kind  string `json:"kind"`
+		Query string `json:"query"`
+		Calls int    `json:"calls"`
+	}
+	var entries []entry
+	for kind, qs := range rec.got {
+		for q, n := range qs {
+			entries = append(entries, entry{kind, q, n})
+		}
+	}
+	sort.Slice(entries, func(i, j int) bool {
+		if entries[i].Kind != entries[j].Kind {
+			return entries[i].Kind < entries[j].Kind
+		}
+		return entries[i].Query < entries[j].Query
+	})
+	sort.Strings(failed)
+	b, _ := json.MarshalIndent(map[string]any{"methods_called": called, "not_called": failed, "queries": entries}, "", " ")
+	if err := os.WriteFile(out, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("called %d methods, %d queries, %d not called", called, len(entries), len(failed))
+}

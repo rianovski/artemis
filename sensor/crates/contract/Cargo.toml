@@ -1,0 +1,11 @@
+[package]
+name = "artemis-contract"
+description = "The metrics Artemis Insight reads, which the agent must send."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

@@ -1,0 +1,27 @@
+bind = "0.0.0.0:4318"
+admin_bind = "0.0.0.0:8081"
+allow_remote_ingress = true
+allow_remote_admin = true
+allow_insecure_http = true
+audit_log = true
+
+[limits]
+max_inflight_requests = 16
+
+[[tenants]]
+id = "a"
+token_sha256 = "66d34fba71f8f450f7e45598853e53bfc23bbd129027cbb131a2f4ffd7878cd0"
+max_inflight_requests = 4
+requests_per_second = 1000
+burst = 1000
+[tenants.routes]
+"/v1/metrics" = "http://collector-a:4318/v1/metrics"
+
+[[tenants]]
+id = "b"
+token_sha256 = "f01b57226261ae3756b93936e1c4e6b849f9a5b0933fa3b91843bf4195b9d964"
+max_inflight_requests = 4
+requests_per_second = 1
+burst = 1
+[tenants.routes]
+"/v1/metrics" = "http://collector-b:4318/v1/metrics"

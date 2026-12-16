@@ -1,0 +1,34 @@
+python3 benchmarks/traces_service.py --output "artifacts/phase5-trace-service-full"
+{"engine": "artemis", "traces": 128, "repetition": 0, "verified_after_sigkill": {"traces": 160, "spans": 1280, "sha256": "21cae19633c459776b4bf4ad178fc90254025ef1a792b90d4df29759aede6308"}}
+{"engine": "tempo", "traces": 128, "repetition": 0, "verified_after_sigkill": {"traces": 160, "spans": 1280, "sha256": "21cae19633c459776b4bf4ad178fc90254025ef1a792b90d4df29759aede6308"}}
+{"engine": "artemis", "traces": 1024, "repetition": 0, "verified_after_sigkill": {"traces": 1056, "spans": 8448, "sha256": "836031139bac2501cf1c44246cd3adbb8e8c429107d3ac6bb02decd8b1a3edb9"}}
+{"engine": "tempo", "traces": 1024, "repetition": 0, "verified_after_sigkill": {"traces": 1056, "spans": 8448, "sha256": "836031139bac2501cf1c44246cd3adbb8e8c429107d3ac6bb02decd8b1a3edb9"}}
+{"engine": "artemis", "traces": 4096, "repetition": 0, "verified_after_sigkill": {"traces": 4128, "spans": 33024, "sha256": "fe9e8e473717fcc9e61738c352fbae11804357b24b28c78a77eb77094bb38dad"}}
+{"engine": "tempo", "traces": 4096, "repetition": 0, "verified_after_sigkill": {"traces": 4128, "spans": 33024, "sha256": "fe9e8e473717fcc9e61738c352fbae11804357b24b28c78a77eb77094bb38dad"}}
+Traceback (most recent call last):
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 322, in <module>
+    main()
+    ~~~~^^
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 316, in main
+    identity = run_case(args, size, repetition, engine)
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 220, in run_case
+    driver("search")
+    ~~~~~~^^^^^^^^^^
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 192, in driver
+    raw = docker(*invocation, token=token)
+  File "/Users/cstmohfe0105/Research/Artemis/benchmarks/traces_service.py", line 48, in docker
+    raise RuntimeError(result.stderr + result.stdout)
+RuntimeError: Traceback (most recent call last):
+  File "/bench/traces_service_driver.py", line 312, in <module>
+    main()
+  File "/bench/traces_service_driver.py", line 307, in main
+    result = search(client, args)
+             ^^^^^^^^^^^^^^^^^^^^
+  File "/bench/traces_service_driver.py", line 268, in search
+    execute(service)
+  File "/bench/traces_service_driver.py", line 258, in execute
+    assert identities == expected[service] and len(rows) == len(identities), (
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: (3, 0, 516, ['0001ed48b01f730ee2913e900cfdd324', '01afdca89b3746ca41588c746c6cbba8', '01bdfc7111caf25325313d8835c67766', '02100ada5a352a99ef332adb4a19c8b4', '026878bbe0545ec8eb6faf09e2541ec3'])
+
+make: *** [traces-benchmark] Error 1

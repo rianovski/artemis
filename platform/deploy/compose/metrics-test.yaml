@@ -1,0 +1,64 @@
+name: artemis-metrics-test
+
+services:
+  fixture:
+    image: artemis-metrics-fixture:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: metrics-integration
+    command: ["/opt/test-venv/bin/python", "tests/compatibility/fixture.py"]
+    init: true
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "/opt/test-venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9090/healthz', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+
+  collector:
+    image: otel/opentelemetry-collector:0.164.0@sha256:28b6d41ac51bff6b41ba5e8fe503569ffb9d6a1ea90f7a78419e86f34e44f750
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ../../tests/compatibility/collector.yaml:/etc/otelcol/config.yaml:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    depends_on:
+      fixture:
+        condition: service_healthy
+
+  agent:
+    image: artemis-agent:dev
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: runtime
+    volumes:
+      - ../../tests/compatibility/agent.toml:/etc/artemis/agent.toml:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 64
+    stop_grace_period: 15s
+    depends_on:
+      collector:
+        condition: service_started
+
+  test:
+    image: artemis-metrics-fixture:dev
+    command: ["/opt/test-venv/bin/python", "tests/compatibility/metrics_e2e.py"]
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    depends_on:
+      agent:
+        condition: service_healthy

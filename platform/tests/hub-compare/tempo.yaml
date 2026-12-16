@@ -1,0 +1,47 @@
+# Single-binary Tempo 2.8.3 with the hub's query-relevant settings
+# (artemis-tempo-config): local-blocks metrics processor over all spans,
+# 168 h TraceQL metrics range. Storage is local instead of S3.
+# metrics_ingestion_time_range_slack is widened so the backfilled test data
+# reaches TraceQL metrics; the hub receives spans live and keeps the default.
+server:
+  http_listen_port: 3200
+  grpc_listen_port: 9095
+  log_level: warn
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        http:
+          endpoint: 0.0.0.0:4318
+ingester:
+  max_block_duration: 5m
+metrics_generator:
+  metrics_ingestion_time_range_slack: 3h
+  storage:
+    path: /var/tempo/generator/wal
+  traces_storage:
+    path: /var/tempo/generator/traces
+  processor:
+    local_blocks:
+      filter_server_spans: false
+      flush_to_storage: true
+query_frontend:
+  metrics:
+    max_duration: 168h
+overrides:
+  defaults:
+    ingestion:
+      max_traces_per_user: 50000
+    metrics_generator:
+      processors: [local-blocks]
+storage:
+  trace:
+    backend: local
+    local:
+      path: /var/tempo/traces
+    wal:
+      path: /var/tempo/wal
+      # The hub sets 1h; the backfilled test data reaches back 2h.
+      ingestion_time_range_slack: 3h
+usage_report:
+  reporting_enabled: false

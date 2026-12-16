@@ -1,0 +1,531 @@
+serviceAccountName: artemis-sensor
+hostPID: true
+hostNetwork: true
+dnsPolicy: ClusterFirstWithHostNet
+terminationGracePeriodSeconds: 30
+containers:
+- name: node-agent-node-agent
+  image: registry.example.com/platform/vendor-node-agent:v0.3.219@sha256:7d6edfb04b7ceacf2232d38a99b175be2ac6b07ced82fe06e6c6aa0656d96b6c
+  imagePullPolicy: IfNotPresent
+  livenessProbe:
+    httpGet:
+      path: /livez
+      port: 7888
+    periodSeconds: 3
+  readinessProbe:
+    httpGet:
+      path: /readyz
+      port: 7888
+    periodSeconds: 3
+  startupProbe:
+    httpGet:
+      path: /readyz
+      port: 7888
+    periodSeconds: 10
+    failureThreshold: 30
+    timeoutSeconds: 1
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1400Mi
+    requests:
+      cpu: 100m
+      memory: 180Mi
+  env:
+  - name: GOMEMLIMIT
+    value: 1120MiB
+  - name: HOST_ROOT
+    value: /host
+  - name: KS_LOGGER_LEVEL
+    value: info
+  - name: KS_LOGGER_NAME
+    value: zap
+  - name: NODE_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
+  - name: POD_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: metadata.name
+  - name: NAMESPACE_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: metadata.namespace
+  - name: KUBELET_ROOT
+    value: /var/lib/kubelet
+  - name: AGENT_VERSION
+    value: v0.3.219
+  - name: NodeName
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
+  securityContext:
+    runAsUser: 0
+    privileged: true
+    capabilities:
+      add:
+      - SYS_ADMIN
+      - SYS_PTRACE
+      - NET_ADMIN
+      - SYSLOG
+      - SYS_RESOURCE
+      - IPC_LOCK
+      - NET_RAW
+    seLinuxOptions:
+      type: spc_t
+  volumeMounts:
+  - mountPath: /host
+    name: node-agent-host
+    readOnly: true
+  - mountPath: /var/lib/kubelet
+    name: node-agent-kubeletdir
+  - mountPath: /run
+    name: node-agent-run
+  - mountPath: /var
+    name: node-agent-var
+    readOnly: true
+  - mountPath: /lib/modules
+    name: node-agent-modules
+    readOnly: true
+  - mountPath: /sys/kernel/debug
+    name: node-agent-debugfs
+  - mountPath: /sys/fs/cgroup
+    name: node-agent-cgroup
+    readOnly: true
+  - mountPath: /sys/fs/bpf
+    name: node-agent-bpffs
+  - mountPath: /data
+    name: node-agent-data
+  - mountPath: /profiles
+    name: node-agent-profiles
+  - mountPath: /boot
+    name: node-agent-boot
+    readOnly: true
+  - name: node-agent-cloud-secret
+    mountPath: /etc/credentials
+    readOnly: true
+  - name: node-agent-ks-cloud-config
+    mountPath: /etc/config/clusterData.json
+    readOnly: true
+    subPath: clusterData.json
+  - name: node-agent-config
+    mountPath: /etc/config/config.json
+    readOnly: true
+    subPath: config.json
+  - name: node-tracefs
+    mountPath: /sys/kernel/tracing
+- name: vizier-pem-pem
+  image: gcr.io/pixie-oss/pixie-prod/vizier-pem_image:0.14.15
+  args:
+  - --stirling_socket_tracer_target_data_bw_percpu=__PEM_PERF_DATA__
+  - --stirling_socket_tracer_target_control_bw_percpu=__PEM_PERF_CONTROL__
+  env:
+  - name: TCMALLOC_SAMPLE_PARAMETER
+    value: '1048576'
+  - name: PL_CLIENT_TLS_CERT
+    value: /certs/client.crt
+  - name: PL_CLIENT_TLS_KEY
+    value: /certs/client.key
+  - name: PL_TLS_CA_CERT
+    value: /certs/ca.crt
+  - name: PL_DISABLE_SSL
+    value: 'false'
+  - name: PL_HOST_PATH
+    value: /host
+  - name: PL_POD_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: metadata.name
+  - name: PL_HOST_IP
+    valueFrom:
+      fieldRef:
+        fieldPath: status.hostIP
+  - name: PL_JWT_SIGNING_KEY
+    valueFrom:
+      secretKeyRef:
+        key: jwt-signing-key
+        name: pl-cluster-secrets
+  - name: PL_VIZIER_ID
+    valueFrom:
+      secretKeyRef:
+        key: cluster-id
+        name: pl-cluster-secrets
+        optional: true
+  - name: PL_VIZIER_NAME
+    valueFrom:
+      secretKeyRef:
+        key: cluster-name
+        name: pl-cluster-secrets
+        optional: true
+  - name: PL_CLOCK_CONVERTER
+    value: default
+  - name: PL_POD_NAMESPACE
+    value: plc
+  - name: PL_NATS_URL
+    value: tls://__DOMAIN__:44222
+  - name: PL_HOSTNAME
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
+  - name: PL_TABLE_STORE_DATA_LIMIT_MB
+    value: __PEM_TABLE_STORE_MB__
+  resources:
+    requests:
+      cpu: 100m
+      memory: 768Mi
+    limits:
+      memory: __PEM_MEMORY_LIMIT__
+  securityContext:
+    capabilities:
+      add:
+      - SYS_PTRACE
+      - SYS_ADMIN
+    privileged: true
+    seccompProfile:
+      type: RuntimeDefault
+  volumeMounts:
+  - name: vizier-pem-sys
+    mountPath: /sys
+    readOnly: true
+  - name: vizier-pem-certs
+    mountPath: /certs
+  - name: host-root
+    mountPath: /host
+    readOnly: true
+- name: agent-alloy
+  image: __ALLOY_IMAGE__
+  args:
+  - run
+  - --server.http.listen-addr=127.0.0.1:__ALLOY_PORT__
+  - /etc/unified/alloy.agent
+  env:
+  - name: NODE_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
+  volumeMounts:
+  - name: agent-config
+    mountPath: /etc/unified
+  - name: host-root
+    mountPath: /host
+    readOnly: true
+  - name: collector-tls
+    mountPath: /certs
+    readOnly: true
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+- name: storage-api-bridge
+  image: __GATEWAY_IMAGE__
+  command:
+  - nginx
+  - -c
+  - /etc/unified/nginx.agent
+  - -g
+  - daemon off;
+  ports:
+  - name: storage-bridge
+    containerPort: 18443
+  readinessProbe:
+    tcpSocket:
+      port: 18443
+  volumeMounts:
+  - name: agent-config
+    mountPath: /etc/unified
+  - name: collector-tls
+    mountPath: /certs
+    readOnly: true
+  - name: aggregator-ca
+    mountPath: /aggregator
+    readOnly: true
+  resources:
+    requests:
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+- name: tetragon-agent
+  securityContext:
+    privileged: true
+  image: __TETRAGON_IMAGE__
+  imagePullPolicy: IfNotPresent
+  terminationMessagePolicy: FallbackToLogsOnError
+  args:
+  - --config-dir=/etc/tetragon/tetragon.conf.d/
+  volumeMounts:
+  - mountPath: /etc/tetragon/tetragon.conf.d/
+    name: tetragon-tetragon-config
+    readOnly: true
+  - mountPath: /sys/fs/bpf
+    mountPropagation: Bidirectional
+    name: tetragon-bpf-maps
+  - mountPath: /var/run/cilium
+    name: tetragon-cilium-run
+  - mountPath: /var/run/tetragon
+    name: tetragon-tetragon-run
+  - mountPath: /var/run/cilium/tetragon
+    name: tetragon-export-logs
+  - mountPath: /procRoot
+    name: tetragon-host-proc
+  env:
+  - name: NODE_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
+  livenessProbe:
+    timeoutSeconds: 60
+    grpc:
+      port: 6789
+      service: liveness
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+- name: agent-profiler
+  image: __ALLOY_IMAGE__
+  # pyroscope.ebpf needs kernel 5.10 or newer. On an older kernel the
+  # interpreter profiler stays off; the agent's own CPU profiler still runs.
+  command:
+  - /bin/sh
+  - -c
+  - |
+    v=$(cat /proc/sys/kernel/osrelease); maj=${v%%.*}; min=${v#*.}; min=${min%%.*}
+    if [ "$maj" -gt 5 ] || { [ "$maj" -eq 5 ] && [ "$min" -ge 10 ]; }; then exec /bin/alloy "$@"; fi
+    echo "kernel $v is older than 5.10: interpreter profiling is off on this node"
+    exec sleep infinity
+  - alloy
+  args:
+  - run
+  - --server.http.listen-addr=127.0.0.1:__PROFILER_PORT__
+  - /etc/unified-profile/alloy.profile
+  securityContext:
+    privileged: true
+    runAsUser: 0
+    appArmorProfile:
+      type: Unconfined
+  env:
+  - name: NODE_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
+  volumeMounts:
+  - name: profile-config
+    mountPath: /etc/unified-profile
+    readOnly: true
+  - name: collector-tls
+    mountPath: /certs
+    readOnly: true
+  - name: node-tracefs
+    mountPath: /sys/kernel/tracing
+    readOnly: true
+  - name: node-agent-bpffs
+    mountPath: /sys/fs/bpf
+  - name: host-root
+    mountPath: /host
+    readOnly: true
+  - name: profile-cache
+    mountPath: /tmp/symb-cache
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 768Mi
+- name: agent-telemetry
+  image: __ALLOY_IMAGE__
+  args:
+  - run
+  - --server.http.listen-addr=127.0.0.1:__TELEMETRY_PORT__
+  - --storage.path=/var/lib/alloy
+  - --stability.level=public-preview
+  - /etc/telemetry/alloy.telemetry
+  env:
+  - name: NODE_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
+  - name: HOST_IP
+    valueFrom:
+      fieldRef:
+        fieldPath: status.hostIP
+  securityContext:
+    runAsUser: 0
+    privileged: true
+    appArmorProfile:
+      type: Unconfined
+  volumeMounts:
+  - name: telemetry-agent-config
+    mountPath: /etc/telemetry
+    readOnly: true
+  - name: collector-tls
+    mountPath: /certs
+    readOnly: true
+  - name: node-agent-bpffs
+    mountPath: /sys/fs/bpf
+  - name: telemetry-logs
+    mountPath: /var/log/pods
+    readOnly: true
+  - name: telemetry-state
+    mountPath: /var/lib/alloy
+  - name: tetragon-export-logs
+    mountPath: /var/run/tetragon
+    readOnly: true
+  - name: node-agent-cgroup
+    mountPath: /sys/fs/cgroup
+    readOnly: true
+  - name: node-tracefs
+    mountPath: /sys/kernel/tracing
+  resources:
+    requests:
+      cpu: 25m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+      cpu: 250m
+- name: pod-tags
+  image: __KUBE_STATE_METRICS_IMAGE__
+  args:
+  - --node=$(NODE_NAME)
+  - --resources=pods
+  - --metric-allowlist=kube_pod_labels,kube_pod_owner
+  - --metric-labels-allowlist=pods=[artemis.example.com/project,artemis.example.com/env,artemis.example.com/service,artemis.example.com/version,app.kubernetes.io/name,app.kubernetes.io/version]
+  - --host=127.0.0.1
+  - --port=__POD_TAGS_PORT__
+  - --telemetry-host=127.0.0.1
+  - --telemetry-port=__POD_TAGS_TELEMETRY_PORT__
+  env:
+  - name: NODE_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
+  securityContext:
+    runAsUser: 65534
+    runAsNonRoot: true
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+      - ALL
+  resources:
+    requests:
+      cpu: 5m
+      memory: 24Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi
+volumes:
+- hostPath:
+    path: /
+  name: node-agent-host
+- hostPath:
+    path: /var/lib/kubelet
+  name: node-agent-kubeletdir
+- hostPath:
+    path: /run
+  name: node-agent-run
+- hostPath:
+    path: /var
+  name: node-agent-var
+- hostPath:
+    path: /sys/fs/cgroup
+  name: node-agent-cgroup
+- hostPath:
+    path: /lib/modules
+  name: node-agent-modules
+- hostPath:
+    path: /sys/fs/bpf
+  name: node-agent-bpffs
+- hostPath:
+    path: /sys/kernel/debug
+  name: node-agent-debugfs
+- hostPath:
+    path: /boot
+  name: node-agent-boot
+- emptyDir: null
+  name: node-agent-data
+- emptyDir: null
+  name: node-agent-profiles
+- hostPath:
+    path: /
+    type: Directory
+  name: node-agent-host-filesystem
+- name: node-agent-cloud-secret
+  secret:
+    secretName: cloud-secret
+- name: node-agent-ks-cloud-config
+  configMap:
+    name: ks-cloud-config
+    items:
+    - key: clusterData
+      path: clusterData.json
+- name: node-agent-config
+  configMap:
+    name: node-agent
+    items:
+    - key: config.json
+      path: config.json
+- name: vizier-pem-sys
+  hostPath:
+    path: /sys
+    type: Directory
+- name: vizier-pem-certs
+  secret:
+    secretName: service-tls-certs
+- name: node-tracefs
+  hostPath:
+    path: /sys/kernel/tracing
+    type: Directory
+- name: host-root
+  hostPath:
+    path: /
+    type: Directory
+- name: agent-config
+  configMap:
+    name: unified-agent-config
+- name: collector-tls
+  secret:
+    secretName: unified-collector-tls
+- name: aggregator-ca
+  secret:
+    secretName: unified-aggregator-ca
+- name: tetragon-cilium-run
+  emptyDir: {}
+- name: tetragon-tetragon-run
+  emptyDir: {}
+- name: tetragon-export-logs
+  emptyDir: {}
+- name: tetragon-tetragon-config
+  configMap:
+    name: tetragon-config
+- name: tetragon-bpf-maps
+  hostPath:
+    path: /sys/fs/bpf
+    type: DirectoryOrCreate
+- name: tetragon-host-proc
+  hostPath:
+    path: /proc
+    type: Directory
+- name: profile-config
+  configMap:
+    name: unified-profile-config
+- name: profile-cache
+  emptyDir:
+    sizeLimit: 512Mi
+- name: telemetry-agent-config
+  configMap:
+    name: unified-telemetry-agent-config
+- name: telemetry-logs
+  hostPath:
+    path: /var/log/pods
+    type: Directory
+- name: telemetry-state
+  hostPath:
+    path: /var/lib/unified-agent/telemetry
+    type: DirectoryOrCreate
+initContainers: []

@@ -1,0 +1,117 @@
+{
+  "date": "2026-11-05",
+  "status": "phase4_in_progress",
+  "workspace_rust_tests": 102,
+  "native_macos_checks": "passed",
+  "linux_arm64_checks": "passed",
+  "clippy_all_targets_all_features_deny_warnings": "passed",
+  "kernel_cases": [
+    {
+      "without_capabilities_rejected": true,
+      "kernel": {
+        "btf_readable": true,
+        "cap_bpf": false,
+        "cap_perfmon": false,
+        "kernel": "6.8.0-117-generic",
+        "load_attach_tested": false,
+        "perf_event_paranoid": "4",
+        "pidfd_available": true,
+        "platform": "linux",
+        "preflight_only": true,
+        "unprivileged_bpf_disabled": "2"
+      }
+    },
+    {
+      "real_kernel_capture": true,
+      "selected_namespace_pid": 8,
+      "decoy_namespace_pid": 9,
+      "samples": 98,
+      "rows": 1,
+      "known_cpu_loop_frame": true,
+      "target_exit_discarded": true,
+      "kernel_stacks_default_disabled": true,
+      "collector_uid": 65532,
+      "collector_cap_eff": 0,
+      "kernel_preflight": {
+        "btf_readable": true,
+        "cap_bpf": true,
+        "cap_perfmon": true,
+        "kernel": "6.8.0-117-generic",
+        "load_attach_tested": false,
+        "perf_event_paranoid": "4",
+        "pidfd_available": true,
+        "platform": "linux",
+        "preflight_only": true,
+        "unprivileged_bpf_disabled": "2"
+      }
+    },
+    {
+      "real_cross_namespace_capture": true,
+      "same_namespace_pid_in_two_containers": 1,
+      "selected_host_pid": 113197,
+      "excluded_host_pid": 113242,
+      "samples": 48,
+      "collector_uid": 65532,
+      "collector_cap_eff": 0
+    }
+  ],
+  "final_namespace_case": {
+    "real_cross_namespace_capture": true,
+    "same_namespace_pid_in_two_containers": 1,
+    "selected_host_pid": 113414,
+    "excluded_host_pid": 113459,
+    "samples": 47,
+    "collector_uid": 65532,
+    "collector_cap_eff": 0,
+    "kernel_btf_readable": true,
+    "kernel_stacks_requested": false,
+    "kernel_frames_observed": false,
+    "kernel_stack_failures": 0
+  },
+  "hidden_sysfs_btf_case": {
+    "real_cross_namespace_capture": true,
+    "same_namespace_pid_in_two_containers": 1,
+    "selected_host_pid": 113626,
+    "excluded_host_pid": 113669,
+    "samples": 48,
+    "collector_uid": 65532,
+    "collector_cap_eff": 0,
+    "kernel_btf_readable": false,
+    "kernel_stacks_requested": false,
+    "kernel_frames_observed": false,
+    "kernel_stack_failures": 0
+  },
+  "kernel_stack_attempt": {
+    "real_cross_namespace_capture": true,
+    "same_namespace_pid_in_two_containers": 1,
+    "selected_host_pid": 113839,
+    "excluded_host_pid": 113884,
+    "samples": 48,
+    "collector_uid": 65532,
+    "collector_cap_eff": 0,
+    "kernel_btf_readable": true,
+    "kernel_stacks_requested": true,
+    "kernel_frames_observed": false,
+    "kernel_stack_failures": 48
+  },
+  "root_drop_policy": {
+    "root_without_drop_capabilities_rejected": true,
+    "exit_code": 1,
+    "stderr": "artemis-profiler: root bootstrap requires CAP_SETGID and CAP_SETUID to drop privileges\n"
+  },
+  "cargo_lock_sha256": "b308ad73e19ae3b59813bf23e38924c0be9848df6e6d036866d47b947c0acb88",
+  "dependency_packages": 269,
+  "source_archive_verified": true,
+  "kernel_policy_after_tests": {
+    "perf_event_paranoid": 4,
+    "unprivileged_bpf_disabled": 2
+  },
+  "not_proven": [
+    "low overhead or performance superiority",
+    "kernel stack frame collection on the user-loop fixture",
+    "general symbolization or pprof export",
+    "other kernels/amd64",
+    "production or Hyper-V",
+    "remaining eBPF collectors and later phases"
+  ]
+}

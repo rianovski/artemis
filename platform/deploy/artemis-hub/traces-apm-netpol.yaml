@@ -1,0 +1,43 @@
+# artemis-traces' [apm] sends span metrics (OTLP) to the metrics
+# distributors, replacing alloy-apm (2026-12-02). The chart's policies only
+# let traces reach the single-pod store, and the distributors only accept
+# the artemis-hub namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: artemis-traces-apm-out
+  namespace: artemis
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: artemis
+      app.kubernetes.io/name: artemis-traces
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: artemis-metrics-cluster
+              component: distributor
+      ports:
+        - {port: 9009, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: artemis-metrics-distributor-from-traces
+  namespace: artemis
+spec:
+  podSelector:
+    matchLabels:
+      app: artemis-metrics-cluster
+      component: distributor
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: artemis
+              app.kubernetes.io/name: artemis-traces
+      ports:
+        - {port: 9009, protocol: TCP}
