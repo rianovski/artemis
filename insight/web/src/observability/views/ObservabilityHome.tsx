@@ -9,6 +9,7 @@ import { rangeText } from "../domain/observabilityQuery.ts";
 import { EntityLink, useObsNav } from "./observabilityEntity.tsx";
 import type { ObservedIncident } from "./ObservabilityIncident.tsx";
 import { LoadError, usePageData } from "./observabilityShared.tsx";
+import { RootCausePanel } from "./ObservabilityRootCause.tsx";
 
 // Observability › Home (phase 14.0): what needs attention in the workspace,
 // one issue per service, workload, host, volume or check, worst first. The
@@ -18,6 +19,8 @@ import { LoadError, usePageData } from "./observabilityShared.tsx";
 // Layout (2026-11-11 redesign): one summary bar whose severity counts are the
 // filter, a list of issues that open in place (the worst critical one starts
 // open), and a side column with what was read and what was released.
+// Since 2026-12-16 a root-cause panel sits between the summary and the list
+// when something is wrong (ObservabilityRootCause.tsx).
 
 const SEVERITY_CLASS: Record<string, string> = { critical: "bad", warning: "warn", info: "info" };
 const SEVERITY_LABEL: Record<string, string> = { critical: "Critical", warning: "Warning", info: "For information" };
@@ -218,6 +221,8 @@ export function HomeTab({ api, workspace, range, tick, onIncident, onInvestigate
         {!azure && <div className="obs-home-count is-release"><span className="obs-home-count-num">{data.releases.length}</span><span className="obs-home-count-label">Releases</span><small>in {rangeText(data.range)}</small></div>}
       </div>
     </section>
+
+    {found && !azure && <RootCausePanel api={api} workspace={workspace} range={range} tick={tick} health={data} />}
 
     <div className="obs-home-grid">
       <section className="obs-home-main" aria-label="What needs attention">

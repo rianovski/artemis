@@ -3767,6 +3767,184 @@ button.obs-act-seek:hover { background: var(--bg-secondary); }
 @media (min-width: 600px) { .observability .obs-project select { max-width: 240px; } }
 .observability td.obs-break { min-width: 160px; }
 
+/* Home › root cause (2026-12-16): figures, the spread chain, one clock and one map above the issue list. */
+.obs-rc { position: relative; display: grid; gap: 16px; padding: 18px 20px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--blue-600) 12%, transparent); border-left: 4px solid var(--red-500); border-radius: var(--radius-lg, 14px); background: var(--bg-card); box-shadow: var(--shadow-panel); animation: obs-tile-in var(--motion-normal) var(--ease-out) both; }
+/* The summary above it is a card too: the Home page's own blocks stand off the page background. */
+.obs-home-summary { border: 1px solid color-mix(in srgb, var(--blue-600) 12%, transparent); border-radius: var(--radius-lg, 14px); background: var(--bg-card); box-shadow: var(--shadow-panel); }
+.obs-rc::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 160px; background: radial-gradient(ellipse 60% 100% at 0% 0%, color-mix(in srgb, var(--red-500) 9%, transparent), transparent 70%); pointer-events: none; }
+.obs-rc > * { position: relative; }
+.obs-rc-head { display: flex; gap: 12px; align-items: flex-start; }
+.obs-rc-head > div { display: grid; gap: 4px; min-width: 0; }
+.obs-rc-head h3 { margin: 0; font-size: var(--text-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--red-600); }
+.obs-rc-mark { position: relative; flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: linear-gradient(135deg, var(--red-500), var(--red-700)); color: #fff; box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--red-500) 70%, transparent); }
+.obs-rc-mark-ping { position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--red-500); animation: obs-rc-ping 2.4s var(--ease-out) infinite; }
+@keyframes obs-rc-ping { 0% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(1.55); } }
+.obs-rc-verdict { margin: 0; font-size: var(--text-lg, 17px); font-weight: 650; color: var(--text-primary); line-height: 1.35; letter-spacing: -.01em; }
+.obs-rc-body { display: grid; gap: 16px; align-items: start; min-width: 0; }
+.obs-rc-body > * { min-width: 0; }
+@media (min-width: 1100px) { .obs-rc-body { grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); } }
+.obs-rc-sub { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.obs-rc-sub h4 { margin: 0; font-size: var(--text-sm); font-weight: 600; }
+.obs-rc-sub .obs-link { display: inline-flex; align-items: center; gap: 4px; }
+.obs-rc-sub .obs-link .ui-icon { width: 14px; height: 14px; }
+.obs-rc-empty { margin: 8px 0; font-size: var(--text-sm); }
+
+/* Figures */
+.obs-rc-figs { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+@media (max-width: 640px) { .obs-rc-figs { grid-template-columns: 1fr 1fr; } .obs-rc-fig { flex-direction: column; align-items: flex-start; } .obs-rc-fig-text strong { font-size: 17px; } }
+.obs-rc-fig { --tone: var(--neutral-400); position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; overflow: hidden; border: 1px solid var(--obs-line); border-radius: var(--radius-md); background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 8%, var(--bg-card)), var(--bg-card) 60%); animation: obs-tile-in 520ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); transition: transform var(--motion-fast), box-shadow var(--motion-fast); }
+.obs-rc-fig:hover { transform: translateY(-2px); box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--tone) 60%, transparent); }
+.obs-rc-fig.is-bad { --tone: var(--red-500); }
+.obs-rc-fig.is-warn { --tone: var(--amber-500); }
+.obs-rc-fig.is-accent { --tone: var(--accent-color); }
+.obs-rc-fig-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: color-mix(in srgb, var(--tone) 14%, transparent); color: var(--tone); }
+.obs-rc-fig-icon .ui-icon { width: 17px; height: 17px; }
+.obs-rc-fig-text { display: grid; min-width: 0; z-index: 1; }
+.obs-rc-fig-text small { color: var(--text-muted); font-size: var(--text-xs); font-weight: 600; }
+.obs-rc-fig-text strong { font-size: 20px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap; }
+.obs-rc-fig-text span { font-size: var(--text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.obs-rc-spark { position: absolute; right: 0; bottom: 0; width: 55%; height: 60%; opacity: .9; }
+.obs-rc-spark.is-bad { color: var(--red-500); }
+.obs-rc-spark.is-accent { color: var(--accent-color); }
+.obs-rc-spark-line { fill: none; stroke: currentColor; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: obs-spark-draw 1.1s var(--ease-out) both .2s; }
+.obs-rc-spark-fill { animation: obs-fade-in 900ms var(--ease-out) both .5s; }
+
+/* Spread chain */
+.obs-rc-chain { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; margin: 0; padding: 0; list-style: none; }
+.obs-rc-chain li { display: flex; align-items: center; animation: obs-rc-step-in 480ms var(--ease-out) both; animation-delay: calc(250ms + var(--i, 0) * 160ms); }
+@keyframes obs-rc-step-in { from { opacity: 0; transform: translateX(-10px); } }
+.obs-rc-chain-link { position: relative; display: grid; place-items: center; width: 64px; height: 100%; min-height: 40px; }
+.obs-rc-chain-link i { position: absolute; left: 4px; right: 6px; top: 50%; height: 2px; background: repeating-linear-gradient(90deg, var(--red-500) 0 6px, transparent 6px 10px); background-size: 20px 2px; animation: obs-rc-march 700ms linear infinite; }
+.obs-rc-chain-link i::after { content: ""; position: absolute; right: -6px; top: -4px; border: 5px solid transparent; border-left: 7px solid var(--red-500); }
+@keyframes obs-rc-march { to { background-position: 20px 0; } }
+.obs-rc-chain-link small { position: relative; top: -12px; padding: 0 4px; border-radius: 999px; background: var(--bg-card); color: var(--red-700); font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+.obs-rc-chain-step { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 7px 12px 7px 8px; border: 1px solid var(--obs-line); border-radius: 12px; background: var(--bg-card); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform var(--motion-fast), border-color var(--motion-fast), box-shadow var(--motion-fast); }
+.obs-rc-chain-step:disabled { cursor: default; }
+.obs-rc-chain-step:not(:disabled):hover { transform: translateY(-2px); border-color: var(--accent-color); box-shadow: 0 6px 14px -10px var(--accent-color); }
+.obs-rc-chain-icon { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: color-mix(in srgb, var(--accent-color) 12%, transparent); color: var(--accent-color); }
+.obs-rc-chain-icon .ui-icon { width: 16px; height: 16px; }
+.obs-rc-chain li.is-root .obs-rc-chain-step { border-color: color-mix(in srgb, var(--red-500) 45%, var(--obs-line)); background: color-mix(in srgb, var(--red-500) 6%, var(--bg-card)); }
+.obs-rc-chain li.is-root .obs-rc-chain-icon { background: var(--red-500); color: #fff; animation: obs-rc-glow 2.2s var(--ease-in-out, ease-in-out) infinite; }
+.obs-rc-chain li.is-symptom .obs-rc-chain-icon { background: color-mix(in srgb, var(--amber-500) 16%, transparent); color: var(--amber-700); }
+.obs-rc-chain li.is-alert .obs-rc-chain-icon { background: color-mix(in srgb, var(--red-500) 14%, transparent); color: var(--red-600); }
+@keyframes obs-rc-glow { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--red-500) 18%, transparent); } }
+.obs-rc-chain-text { display: grid; min-width: 0; line-height: 1.25; }
+.obs-rc-chain-text small { color: var(--text-muted); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.obs-rc-chain-text strong { font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.obs-rc-chain-text span { font-size: var(--text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Timeline */
+.obs-rc-timeline { position: relative; min-width: 0; padding: 14px 16px 12px; border: 1px solid var(--obs-line); border-radius: var(--radius-md); background: var(--bg-secondary); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 70%, transparent); }
+.obs-rc-mapcol { padding: 14px 16px; border: 1px solid var(--obs-line); border-radius: var(--radius-md); background: var(--bg-secondary); }
+.obs-rc-svg { display: block; overflow: visible; touch-action: pan-y; }
+.obs-rc-lane-bg { fill: var(--bg-card); }
+.obs-rc-grid { stroke: color-mix(in srgb, var(--blue-600) 10%, transparent); stroke-dasharray: 2 4; }
+.obs-rc-lane-label { fill: var(--text-secondary); font-size: 11px; font-weight: 600; }
+.obs-rc-tick { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.obs-rc-reveal { transform-box: fill-box; transform-origin: left; animation: obs-rc-reveal 1.2s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes obs-rc-reveal { from { transform: scaleX(0); } }
+.obs-rc-window rect { stroke: color-mix(in srgb, var(--red-500) 45%, transparent); stroke-dasharray: 3 3; animation: obs-rc-window 2.6s ease-in-out infinite; }
+@keyframes obs-rc-window { 50% { opacity: .55; } }
+.obs-rc-deploy-line { stroke: color-mix(in srgb, var(--accent-color) 45%, transparent); stroke-dasharray: 2 3; }
+.obs-rc-deploy-line.is-suspect { stroke: var(--red-500); stroke-dasharray: none; stroke-width: 1.6; }
+.obs-rc-alert-line { stroke: color-mix(in srgb, var(--red-500) 60%, transparent); stroke-dasharray: 4 3; }
+.obs-rc-bar { transform-box: fill-box; transform-origin: bottom; animation: obs-bar-rise 560ms var(--ease-out) both; animation-delay: calc(300ms + var(--i, 0) * 9ms); transition: filter var(--motion-fast), opacity var(--motion-fast); }
+.obs-rc-bar.is-hover { filter: brightness(.75) saturate(1.3); }
+.obs-rc-trend { fill: none; stroke: var(--red-700); stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 1; opacity: .8; animation: obs-spark-draw 1.4s var(--ease-out) both .7s; }
+.obs-rc-logs { animation: obs-fade-in 700ms var(--ease-out) both .5s; }
+.obs-rc-logs-line { fill: none; stroke: var(--amber-500); stroke-width: 1.4; stroke-linejoin: round; }
+.obs-rc-now { animation: obs-fade-in 400ms var(--ease-out) both 1.3s; }
+.obs-rc-now circle { fill: var(--red-600); }
+.obs-rc-now .obs-rc-now-ring { fill: var(--red-500); transform-box: fill-box; transform-origin: center; animation: obs-now-ring 1.8s var(--ease-out) infinite; }
+.obs-rc-deploy path { fill: var(--accent-color); stroke: var(--bg-card); stroke-width: 1.5; }
+.obs-rc-deploy.is-suspect path { fill: var(--red-500); }
+.obs-rc-ripple { fill: none; stroke: var(--red-500); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: obs-rc-ripple 2s var(--ease-out) infinite 1.2s; opacity: 0; }
+@keyframes obs-rc-ripple { 0% { opacity: .8; transform: scale(.4); } 100% { opacity: 0; transform: scale(1.6); } }
+.obs-rc-deploy, .obs-rc-alert { cursor: help; }
+.obs-rc-deploy path, .obs-rc-alert circle { transform-box: fill-box; transform-origin: center; animation: obs-rc-pop 420ms cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: calc(500ms + var(--i, 0) * 60ms); transition: transform var(--motion-fast); }
+.obs-rc-deploy.is-hover path, .obs-rc-alert.is-hover circle { transform: scale(1.4); }
+.obs-rc-alert circle { stroke: var(--bg-card); stroke-width: 1.5; fill: var(--blue-500); }
+.obs-rc-alert.is-critical circle { fill: var(--red-500); }
+.obs-rc-alert.is-warning circle { fill: var(--amber-500); }
+.obs-rc-ann { animation: obs-fade-in 500ms var(--ease-out) both 1.1s; }
+.obs-rc-ann-text { font-size: 11px; font-weight: 700; }
+.obs-rc-ann-text.is-release { fill: var(--red-700); }
+.obs-rc-ann-text.is-lag { fill: var(--red-600); }
+.obs-rc-bracket { fill: none; stroke: var(--red-500); stroke-width: 1.4; }
+.obs-rc-guide { stroke: var(--text-muted); stroke-width: 1; pointer-events: none; }
+@keyframes obs-rc-pop { from { opacity: 0; transform: scale(.2); } }
+.obs-rc-tip { position: absolute; top: 72px; transform: translateX(-50%); z-index: 4; display: grid; gap: 3px; min-width: 170px; max-width: 280px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: color-mix(in srgb, var(--bg-card) 92%, transparent); backdrop-filter: blur(6px); box-shadow: var(--shadow-popover); font-size: var(--text-xs); pointer-events: none; animation: obs-pop 140ms var(--ease-out) both; }
+.obs-rc-tip span { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.obs-rc-legend, .obs-rc-map-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: var(--text-xs); }
+.obs-rc-legend { padding-left: 96px; }
+:is(.obs-rc-legend, .obs-rc-map-legend) span { display: inline-flex; align-items: center; gap: 6px; }
+:is(.obs-rc-legend, .obs-rc-tip, .obs-rc-map-legend) i { flex: none; width: 9px; height: 9px; border-radius: 2px; }
+:is(.obs-rc-legend, .obs-rc-tip) i.is-deploy { background: var(--accent-color); transform: rotate(45deg) scale(.85); }
+:is(.obs-rc-legend, .obs-rc-tip) i.is-alert { border-radius: 50%; background: var(--blue-500); }
+:is(.obs-rc-legend, .obs-rc-tip) i.is-alert.is-critical { background: var(--red-500); }
+:is(.obs-rc-legend, .obs-rc-tip) i.is-alert.is-warning { background: var(--amber-500); }
+:is(.obs-rc-legend, .obs-rc-tip) i.is-errors { background: linear-gradient(var(--red-500), color-mix(in srgb, var(--red-500) 55%, transparent)); }
+:is(.obs-rc-legend, .obs-rc-tip) i.is-logs { background: color-mix(in srgb, var(--amber-500) 45%, transparent); border: 1px solid var(--amber-500); }
+.obs-rc-legend i.is-window { background: color-mix(in srgb, var(--red-500) 14%, transparent); border: 1px dashed color-mix(in srgb, var(--red-500) 55%, transparent); }
+.obs-rc-map-legend i.is-root { border-radius: 4px; border: 2px solid var(--red-500); background: color-mix(in srgb, var(--red-500) 12%, transparent); }
+.obs-rc-map-legend i.is-symptom { border-radius: 4px; border: 2px solid var(--amber-500); }
+.obs-rc-map-legend i.is-flow { width: 18px; height: 2px; border-radius: 0; background: repeating-linear-gradient(90deg, var(--red-500) 0 4px, transparent 4px 7px); }
+
+/* Graph */
+.obs-rc-mapcol { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.obs-rc-map-wrap { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--obs-line); border-radius: var(--radius-md); background: radial-gradient(ellipse at 80% 80%, color-mix(in srgb, var(--red-500) 6%, transparent), transparent 60%), var(--bg-card); }
+.obs-rc-map { display: block; margin: 0 auto; overflow: visible; }
+.obs-rc-dot { fill: color-mix(in srgb, var(--blue-600) 16%, transparent); }
+.obs-rc-edge-g { transition: opacity var(--motion-fast); }
+.obs-rc-edge-g.is-dim { opacity: .22; }
+.obs-rc-edge { fill: none; stroke: var(--neutral-400); stroke-linecap: round; stroke-dasharray: 1; animation: obs-spark-draw 900ms var(--ease-out) both; animation-delay: calc(200ms + var(--i, 0) * 80ms); }
+.obs-rc-edge-g.is-failing .obs-rc-edge { stroke: var(--red-500); }
+.obs-rc-edge-g.is-lit .obs-rc-edge { stroke: var(--accent-color); }
+.obs-rc-edge-g.is-failing.is-lit .obs-rc-edge { stroke: var(--red-600); }
+.obs-rc-edge-glow { fill: none; stroke: var(--red-500); stroke-width: 7; opacity: .35; animation: obs-rc-breathe 1.8s ease-in-out infinite; }
+@keyframes obs-rc-breathe { 50% { opacity: .1; } }
+.obs-rc-packet { fill: var(--neutral-500); opacity: .8; }
+.obs-rc-edge-g.is-failing .obs-rc-packet { fill: var(--red-600); opacity: 1; filter: drop-shadow(0 0 3px var(--red-500)); }
+.obs-rc-node { cursor: pointer; outline: none; transition: opacity var(--motion-fast); }
+.obs-rc-node-in { transform-box: fill-box; transform-origin: center; animation: obs-rc-node-in 520ms cubic-bezier(.3, 1.4, .5, 1) both; animation-delay: calc(var(--i, 0) * 70ms); transition: transform var(--motion-fast); }
+@keyframes obs-rc-node-in { from { opacity: 0; transform: scale(.7); } }
+.obs-rc-node:hover .obs-rc-node-in { transform: translateY(-2px); }
+.obs-rc-node.is-dim { opacity: .38; }
+.obs-rc-box { fill: var(--bg-card); stroke: var(--neutral-300); stroke-width: 1.2; filter: drop-shadow(0 2px 4px color-mix(in srgb, var(--blue-600) 10%, transparent)); transition: stroke-width var(--motion-fast); }
+.obs-rc-node:hover .obs-rc-box, .obs-rc-node:focus-visible .obs-rc-box { stroke-width: 2.2; }
+.obs-rc-node:focus-visible .obs-rc-box { stroke: var(--accent-color); }
+.obs-rc-node.is-failing .obs-rc-box { stroke: var(--red-400); }
+.obs-rc-node.is-symptom .obs-rc-box { stroke: var(--amber-500); fill: color-mix(in srgb, var(--amber-500) 8%, var(--bg-card)); }
+.obs-rc-node.is-root .obs-rc-box { stroke: var(--red-500); stroke-width: 2.4; fill: color-mix(in srgb, var(--red-500) 10%, var(--bg-card)); filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--red-500) 35%, transparent)); }
+.obs-rc-node.is-picked .obs-rc-box { stroke: var(--accent-color); stroke-width: 2.6; }
+.obs-rc-halo { fill: none; stroke: var(--red-500); stroke-width: 2; transform-box: fill-box; transform-origin: center; opacity: 0; animation: obs-rc-halo 2.7s var(--ease-out) infinite; animation-delay: calc(900ms + var(--k, 0) * 900ms); }
+@keyframes obs-rc-halo { 0% { opacity: .6; transform: scale(1); } 100% { opacity: 0; transform: scale(1.22, 1.6); } }
+.obs-rc-node-name { fill: var(--text-primary); font-size: 12px; font-weight: 650; }
+.obs-rc-node-sub { fill: var(--text-muted); font-size: 10.5px; }
+.obs-rc-node.is-root .obs-rc-node-sub { fill: var(--red-700); font-weight: 650; }
+.obs-rc-ring-track { fill: var(--bg-card); stroke: color-mix(in srgb, var(--neutral-400) 35%, transparent); stroke-width: 3; }
+.obs-rc-ring-arc { fill: none; stroke: var(--green-500); stroke-width: 3; stroke-linecap: round; stroke-dasharray: var(--e) 100; animation: obs-rc-ring 1.1s var(--ease-out) both .4s; }
+.obs-rc-ring-arc.is-warn { stroke: var(--amber-500); }
+.obs-rc-ring-arc.is-bad { stroke: var(--red-500); }
+@keyframes obs-rc-ring { from { stroke-dasharray: 0 100; } }
+.obs-rc-ring-text { fill: var(--text-secondary); font-size: 8.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.obs-rc-ring-key { margin-left: auto; }
+
+.obs-rc-detail { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--obs-line); border-radius: var(--radius-md); background: var(--bg-card); font-size: var(--text-sm); animation: obs-home-open var(--motion-normal) var(--ease-out) both; }
+.obs-rc-detail.is-root { border-color: color-mix(in srgb, var(--red-500) 35%, var(--obs-line)); background: linear-gradient(160deg, color-mix(in srgb, var(--red-500) 5%, var(--bg-card)), var(--bg-card) 55%); }
+.obs-rc-detail p { margin: 0; }
+.obs-rc-detail-head { display: flex; align-items: center; gap: 8px; }
+.obs-rc-detail-head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obs-rc-evidence { padding: 6px 8px; border-left: 3px solid color-mix(in srgb, var(--red-500) 50%, transparent); border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--neutral-400) 8%, transparent); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.obs-rc-step { display: flex; gap: 4px; align-items: flex-start; color: var(--text-secondary); }
+.obs-rc-step .ui-icon { flex: none; width: 14px; height: 14px; margin-top: 3px; }
+.obs-rc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.obs-rc-actions .btn { padding: 4px 10px; font-size: var(--text-xs); }
+@media (max-width: 640px) { .obs-rc-legend { padding-left: 0; } .obs-rc-chain { flex-direction: column; align-items: stretch; } .obs-rc-chain li { flex-direction: column; align-items: stretch; } .obs-rc-chain-link { width: auto; height: 26px; min-height: 0; } .obs-rc-chain-link i { left: 50%; right: auto; top: 2px; bottom: 6px; width: 2px; height: auto; background: repeating-linear-gradient(180deg, var(--red-500) 0 5px, transparent 5px 8px); animation: none; } .obs-rc-chain-link i::after { display: none; } .obs-rc-chain-link small { top: 0; left: 30px; } }
+@media (prefers-reduced-motion: reduce) {
+  .obs-rc, .obs-rc *, .obs-rc *::before, .obs-rc *::after { animation: none !important; transition: none !important; }
+  .obs-rc-halo, .obs-rc-ripple { display: none; }
+}
 /* Live motion (2026-12-16): a view arrives from the way the reader moved along the tab
    row, and one underline slides between tabs. backwards, not both: a transform kept
    after the entrance would make the panel the containing block of fixed sheets inside it. */
