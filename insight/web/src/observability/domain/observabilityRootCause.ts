@@ -257,3 +257,31 @@ export function rootCauseVerdict(graph: CauseGraph | null, timeline: Correlation
   else if (timeline && (timeline.firstAlert || timeline.errorOnset) && timeline.deploys.length === 0) parts.push("No release in this window, so look at load, a dependency or the platform first.");
   return parts.join(" ");
 }
+
+// ------------------------------------------------------------------ spread
+
+export interface SpreadStep { kind: "release" | "root" | "symptom" | "alert"; t: number | null; title: string; detail?: string; names?: string[] }
+
+/**
+ * How it spread, in order: the suspect release, the most likely start, what
+ * reacted to it, and the first alert. A step with nothing to show is left out;
+ * times come from the timeline (error onset) and the issues' own start.
+ */
+export function spreadChain(graph: CauseGraph | null, c: Correlation | null): SpreadStep[] {
+  const steps: SpreadStep[] = [];
+  const since = (n: CauseNode) => (n.issue?.since ? Math.floor(Date.parse(n.issue.since) / 1000) : null);
+  if (c?.suspect) steps.push({ kind: "release", t: c.suspect.deploy.t, title: c.suspect.deploy.title, detail: c.suspect.deploy.who });
+  const root = graph?.root;
+  if (root) {
+    const t = [c?.errorOnset ?? null, since(root)].filter((x): x is number => x !== null);
+    steps.push({ kind: "root", t: t.length ? Math.min(...t) : null, title: root.name, detail: root.diagnosis?.title ?? root.blamedBy?.diagnosis?.title ?? root.issue?.title });
+  }
+  const symptoms = (graph?.nodes ?? []).filter((n) => n.role === "symptom")
+    .sort((a, b) => (since(a) ?? Infinity) - (since(b) ?? Infinity));
+  if (symptoms.length) {
+    const ts = symptoms.map(since).filter((x): x is number => x !== null);
+    steps.push({ kind: "symptom", t: ts.length ? Math.min(...ts) : null, title: symptoms.length === 1 ? symptoms[0].name : `${symptoms.length} services`, names: symptoms.map((n) => n.name), detail: "reacting to it" });
+  }
+  if (c?.firstAlert) steps.push({ kind: "alert", t: c.firstAlert.t, title: "First alert", detail: c.firstAlert.who });
+  return steps;
+}

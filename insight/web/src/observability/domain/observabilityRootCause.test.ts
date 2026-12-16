@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { bucketStep, correlate, onset, rootCauseGraph, rootCauseVerdict, type IssueLike, type MapEdgeLike, type MapNodeLike } from "./observabilityRootCause.ts";
+import { bucketStep, correlate, onset, rootCauseGraph, rootCauseVerdict, spreadChain, type IssueLike, type MapEdgeLike, type MapNodeLike } from "./observabilityRootCause.ts";
 
 const T0 = Date.parse("2026-12-16T10:00:00Z") / 1000;
 const iso = (min: number) => new Date((T0 + min * 60) * 1000).toISOString();
@@ -85,4 +85,20 @@ assert.equal(rootCauseGraph(null, []), null);
   assert.match(rootCauseVerdict(null, c, issue("api", "critical", 26)), /Worst right now: api.*6 min after release “api 1\.5”/);
   const quiet = correlate({ from: T0, to: T0 + 3600, releases: [], issues: [issue("api", "critical", 26)] });
   assert.match(rootCauseVerdict(null, quiet), /No release in this window/);
+}
+
+// spreadChain: release → root → symptoms → alert
+{
+  const map = { nodes: [node("web", "warn"), node("api", "critical"), node("db", "unknown", { kind: "database" })], edges: [edge("web", "api", 8), edge("api", "db", 40)] };
+  const issues = [issue("api", "critical", 34), issue("web", "warning", 36)];
+  const g = rootCauseGraph(map, issues, [{ service: "api", message: "context deadline exceeded", http_status: "500", count: 9, points: [] }]);
+  const c = correlate({ from: T0, to: T0 + 3600, releases: [{ time: iso(30), kind: "deploy", title: "api 1.5" }], issues, errors: [{ service: "api", message: "x", http_status: "500", count: 9, points: [{ t: T0 + 32 * 60, v: 30 }] }] });
+  const steps = spreadChain(g, c);
+  assert.deepEqual(steps.map((s) => s.kind), ["release", "root", "symptom", "alert"]);
+  assert.equal(steps[1].title, "db");
+  assert.equal(steps[1].detail, "Timeout", "a blamed dependency carries its caller's diagnosis");
+  assert.equal(steps[1].t, T0 + 32 * 60, "the root starts at the error climb");
+  assert.deepEqual(steps[2].names, ["api", "web"], "earliest symptom first");
+  assert.equal(steps[3].t, T0 + 34 * 60);
+  assert.deepEqual(spreadChain(null, null), []);
 }
