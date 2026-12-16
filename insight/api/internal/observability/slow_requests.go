@@ -22,6 +22,10 @@ func logSlowerThan(next http.Handler, after time.Duration) http.Handler {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
+		// A live stream stays open by design (httpapi/observability_live.go).
+		if strings.HasSuffix(r.URL.Path, "/live") {
+			return
+		}
 		if took := time.Since(start); took > after {
 			query := r.URL.Query()
 			// The other parameters by name only: a search's text stays out

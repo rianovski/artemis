@@ -3766,3 +3766,25 @@ button.obs-act-seek:hover { background: var(--bg-secondary); }
 .observability .obs-scope-caption { display: inline-block; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 @media (min-width: 600px) { .observability .obs-project select { max-width: 240px; } }
 .observability td.obs-break { min-width: 160px; }
+
+/* Live motion (2026-12-16): a view arrives from the way the reader moved along the tab
+   row, and one underline slides between tabs. backwards, not both: a transform kept
+   after the entrance would make the panel the containing block of fixed sheets inside it. */
+.obs-tab-panel { animation: obs-view-rise var(--motion-overlay) var(--ease-out) backwards; }
+.obs-tab-panel[data-enter="next"] { animation-name: obs-view-next; }
+.obs-tab-panel[data-enter="back"] { animation-name: obs-view-back; }
+@keyframes obs-view-rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes obs-view-next { from { opacity: 0; transform: translateX(16px); } }
+@keyframes obs-view-back { from { opacity: 0; transform: translateX(-16px); } }
+.obs-tabs { position: relative; }
+.obs-tabs-ink { position: absolute; left: 0; bottom: -1px; width: 0; height: 2px; border-radius: 2px 2px 0 0; background: linear-gradient(90deg, var(--accent-color), color-mix(in srgb, var(--accent-color) 55%, var(--cyan-500))); pointer-events: none; opacity: 0; }
+.obs-tabs.has-ink > .obs-tabs-ink { opacity: 1; }
+.obs-tabs-ink[data-ready] { transition: transform var(--motion-slow) var(--ease-out), width var(--motion-slow) var(--ease-out); }
+.obs-tabs.has-ink > button.active::after { content: none; }
+@media (max-width: 899px) { .obs-tabs-ink { bottom: 0; } }
+/* The Live frame says when the server's stream, not a timer, sets the beat. */
+.obs-live.is-stream.is-live .obs-live-dot { box-shadow: 0 0 0 2px color-mix(in srgb, var(--success) 22%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .obs-tab-panel { animation: none !important; }
+  .obs-tabs-ink[data-ready] { transition: none !important; }
+}

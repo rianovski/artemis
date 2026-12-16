@@ -96,3 +96,26 @@ export function viewIssueBadges(issues: ReadonlyArray<Pick<ObsHealthIssue, "seve
 }
 
 export const issuesText = (count: number) => `${count} ${count === 1 ? "issue" : "issues"}`;
+
+/** Where a view sits in its menu group: its item's place, with a sub-view just after its parent. */
+function viewPlace(groups: ReadonlyArray<NavGroup>, view: string): { group: string; at: number } | null {
+  const group = groupOfView(groups, view);
+  if (!group) return null;
+  const item = navTab(view as Tab);
+  const at = group.tabs.findIndex(([id]) => id === item);
+  if (at < 0) return null;
+  const subs = SUB_TABS[item] ?? [];
+  const sub = Math.max(0, subs.findIndex(([id]) => id === view));
+  return { group: group.label, at: at + sub / (subs.length + 1) };
+}
+
+/**
+ * Which way the page moves when one view opens after another: 1 to a view
+ * further along the same tab row (it comes in from the right), -1 back, 0
+ * for a jump to another group or the same view (it rises in place).
+ */
+export function viewDirection(groups: ReadonlyArray<NavGroup>, from: string, to: string): -1 | 0 | 1 {
+  const a = viewPlace(groups, from), b = viewPlace(groups, to);
+  if (!a || !b || a.group !== b.group || a.at === b.at) return 0;
+  return b.at > a.at ? 1 : -1;
+}

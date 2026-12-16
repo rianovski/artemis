@@ -2,10 +2,12 @@ import { markRefreshPressed } from "../domain/observabilityRefresh.ts";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Icon } from "../components/Icon.tsx";
 import { ago } from "../domain/staleAge.ts";
+import { createSseParser, streamGivesUp, streamRetryDelay } from "../domain/liveStream.ts";
 
 // Live data: an open page re-reads on a short beat, says when it last got an
 // answer, and shows what changed, so a reader can see the data moving without
-// pressing refresh.
+// pressing refresh. The beat comes from the server's live stream when it can
+// (domain/liveStream.ts), and from a timer in the page when it cannot.
 
 /** How often a live page re-reads: as often as agents send. The server caches answers for 5 seconds. */
 export const LIVE_MS = 5_000;
@@ -47,13 +49,89 @@ export function useLiveTracker() {
   return useContext(ObsLiveContext);
 }
 
+/** Where the beat comes from: the server's live stream, or the page's own timer. */
+export type LiveTransport = "stream" | "poll";
+
 export type LiveStatus = {
+  transport?: LiveTransport;
   enabled: boolean; loading: boolean; failed: boolean; updatedAt: number | null; beatAt: number; intervalMs: number;
   /** When the oldest older answer on screen was read, while newer ones are asked for (domain/staleAge.ts). */
   staleSince?: number | null;
 };
 
 export const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+
+const LIVE_STREAM_URL = "/api/v1/observability/live";
+
+// An API without the stream (an older one) is asked once per visit, not by
+// every page that opens.
+let streamUnavailable = false;
+
+/**
+ * Follows the server's live stream while enabled and the browser tab is
+ * visible, and calls onBeat on each beat. Says "stream" while the stream is
+ * open; "poll" means the page should keep its own timer. A lost stream is
+ * opened again after a wait that grows; a hidden tab closes it, so tabs in
+ * the background hold no connection (a browser allows six per server over
+ * HTTP/1.1).
+ */
+export function useLiveStream(intervalMs: number, enabled: boolean, onBeat: () => void): LiveTransport {
+  const [open, setOpen] = useState(false);
+  const [visible, setVisible] = useState(() => typeof document === "undefined" || document.visibilityState === "visible");
+  const beat = useRef(onBeat);
+  beat.current = onBeat;
+  useEffect(() => {
+    const seen = () => setVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, []);
+  useEffect(() => {
+    setOpen(false);
+    if (!enabled || !visible || streamUnavailable || typeof fetch === "undefined" || typeof TextDecoder === "undefined") return;
+    const abort = new AbortController();
+    let failures = 0;
+    let retryTimer = 0;
+    let hint: number | null = null;
+    const connect = async () => {
+      let status = 0;
+      try {
+        const response = await fetch(`${LIVE_STREAM_URL}?every=${intervalMs}`, {
+          credentials: "same-origin", cache: "no-store", signal: abort.signal,
+          headers: { Accept: "text/event-stream", "X-Artemis-Request": "1" },
+        });
+        status = response.status;
+        if (!response.ok) throw new Error(`live stream answered ${status}`);
+        // Something between here and the API that answers with a page
+        // instead (a proxy's), or a browser that cannot stream a body.
+        if (!response.body || !response.headers.get("Content-Type")?.startsWith("text/event-stream")) { streamUnavailable = true; return; }
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        const parser = createSseParser();
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          for (const event of parser.feed(decoder.decode(value, { stream: true }))) {
+            if (event.event === "hello") { failures = 0; setOpen(true); }
+            else if (event.event === "beat") beat.current();
+          }
+          hint = parser.retry() ?? hint;
+        }
+      } catch {
+        if (abort.signal.aborted) return;
+      }
+      if (abort.signal.aborted) return;
+      setOpen(false);
+      // A stream the server ends on purpose (its age limit) after a good run
+      // is opened again at once; a refusal or a failure waits.
+      if (status !== 0 && streamGivesUp(status)) { streamUnavailable = true; return; }
+      failures += 1;
+      retryTimer = window.setTimeout(() => { void connect(); }, failures === 1 && status === 200 ? 0 : streamRetryDelay(failures, hint));
+    };
+    void connect();
+    return () => { abort.abort(); window.clearTimeout(retryTimer); };
+  }, [intervalMs, enabled, visible]);
+  return open ? "stream" : "poll";
+}
 
 /** A tick that advances every intervalMs while enabled and the browser tab is visible. */
 export function useLiveRefresh(intervalMs: number, enabled: boolean) {
@@ -68,13 +146,29 @@ export function useLiveRefresh(intervalMs: number, enabled: boolean) {
   const [idleAt, setIdleAt] = useState(() => Date.now());
   const refreshNow = useCallback(() => { setTick((v) => v + 1); setBeatAt(Date.now()); }, []);
   const busy = pending > 0;
+  const busyNow = useRef(busy);
+  busyNow.current = busy;
   useEffect(() => { if (!busy) setIdleAt(Date.now()); }, [busy]);
+  // A server beat while the last reads still run is skipped, as the timer
+  // waits for them: the next beat comes one interval later anyway.
+  const transport = useLiveStream(intervalMs, enabled, useCallback(() => {
+    if (!busyNow.current && document.visibilityState === "visible") refreshNow();
+  }, [refreshNow]));
+  const streaming = transport === "stream";
+  useEffect(() => {
+    // The stream beats while it is open; coming back to the tab reads at
+    // once if a beat was missed, before the stream opens again.
+    if (!enabled || !streaming) return;
+    const back = () => { if (document.visibilityState === "visible" && Date.now() >= beatAt + intervalMs) refreshNow(); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [beatAt, intervalMs, enabled, streaming, refreshNow]);
   useEffect(() => {
     // A beat never starts while the last one's reads are still running: on a
     // long range they can take longer than the interval, and stacking them
     // only made every read slower. After a slow beat the next one also waits
     // half an interval, so the server is never read back to back.
-    if (!enabled || busy) return;
+    if (!enabled || busy || streaming) return;
     const due = Math.max(beatAt + intervalMs, idleAt + intervalMs / 2);
     // Each beat schedules the next, so Refresh now also restarts the countdown.
     const timer = window.setTimeout(() => { if (document.visibilityState === "visible") refreshNow(); }, Math.max(0, due - Date.now()));
@@ -82,7 +176,7 @@ export function useLiveRefresh(intervalMs: number, enabled: boolean) {
     const back = () => { if (document.visibilityState === "visible" && Date.now() >= due) refreshNow(); };
     document.addEventListener("visibilitychange", back);
     return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", back); };
-  }, [beatAt, idleAt, intervalMs, enabled, busy, refreshNow]);
+  }, [beatAt, idleAt, intervalMs, enabled, busy, streaming, refreshNow]);
   const tracker = useMemo<LiveTracker>(() => ({
     begin: () => setPending((n) => n + 1),
     end: (ok) => {
@@ -98,7 +192,7 @@ export function useLiveRefresh(intervalMs: number, enabled: boolean) {
     }),
   }), []);
   const staleSince = staleParts.size === 0 ? null : Math.min(...staleParts.values());
-  const status: LiveStatus = { enabled, loading: pending > 0, failed, updatedAt, beatAt, intervalMs, staleSince };
+  const status: LiveStatus = { transport, enabled, loading: pending > 0, failed, updatedAt, beatAt, intervalMs, staleSince };
   return { tick, refreshNow, tracker, status };
 }
 
@@ -126,9 +220,10 @@ export function LiveBadge({ status, onRefresh, onToggle, onInterval }: { status:
     : status.failed ? (since === null ? "Update failed" : `Part failed · rest ${ago(since)}`)
     : since === null ? "Waiting for data"
     : ago(since);
+  const how = status.transport === "stream" ? "Streaming: the server says when new data is ready" : `Refreshing every ${intervalLabel(status.intervalMs)}`;
   const title = staleFor !== null ? `Showing the last answer, from ${ago(staleFor)}, while a newer one is read`
-    : since === null ? undefined : `Last updated ${ago(since)}`;
-  return <div className={`obs-live is-${state}`} title={title}>
+    : since === null ? (status.enabled ? how : undefined) : status.enabled ? `Last updated ${ago(since)} · ${how}` : `Last updated ${ago(since)}`;
+  return <div className={`obs-live is-${state}${status.transport === "stream" ? " is-stream" : ""}`} title={title}>
     <span className="obs-live-dot" aria-hidden="true" />
     <span className="obs-live-label"><strong>{status.enabled ? "Live" : "Paused"}</strong><span aria-label={`Updated ${text}`}>{text}</span></span>
     {status.enabled && <span className="obs-live-progress" aria-hidden="true"><span key={status.beatAt} style={{ animationDuration: `${status.intervalMs}ms` }} /></span>}

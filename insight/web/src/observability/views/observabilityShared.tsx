@@ -1,5 +1,5 @@
 import { timeTicks } from "../domain/timeTicks.ts";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { absoluteRange, assignColors, clampBounds, isAbsolute, rangeBounds, spansDays } from "../domain/observabilityQuery.ts";
 import { useObsTime } from "./observabilityKit.tsx";
@@ -12,6 +12,7 @@ import { COVERAGE_HINT, coverageLabel } from "../domain/observabilityCoverage.ts
 import { RETRY_AFTER_MS, STACK_AFTER_MS, onlyRefreshChanged, refreshPressedSince, restAfter } from "../domain/observabilityRefresh.ts";
 import { PENDING_REREADS, PENDING_REREAD_MS, STALE_REREADS, STALE_REREAD_MS, isPending, staleAgeOf } from "../domain/staleAge.ts";
 import { METRIC_HUES, chartHue, metricHue, type MetricHue } from "../domain/observabilityHue.ts";
+import { CHART_TWEEN_MS, blendRows, canTween, easeOut, type TweenRow } from "../domain/chartTween.ts";
 
 // Formatting, charts and data loading shared by the Observability tabs.
 
@@ -97,6 +98,55 @@ function chartRows(series: ObsSeries[], bands: ObsBand[] = [], forecast: ObsSeri
   return [...rows.values()].sort((a, b) => a.t - b.t);
 }
 
+/** Frames of a chart's ease at most this often: ~30 a second keeps a page of charts light. */
+const TWEEN_FRAME_MS = 32;
+
+/**
+ * The rows a chart draws: on a live refresh they ease from what is on screen
+ * to the new answer (domain/chartTween.ts), lines moving to their new values
+ * and a new point growing out of the line's end; otherwise the answer as it
+ * is. A refresh that lands mid-ease starts from where the lines are.
+ */
+function useTweenedRows<R extends TweenRow>(rows: R[], on: boolean): R[] {
+  const [shown, setShown] = useState(rows);
+  const onScreen = useRef<R[]>(rows);
+  useEffect(() => {
+    const from = onScreen.current;
+    if (!on || !canTween(from, rows) || document.visibilityState !== "visible") {
+      onScreen.current = rows;
+      setShown(rows);
+      return;
+    }
+    let frame = 0, drawnAt = 0;
+    const start = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, (now - start) / CHART_TWEEN_MS);
+      if (k < 1 && now - drawnAt < TWEEN_FRAME_MS) { frame = requestAnimationFrame(step); return; }
+      drawnAt = now;
+      const next = (k < 1 ? blendRows(from, rows, easeOut(k)) : rows) as R[];
+      onScreen.current = next;
+      setShown(next);
+      if (k < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [rows, on]);
+  return on ? shown : rows;
+}
+
+/** Whether an element is on screen; true where the browser cannot tell. */
+function useOnScreen(element: RefObject<Element | null>) {
+  const [seen, setSeen] = useState(true);
+  useEffect(() => {
+    const node = element.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const watch = new IntersectionObserver((entries) => setSeen(entries.some((entry) => entry.isIntersecting)));
+    watch.observe(node);
+    return () => watch.disconnect();
+  }, [element]);
+  return seen;
+}
+
 /** Most lines one tooltip lists; a chart of one line per version or pod would otherwise fill the page. */
 const TOOLTIP_ROWS = 8;
 
@@ -146,7 +196,7 @@ function ValueTick(props: unknown) {
 export function TimeChart({ title, hint, series, rangeKey, format, unit, bands, forecast, markers, compare, colorOf, thresholds, integer }: { integer?: boolean; title: string; hint?: string; series: ObsSeries[]; rangeKey: string; format: (value: number) => string; unit?: string; bands?: ObsBand[]; forecast?: ObsSeries[]; markers?: ChartMarker[]; compare?: ChartCompare;
   /** A colour that carries meaning (a vital's rating) instead of the name's identity colour. */
   colorOf?: (name: string) => string | undefined; thresholds?: ChartThreshold[] }) {
-  const rows = useMemo(() => chartRows(series, bands, forecast, compare), [series, bands, forecast, compare]);
+  const answer = useMemo(() => chartRows(series, bands, forecast, compare), [series, bands, forecast, compare]);
   const label = timeLabel(rangeKey);
   // The value axis is as wide as its longest label ("2.79 GiB", "3000m"):
   // a fixed width wrapped the longer ones onto two clipped lines.
@@ -193,9 +243,14 @@ export function TimeChart({ title, hint, series, rangeKey, format, unit, bands, 
   const hasPoints = series.some((line) => line.points.length > 0);
   useEffect(() => { if (hasPoints) drawn.current = true; }, [hasPoints]);
   const animate = !drawn.current && series.length <= 12 && !reducedMotion();
+  const box = useRef<HTMLElement>(null);
+  // After it is drawn in, a chart on screen eases to each new answer (a live
+  // refresh) instead of jumping; many lines, long series or reduced motion
+  // stay still.
+  const onScreen = useOnScreen(box);
+  const rows = useTweenedRows(answer, drawn.current && onScreen && series.length <= 12 && answer.length <= 1500 && !reducedMotion());
   // One pulse per view (DESIGN.md › Motion): only the first chart on the page marks "now";
   // the others show it on hover. Checked after each render, as charts come and go.
-  const box = useRef<HTMLElement>(null);
   const [lead, setLead] = useState(false);
   useEffect(() => {
     const first = box.current !== null && document.querySelector(".obs-chart") === box.current;
