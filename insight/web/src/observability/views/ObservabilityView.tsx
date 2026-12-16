@@ -51,7 +51,7 @@ import { absoluteRange, isAbsolute, rangeBounds } from "../domain/observabilityQ
 import { setupLink } from "../domain/observabilitySetupCatalog.ts";
 import { groupsForWorkspace, isViewShown, isViewVisible, onlyViewsFor, startView, startViewFor, visibleGroups } from "../domain/observabilityVisibility.ts";
 import { publishObservabilityMenu } from "../domain/observabilityMenu.ts";
-import { ALL_TABS, HIDDEN_VIEWS, SEARCH_NAMES, SUB_TABS, TAB_GROUPS, groupOfView, issueBadges, navTab, viewIssueBadges, type NavGroup, type Tab } from "../domain/observabilityNav.ts";
+import { ALL_TABS, HIDDEN_VIEWS, SEARCH_NAMES, SUB_TABS, TAB_GROUPS, groupOfView, issueBadges, navTab, viewDirection, viewIssueBadges, type NavGroup, type Tab } from "../domain/observabilityNav.ts";
 import "../styles/observability.css";
 import { rangeText } from "../domain/observabilityQuery.ts";
 import { KIND_FILTERS, countByKind, filterByKind, headline, kindOf, parseKindFilter, type KindFilter } from "../domain/observabilityServiceKinds.ts";
@@ -316,6 +316,10 @@ export function ObservabilityView({ showToast, isAdmin, teams, api = observabili
   const group = groupOfView(TAB_GROUPS, tab);
   // The app sidebar lists the categories (and their badges); this page shows the open category's views.
   const viewGroup = groupOfView(navGroups, tab);
+  // Which way the last change of view went, for the panel's entrance.
+  const shownTab = useRef(tab);
+  const tabMove = useRef<-1 | 0 | 1>(0);
+  if (shownTab.current !== tab) { tabMove.current = viewDirection(navGroups, shownTab.current, tab); shownTab.current = tab; }
   useEffect(() => { publishObservabilityMenu({ group: group?.label ?? null, badges, categories }); }, [group, badges, categories]);
   useEffect(() => () => publishObservabilityMenu(null), []);
   // A sub-view (Readiness under Service Directory) is named, not its parent's title alone.
@@ -437,46 +441,51 @@ export function ObservabilityView({ showToast, isAdmin, teams, api = observabili
           onOpen={openService} onTrace={setTrace} onEndpoint={setEndpoint} onCatalog={() => selectTab("catalog")} teams={teamNames} />
         : <Fragment key={`${selected}/${drill}`}>
           {SUB_TABS[navTab(tab)] && <Tabs value={tab} onChange={selectTab} label={group?.tabs.find(([id]) => id === navTab(tab))?.[1] ?? "Views"} tabs={SUB_TABS[navTab(tab)]!.filter(([id]) => isViewShown(id, visible, workspace))} />}
-          {tab === "home" && <HomeTab api={api} workspace={workspace} range={range} tick={tick} onIncident={canCreateIncident ? setIncident : undefined} onInvestigate={canInvestigate ? investigate : undefined} />}
-          {tab === "overview" && <OverviewTab api={api} workspace={workspace} range={range} tick={tick} onOpen={openService} onTab={selectTab} />}
-          {tab === "map" && <ServiceMapTab api={api} workspace={workspace} range={range} tick={tick} onOpen={openService} />}
-          {tab === "instrument" && <div className="obs-page"><SetupPointer item="apm-sdk" workspace={workspace} label="Open Add Tracing in Setup"><span className="muted">Add Tracing moved to Manage Observability › Setup › Tracing by hand, with every other way to send data.</span></SetupPointer></div>}
-          {tab === "usm" && <UniversalServicesTab api={api} workspace={workspace} range={range} tick={tick} onOpen={openService} />}
-          {tab === "scorecards" && <ScorecardsTab api={api} workspace={workspace} tick={tick} onOpen={openService} onCatalog={() => selectTab("catalog")} />}
-          {tab === "notebooks" && <NotebooksTab api={api} workspace={workspace} range={range} tick={tick} showToast={showToast} onTrace={setTrace} seed={seed} onSeedUsed={clearSeed} openId={notebookId} onOpenId={setNotebookId} />}
-          {tab === "logs" && <LogExplorer api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} />}
-          {tab === "traces" && <TraceExplorer api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} />}
-          {tab === "rum" && <RumTab api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} onExplorer={() => selectTab("rum-explorer")} />}
-          {tab === "mobile" && <MobileTab api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} onIncident={canCreateIncident ? setIncident : undefined} onInvestigate={canInvestigate ? investigate : undefined} />}
-          {tab === "rum-explorer" && <RumExplorerTab api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} />}
-          {tab === "workloads" && <WorkloadsTab api={api} workspace={workspace} range={range} tick={tick} />}
-          {tab === "errors" && <ErrorTracking api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} onIncident={canCreateIncident ? setIncident : undefined} onInvestigate={canInvestigate ? investigate : undefined} />}
-          {tab === "profiling" && <ProfilingTab api={api} workspace={workspace} range={range} tick={tick} />}
-          {tab === "deployments" && <DeploymentsTab api={api} workspace={workspace} range={range} tick={tick} />}
-          {tab === "slos" && <SloTab api={api} workspace={workspace} range={range} tick={tick} />}
-          {tab === "hosts" && <HostsTab api={api} workspace={workspace} range={range} tick={tick} />}
-          {tab === "processes" && <ProcessesTab api={api} workspace={workspace} range={range} tick={tick} />}
-          {tab === "security" && <SecurityTab api={api} workspace={workspace} range={range} tick={tick} onIncident={canCreateIncident ? setIncident : undefined} teams={teamNames} />}
-          {tab === "siem" && (canSiem ? <SignalsTab api={api} workspace={workspace} range={range} tick={tick} canTriage={canInvestigate} onIncident={canCreateIncident ? setIncident : undefined} />
-            : <EmptyState kind="no-access" what="Security signals need the Observability · SIEM permission." />)}
-          {tab === "siem-rules" && (canSiem ? <DetectionRulesTab api={api} workspace={workspace} tick={tick} />
-            : <EmptyState kind="no-access" what="Detection rules need the Observability · SIEM permission." />)}
-          {tab === "network" && <NetworkTab api={api} workspace={workspace} range={range} tick={tick} />}
-          {tab === "kubernetes" && <KubernetesExplorer api={api} workspace={workspace} range={range} tick={tick} />}
-          {tab === "hostmap" && <HostMapTab api={api} workspace={workspace} range={range} tick={tick} />}
-          {tab === "containermap" && <ContainerMapTab api={api} workspace={workspace} range={range} tick={tick} />}
-          {tab === "explorer" && <MetricsExplorerTab api={api} workspace={workspace} range={range} tick={tick} seed={metricSeed} onSeedUsed={clearMetricSeed} />}
-          {tab === "metrics-summary" && <MetricsSummaryTab api={api} workspace={workspace} tick={tick} onExplore={(metric) => { setMetricSeed(metric); selectTab("explorer"); }} />}
-          {tab === "dashboards" && <DashboardsTab api={api} workspace={workspace} range={range} tick={tick} showToast={showToast} onTrace={setTrace} />}
-          {tab === "monitors" && <MonitorsTab api={api} workspace={workspace} tick={tick} showToast={showToast} isAdmin={isAdmin} />}
-          {tab === "events" && <EventsTab api={api} workspace={workspace} range={range} tick={tick} onOpen={openService} />}
-          {tab === "watchdog" && <WatchdogTab api={api} workspace={workspace} range={range} tick={tick} onIncident={canCreateIncident ? setIncident : undefined} onInvestigate={canInvestigate ? investigate : undefined} />}
-          {tab === "catalog" && <CatalogTab api={api} workspace={workspace} range={range} tick={tick} teams={teams} showToast={showToast} onOpen={openService} />}
-          {tab === "synthetics" && <SyntheticsTab api={api} workspace={workspace} range={range} tick={tick} isAdmin={isAdmin} showToast={showToast} />}
-          {tab === "databases" && <DatabasesTab api={api} workspace={workspace} range={range} tick={tick} onOpenAzure={(kind) => { setAzureKind(kind); selectTab("azure"); }} isAdmin={isAdmin} showToast={showToast} />}
-          {tab === "db-queries" && <QueryMetricsTab api={api} workspace={workspace} range={range} tick={tick} />}
-          {tab === "queues" && <QueuesTab api={api} workspace={workspace} range={range} tick={tick} />}
-          {tab === "azure" && <AzureTab api={api} workspace={workspace} range={range} tick={tick} initialKind={azureKind} isAdmin={isAdmin} />}
+          {/* A view arrives instead of appearing: from the right when it is further
+              along the tab row, from the left when it is back, rising in place from
+              another group. Keyed by view, so each opening plays once. */}
+          <div key={tab} className="obs-tab-panel" data-enter={tabMove.current > 0 ? "next" : tabMove.current < 0 ? "back" : "rise"}>
+            {tab === "home" && <HomeTab api={api} workspace={workspace} range={range} tick={tick} onIncident={canCreateIncident ? setIncident : undefined} onInvestigate={canInvestigate ? investigate : undefined} />}
+            {tab === "overview" && <OverviewTab api={api} workspace={workspace} range={range} tick={tick} onOpen={openService} onTab={selectTab} />}
+            {tab === "map" && <ServiceMapTab api={api} workspace={workspace} range={range} tick={tick} onOpen={openService} />}
+            {tab === "instrument" && <div className="obs-page"><SetupPointer item="apm-sdk" workspace={workspace} label="Open Add Tracing in Setup"><span className="muted">Add Tracing moved to Manage Observability › Setup › Tracing by hand, with every other way to send data.</span></SetupPointer></div>}
+            {tab === "usm" && <UniversalServicesTab api={api} workspace={workspace} range={range} tick={tick} onOpen={openService} />}
+            {tab === "scorecards" && <ScorecardsTab api={api} workspace={workspace} tick={tick} onOpen={openService} onCatalog={() => selectTab("catalog")} />}
+            {tab === "notebooks" && <NotebooksTab api={api} workspace={workspace} range={range} tick={tick} showToast={showToast} onTrace={setTrace} seed={seed} onSeedUsed={clearSeed} openId={notebookId} onOpenId={setNotebookId} />}
+            {tab === "logs" && <LogExplorer api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} />}
+            {tab === "traces" && <TraceExplorer api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} />}
+            {tab === "rum" && <RumTab api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} onExplorer={() => selectTab("rum-explorer")} />}
+            {tab === "mobile" && <MobileTab api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} onIncident={canCreateIncident ? setIncident : undefined} onInvestigate={canInvestigate ? investigate : undefined} />}
+            {tab === "rum-explorer" && <RumExplorerTab api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} />}
+            {tab === "workloads" && <WorkloadsTab api={api} workspace={workspace} range={range} tick={tick} />}
+            {tab === "errors" && <ErrorTracking api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} onIncident={canCreateIncident ? setIncident : undefined} onInvestigate={canInvestigate ? investigate : undefined} />}
+            {tab === "profiling" && <ProfilingTab api={api} workspace={workspace} range={range} tick={tick} />}
+            {tab === "deployments" && <DeploymentsTab api={api} workspace={workspace} range={range} tick={tick} />}
+            {tab === "slos" && <SloTab api={api} workspace={workspace} range={range} tick={tick} />}
+            {tab === "hosts" && <HostsTab api={api} workspace={workspace} range={range} tick={tick} />}
+            {tab === "processes" && <ProcessesTab api={api} workspace={workspace} range={range} tick={tick} />}
+            {tab === "security" && <SecurityTab api={api} workspace={workspace} range={range} tick={tick} onIncident={canCreateIncident ? setIncident : undefined} teams={teamNames} />}
+            {tab === "siem" && (canSiem ? <SignalsTab api={api} workspace={workspace} range={range} tick={tick} canTriage={canInvestigate} onIncident={canCreateIncident ? setIncident : undefined} />
+              : <EmptyState kind="no-access" what="Security signals need the Observability · SIEM permission." />)}
+            {tab === "siem-rules" && (canSiem ? <DetectionRulesTab api={api} workspace={workspace} tick={tick} />
+              : <EmptyState kind="no-access" what="Detection rules need the Observability · SIEM permission." />)}
+            {tab === "network" && <NetworkTab api={api} workspace={workspace} range={range} tick={tick} />}
+            {tab === "kubernetes" && <KubernetesExplorer api={api} workspace={workspace} range={range} tick={tick} />}
+            {tab === "hostmap" && <HostMapTab api={api} workspace={workspace} range={range} tick={tick} />}
+            {tab === "containermap" && <ContainerMapTab api={api} workspace={workspace} range={range} tick={tick} />}
+            {tab === "explorer" && <MetricsExplorerTab api={api} workspace={workspace} range={range} tick={tick} seed={metricSeed} onSeedUsed={clearMetricSeed} />}
+            {tab === "metrics-summary" && <MetricsSummaryTab api={api} workspace={workspace} tick={tick} onExplore={(metric) => { setMetricSeed(metric); selectTab("explorer"); }} />}
+            {tab === "dashboards" && <DashboardsTab api={api} workspace={workspace} range={range} tick={tick} showToast={showToast} onTrace={setTrace} />}
+            {tab === "monitors" && <MonitorsTab api={api} workspace={workspace} tick={tick} showToast={showToast} isAdmin={isAdmin} />}
+            {tab === "events" && <EventsTab api={api} workspace={workspace} range={range} tick={tick} onOpen={openService} />}
+            {tab === "watchdog" && <WatchdogTab api={api} workspace={workspace} range={range} tick={tick} onIncident={canCreateIncident ? setIncident : undefined} onInvestigate={canInvestigate ? investigate : undefined} />}
+            {tab === "catalog" && <CatalogTab api={api} workspace={workspace} range={range} tick={tick} teams={teams} showToast={showToast} onOpen={openService} />}
+            {tab === "synthetics" && <SyntheticsTab api={api} workspace={workspace} range={range} tick={tick} isAdmin={isAdmin} showToast={showToast} />}
+            {tab === "databases" && <DatabasesTab api={api} workspace={workspace} range={range} tick={tick} onOpenAzure={(kind) => { setAzureKind(kind); selectTab("azure"); }} isAdmin={isAdmin} showToast={showToast} />}
+            {tab === "db-queries" && <QueryMetricsTab api={api} workspace={workspace} range={range} tick={tick} />}
+            {tab === "queues" && <QueuesTab api={api} workspace={workspace} range={range} tick={tick} />}
+            {tab === "azure" && <AzureTab api={api} workspace={workspace} range={range} tick={tick} initialKind={azureKind} isAdmin={isAdmin} />}
+          </div>
         </Fragment>)}
     </div>
     </div>

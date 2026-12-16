@@ -34,6 +34,7 @@ var ConsoleObservabilityRoutes = []string{
 	consoleObservabilityPath + "/notify-routes",
 	consoleObservabilityPath + "/notify-outbox",
 	consoleObservabilityPath + "/workspaces",
+	consoleObservabilityPath + "/live",
 	consoleObservabilityPath + "/registry",
 	consoleObservabilityPath + "/registry-workspace",
 	consoleObservabilityPath + "/registry-project",
@@ -403,6 +404,7 @@ type ObservabilityGrants interface {
 // shows what Artemis collects (services, latency, errors, workloads).
 //
 //	GET /api/v1/observability/workspaces                  workspaces the caller may open
+//	GET /api/v1/observability/live?every=5000             server-sent beats that tell an open page when to re-read (observability_live.go)
 //	GET /api/v1/observability/overview?cluster&project&range
 //	GET /api/v1/observability/service?cluster&project&service&range[&env&version][&compare=day|week]
 //	GET /api/v1/observability/workloads?cluster&project&range
@@ -748,6 +750,10 @@ func (h *ConsoleObservabilityHandler) ServeHTTP(w http.ResponseWriter, r *http.R
 	}
 	if sub == "health" {
 		h.health(w, r, caller)
+		return
+	}
+	if sub == "live" {
+		h.live(w, r, caller)
 		return
 	}
 	if sub == "security-state" {
