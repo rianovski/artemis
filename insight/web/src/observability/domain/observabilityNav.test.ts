@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { ALL_TABS, SUB_TABS, TAB_GROUPS, groupOfView, issueBadges, navTab, viewIssueBadges, type Tab } from "./observabilityNav.ts";
+import { ALL_TABS, SUB_TABS, TAB_GROUPS, groupOfView, issueBadges, navTab, viewDirection, viewIssueBadges, type Tab } from "./observabilityNav.ts";
 
 const issue = (severity: "critical" | "warning" | "info", ...views: string[]) => ({ severity, signals: views.map((view) => ({ source: "s", severity, title: "t", detail: "", view })) });
 
@@ -40,4 +40,16 @@ const issue = (severity: "critical" | "warning" | "info", ...views: string[]) =>
   assert.equal(badges.get("home"), undefined);
   assert.equal(badges.size, 3);
   assert.equal(viewIssueBadges(null).size, 0);
+}
+
+{ // a view further along its tab row comes from the right, an earlier one from the left
+  assert.equal(viewDirection(TAB_GROUPS, "overview", "traces"), 1);
+  assert.equal(viewDirection(TAB_GROUPS, "traces", "overview"), -1);
+  // A sub-view sits just after its parent, before the next item.
+  assert.equal(viewDirection(TAB_GROUPS, "overview", "catalog"), 1);
+  assert.equal(viewDirection(TAB_GROUPS, "catalog", "map"), 1);
+  assert.equal(viewDirection(TAB_GROUPS, "hostmap", "hosts"), -1);
+  // Another group, or the same view, rises in place.
+  assert.equal(viewDirection(TAB_GROUPS, "overview", "hosts"), 0);
+  assert.equal(viewDirection(TAB_GROUPS, "traces", "traces"), 0);
 }

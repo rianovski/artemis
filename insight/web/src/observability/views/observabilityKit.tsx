@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
 import { createPortal } from "react-dom";
 import { Icon } from "../components/Icon.tsx";
@@ -287,6 +287,25 @@ export function Tabs<T extends string>({ value, onChange, tabs, label, max = 7, 
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
   }, [open]);
+  // One underline slides from the tab that was open to the one chosen
+  // (styles: .obs-tabs-ink); it is placed without moving the first time.
+  const ink = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const row = box.current, mark = ink.current;
+    if (!row || !mark) return;
+    const place = () => {
+      const active = row.querySelector<HTMLElement>(':scope > button[aria-selected="true"]');
+      row.classList.toggle("has-ink", active !== null);
+      if (!active) return;
+      mark.style.width = `${active.offsetWidth}px`;
+      mark.style.transform = `translateX(${active.offsetLeft}px)`;
+    };
+    place();
+    const ready = requestAnimationFrame(() => { mark.dataset.ready = "1"; });
+    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    watch?.observe(row);
+    return () => { cancelAnimationFrame(ready); watch?.disconnect(); };
+  }, [value, tabs]);
   const split = tabs.length > max;
   const first = split ? tabs.slice(0, max - 1) : tabs;
   const current = tabs.find(([id]) => id === value);
@@ -301,6 +320,7 @@ export function Tabs<T extends string>({ value, onChange, tabs, label, max = 7, 
     return badge ? <span className={`obs-tab-count is-${badge.tone}`} role="img" aria-label={`${badge.count} ${badge.count === 1 ? "issue" : "issues"}`}>{badge.count}</span> : null;
   }
   return <div className="obs-tabs" role="tablist" aria-label={label} ref={box}>
+    <span className="obs-tabs-ink" ref={ink} aria-hidden="true" />
     {shown.map(tab)}
     {rest.length > 0 && <div className="obs-tabs-more">
       <button type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={menuId} onClick={() => setOpen((v) => !v)}>More<Icon name="chevron" className="is-down" /></button>
