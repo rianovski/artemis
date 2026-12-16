@@ -16,6 +16,9 @@
   --ai-ok: #15803d;
   --ai-radius: 12px;
   --ai-shadow: 0 1px 2px rgb(23 43 67 / 5%), 0 8px 24px rgb(14 47 94 / 7%);
+  /* Brand: Signal Blue (chosen 2026-12-16). One flat primary; status colours stay separate. */
+  --brand-50: #edf1fc; --brand-100: #d9e2f8; --brand-200: #b2c4f1; --brand-300: #7f9ce8; --brand-400: #4c74df;
+  --brand-500: #1f4fd8; --brand-600: #1940b0; --brand-700: #143290; --brand-800: #0e2368; --brand-900: #0b1b3a;
   --ai-font: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   /* Tokens the observability views read but define nowhere. */
@@ -173,14 +176,38 @@ a { color: var(--ai-accent-strong); }
 .ai-toast-success { background: #11603a; }
 
 /* ---- login ---- */
-.ai-login { min-height: 100%; display: grid; place-items: center; padding: 24px;
-  background: radial-gradient(900px 500px at 85% -10%, rgb(124 58 237 / 28%), transparent 60%),
-    radial-gradient(900px 600px at -10% 110%, rgb(31 111 224 / 30%), transparent 60%), var(--ai-navy); }
-.ai-login-card { width: min(420px, 100%); background: #fff; border-radius: 18px; padding: 30px 30px 28px; display: grid; gap: 18px; box-shadow: 0 30px 80px rgb(0 0 0 / 35%); }
-.ai-login-brand { display: flex; gap: 14px; align-items: center; }
-.ai-login-brand h1 { margin: 0; font-size: 22px; }
+/* Brand on the left (the archer is the illustration), the form on the right; one flat Signal Blue, no gradients. */
+.ai-login { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: 48px; padding: 40px clamp(24px, 6vw, 96px);
+  background: var(--brand-50); color: var(--brand-900); }
+.ai-login-hero { display: grid; gap: 14px; justify-items: start; max-width: 520px; }
+.ai-login-archer { width: min(340px, 70%); height: auto; margin: 0 0 6px -10px; }
+.ai-login-word { margin: 0; font-size: 34px; font-weight: 600; letter-spacing: -.02em; color: var(--brand-500); line-height: 1.1; }
+.ai-login-word b { font-weight: 800; color: var(--brand-900); }
+.ai-login-tag { margin: 0; font-size: 18px; line-height: 1.45; color: #34405a; max-width: 440px; }
+.ai-login-points { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; font-size: 15px; color: #34405a; }
+.ai-login-points li { display: flex; gap: 10px; align-items: baseline; }
+.ai-login-points li::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 2px; background: var(--brand-500); transform: translateY(-2px); }
+.ai-login-card { justify-self: center; width: min(420px, 100%); background: #fff; border: 1px solid var(--brand-100); border-radius: 16px; padding: 32px 30px 28px; display: grid; gap: 18px;
+  box-shadow: 0 1px 2px rgb(11 27 58 / 6%), 0 12px 32px rgb(11 27 58 / 8%); }
+.ai-login-brand h1 { margin: 0; font-size: 24px; letter-spacing: -.01em; color: var(--brand-900); }
 .ai-login-brand p { margin: 2px 0 0; color: var(--ai-muted); font-size: 14px; }
-.ai-login .ai-btn-primary { width: 100%; padding: 11px; }
+.ai-login .ai-btn-primary { width: 100%; padding: 11px; background: var(--brand-500); box-shadow: none; }
+.ai-login .ai-btn-primary:hover:not(:disabled) { background: var(--brand-600); }
+.ai-login .ai-btn:focus-visible, .ai-login .ai-form input:focus { outline: 0; border-color: var(--brand-500); box-shadow: 0 0 0 3px rgb(31 79 216 / 18%); }
+@media (prefers-reduced-motion: no-preference) {
+  .ai-login-hero > * { animation: ai-login-in .5s cubic-bezier(.2,.8,.2,1) both; }
+  .ai-login-hero > :nth-child(2) { animation-delay: .06s; } .ai-login-hero > :nth-child(3) { animation-delay: .12s; } .ai-login-hero > :nth-child(4) { animation-delay: .18s; }
+  .ai-login-card { animation: ai-login-in .5s .1s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes ai-login-in { from { opacity: 0; transform: translateY(10px); } }
+}
+@media (max-width: 900px) {
+  .ai-login { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 28px 18px; align-content: start; }
+  .ai-login-hero { justify-items: center; text-align: center; margin: 0 auto; }
+  .ai-login-archer { width: 180px; margin: 0; }
+  .ai-login-word { font-size: 26px; }
+  .ai-login-tag { font-size: 16px; }
+  .ai-login-points { display: none; }
+}
 .ai-divider { display: flex; align-items: center; gap: 10px; color: var(--ai-muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
 .ai-divider::before, .ai-divider::after { content: ""; flex: 1; height: 1px; background: var(--ai-line); }
 

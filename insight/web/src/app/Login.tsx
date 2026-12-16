@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import api, { errorMessage } from "../utils/api";
-import { LogoMark } from "./Logo";
+import archer from "./assets/artemis-archer.png";
 import type { AuthConfig } from "./session";
 
 const SSO_ERRORS: Record<string, string> = {
@@ -44,13 +44,20 @@ export function Login({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
   };
 
   return <main className="ai-login">
+    <section className="ai-login-hero" aria-hidden="true">
+      <img className="ai-login-archer" src={archer} alt="" width={400} height={305} />
+      <p className="ai-login-word"><b>Artemis</b> Insight</p>
+      <p className="ai-login-tag">See what is wrong, where it started and what changed, before your users notice.</p>
+      <ul className="ai-login-points">
+        <li>Metrics, logs, traces and profiles in one place</li>
+        <li>Root cause on the home page, not three tools later</li>
+        <li>Live by default, every five seconds</li>
+      </ul>
+    </section>
     <section className="ai-login-card" aria-labelledby="ai-login-title">
       <div className="ai-login-brand">
-        <LogoMark size={44} />
-        <div>
-          <h1 id="ai-login-title">Artemis Insight</h1>
-          <p>Metrics, logs, traces and profiles in one place.</p>
-        </div>
+        <h1 id="ai-login-title">Sign in</h1>
+        <p>to Artemis Insight</p>
       </div>
       {error && <p className="ai-alert" role="alert">{error}</p>}
       {config?.password_login !== false && <form onSubmit={submit} className="ai-form">
