@@ -151,7 +151,7 @@ export function issue(params: URLSearchParams) {
   const stack = base.service === "payments"
     ? "goroutine 412 [running]:\napp/stripe.(*Client).CreateCharge(0xc0001a2000, {0x1b2e0c0, 0xc000412000})\n\t/src/app/stripe/client.go:88 +0x1f4\napp/handlers.(*Charge).ServeHTTP(0xc00012e000, {0x1b31e40, 0xc0003f0000}, 0xc000418000)\n\t/src/app/handlers/charge.go:57 +0x3a1\nnet/http.serverHandler.ServeHTTP(...)\n\t/usr/local/go/src/net/http/server.go:3137"
     : "Traceback (most recent call last):\n  File \"/app/orders/api.py\", line 142, in create_order\n    db.save(order)\n  File \"/app/orders/db.py\", line 61, in save\n    cur.execute(UPDATE_STATUS, (order.status, order.id))\npsycopg.errors.LockNotAvailable: could not obtain lock on row in relation \"orders\"";
-  return {
+  const detail = {
     range: r.key, generated_at: iso(now()), capped: false,
     issue: { id: `iss-${n + 1}`, service: base.service, operation: base.operation, message: base.message, http_status: base.http_status, count: base.count, first_seen: iso(now() - base.age), last_seen: iso(now() - 20), points: series(base.message, base.count / 60, r, { spread: 0.5, spike: base.spike }).points },
     breakdowns: [
@@ -162,6 +162,8 @@ export function issue(params: URLSearchParams) {
     samples: t.slice(0, 8), exception_type: base.service === "payments" ? "*url.Error" : "LockNotAvailable", exception_message: base.message, stacktrace: stack, sample_trace_id: t[0]?.trace_id ?? hexId(1, 32),
     source: { repository: `https://github.com/example/${base.service}`, commit: hexId(n + 9, 40) },
   };
+  // The API answers the detail together with the issue's triage state.
+  return { detail, state: { status: "open", updated_by: "", updated_at: iso(now() - base.age) }, can_edit: false };
 }
 
 export function databases(params: URLSearchParams) {
