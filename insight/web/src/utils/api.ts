@@ -11,6 +11,11 @@ const api = axios.create({
   headers: { "X-Artemis-Request": "1" },
 });
 
+// The demo build answers every request in the page itself (src/demo).
+if (import.meta.env.VITE_DEMO === "1") {
+  api.defaults.adapter = async (config) => (await import("../demo/demoAdapter")).demoAdapter(config);
+}
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
