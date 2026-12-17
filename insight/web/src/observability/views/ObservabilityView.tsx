@@ -50,7 +50,7 @@ import { LiveBadge, ObsLiveContext, useChangeHighlight, useLiveInterval, useLive
 import { absoluteRange, isAbsolute, rangeBounds } from "../domain/observabilityQuery.ts";
 import { setupLink } from "../domain/observabilitySetupCatalog.ts";
 import { groupsForWorkspace, isViewShown, isViewVisible, onlyViewsFor, startView, startViewFor, visibleGroups } from "../domain/observabilityVisibility.ts";
-import { publishObservabilityMenu } from "../domain/observabilityMenu.ts";
+import { handleObservabilityViews, publishObservabilityMenu } from "../domain/observabilityMenu.ts";
 import { ALL_TABS, HIDDEN_VIEWS, SEARCH_NAMES, SUB_TABS, TAB_GROUPS, groupOfView, issueBadges, navTab, viewDirection, viewIssueBadges, type NavGroup, type Tab } from "../domain/observabilityNav.ts";
 import "../styles/observability.css";
 import { rangeText } from "../domain/observabilityQuery.ts";
@@ -320,7 +320,7 @@ export function ObservabilityView({ showToast, isAdmin, teams, api = observabili
   const shownTab = useRef(tab);
   const tabMove = useRef<-1 | 0 | 1>(0);
   if (shownTab.current !== tab) { tabMove.current = viewDirection(navGroups, shownTab.current, tab); shownTab.current = tab; }
-  useEffect(() => { publishObservabilityMenu({ group: group?.label ?? null, badges, categories }); }, [group, badges, categories]);
+  useEffect(() => { publishObservabilityMenu({ group: group?.label ?? null, badges, categories, views: viewGroup?.tabs, current: navTab(tab) }); }, [group, badges, categories, viewGroup, tab]);
   useEffect(() => () => publishObservabilityMenu(null), []);
   // A sub-view (Readiness under Service Directory) is named, not its parent's title alone.
   const subLabel = navTab(tab) !== tab ? SUB_TABS[navTab(tab)]?.find(([id]) => id === tab)?.[1] : undefined;
@@ -332,6 +332,7 @@ export function ObservabilityView({ showToast, isAdmin, teams, api = observabili
     setTab(next); setService(null); setEndpoint(null); setTrace(null); setNotebookId(null); setIncident(null); setPanels([]);};
   const selectTabRef = useRef(selectTab);
   selectTabRef.current = selectTab;
+  useEffect(() => handleObservabilityViews((next) => selectTabRef.current(next)), []);
   const teamNames = useMemo(() => new Map(teams.map((t) => [t.id, t.name])), [teams]);
   const nav = useMemo(() => ({ open: openEntity, view: (id: string, filter?: object) => {
     if (id === "agents" || id === "hub") { showToast("Agents and the hub are on the Manage page."); return; }

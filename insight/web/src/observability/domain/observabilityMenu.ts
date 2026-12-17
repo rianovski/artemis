@@ -26,13 +26,14 @@ export function observabilityCategoryHref(search: string, view: Tab): string {
 
 export type ObservabilityCategory = { label: string; view: Tab };
 /** categories: the open workspace's own list when its kind limits it (a mobile project: Mobile Apps only). */
-export interface ObservabilityMenuState { group: string | null; badges: ReadonlyMap<string, GroupBadge>; categories?: ReadonlyArray<ObservabilityCategory> }
+/** views: the open category's views, for the sidebar's panel; current: the view it marks as open. */
+export interface ObservabilityMenuState { group: string | null; badges: ReadonlyMap<string, GroupBadge>; categories?: ReadonlyArray<ObservabilityCategory>; views?: ReadonlyArray<readonly [Tab, string]>; current?: Tab }
 
 const EMPTY: ObservabilityMenuState = { group: null, badges: new Map() };
 let state: ObservabilityMenuState = EMPTY;
 const listeners = new Set<() => void>();
 
-const signature = (s: ObservabilityMenuState) => `${s.group ?? ""}|${[...s.badges].map(([k, b]) => `${k}:${b.count}:${b.tone}`).join(",")}|${(s.categories ?? []).map((c) => `${c.label}>${c.view}`).join(",")}`;
+const signature = (s: ObservabilityMenuState) => `${s.group ?? ""}|${[...s.badges].map(([k, b]) => `${k}:${b.count}:${b.tone}`).join(",")}|${(s.categories ?? []).map((c) => `${c.label}>${c.view}`).join(",")}|${(s.views ?? []).map(([id]) => id).join(",")}|${s.current ?? ""}`;
 
 /** The page reports the open category and its issue badges; null group when it closes. */
 export function publishObservabilityMenu(next: ObservabilityMenuState | null) {
@@ -47,4 +48,21 @@ export const observabilityMenuState = (): ObservabilityMenuState => state;
 export function subscribeObservabilityMenu(listener: () => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
+}
+
+// The sidebar asks the open page to switch view, so the page's own checks
+// (a view this application has no data for) still apply.
+let viewHandler: ((view: Tab) => void) | null = null;
+
+/** The page takes the sidebar's view requests while it is open. */
+export function handleObservabilityViews(handler: (view: Tab) => void): () => void {
+  viewHandler = handler;
+  return () => { if (viewHandler === handler) viewHandler = null; };
+}
+
+/** Switches the open page's view; false when no page is open to take it. */
+export function requestObservabilityView(view: Tab): boolean {
+  if (!viewHandler) return false;
+  viewHandler(view);
+  return true;
 }
