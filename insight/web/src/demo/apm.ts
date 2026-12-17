@@ -8,10 +8,10 @@ const TIERS: Record<string, string> = { payments: "tier-1", checkout: "tier-1", 
 export function catalog() {
   return {
     services: SERVICES.map((s) => ({
-      service: s.name, team_id: TEAMS[s.namespace] ?? "platform", dependency_project_id: "", dependency_project_name: "", tier: TIERS[s.name] ?? "tier-2",
+      service: s.name, team_id: TEAMS[s.namespace] ?? "platform", tier: TIERS[s.name] ?? "tier-2",
       repository_url: `https://github.com/example/${s.name}`, runbook_url: `https://runbooks.example.com/${s.name}`,
       description: `${s.name.replace("-", " ")} service of the demo shop`, updated_by: "demo", updated_at: iso(now() - 86400 * 9),
-      namespace: s.namespace, environment: "production", rps: s.rps, error_pct: s.err, p95_ms: s.p95, on_call: s.namespace === "orders" ? "Dewi (payments-team)" : "Bima (platform)",
+      namespace: s.namespace, environment: "production", rps: s.rps, error_pct: s.err, p95_ms: s.p95,
     })),
     tiers: ["tier-1", "tier-2", "tier-3"], can_edit: false,
   };

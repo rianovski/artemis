@@ -4,7 +4,7 @@ import { MOBILE_ISSUE_KINDS, aroundRange, mobileIssueBadges, mobileIssueCounts, 
 import { Spark } from "./ObservabilityApm.tsx";
 import { DiagnosisCard, StackView } from "./observabilityErrorParts.tsx";
 import { useObsNav } from "./observabilityEntity.tsx";
-import type { ObservedIncident } from "./ObservabilityIncident.tsx";
+import type { ObservedIncident } from "../domain/observedIncident.ts";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObservabilityApi, ObsMobile, ObsMobileBreakdown, ObsMobileCounts, ObsMobileExplorerQuery, ObsMobileSummary, ObsMobileEvent, ObsMobileFacets, ObsMobileInsight, ObsMobileSession, ObsWorkspace } from "../api/observability.ts";
 import { EmptyState, Stat, TimeChart, ms, usePageData, LoadError } from "./observabilityShared.tsx";
@@ -34,7 +34,7 @@ import { Paged } from "../components/Pager.tsx";
 // wireframe replay per session. Crash-free is the share of sessions that did
 // not crash; below 99% it warns and below 95% it is bad.
 type Props = { api: ObservabilityApi; workspace: ObsWorkspace; range: string; tick: number; onTrace: (id: string) => void;
-  onIncident?: (seed: ObservedIncident) => void; onInvestigate?: (seed: ObservedIncident) => void };
+  onInvestigate?: (seed: ObservedIncident) => void };
 
 type Tab = "overview" | "explorer" | "crashes" | "performance" | "network" | "journeys" | "releases" | "devices" | "sessions";
 
@@ -320,7 +320,7 @@ function IssueBreakdownCards({ rows, label }: { rows: Array<{ key: string; value
   </section>; })}</div>;
 }
 
-function MobileIssuePanel({ api, workspace, range, onTrace, onIncident, onInvestigate, id, app, search, onClose, onChanged, onSession, steps }: Props & {
+function MobileIssuePanel({ api, workspace, range, onTrace, onInvestigate, id, app, search, onClose, onChanged, onSession, steps }: Props & {
   id: string; app: string; search: string; onClose: () => void; onChanged: () => void; onSession: (id: string, app: string) => void; steps?: PanelSteps;
 }) {
   const [reload, setReload] = useState(0);
@@ -345,7 +345,6 @@ function MobileIssuePanel({ api, workspace, range, onTrace, onIncident, onInvest
     {data?.can_edit && issue && <label className="obs-pill-select"><span>Status</span><select aria-label="Issue status" value={issue.status} disabled={busy} onChange={(e) => void change(e.target.value as ObsIssueStatus)}>
       {(["open", "ignored", "resolved"] as const).map((s) => <option key={s} value={s}>{ISSUE_STATUS_LABELS[s]}</option>)}</select></label>}
     {onInvestigate && seed && <button type="button" className="btn btn-secondary" onClick={() => { onClose(); onInvestigate(seed); }}>Investigate</button>}
-    {onIncident && seed && <button type="button" className="btn btn-secondary" onClick={() => { onClose(); onIncident(seed); }}>Create incident</button>}
   </>}>
     {error ? <LoadError message={error} /> : !data || !issue ? <Skeleton lines={8} /> : <div className="obs-page">
       {issue.message && <p className="obs-break">{issue.message}</p>}

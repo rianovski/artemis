@@ -7,7 +7,7 @@ import { checkCauses, foldTimeline, issueStory, splitSignals, type CheckedCause 
 import type { Explanation } from "../domain/observabilityExplain.ts";
 import { rangeText } from "../domain/observabilityQuery.ts";
 import { EntityLink, useObsNav } from "./observabilityEntity.tsx";
-import type { ObservedIncident } from "./ObservabilityIncident.tsx";
+import type { ObservedIncident } from "../domain/observedIncident.ts";
 import { LoadError, usePageData } from "./observabilityShared.tsx";
 import { RootCausePanel } from "./ObservabilityRootCause.tsx";
 
@@ -88,7 +88,7 @@ function CheckedWhy({ x, causes }: { x: Explanation; causes: CheckedCause[] }) {
   </article>;
 }
 
-function IssueRow({ issue, now, open, onToggle, onIncident, onInvestigate, api, workspace }: { issue: ObsHealthIssue; now: number; open: boolean; onToggle: () => void; onIncident?: Seeded; onInvestigate?: Seeded; api: ObservabilityApi; workspace: ObsWorkspace }) {
+function IssueRow({ issue, now, open, onToggle, onInvestigate, api, workspace }: { issue: ObsHealthIssue; now: number; open: boolean; onToggle: () => void; onInvestigate?: Seeded; api: ObservabilityApi; workspace: ObsWorkspace }) {
   const nav = useObsNav();
   const entity = healthEntity(issue.entity);
   const story = useMemo(() => issueStory(issue), [issue]);
@@ -154,11 +154,10 @@ function IssueRow({ issue, now, open, onToggle, onIncident, onInvestigate, api, 
           </section>}
         </div>
         <aside className="obs-home-sidepane">
-          {issue.severity !== "info" && (onInvestigate || onIncident || podEntity) && <div className="obs-home-sideactions">
+          {issue.severity !== "info" && (onInvestigate || podEntity) && <div className="obs-home-sideactions">
             {onInvestigate && <button type="button" className="btn btn-primary" onClick={() => onInvestigate(issueSeed(issue))}>Investigate</button>}
             <div>
               {podEntity && nav && <button type="button" className="btn btn-secondary" onClick={() => nav.open(podEntity)}>Open the pod</button>}
-              {onIncident && <button type="button" className="btn btn-secondary" onClick={() => onIncident(issueSeed(issue))}>Create incident</button>}
             </div>
           </div>}
           {explanation && <CheckedWhy x={explanation} causes={causes} />}
@@ -170,7 +169,7 @@ function IssueRow({ issue, now, open, onToggle, onIncident, onInvestigate, api, 
 
 const KUBE_SOURCES = new Set(["workloads", "kubernetes", "dns"]);
 
-export function HomeTab({ api, workspace, range, tick, onIncident, onInvestigate }: { api: ObservabilityApi; workspace: ObsWorkspace; range: string; tick: number; onIncident?: Seeded; onInvestigate?: Seeded }) {
+export function HomeTab({ api, workspace, range, tick, onInvestigate }: { api: ObservabilityApi; workspace: ObsWorkspace; range: string; tick: number; onInvestigate?: Seeded }) {
   const nav = useObsNav();
   const { data, error } = usePageData<ObsHealth>(() => api.health(workspace.cluster, workspace.project, range), [api, workspace.cluster, workspace.project, range, tick]);
   const [severity, setSeverity] = useState("");
@@ -243,7 +242,7 @@ export function HomeTab({ api, workspace, range, tick, onIncident, onInvestigate
           ? <div className="card obs-home-clear"><span className="obs-home-mark" aria-hidden="true"><Icon name="check" /></span><div><strong>Nothing needs attention.</strong>
               <p className="muted">{azure ? "No monitor is in alert, and every checked App Service answers without 5xx errors and quickly, by Azure Monitor's last 10 minutes." : <>No monitor is in alert, no service is failing or burning its error budget, every workload has its replicas, and hosts, volumes and checks are within bounds{cover.unread.length ? ", among the sources that could be read" : ""}.</>}</p></div></div>
           : shown.length === 0 ? <p className="muted obs-empty">No issue matches the filter.</p>
-          : <ul className="obs-home-list">{shown.map((issue) => <IssueRow key={issue.id} issue={issue} now={now} open={isOpen(issue.id)} onToggle={() => toggle(issue.id)} onIncident={onIncident} onInvestigate={onInvestigate} api={api} workspace={workspace} />)}</ul>}
+          : <ul className="obs-home-list">{shown.map((issue) => <IssueRow key={issue.id} issue={issue} now={now} open={isOpen(issue.id)} onToggle={() => toggle(issue.id)} onInvestigate={onInvestigate} api={api} workspace={workspace} />)}</ul>}
       </section>
 
       <aside className="obs-home-aside">

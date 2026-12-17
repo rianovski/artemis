@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObservabilityApi, ObsNameCount, ObsSiemChange, ObsSiemResolution, ObsSiemSignal, ObsSiemSignalDetail, ObsSiemSignals, ObsWorkspace } from "../api/observability.ts";
 import { formatQuery, matchesQuery, parseQuery } from "../domain/observabilityQuery.ts";
-import { RESOLUTION_LABELS, ago, noisiestSignals, severityTone, siemFacets, siemSummary, signalFields, signalIncident, signalSource, signalTarget, sortSignals, statusText } from "../domain/observabilitySiem.ts";
+import { RESOLUTION_LABELS, ago, noisiestSignals, severityTone, siemFacets, siemSummary, signalFields, signalSource, signalTarget, sortSignals, statusText } from "../domain/observabilitySiem.ts";
 import { FacetPanel, QueryBar, SidePanel } from "./observabilityKit.tsx";
 import { EmptyCard, LoadError, Stat, TimeChart, usePageData } from "./observabilityShared.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
@@ -15,7 +15,6 @@ import { Paged } from "../components/Pager.tsx";
 // notes) is kept per signal with a timeline.
 
 interface TabProps { api: ObservabilityApi; workspace: ObsWorkspace; range: string; tick: number }
-type Incident = { service: string; title: string; detail: string; issueType?: string };
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const count = (n: number) => Math.round(n).toLocaleString("en-GB");
@@ -38,7 +37,7 @@ function StatusChip({ signal }: { signal: Pick<ObsSiemSignal, "status" | "resolu
   return <span className={`obs-chip is-${tone}`}>{statusText(signal)}</span>;
 }
 
-export function SignalsTab({ api, workspace, range, tick, canTriage, onIncident }: TabProps & { canTriage: boolean; onIncident?: (seed: Incident) => void }) {
+export function SignalsTab({ api, workspace, range, tick, canTriage }: TabProps & { canTriage: boolean }) {
   const [version, setVersion] = useState(0);
   const { data, error } = usePageData<ObsSiemSignals>(() => api.siemSignals(workspace.cluster, workspace.project, range), [api, workspace.cluster, workspace.project, range, tick, version]);
   const [state, setState] = useUrlFilter<{ search?: string; signal?: number }>("siem", {});
@@ -56,7 +55,7 @@ export function SignalsTab({ api, workspace, range, tick, canTriage, onIncident 
   const sum = siemSummary(all);
   const freshness = data.ingested_until ? `Detections read up to ${when(data.ingested_until)}.` : "Detections have not been read yet; the first pass runs within a minute of starting.";
   const noisy = noisiestSignals(all);
-  const panel = state.signal ? <SignalPanel key={state.signal} api={api} workspace={workspace} id={state.signal} canTriage={canTriage} onIncident={onIncident} startClosing={closeId === state.signal}
+  const panel = state.signal ? <SignalPanel key={state.signal} api={api} workspace={workspace} id={state.signal} canTriage={canTriage} startClosing={closeId === state.signal}
     onOpen={open} onChanged={() => setVersion((v) => v + 1)} onClose={() => { setCloseId(null); open(undefined); }} /> : null;
   if (!all.length) return <div className="obs-page">
     <EmptyCard icon="lock" tone="ok" title="No security signals in this range">
@@ -106,8 +105,8 @@ export function SignalsTab({ api, workspace, range, tick, canTriage, onIncident 
   </div>;
 }
 
-function SignalPanel({ api, workspace, id, canTriage, onIncident, startClosing = false, onOpen, onChanged, onClose }: {
-  api: ObservabilityApi; workspace: ObsWorkspace; id: number; canTriage: boolean; onIncident?: (seed: Incident) => void;
+function SignalPanel({ api, workspace, id, canTriage, startClosing = false, onOpen, onChanged, onClose }: {
+  api: ObservabilityApi; workspace: ObsWorkspace; id: number; canTriage: boolean;
   startClosing?: boolean; onOpen: (id: number) => void; onChanged: () => void; onClose: () => void;
 }) {
   const [version, setVersion] = useState(0);
@@ -144,7 +143,6 @@ function SignalPanel({ api, workspace, id, canTriage, onIncident, startClosing =
           {s.status === "closed" && <button type="button" className="button" disabled={busy} onClick={() => void change({ id, action: "status", status: "open" })}>Reopen</button>}
           {s.assignee ? <button type="button" className="button" disabled={busy} onClick={() => void change({ id, action: "assign", assignee: "" })}>Unassign</button>
             : <button type="button" className="button" disabled={busy} onClick={() => void change({ id, action: "assign", assignee: "me" })}>Assign to me</button>}
-          {onIncident && <button type="button" className="button" onClick={() => onIncident(signalIncident(s))}>Create incident</button>}
         </div>
         {closing && s.status !== "closed" && <CloseForm busy={busy} suppressFirst={startClosing} onCancel={() => setClosing(false)} onSave={(resolution, note, days, reason) => void change({ id, action: "status", status: "closed", resolution, note, suppress_days: days || undefined, suppress_reason: reason || undefined })} />}
         {problem && <small className="notice error">{problem}</small>}

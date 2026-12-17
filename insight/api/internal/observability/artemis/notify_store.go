@@ -21,7 +21,6 @@ var notifySchema = []string{
 	`CREATE TABLE IF NOT EXISTS observability.observability_notify_routes (
 		team_id VARCHAR(64) PRIMARY KEY,
 		chat_id VARCHAR(512) NOT NULL,
-		dm_critical BOOLEAN NOT NULL DEFAULT TRUE,
 		updated_by VARCHAR(255) NOT NULL DEFAULT '',
 		updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 	);`,
@@ -126,7 +125,7 @@ func auditNotify(ctx context.Context, db notifyExecer, entity, by string, detail
 // NotifyRoutes lists every team's route.
 func (a *SQLAdapter) NotifyRoutes(ctx context.Context) ([]NotifyRoute, error) {
 	a.ensureSchema(ctx)
-	rows, err := a.db.QueryContext(ctx, `SELECT team_id, chat_id, dm_critical, updated_by, updated_at
+	rows, err := a.db.QueryContext(ctx, `SELECT team_id, chat_id, updated_by, updated_at
 		FROM observability.observability_notify_routes ORDER BY team_id`)
 	if err != nil {
 		return nil, err
@@ -136,7 +135,7 @@ func (a *SQLAdapter) NotifyRoutes(ctx context.Context) ([]NotifyRoute, error) {
 	for rows.Next() {
 		var r NotifyRoute
 		var at time.Time
-		if err := rows.Scan(&r.TeamID, &r.ChatID, &r.DMCritical, &r.UpdatedBy, &at); err != nil {
+		if err := rows.Scan(&r.TeamID, &r.ChatID, &r.UpdatedBy, &at); err != nil {
 			return nil, err
 		}
 		r.UpdatedAt = &at
@@ -157,13 +156,13 @@ func (a *SQLAdapter) SaveNotifyRoute(ctx context.Context, route NotifyRoute, by 
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO observability.observability_notify_routes (team_id, chat_id, dm_critical, updated_by, updated_at)
-		VALUES ($1, $2, $3, $4, NOW())
-		ON CONFLICT (team_id) DO UPDATE SET chat_id = EXCLUDED.chat_id, dm_critical = EXCLUDED.dm_critical,
-			updated_by = EXCLUDED.updated_by, updated_at = NOW()`, route.TeamID, route.ChatID, route.DMCritical, by); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO observability.observability_notify_routes (team_id, chat_id, updated_by, updated_at)
+		VALUES ($1, $2, $3, NOW())
+		ON CONFLICT (team_id) DO UPDATE SET chat_id = EXCLUDED.chat_id,
+			updated_by = EXCLUDED.updated_by, updated_at = NOW()`, route.TeamID, route.ChatID, by); err != nil {
 		return err
 	}
-	if err := auditNotify(ctx, tx, "route:"+route.TeamID, by, map[string]any{"team": route.TeamID, "dm_critical": route.DMCritical, "chat_set": true}); err != nil {
+	if err := auditNotify(ctx, tx, "route:"+route.TeamID, by, map[string]any{"team": route.TeamID, "chat_set": true}); err != nil {
 		return err
 	}
 	return tx.Commit()

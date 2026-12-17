@@ -31,8 +31,7 @@ import { DashboardsTab } from "./ObservabilityDashboards.tsx";
 import { RumExplorerTab } from "./ObservabilityExperience.tsx";
 import { MobileTab } from "./ObservabilityMobile.tsx";
 import { QueryMetricsTab } from "./ObservabilityDbm.tsx";
-import { ObservabilityIncident, type ObservedIncident } from "./ObservabilityIncident.tsx";
-import type { ConsoleIncidentApi } from "../api/consoleIncidents.ts";
+import type { ObservedIncident } from "../domain/observedIncident.ts";
 import type { SessionUser } from "../session/storage.ts";
 import { EndpointPage, NotebooksTab, ScorecardsTab, UniversalServicesTab, investigationSeed, type NotebookSeed } from "./ObservabilityInvestigate.tsx";
 import { urlParams, writeUrl } from "./observabilityUrl.ts";
@@ -134,7 +133,7 @@ function readNavigation(visible?: ReadonlySet<string>) {
 /** Views that read a fixed window whatever range is chosen, and that window. */
 const FIXED_WINDOW: Partial<Record<Tab, string>> = { scorecards: "Past 24 hours" };
 
-export function ObservabilityView({ showToast, isAdmin, teams, api = observabilityApi, user, incidentApi, visible }: { showToast: (message: string) => void; isAdmin: boolean; teams: ReadonlyArray<TeamDto>; api?: ObservabilityApi; user?: SessionUser | null; incidentApi?: ConsoleIncidentApi;
+export function ObservabilityView({ showToast, isAdmin, teams, api = observabilityApi, user, visible }: { showToast: (message: string) => void; isAdmin: boolean; teams: ReadonlyArray<TeamDto>; api?: ObservabilityApi; user?: SessionUser | null;
   /** Menu groups to show; every group when absent. */
   visible?: ReadonlySet<string> }) {
   const initial = useMemo(() => readNavigation(visible), [visible]);
@@ -174,9 +173,6 @@ export function ObservabilityView({ showToast, isAdmin, teams, api = observabili
     watch.observe(head);
     return () => watch.disconnect();
   }, []);
-  const [incident, setIncident] = useState<ObservedIncident | null>(null);
-  const permissions = user?.menu_permissions as Record<string, boolean> | undefined;
-  const canCreateIncident = Boolean(incidentApi && (isAdmin || (["staff", "leader"].includes(user?.role ?? "") && permissions?.["console:incident-management"] === true)));
   // Guests read notebooks but do not start one.
   const canInvestigate = isAdmin || user?.role !== "guest";
 
@@ -279,7 +275,7 @@ export function ObservabilityView({ showToast, isAdmin, teams, api = observabili
   const groups = useMemo(() => groupWorkspaces(list ?? []), [list]);
   const currentGroup = groupOf(groups, selected);
   const chooseProject = (key: string) => {
-    writeUrl({}, { clearFilters: true }); setSelected(key); setService(null); setEndpoint(null); setTrace(null); setNotebookId(null); setIncident(null); setPanels([]);
+    writeUrl({}, { clearFilters: true }); setSelected(key); setService(null); setEndpoint(null); setTrace(null); setNotebookId(null); setPanels([]);
     // A project that has sent nothing yet opens where its setup guide is.
     const next = list?.find((w) => workspaceKey(w) === key);
     const setup = next?.reporting === false ? setupViewFor(next.kind) : null;
@@ -329,7 +325,7 @@ export function ObservabilityView({ showToast, isAdmin, teams, api = observabili
   const selectTab = (next: Tab) => {
     // A link into a group that is not switched on here says so instead of opening an empty page.
     if (!isViewShown(next, visible, workspace)) { showToast(isViewVisible(next, visible) ? "This application has no data for that view." : "That view is not available here yet."); return; }
-    setTab(next); setService(null); setEndpoint(null); setTrace(null); setNotebookId(null); setIncident(null); setPanels([]);};
+    setTab(next); setService(null); setEndpoint(null); setTrace(null); setNotebookId(null); setPanels([]);};
   const selectTabRef = useRef(selectTab);
   selectTabRef.current = selectTab;
   useEffect(() => handleObservabilityViews((next) => selectTabRef.current(next)), []);
@@ -446,7 +442,7 @@ export function ObservabilityView({ showToast, isAdmin, teams, api = observabili
               along the tab row, from the left when it is back, rising in place from
               another group. Keyed by view, so each opening plays once. */}
           <div key={tab} className="obs-tab-panel" data-enter={tabMove.current > 0 ? "next" : tabMove.current < 0 ? "back" : "rise"}>
-            {tab === "home" && <HomeTab api={api} workspace={workspace} range={range} tick={tick} onIncident={canCreateIncident ? setIncident : undefined} onInvestigate={canInvestigate ? investigate : undefined} />}
+            {tab === "home" && <HomeTab api={api} workspace={workspace} range={range} tick={tick} onInvestigate={canInvestigate ? investigate : undefined} />}
             {tab === "overview" && <OverviewTab api={api} workspace={workspace} range={range} tick={tick} onOpen={openService} onTab={selectTab} />}
             {tab === "map" && <ServiceMapTab api={api} workspace={workspace} range={range} tick={tick} onOpen={openService} />}
             {tab === "instrument" && <div className="obs-page"><SetupPointer item="apm-sdk" workspace={workspace} label="Open Add Tracing in Setup"><span className="muted">Add Tracing moved to Manage Observability › Setup › Tracing by hand, with every other way to send data.</span></SetupPointer></div>}
@@ -456,17 +452,17 @@ export function ObservabilityView({ showToast, isAdmin, teams, api = observabili
             {tab === "logs" && <LogExplorer api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} />}
             {tab === "traces" && <TraceExplorer api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} />}
             {tab === "rum" && <RumTab api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} onExplorer={() => selectTab("rum-explorer")} />}
-            {tab === "mobile" && <MobileTab api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} onIncident={canCreateIncident ? setIncident : undefined} onInvestigate={canInvestigate ? investigate : undefined} />}
+            {tab === "mobile" && <MobileTab api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} onInvestigate={canInvestigate ? investigate : undefined} />}
             {tab === "rum-explorer" && <RumExplorerTab api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} />}
             {tab === "workloads" && <WorkloadsTab api={api} workspace={workspace} range={range} tick={tick} />}
-            {tab === "errors" && <ErrorTracking api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} onIncident={canCreateIncident ? setIncident : undefined} onInvestigate={canInvestigate ? investigate : undefined} />}
+            {tab === "errors" && <ErrorTracking api={api} workspace={workspace} range={range} tick={tick} onTrace={setTrace} onInvestigate={canInvestigate ? investigate : undefined} />}
             {tab === "profiling" && <ProfilingTab api={api} workspace={workspace} range={range} tick={tick} />}
             {tab === "deployments" && <DeploymentsTab api={api} workspace={workspace} range={range} tick={tick} />}
             {tab === "slos" && <SloTab api={api} workspace={workspace} range={range} tick={tick} />}
             {tab === "hosts" && <HostsTab api={api} workspace={workspace} range={range} tick={tick} />}
             {tab === "processes" && <ProcessesTab api={api} workspace={workspace} range={range} tick={tick} />}
-            {tab === "security" && <SecurityTab api={api} workspace={workspace} range={range} tick={tick} onIncident={canCreateIncident ? setIncident : undefined} teams={teamNames} />}
-            {tab === "siem" && (canSiem ? <SignalsTab api={api} workspace={workspace} range={range} tick={tick} canTriage={canInvestigate} onIncident={canCreateIncident ? setIncident : undefined} />
+            {tab === "security" && <SecurityTab api={api} workspace={workspace} range={range} tick={tick} teams={teamNames} />}
+            {tab === "siem" && (canSiem ? <SignalsTab api={api} workspace={workspace} range={range} tick={tick} canTriage={canInvestigate} />
               : <EmptyState kind="no-access" what="Security signals need the Observability · SIEM permission." />)}
             {tab === "siem-rules" && (canSiem ? <DetectionRulesTab api={api} workspace={workspace} tick={tick} />
               : <EmptyState kind="no-access" what="Detection rules need the Observability · SIEM permission." />)}
@@ -479,7 +475,7 @@ export function ObservabilityView({ showToast, isAdmin, teams, api = observabili
             {tab === "dashboards" && <DashboardsTab api={api} workspace={workspace} range={range} tick={tick} showToast={showToast} onTrace={setTrace} />}
             {tab === "monitors" && <MonitorsTab api={api} workspace={workspace} tick={tick} showToast={showToast} isAdmin={isAdmin} />}
             {tab === "events" && <EventsTab api={api} workspace={workspace} range={range} tick={tick} onOpen={openService} />}
-            {tab === "watchdog" && <WatchdogTab api={api} workspace={workspace} range={range} tick={tick} onIncident={canCreateIncident ? setIncident : undefined} onInvestigate={canInvestigate ? investigate : undefined} />}
+            {tab === "watchdog" && <WatchdogTab api={api} workspace={workspace} range={range} tick={tick} onInvestigate={canInvestigate ? investigate : undefined} />}
             {tab === "catalog" && <CatalogTab api={api} workspace={workspace} range={range} tick={tick} teams={teams} showToast={showToast} onOpen={openService} />}
             {tab === "synthetics" && <SyntheticsTab api={api} workspace={workspace} range={range} tick={tick} isAdmin={isAdmin} showToast={showToast} />}
             {tab === "databases" && <DatabasesTab api={api} workspace={workspace} range={range} tick={tick} onOpenAzure={(kind) => { setAzureKind(kind); selectTab("azure"); }} isAdmin={isAdmin} showToast={showToast} />}
@@ -492,7 +488,6 @@ export function ObservabilityView({ showToast, isAdmin, teams, api = observabili
     </div>
     {workspace && panels.length > 0 && <EntityPanels api={api} workspace={workspace} range={range} teams={teamNames} panels={panels} onClose={closePanel} />}
     {trace && workspace && <TracePanel api={api} workspace={workspace} traceId={trace} onTrace={setTrace} onClose={() => setTrace(null)} onCopyLink={copyLink} />}
-    {incident && workspace && incidentApi && canCreateIncident && <ObservabilityIncident seed={incident} workspace={workspace} range={range} api={api} incidentApi={incidentApi} requester={user?.name ?? ""} onClose={() => setIncident(null)} />}
   </section></ObsLiveContext.Provider></ObsTimeContext.Provider></ObsNavContext.Provider></ObsCanManage.Provider>;
 }
 

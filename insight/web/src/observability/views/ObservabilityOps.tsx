@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type FormEvent, type JSX } from "react";
+import { Fragment, useMemo, useState, type FormEvent, type JSX } from "react";
 import { explainAnomaly, explainEvent } from "../domain/observabilityExplain.ts";
 import { ExplainCard } from "./observabilityErrorParts.tsx";
 import { Icon } from "../components/Icon.tsx";
@@ -11,7 +11,6 @@ import type {
   ObsEvent,
   ObsEvents,
   ObsSeries,
-  ObsInventoryProject,
   ObsKubernetes,
   ObsRightsize,
   ObsAnomaly,
@@ -344,7 +343,7 @@ const anomalySeed = (a: ObsWatchdog["anomalies"][number]): AnomalySeed => ({serv
   detail: `Signal: ${SIGNAL_LABELS[a.signal] ?? a.signal}\nNow: ${signalValue(a.signal, a.current)}\n24h baseline: ${signalValue(a.signal, a.baseline)}\nChange: ${a.change_pct.toFixed(1)}%\nScore: ${a.z.toFixed(1)} sigma`,
   issueType: a.signal === "errors" ? "Errors" : "Performance"});
 
-export function WatchdogTab({ api, workspace, tick, onIncident, onInvestigate }: TabProps & { onIncident?: (seed: AnomalySeed) => void; onInvestigate?: (seed: AnomalySeed) => void }) {
+export function WatchdogTab({ api, workspace, tick, onInvestigate }: TabProps & { onInvestigate?: (seed: AnomalySeed) => void }) {
   const { data, error } = usePageData<ObsWatchdog>(() => api.watchdog(workspace.cluster, workspace.project), [api, workspace.cluster, workspace.project, tick]);
   if (error) return <LoadError message={error} />;
   if (!data) return <Skeleton lines={4} />;
@@ -362,7 +361,7 @@ export function WatchdogTab({ api, workspace, tick, onIncident, onInvestigate }:
     {!data.anomalies.length ? <div className="card obs-all-clear"><span className="obs-all-clear-mark" aria-hidden="true"><Icon name="check" /></span>
       <div><strong>Nothing unusual right now</strong><small className="muted obs-block">{data.checked} signals sit within their usual 24-hour pattern.</small></div></div> : <div className="table-wrap aira-analytics-table-shell">
       <table className="aira-analytics-table obs-table">
-        <thead><tr><th>Service</th><th>Signal</th><th className="num">Now</th><th className="num">Usual (24h)</th><th className="num">Last week</th><th className="num">Change</th><th className="num">Score</th>{(onIncident || onInvestigate) && <th>Actions</th>}</tr></thead>
+        <thead><tr><th>Service</th><th>Signal</th><th className="num">Now</th><th className="num">Usual (24h)</th><th className="num">Last week</th><th className="num">Change</th><th className="num">Score</th>{onInvestigate && <th>Actions</th>}</tr></thead>
         <tbody>{data.anomalies.map((a) => <Fragment key={`${a.service}/${a.signal}`}><tr className={`obs-event-row is-${a.z >= 5 ? "bad" : "warn"}`}>
           <td><EntityLink entity={{ kind: "service", name: a.service }} className="obs-service-tag" /></td>
           <td>{SIGNAL_LABELS[a.signal] ?? a.signal}</td>
@@ -371,12 +370,11 @@ export function WatchdogTab({ api, workspace, tick, onIncident, onInvestigate }:
           <td className="num">{signalValue(a.signal, a.last_week)}</td>
           <td className={`num${(a.signal === "requests" ? a.change_pct < 0 : a.change_pct > 0) ? " is-bad" : ""}`}>{a.change_pct > 0 ? "+" : ""}{Math.round(a.change_pct)}%</td>
           <td className="num">{a.z.toFixed(1)}σ</td>
-          {(onIncident || onInvestigate) && <td><div className="obs-row-actions">
+          {onInvestigate && <td><div className="obs-row-actions">
             {onInvestigate && <button type="button" className="btn btn-secondary" onClick={() => onInvestigate(anomalySeed(a))}>Investigate</button>}
-            {onIncident && <button type="button" className="btn btn-secondary" onClick={() => onIncident(anomalySeed(a))}>Create incident</button>}
           </div></td>}
         </tr>
-        <tr className="obs-explain-row"><td colSpan={(onIncident || onInvestigate) ? 8 : 7}><ExplainCard x={explainAnomaly(a)} compact /></td></tr></Fragment>)}</tbody>
+        <tr className="obs-explain-row"><td colSpan={onInvestigate ? 8 : 7}><ExplainCard x={explainAnomaly(a)} compact /></td></tr></Fragment>)}</tbody>
       </table>
     </div>}
     {watch.length > 0 && <section className="obs-section">
@@ -399,16 +397,14 @@ export function WatchdogTab({ api, workspace, tick, onIncident, onInvestigate }:
 
 // --- Service catalog ---
 
-const EMPTY_ENTRY: ObsCatalogEntry = { service: "", team_id: "", dependency_project_id: "", dependency_project_name: "", tier: "", repository_url: "", runbook_url: "", description: "" };
+const EMPTY_ENTRY: ObsCatalogEntry = { service: "", team_id: "", tier: "", repository_url: "", runbook_url: "", description: "" };
 
 function CatalogForm({ api, workspace, entry, tiers, teams, onSaved, onCancel, showToast }: {
   api: ObservabilityApi; workspace: ObsWorkspace; entry: ObsCatalogEntry; tiers: string[]; teams: ReadonlyArray<TeamDto>;
   onSaved: (catalog: ObsCatalog) => void; onCancel: () => void; showToast: (message: string) => void;
 }) {
   const [form, setForm] = useState<ObsCatalogEntry>(entry);
-  const [projects, setProjects] = useState<ObsInventoryProject[]>([]);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { api.inventoryProjects().then(setProjects).catch(() => setProjects([])); }, [api]);
   async function save(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -427,16 +423,6 @@ function CatalogForm({ api, workspace, entry, tiers, teams, onSaved, onCancel, s
       <select value={form.team_id} onChange={(e) => setForm({ ...form, team_id: e.target.value })}>
         <option value="">-</option>
         {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-      </select>
-    </label>
-    <label><span>Project (Dependency Map)</span>
-      <select value={form.dependency_project_id} onChange={(e) => {
-        const project = projects.find((p) => p.id === e.target.value);
-        setForm({ ...form, dependency_project_id: e.target.value, dependency_project_name: project ? project.product_name || project.name : "" });
-      }}>
-        <option value="">-</option>
-        {form.dependency_project_id && !projects.some((p) => p.id === form.dependency_project_id) && <option value={form.dependency_project_id}>{form.dependency_project_name || form.dependency_project_id}</option>}
-        {projects.map((p) => <option key={p.id} value={p.id}>{p.product_name || p.name}</option>)}
       </select>
     </label>
     <label><span>Tier</span>
@@ -473,13 +459,11 @@ export function CatalogTab({ api, workspace, tick, teams, showToast, onOpen }: T
       onSaved={(next) => { setSaved(next); setEditing(null); }} onCancel={() => setEditing(null)} />}
     <div className="table-wrap aira-analytics-table-shell">
       <table className="aira-analytics-table obs-table">
-        <thead><tr><th>Service</th><th>Tier</th><th>Owner</th><th>On call today</th><th>Project</th><th>Link</th><th className="num">Req/s</th><th className="num">Error</th><th className="num">p95</th>{catalog.can_edit && <th />}</tr></thead>
+        <thead><tr><th>Service</th><th>Tier</th><th>Owner</th><th>Link</th><th className="num">Req/s</th><th className="num">Error</th><th className="num">p95</th>{catalog.can_edit && <th />}</tr></thead>
         <tbody>{catalog.services.map((s) => <tr key={s.service}>
           <td><button type="button" className="obs-link" onClick={() => onOpen(s.service)}>{s.service}</button>{s.description && <small className="muted obs-block">{s.description}</small>}</td>
           <td>{s.tier ? <span className={`obs-chip${s.tier === "tier-1" ? " is-warn" : ""}`}>{s.tier}</span> : "-"}</td>
           <td>{s.team_id ? teamName.get(s.team_id) ?? s.team_id : <span className="muted">not set</span>}</td>
-          <td>{s.on_call && s.on_call !== "-" ? s.on_call : "-"}</td>
-          <td>{s.dependency_project_name || "-"}</td>
           <td className="obs-nowrap">{s.repository_url && <a href={s.repository_url} target="_blank" rel="noreferrer">repo</a>}{s.repository_url && s.runbook_url && " · "}{s.runbook_url && <a href={s.runbook_url} target="_blank" rel="noreferrer">runbook</a>}{!s.repository_url && !s.runbook_url && "-"}</td>
           <td className="num">{rps(s.rps)}</td>
           <td className="num">{pct(s.error_pct)}</td>
@@ -488,7 +472,7 @@ export function CatalogTab({ api, workspace, tick, teams, showToast, onOpen }: T
         </tr>)}</tbody>
       </table>
     </div>
-    <p className="muted">Owner and on-call come from Artemis Insight teams and today's StandbyHub schedule. Administrators and leaders can edit the catalog.</p>
+    <p className="muted">Owners are Artemis Insight teams. Administrators and leaders can edit the catalog.</p>
   </div>;
 }
 

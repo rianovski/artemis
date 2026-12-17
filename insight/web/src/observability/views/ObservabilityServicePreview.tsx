@@ -21,13 +21,12 @@ type Compare = ObsServiceDetail["compare"];
 const apdexText = (score: number | null | undefined) => (score === null || score === undefined ? "-" : score.toFixed(2));
 
 /** The header's second row: the four numbers (against the compare window when it is on) and who owns the service. */
-/** Who owns the service and who is on call: metadata beside the name, not a number among the metrics. */
+/** Who owns the service: metadata beside the name, not a number among the metrics. */
 export function OwnerLine({ links, teams, onCatalog }: { links: { data: ObsServiceLinks | null; error: string }; teams: ReadonlyMap<string, string>; onCatalog: () => void }) {
   if (!links.data && !links.error) return <p className="obs-owner-line muted" aria-busy="true">Looking up the owner…</p>;
   const owner = ownerName(links.data?.catalog?.team_id, teams);
   return <p className="obs-owner-line">
     <span><span className="muted">Owner</span> {links.error ? <span className="muted">unknown</span> : owner || <button type="button" className="obs-link" onClick={onCatalog}>No owner set: set one</button>}</span>
-    <span><span className="muted">On call today</span> {links.data?.on_call || <span className="muted">nobody listed</span>}</span>
   </p>;
 }
 
@@ -52,7 +51,6 @@ export function ServiceFacts({ data, insights, links, teams, onCatalog, numbers 
     </>}
     {showOwner && <>
     <div className="obs-fact is-owner"><dt>Owner</dt><dd>{links.data ? (owner || <button type="button" className="obs-link" onClick={onCatalog}>No owner set: set one</button>) : links.error ? "unknown" : "Looking up…"}</dd></div>
-    <div className="obs-fact is-owner"><dt>On call today</dt><dd>{links.data ? links.data.on_call || "nobody listed" : links.error ? "unknown" : "Looking up…"}</dd></div>
     </>}
   </dl>;
 }
@@ -140,8 +138,7 @@ export function ServicePreviewPanel({ api, workspace, range, service, teams, onC
       </div>
 
       {l && <p className="obs-owner-line obs-preview-owner"><Icon name="users" />
-        <span><span className="muted">Owner</span> {owner || <span className="muted">not set</span>}</span>
-        <span><span className="muted">On call today</span> {l.on_call || <span className="muted">nobody listed</span>}</span></p>}
+        <span><span className="muted">Owner</span> {owner || <span className="muted">not set</span>}</span></p>}
     </div>}
   </SidePanel>;
 }

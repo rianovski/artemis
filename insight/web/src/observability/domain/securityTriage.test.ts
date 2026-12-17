@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { ObsCatalogService, ObsFindingDecision, ObsPriorityVuln, ObsScanners } from "../api/observability.ts";
-import { expiringSoon, feedWarning, fixFirstCsv, keyParts, matcherStopped, ownersOf, toCsv, vulnIncident, vulnKeys } from "./securityTriage.ts";
+import { expiringSoon, feedWarning, fixFirstCsv, keyParts, matcherStopped, ownersOf, toCsv, vulnKeys } from "./securityTriage.ts";
 
 const place = (namespace: string, workload: string) => ({ namespace, workload, workload_kind: "Deployment", container: "app", image_id: "sha256:a", tag: "1" });
 const vuln = (id: string, ...ws: Array<[string, string]>): ObsPriorityVuln => ({ id, severity: "critical", package: "openssl", version: "3.0.1", fixed: "3.0.2", other_versions: 0, images: 1, workloads: ws.map(([n, w]) => place(n, w)), score: 90, reasons: ["Fix available"] });
@@ -8,7 +8,7 @@ const vuln = (id: string, ...ws: Array<[string, string]>): ObsPriorityVuln => ({
 assert.deepEqual(vulnKeys([vuln("CVE-1", ["apps", "web"], ["apps", "web"], ["jobs", "web"]), vuln("CVE-2", ["apps", "api"])]),
   ["vuln|apps|web|CVE-1", "vuln|jobs|web|CVE-1", "vuln|apps|api|CVE-2"], "one key per workload, duplicates once");
 
-const svc = (service: string, team_id: string, namespace = ""): ObsCatalogService => ({ service, team_id, namespace, dependency_project_id: "", dependency_project_name: "", tier: "", repository_url: "", runbook_url: "", description: "", updated_by: "", updated_at: "", environment: "" } as ObsCatalogService);
+const svc = (service: string, team_id: string, namespace = ""): ObsCatalogService => ({ service, team_id, namespace, tier: "", repository_url: "", runbook_url: "", description: "", updated_by: "", updated_at: "", environment: "" } as ObsCatalogService);
 const teams = new Map([["t1", "Payments"], ["t2", "Platform"]]);
 assert.deepEqual(ownersOf([place("apps", "web"), place("apps", "api"), place("apps", "nobody")], [svc("web", "t2", "apps"), svc("api", "t1"), svc("web", "t1", "other")], teams), ["Payments", "Platform"]);
 
@@ -36,7 +36,3 @@ const csv = fixFirstCsv([{ ...vuln("CVE-1", ["apps", "web"]), exposed: "internet
 assert.equal(csv[0].split(",")[8], "exposed");
 assert.match(csv[1], /^1,CVE-1,critical,openssl,3\.0\.1,3\.0\.2,,,internet,Fix available,1,apps\/web$/);
 
-const seed = vulnIncident({ ...vuln("CVE-1", ["apps", "web"]), exposed: "ingress" }, ["Platform"]);
-assert.equal(seed.service, "web");
-assert.match(seed.detail, /behind an ingress/);
-assert.match(seed.detail, /Owner: Platform/);

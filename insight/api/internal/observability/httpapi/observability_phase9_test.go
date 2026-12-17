@@ -135,7 +135,7 @@ func TestObservabilityPhase9Routes(t *testing.T) {
 	grants := &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}}
 	as := func(role, user string) http.Handler {
 		h := observabilityHandler(discovered(), grants, obsSession{role: role, permission: true, teams: "lab", username: user}).(*ConsoleObservabilityHandler)
-		return h.WithSavedViews(views).WithNotebooks(books).WithCatalog(catalog, nil)
+		return h.WithSavedViews(views).WithNotebooks(books).WithCatalog(catalog)
 	}
 	call := func(h http.Handler, method, path, body string) *httptest.ResponseRecorder {
 		response := httptest.NewRecorder()

@@ -15,7 +15,7 @@ import { SavedViewsBar } from "./ObservabilityInvestigate.tsx";
 import { LogLevel, LogTable, LogVolume, TraceLink, levelKey } from "./ObservabilityTelemetry.tsx";
 import { readLogLine } from "../domain/observabilityLogLine.ts";
 import { Spark } from "./ObservabilityApm.tsx";
-import type { ObservedIncident } from "./ObservabilityIncident.tsx";
+import type { ObservedIncident } from "../domain/observedIncident.ts";
 import { FlowMap } from "./ObservabilityFlowMap.tsx";
 import { EntityLink } from "./observabilityEntity.tsx";
 import { TraceView, useConnectedTrace } from "./ObservabilityTrace.tsx";
@@ -529,7 +529,7 @@ function LogSeries({ api, workspace, range, tick, search, viz, groupBy, onGroup 
 
 const STATUS_LABELS: Record<ObsIssueStatus, string> = { open: "Open", ignored: "Ignored", resolved: "Resolved" };
 
-export function ErrorTracking({ api, workspace, range, tick, onTrace, onIncident, onInvestigate }: TabProps & { onTrace: (id: string) => void; onIncident?: (seed: ObservedIncident) => void; onInvestigate?: (seed: ObservedIncident) => void }) {
+export function ErrorTracking({ api, workspace, range, tick, onTrace, onInvestigate }: TabProps & { onTrace: (id: string) => void; onInvestigate?: (seed: ObservedIncident) => void }) {
   const [reload, setReload] = useState(0);
   const { data, error } = usePageData<ObsErrors>(() => api.errors(workspace.cluster, workspace.project, range), [api, workspace.cluster, workspace.project, range, tick, reload]);
   const [state, setState] = useUrlFilter<{ status?: ObsIssueStatus | "all"; issue?: string; q?: string; service?: string; sort?: IssueSort }>("errors", {});
@@ -588,7 +588,7 @@ export function ErrorTracking({ api, workspace, range, tick, onTrace, onIncident
       </table></div>{pager}</>}</Paged>}
     </div>
     {opened && <IssuePanel api={api} workspace={workspace} range={range} issue={opened} onClose={() => setState({ ...state, issue: undefined })} onTrace={onTrace}
-      onChanged={() => setReload((v) => v + 1)} onIncident={onIncident} onInvestigate={onInvestigate}
+      onChanged={() => setReload((v) => v + 1)} onInvestigate={onInvestigate}
       steps={at < 0 ? undefined : { onPrev: at > 0 ? () => openAt(at - 1) : undefined, onNext: at < shown.length - 1 ? () => openAt(at + 1) : undefined, position: `${at + 1} of ${shown.length}` }} />}
   </div>;
 }
@@ -609,9 +609,9 @@ function SampleTrace({ api, workspace, traceId, onTrace }: { api: ObservabilityA
 
 const BREAKDOWN_LABELS: Record<string, string> = { version: "Version", env: "Env", pod: "Pod", route: "Route" };
 
-function IssuePanel({ api, workspace, range, issue, onClose, onTrace, onChanged, onIncident, onInvestigate, steps }: {
+function IssuePanel({ api, workspace, range, issue, onClose, onTrace, onChanged, onInvestigate, steps }: {
   api: ObservabilityApi; workspace: ObsWorkspace; range: string; issue: ObsIssue & { status?: ObsIssueStatus }; onClose: () => void; onTrace: (id: string) => void; onChanged: () => void;
-  onIncident?: (seed: ObservedIncident) => void; onInvestigate?: (seed: ObservedIncident) => void; steps?: PanelSteps;
+  onInvestigate?: (seed: ObservedIncident) => void; steps?: PanelSteps;
 }) {
   const [reload, setReload] = useState(0);
   type IssueAnswer = { detail: ObsIssueDetail; state: { status: ObsIssueStatus; updated_by: string; updated_at: string }; can_edit: boolean };
@@ -645,7 +645,6 @@ function IssuePanel({ api, workspace, range, issue, onClose, onTrace, onChanged,
     {data?.can_edit && <label className="obs-pill-select"><span>Status</span><select aria-label="Issue status" value={data.state.status} disabled={busy} onChange={(e) => void change(e.target.value as ObsIssueStatus)}>
       {(["open", "ignored", "resolved"] as const).map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}</select></label>}
     {onInvestigate && <button type="button" className="btn btn-secondary" onClick={() => { onClose(); onInvestigate(seed); }}>Investigate</button>}
-    {onIncident && <button type="button" className="btn btn-secondary" onClick={() => { onClose(); onIncident(seed); }}>Create incident</button>}
   </>}>
     {error ? <LoadError message={error} /> : !data ? <Skeleton lines={8} /> : <div className="obs-page">
       <DiagnosisCard type={data.detail.exception_type || data.detail.log_exception || ""} message={data.detail.exception_message || issue.message} status={issue.http_status} />

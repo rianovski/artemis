@@ -202,7 +202,7 @@
 :where(.obs-root, .observability) .btn-danger:hover:not(:disabled), :where(.obs-root, .observability) :is(button, [type="button"], [type="submit"], [type="reset"]).btn-danger:hover:not(:disabled) {background: color-mix(in srgb, var(--neutral-100) 95%, transparent); border-color: color-mix(in srgb, var(--red-600) 38%, transparent);}
 :where(.obs-root, .observability) .icon-button, :where(.obs-root, .observability) .modal-close-btn, :where(.obs-root, .observability) .btn-table-action {background: transparent; box-shadow: none;}
 :where(.obs-root, .observability) .icon-button:hover:not(:disabled), :where(.obs-root, .observability) .modal-close-btn:hover:not(:disabled), :where(.obs-root, .observability) .btn-table-action:hover:not(:disabled) {background: color-mix(in srgb, var(--neutral-0) 66%, transparent); box-shadow: none;}
-:where(.obs-root, .observability) .panel, :where(.obs-root, .observability) .table-responsive, :where(.obs-root, .observability) .calendar-month-wrapper, :where(.obs-root, .observability) .smart-contract-project-list, :where(.obs-root, .observability) .sc-change-panel {border-color: var(--panel-edge);
+:where(.obs-root, .observability) .panel, :where(.obs-root, .observability) .table-responsive {border-color: var(--panel-edge);
   border-radius: var(--radius-lg);
   background: var(--bg-card);
   box-shadow: var(--shadow-panel);}
@@ -241,33 +241,7 @@
 :where(.obs-root, .observability) .modal-backdrop {background: color-mix(in srgb, var(--blue-900) 42%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);}
 :where(.obs-root, .observability) .modal-header, :where(.obs-root, .observability) .modal-footer {border-color: color-mix(in srgb, var(--blue-600) 12%, transparent);}
 :where(.obs-root, .observability) .modal-footer {background: color-mix(in srgb, var(--neutral-50) 52%, transparent);}
-:where(.obs-root, .observability) .smart-contract-catalogue-registration-cell .btn {flex: 0 0 auto;}
-:where(.obs-root, .observability) .smart-contract-environment-choices label:has(input:checked), :where(.obs-root, .observability) .smart-contract-choice:has(input:checked), :where(.obs-root, .observability) .smart-contract-connectivity-option:has(input:checked), :where(.obs-root, .observability) .smart-contract-service-card.selected, :where(.obs-root, .observability) .sc-change-area-picker button.active, :where(.obs-root, .observability) .sc-change-service-card.selected, :where(.obs-root, .observability) .sc-change-list > li.active > button {border-color: color-mix(in srgb, var(--accent-color) 38%, transparent);
-  background: var(--bg-card);
-  box-shadow: none;}
-:where(.obs-root, .observability) .smart-contract-status-message.error, :where(.obs-root, .observability) .smart-contract-error-message {background: color-mix(in srgb, var(--neutral-100) 78%, transparent);}
-:where(.obs-root, .observability) .daily-command-actions .btn-primary {border-color: color-mix(in srgb, var(--blue-600) 86%, transparent);
-  background: var(--accent-color);
-  color: var(--on-solid);
-  box-shadow: none;}
-:where(.obs-root, .observability) .daily-command-actions .btn-primary:hover:not(:disabled) {border-color: var(--accent-fill-strong);
-  background: var(--accent-fill-strong);
-  color: var(--on-solid);
-  box-shadow: none;}
-:where(.obs-root, .observability) .console-daily-ticketing-page > .panel, :where(.obs-root, .observability) .console-event-release-page > .panel, :where(.obs-root, .observability) .console-event-release-page > .modal-overlay .card {border-color: color-mix(in srgb, var(--blue-600) 14%, transparent) !important;
-  border-radius: var(--radius-lg) !important;
-  background: color-mix(in srgb, var(--neutral-0) 62%, transparent) !important;
-  box-shadow: none !important;}
 :where(.obs-root, .observability) .admin-dialog .modal-danger-row .btn-danger {box-shadow: none;}
-:where(.obs-root, .observability) .console-daily-ticketing-page > .panel:first-child, :where(.obs-root, .observability) .console-event-release-page > .panel:first-child {position: relative;
-  overflow: hidden;
-  background: var(--bg-card) !important;
-  box-shadow: none !important;}
-:where(.obs-root, .observability) .console-daily-ticketing-page > .panel:first-child > *, :where(.obs-root, .observability) .console-event-release-page > .panel:first-child > * {position: relative;
-  z-index: 1;}
-@media (max-width: 700px) {
-  :where(.obs-root, .observability) .smart-contract-page-header-actions .btn, :where(.obs-root, .observability) .performance-filters input { max-width: 100%; }
-}
 @media (max-width: 1024px) {
   :where(.obs-root, .observability) .panel { border-radius: var(--radius-lg); }
 }

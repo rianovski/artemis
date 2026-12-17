@@ -418,7 +418,7 @@ export function serviceLinks(params: URLSearchParams) {
     workloads: [{ namespace: s.namespace, name: s.name, kind: "Deployment", pods: 3, running: s.name === "orders-api" ? 2 : 3, desired: 3, available: s.name === "orders-api" ? 2 : 3 }],
     pods: [0, 1, 2].map((n) => ({ namespace: s.namespace, pod: `${s.name}-${hexId(n + 1, 5)}`, node: `node-${n + 1}`, phase: "Running", restarts: 0, owner: s.name })),
     nodes: [1, 2, 3].map((n) => ({ node: `node-${n}`, pods: 1 })), operations: [],
-    catalog: { service: s.name, team_id: "platform", tier: s.namespace === "orders" ? "tier-1" : "tier-2", repository_url: "", runbook_url: "", description: "" }, on_call: "",
+    catalog: { service: s.name, team_id: "platform", tier: s.namespace === "orders" ? "tier-1" : "tier-2", repository_url: "", runbook_url: "", description: "" },
   };
 }
 

@@ -103,13 +103,13 @@ export function registeredApp(platform: SetupPlatform, workspace: SetupWorkspace
 export function keyRequest(platform: SetupPlatform, app: string, workspace: SetupWorkspace, origins: string[] = []): string {
   if (registeredApp(platform, workspace)) {
     const lines = [
-      `Hi Lab, please send me the Artemis app key for ${workspace.project_name || app} (${workspace.cluster}/${workspace.project}).`,
+      `Hi, please send me the Artemis app key for ${workspace.project_name || app} (${workspace.cluster}/${workspace.project}).`,
     ];
     if (platform === "web") lines.push("", `Site addresses: ${origins.length ? origins.join(", ") : "<https://your-site.example.com>"}`);
     return lines.join("\n");
   }
   const lines = [
-    `Hi Lab, please register ${platform === "android" ? "an Android app" : platform === "ios" ? "an iOS app" : platform === "react-native" ? "a React Native app (Android and iOS)" : "a web app"} for Observability and send me its Artemis app key.`,
+    `Hi, please register ${platform === "android" ? "an Android app" : platform === "ios" ? "an iOS app" : platform === "react-native" ? "a React Native app (Android and iOS)" : "a web app"} for Observability and send me its Artemis app key.`,
     "",
     `App name: ${app}`,
     `Workspace: ${workspace.cluster} / ${workspace.project}`,
@@ -141,7 +141,7 @@ export function androidSteps(app: string, workspace: SetupWorkspace): SetupStep[
   return [
     {
       title: "Get an app key",
-      text: "Send this to Lab. They add the app in Artemis Insight and send its key.",
+      text: "Send this to an Artemis Insight administrator. They add the app in Artemis Insight and send its key.",
       code: keyRequest("android", app, workspace),
       label: "Message",
     },
@@ -186,7 +186,7 @@ ArtemisMobile.event("checkout.submit", mapOf("outcome" to "success"))`,
     },
     {
       title: "To remove it",
-      text: "Delete the plugin line, the artemis { } block and the dependency (and any optional calls you added). To stop data without a new build, Lab turns on the app's kill switch.",
+      text: "Delete the plugin line, the artemis { } block and the dependency (and any optional calls you added). To stop data without a new build, an administrator turns on the app's kill switch.",
     },
   ];
 }
@@ -196,7 +196,7 @@ export function iosSteps(app: string, workspace: SetupWorkspace): SetupStep[] {
   return [
     {
       title: "Get an app key",
-      text: "Send this to Lab. They add the app in Artemis Insight and send its key.",
+      text: "Send this to an Artemis Insight administrator. They add the app in Artemis Insight and send its key.",
       code: keyRequest("ios", app, workspace),
       label: "Message",
     },
@@ -245,7 +245,7 @@ $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)`,
     },
     {
       title: "To remove it",
-      text: "Delete the package, the Artemis keys in Info.plist and the upload build phase (and any optional calls you added). To stop data without a new build, Lab turns on the app's kill switch.",
+      text: "Delete the package, the Artemis keys in Info.plist and the upload build phase (and any optional calls you added). To stop data without a new build, an administrator turns on the app's kill switch.",
     },
   ];
 }
@@ -255,7 +255,7 @@ export function reactNativeSteps(app: string, workspace: SetupWorkspace): SetupS
   return [
     {
       title: "Get an app key",
-      text: "Send this to Lab. They add the app in Artemis Insight and send its key; Android and iOS use the same key.",
+      text: "Send this to an Artemis Insight administrator. They add the app in Artemis Insight and send its key; Android and iOS use the same key.",
       code: keyRequest("react-native", app, workspace),
       label: "Message",
     },
@@ -336,7 +336,7 @@ Artemis.event("checkout.submit", { outcome: "success" });`,
     },
     {
       title: "To remove it",
-      text: "Uninstall the package, delete the two pods, the Artemis keys in Info.plist, the plugin lines and the artemis { } block. To stop data without a new build, Lab turns on the app's kill switch.",
+      text: "Uninstall the package, delete the two pods, the Artemis keys in Info.plist, the plugin lines and the artemis { } block. To stop data without a new build, an administrator turns on the app's kill switch.",
     },
   ];
 }
@@ -349,7 +349,7 @@ export function webSteps(app: string, workspace: SetupWorkspace, origins: string
   const steps: SetupStep[] = [
     {
       title: "Get an app key",
-      text: "Send this to Lab. They add the site in Artemis Insight and send its key, which is shown to them only once. The key is accepted only from the addresses listed, so list every one the site runs on.",
+      text: "Send this to an Artemis Insight administrator. They add the site in Artemis Insight and send its key, which is shown to them only once. The key is accepted only from the addresses listed, so list every one the site runs on.",
       code: keyRequest("web", app, workspace, origins),
       label: "Message",
     },
@@ -425,7 +425,7 @@ initializeFaro(${init}
 }
 
 /** The steps as Manage Observability › Setup shows them: the administrator makes the key there, so the
- * "ask Lab" step goes, and a key made a moment ago is written into the snippets. */
+ * "ask an administrator" step goes, and a key made a moment ago is written into the snippets. */
 export function managedSteps(steps: SetupStep[], appKey?: string): SetupStep[] {
   return steps.filter((s) => s.title !== "Get an app key")
     .map((s) => (appKey && s.code ? { ...s, code: s.code.split("<app key>").join(appKey) } : s));

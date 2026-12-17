@@ -316,12 +316,11 @@ type observabilityServiceInsights interface {
 	ServiceInsightsOf(ctx context.Context, w artemis.Workspace, service string, r artemis.Range, f artemis.ServiceFilter, targets map[string]artemis.SLOTarget) (*artemis.ServiceInsights, error)
 }
 
-// serviceLinksResponse is the Linked panel with the service's catalog entry
-// and today's on-call, which the handler holds.
+// serviceLinksResponse is the Linked panel with the service's catalog entry,
+// which the handler holds.
 type serviceLinksResponse struct {
 	*artemis.ServiceLinks
 	Catalog *artemis.CatalogEntry `json:"catalog"`
-	OnCall  string                `json:"on_call"`
 }
 
 type observabilityHostDetails interface {
@@ -389,9 +388,6 @@ type ObservabilityCatalog interface {
 	SaveCatalogEntry(ctx context.Context, w artemis.Workspace, e artemis.CatalogEntry, actor string) error
 }
 
-// ObservabilityOnCall names who is on call today per web team id (StandbyHub).
-type ObservabilityOnCall func(ctx context.Context) (map[string]string, error)
-
 // ObservabilityGrants keeps which team sees which workspace; artemis.SQLAdapter
 // is the real one.
 type ObservabilityGrants interface {
@@ -416,7 +412,7 @@ type ObservabilityGrants interface {
 //	GET /api/v1/observability/error-samples?cluster&project&range&service&operation&message&status
 //	GET /api/v1/observability/profile?cluster&project&range&service[&type=cpu|wall|alloc_space|…][&pod][&node][&trace_id][&baseline=previous|day|week]
 //	GET /api/v1/observability/{kubernetes,events,watchdog}?cluster&project&range
-//	GET /api/v1/observability/catalog?cluster&project      services with owner, tier, links, on-call
+//	GET /api/v1/observability/catalog?cluster&project      services with owner, tier, links
 //	PUT /api/v1/observability/catalog?cluster&project      one service's entry (administrator or leader)
 //	GET /api/v1/observability/metrics-catalog?cluster&project
 //	GET /api/v1/observability/metrics-labels?cluster&project&metric
@@ -489,7 +485,6 @@ type ConsoleObservabilityHandler struct {
 	grants         ObservabilityGrants
 	callers        CallerResolver
 	catalog        ObservabilityCatalog
-	onCall         ObservabilityOnCall
 	dashboards     ObservabilityDashboards
 	enrollTokens   ObservabilityEnrollTokens
 	agentControl   ObservabilityAgentControl
@@ -564,9 +559,9 @@ func (h *ConsoleObservabilityHandler) WithDashboards(store ObservabilityDashboar
 	return h
 }
 
-// WithCatalog adds the service catalog and the on-call lookup.
-func (h *ConsoleObservabilityHandler) WithCatalog(catalog ObservabilityCatalog, onCall ObservabilityOnCall) *ConsoleObservabilityHandler {
-	h.catalog, h.onCall = catalog, onCall
+// WithCatalog adds the service catalog.
+func (h *ConsoleObservabilityHandler) WithCatalog(catalog ObservabilityCatalog) *ConsoleObservabilityHandler {
+	h.catalog = catalog
 	return h
 }
 
@@ -1581,13 +1576,6 @@ func (h *ConsoleObservabilityHandler) page(w http.ResponseWriter, r *http.Reques
 				} else if entry, found := entries[links.Service.Name]; found {
 					entry.Service = links.Service.Name
 					response.Catalog = &entry
-					if h.onCall != nil && entry.TeamID != "" {
-						if onCall, callErr := h.onCall(r.Context()); callErr != nil {
-							h.logFailure(r, "service links on-call", callErr)
-						} else {
-							response.OnCall = onCall[entry.TeamID]
-						}
-					}
 				}
 			}
 			body = response
@@ -1745,7 +1733,6 @@ type CatalogService struct {
 	RPS         *float64 `json:"rps"`
 	ErrorPct    *float64 `json:"error_pct"`
 	P95Ms       *float64 `json:"p95_ms"`
-	OnCall      string   `json:"on_call"`
 }
 
 // workspaceFor resolves and authorizes the workspace a request names.
@@ -1814,14 +1801,6 @@ func (h *ConsoleObservabilityHandler) serviceCatalog(w http.ResponseWriter, r *h
 		h.logFailure(r, "catalog entries", err)
 		entries = map[string]artemis.CatalogEntry{}
 	}
-	onCall := map[string]string{}
-	if h.onCall != nil {
-		if found, err := h.onCall(r.Context()); err == nil {
-			onCall = found
-		} else {
-			h.logFailure(r, "catalog on-call", err)
-		}
-	}
 	rows := []CatalogService{}
 	seen := map[string]bool{}
 	for _, svc := range overview.Services {
@@ -1829,12 +1808,12 @@ func (h *ConsoleObservabilityHandler) serviceCatalog(w http.ResponseWriter, r *h
 		entry := entries[svc.Name]
 		entry.Service = svc.Name
 		rows = append(rows, CatalogService{CatalogEntry: entry, Namespace: svc.Namespace, Environment: svc.Environment, RPS: svc.RPS,
-			ErrorPct: svc.ErrorPct, P95Ms: svc.P95Ms, OnCall: onCall[entry.TeamID]})
+			ErrorPct: svc.ErrorPct, P95Ms: svc.P95Ms})
 	}
 	// A recorded service that sent nothing in the last hour stays listed.
 	for name, entry := range entries {
 		if !seen[name] {
-			rows = append(rows, CatalogService{CatalogEntry: entry, OnCall: onCall[entry.TeamID]})
+			rows = append(rows, CatalogService{CatalogEntry: entry})
 		}
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].Service < rows[j].Service })

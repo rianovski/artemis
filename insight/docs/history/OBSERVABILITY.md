@@ -61,7 +61,6 @@ Artemis Insight).
 | tabel `lab_pm.observability_*` | schema `observability`, nama tabel sama |
 | `public.audit_events` | `observability.audit_events`, kolom sama |
 | OpenBao `Secret()` | env dari Secret Kubernetes |
-| on-call StandbyHub di katalog | belum disambung (katalog tanpa petugas) |
 | Manage Observability, enrollment, hub-control | dilayani hanya dengan `ARTEMIS_OBSERVABILITY_CONTROL_PLANE=true` (S5); tanpa itu route admin menjawab 503 dan `/api/public/artemis/` tidak dipasang |
 | notifikasi monitor | tidak disambung (tetap mati, seperti di Artemis Insight) |
 

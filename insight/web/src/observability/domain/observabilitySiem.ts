@@ -169,19 +169,3 @@ export function ruleDraftProblem(d: ObsSiemRuleDraft, windows: readonly number[]
   return "";
 }
 
-/** An Incident Management form prefilled from a signal. */
-export function signalIncident(s: ObsSiemSignal): { service: string; title: string; detail: string; issueType: string } {
-  const binaries = s.entities.binaries.slice(0, 5).map((b) => b.name).join(", ");
-  return {
-    service: s.workload,
-    title: `Security signal #${s.id}: ${s.title} on ${s.workload}`,
-    detail: [
-      `Rule: ${s.rule} ${s.title} (${s.severity})`,
-      `MITRE ATT&CK: ${s.tactic}${s.technique_id ? ` · ${s.technique_id} ${s.technique}` : ""}`,
-      s.namespace ? `Workload: ${s.namespace}/${s.workload} in ${s.cluster}` : `${signalTarget(s).kind === "host" ? "Host" : "Object"}: ${s.workload} in ${s.cluster}`,
-      `Detections: ${s.matches}, first ${new Date(s.first_seen).toLocaleString("en-GB")}, last ${new Date(s.last_seen).toLocaleString("en-GB")}`,
-      binaries ? `Programs: ${binaries}` : "",
-    ].filter(Boolean).join("\n"),
-    issueType: "Security",
-  };
-}

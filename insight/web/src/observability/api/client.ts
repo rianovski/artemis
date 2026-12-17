@@ -71,7 +71,7 @@ export function createApiClient({
       }
       // Let this browser's other tabs know shared data changed (domain/crossTabSync).
       if (isDataMutation(method, url, response.status)) announceDataChange(method, url);
-      if (response.status === 401 && token && token !== "guest_mode" && !handlingExpiredSession) {
+      if (response.status === 401 && token && !handlingExpiredSession) {
         handlingExpiredSession = true;
         sessionStore.clear();
         onSessionExpired();

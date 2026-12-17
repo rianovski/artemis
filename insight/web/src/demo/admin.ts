@@ -96,7 +96,7 @@ export function enrollTokens() {
 }
 
 export function notifySettings() {
-  return { enabled: true, revision: 4, updated_by: "demo", updated_at: iso(now() - 86400 * 10), server_enabled: true, control_plane: true, teams: ["platform", "payments-team", "catalog-team", "web"], routes: [{ team_id: "payments-team", chat_id: "-1001234567890", dm_critical: true, updated_by: "demo", updated_at: iso(now() - 86400 * 10) }, { team_id: "platform", chat_id: "-1009876543210", dm_critical: false }] };
+  return { enabled: true, revision: 4, updated_by: "demo", updated_at: iso(now() - 86400 * 10), server_enabled: true, control_plane: true, teams: ["platform", "payments-team", "catalog-team", "web"], routes: [{ team_id: "payments-team", chat_id: "-1001234567890", updated_by: "demo", updated_at: iso(now() - 86400 * 10) }, { team_id: "platform", chat_id: "-1009876543210" }] };
 }
 
 export function notifyOutbox() {
@@ -108,4 +108,3 @@ export function grants() {
   return { grants: [{ team_id: "1", cluster: CLUSTER, project: PROJECT, granted_by: "demo", granted_at: iso(now() - 86400 * 60) }, { team_id: "2", cluster: CLUSTER, project: PROJECT, granted_by: "demo", granted_at: iso(now() - 86400 * 30) }] };
 }
 
-export function inventoryProjects() { return [{ id: "p-1", name: "Shop", product_name: "Commerce" }, { id: "p-2", name: "Back office", product_name: "Internal" }]; }

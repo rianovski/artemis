@@ -316,7 +316,7 @@ export interface ObsServiceLinks {
   service: ObsServiceDetail["service"];
   callers: ObsDependency[]; dependencies: ObsDependency[];
   workloads: ObsLinkedWorkload[]; pods: ObsLinkedPod[]; nodes: Array<{ node: string; pods: number }>; operations: ObsLinkedOperation[];
-  catalog: ObsCatalogEntryRef | null; on_call: string;
+  catalog: ObsCatalogEntryRef | null;
 }
 export type ObsFindingSeverity = "critical" | "warning" | "info";
 export interface ObsFindingTarget { type: "endpoint" | "trace" | "dependency" | "pod" | "service" | "error" | "version"; id?: string; name?: string; namespace?: string; search?: string }
@@ -680,12 +680,12 @@ export interface ObsMonitorInput { name: string; template: string; service: stri
 export interface ObsMonitor extends ObsMonitorInput { id: number; created_by: string; updated_by: string; updated_at: string; evaluated_at: string | null; evaluation_failed: boolean; status: ObsMonitorStatus; groups: ObsMonitorGroup[] }
 export interface ObsMonitorEvent { monitor_id: number; monitor: string; group: string; from: ObsMonitorStatus; to: ObsMonitorStatus; value: number | null; at: string }
 export interface ObsMonitors { monitors: ObsMonitor[]; events: ObsMonitorEvent[]; templates: ObsMonitorTemplate[]; can_edit: boolean }
-export interface ObsNotifyRoute { team_id: string; chat_id: string; dm_critical: boolean; updated_by?: string; updated_at?: string }
+export interface ObsNotifyRoute { team_id: string; chat_id: string; updated_by?: string; updated_at?: string }
 /** The switch, the server-side lock (a boolean only), the routes and the teams that can have one. */
 /** control_plane false: this server is not the control plane, where notifications are set up and sent. */
 export interface ObsNotifySettings { enabled: boolean; revision: number; updated_by: string; updated_at: string | null; server_enabled: boolean; routes: ObsNotifyRoute[]; teams: string[]; control_plane?: boolean }
 export type ObsNotifyStatus = "held" | "pending" | "sent" | "failed";
-export interface ObsNotifyMessage { id: number; monitor: string; group: string; cluster: string; project: string; team: string; channel: "group" | "dm"; severity: "warn" | "critical" | "resolved"; title: string; body: string; status: ObsNotifyStatus; attempts: number; last_error: string; created_at: string; sent_at: string | null }
+export interface ObsNotifyMessage { id: number; monitor: string; group: string; cluster: string; project: string; team: string; channel: "group"; severity: "warn" | "critical" | "resolved"; title: string; body: string; status: ObsNotifyStatus; attempts: number; last_error: string; created_at: string; sent_at: string | null }
 export interface ObsAzureKindCost { kind: string; recent: number; previous: number; subscriptions: Array<{ name: string; cost: number }> }
 export interface ObsAzureCost { through: string; kinds: ObsAzureKindCost[] }
 export interface ObsAzure { generated_at: string; kinds: ObsAzureKind[]; subscriptions: string[]; resources: ObsAzureResource[] }
@@ -1088,8 +1088,6 @@ export interface ObsWatchdog { workspace: { cluster: string; project: string }; 
 export interface ObsCatalogEntry {
   service: string;
   team_id: string;
-  dependency_project_id: string;
-  dependency_project_name: string;
   tier: string;
   repository_url: string;
   runbook_url: string;
@@ -1103,10 +1101,8 @@ export interface ObsCatalogService extends ObsCatalogEntry {
   rps: number | null;
   error_pct: number | null;
   p95_ms: number | null;
-  on_call: string;
 }
 export interface ObsCatalog { services: ObsCatalogService[]; tiers: string[]; can_edit: boolean }
-export interface ObsInventoryProject { id: string; name: string; product_name?: string }
 
 export interface ObsMetricInfo { name: string; kind: "counter" | "gauge" | "histogram"; scope: string; series?: number; last_seen?: string | null }
 export interface ObsMetricCatalog { metrics: ObsMetricInfo[] }
@@ -1449,7 +1445,6 @@ export interface ObservabilityApi {
   watchdog(cluster: string, project: string): Promise<ObsWatchdog>;
   catalog(cluster: string, project: string): Promise<ObsCatalog>;
   saveCatalog(cluster: string, project: string, entry: ObsCatalogEntry): Promise<ObsCatalog>;
-  inventoryProjects(): Promise<ObsInventoryProject[]>;
   metricsCatalog(cluster: string, project: string): Promise<ObsMetricCatalog>;
   metricLabels(cluster: string, project: string, metric: string): Promise<ObsMetricLabels>;
   metricQuery(cluster: string, project: string, range: string, query: ObsMetricQuery): Promise<ObsMetricResult>;
@@ -1515,7 +1510,7 @@ export interface ObservabilityApi {
   saveHubSettings(settings: ObsHubSettings): Promise<ObsHubSettingsState>;
   notifySettings(): Promise<ObsNotifySettings>;
   setNotifyEnabled(enabled: boolean, confirm: boolean): Promise<ObsNotifySettings>;
-  saveNotifyRoute(route: { team_id: string; chat_id: string; dm_critical: boolean }): Promise<ObsNotifyRoute[]>;
+  saveNotifyRoute(route: { team_id: string; chat_id: string }): Promise<ObsNotifyRoute[]>;
   notifyOutbox(): Promise<ObsNotifyMessage[]>;
   grants(): Promise<ObsGrant[]>;
   setGrant(teamId: string, cluster: string, project: string, allowed: boolean): Promise<ObsGrant[]>;
@@ -1683,11 +1678,6 @@ export const observabilityApi: ObservabilityApi = {
   dbQueryMatch: (cluster, project, range, traceId, spanId) => apiRequest<ObsQueryMatch>(`${BASE}/db-query-match?${query({ cluster, project, range, trace_id: traceId, span_id: spanId })}`),
   spanPercentile: (cluster, project, service, name, durationMs, at) => apiRequest(`${BASE}/span-percentile?${query({ cluster, project, service, name, duration_ms: String(durationMs), at: String(Math.floor(at)) })}`),
   pod: (cluster, project, range, namespace, pod) => apiRequest<ObsPodMetrics>(`${BASE}/pod?${query({ cluster, project, range, namespace, pod })}`),
-  // The Dependency Map's projects, readable by any session.
-  inventoryProjects: async () => {
-    const data = await apiRequest<ObsInventoryProject[] | { items?: ObsInventoryProject[] }>("/api/console/projects-inventory");
-    return Array.isArray(data) ? data : data.items ?? [];
-  },
   enrollTokens: async () => (await apiRequest<{ tokens?: ObsEnrollToken[] }>(`${BASE}/enrollment-tokens`)).tokens ?? [],
   createEnrollToken: (cluster, validity_days, kind = "cluster") => apiRequest<{ token: string; item: ObsEnrollToken }>(`${BASE}/enrollment-tokens`, { method: "POST", body: JSON.stringify({ cluster, validity_days, kind }) }),
   revokeEnrollToken: async (id) => { await apiRequest<unknown>(`${BASE}/enrollment-tokens`, { method: "DELETE", body: JSON.stringify({ id }) }); },

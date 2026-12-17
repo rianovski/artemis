@@ -13,8 +13,8 @@ import (
 // Phase 15.2: the Linked panel of a service page. One answer for everything
 // a service is connected to: who calls it, what it calls (by name, never by
 // address), the workloads, pods and nodes it runs on, and the database
-// operations it makes. Ownership and on-call come from the catalog and
-// StandbyHub, which the HTTP handler adds.
+// operations it makes. Ownership comes from the catalog, which the HTTP
+// handler adds.
 
 // LinkedWorkload is a Deployment, StatefulSet or other controller that owns
 // some of the service's pods.

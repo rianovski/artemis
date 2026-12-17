@@ -75,7 +75,7 @@ export function MobileGuide({ workspace, managed, appKey }: { workspace: ObsWork
   return <>
     <Tabs value={platform} onChange={setPlatform} label="App platform" tabs={[["android", "Android"], ["ios", "iOS"], ["react-native", "React Native"]]} />
     <SetupGuide key={platform} platform={platform} workspace={workspace} managed={managed} appKey={appKey} />
-    <p className="muted obs-setup-other">Flutter: the OpenTelemetry SDK gets everything except replay, ANRs and frame timings; ask Lab for its guide.</p>
+    <p className="muted obs-setup-other">Flutter: the OpenTelemetry SDK gets everything except replay, ANRs and frame timings; ask an administrator for its guide.</p>
   </>;
 }
 

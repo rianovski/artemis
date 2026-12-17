@@ -120,9 +120,7 @@ func New(db *sql.DB, callers httpapi.CallerResolver) *Module {
 	// The hub's controller grows a volume set to grow once it passes its mark.
 	store.WithHubUsage(metrics.HubVolumeUsage)
 	handler := httpapi.NewConsoleObservabilityHandler(metrics, store, callers).
-		// On-call comes from Artemis Insight's StandbyHub in a later step;
-		// until then the catalog shows owners without an officer.
-		WithCatalog(store, nil).
+		WithCatalog(store).
 		WithDashboards(store).WithSavedViews(store).WithMonitors(store).
 		WithNotebooks(store).WithIssueStates(store)
 	m := &Module{db: db, store: store, handler: handler, env: env, runtimes: metrics, labels: metrics}
