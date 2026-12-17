@@ -71,7 +71,7 @@ console.log("Observability visibility: PASS");
 
 { // an Azure application shows its App Services: APM Performance and Discovered Services, and its Azure page
   const azure = { kind: "azure", cluster: "azure" };
-  assert.deepEqual(groupsForWorkspace(TAB_GROUPS, undefined, azure).map((g) => [g.label, g.tabs.map(([id]) => id)]), [["Home", ["home"]], ["APM", ["overview", "traces"]], ["Monitors", ["monitors"]], ["Logs", ["logs"]], ["Metrics", ["explorer", "metrics-summary", "dashboards"]], ["Integrations", ["azure"]]]);
+  assert.deepEqual(groupsForWorkspace(TAB_GROUPS, undefined, azure).map((g) => [g.label, g.tabs.map(([id]) => id)]), [["Home", ["home"]], ["APM", ["overview", "traces"]], ["Monitors", ["monitors", "incidents"]], ["Logs", ["logs"]], ["Metrics", ["explorer", "metrics-summary", "dashboards"]], ["Integrations", ["azure"]]]);
   for (const view of ["catalog", "scorecards", "map", "errors", "hosts", "rum", "mobile", "databases", "notebooks", "siem", "security"]) assert.equal(isViewShown(view, undefined, azure), false, view);
   for (const view of ["home", "overview", "usm", "traces", "logs", "explorer", "metrics-summary", "dashboards", "monitors", "azure"]) assert.equal(isViewShown(view, undefined, azure), true, view);
   assert.equal(startViewFor(undefined, azure), "home");

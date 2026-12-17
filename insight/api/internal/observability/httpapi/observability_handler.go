@@ -121,6 +121,8 @@ var ObservabilityRoutes = []string{
 	observabilityPath + "/monitor",
 	observabilityPath + "/notebooks",
 	observabilityPath + "/notebook",
+	observabilityPath + "/incidents",
+	observabilityPath + "/incident",
 	observabilityPath + "/span-percentile",
 	observabilityPath + "/pod",
 	observabilityPath + "/trace-facets",
@@ -372,6 +374,14 @@ type ObservabilityNotebooks interface {
 	DeleteNotebook(ctx context.Context, w artemis.Workspace, id int64) error
 }
 
+// ObservabilityIncidents keeps incidents; artemis.SQLAdapter is the real one.
+type ObservabilityIncidents interface {
+	Incidents(ctx context.Context, w artemis.Workspace) ([]artemis.Incident, error)
+	IncidentByID(ctx context.Context, w artemis.Workspace, id int64) (*artemis.Incident, error)
+	CreateIncident(ctx context.Context, w artemis.Workspace, in artemis.Incident, actor string) (*artemis.Incident, error)
+	UpdateIncident(ctx context.Context, w artemis.Workspace, id int64, ch artemis.IncidentChange, actor string) (*artemis.Incident, error)
+}
+
 // ObservabilityDashboards keeps custom dashboards; artemis.SQLAdapter is the real one.
 type ObservabilityDashboards interface {
 	Dashboards(ctx context.Context, w artemis.Workspace) ([]artemis.Dashboard, error)
@@ -428,6 +438,8 @@ type ObservabilityGrants interface {
 //	PUT|DELETE /api/v1/observability/monitor?cluster&project[&id]
 //	GET /api/v1/observability/notebooks?cluster&project
 //	GET|PUT|DELETE /api/v1/observability/notebook?cluster&project[&id]
+//	GET /api/v1/observability/incidents?cluster&project                       the workspace's incidents, open first
+//	GET|POST|PATCH /api/v1/observability/incident?cluster&project[&id]       one incident; POST opens one, PATCH changes status, assignee, severity or adds a note
 //	GET /api/v1/observability/span-percentile?cluster&project&service&name&duration_ms&at
 //	GET /api/v1/observability/pod?cluster&project&range&namespace&pod
 //	GET /api/v1/observability/{trace-facets,log-facets}?cluster&project&range[&search]
@@ -490,6 +502,7 @@ type ObservabilityHandler struct {
 	hostPackages   HostPackages
 	views          ObservabilitySavedViews
 	notebooks      ObservabilityNotebooks
+	incidents      ObservabilityIncidents
 	issues         ObservabilityIssueStates
 	sources        *artemis.SourceReader
 	monitors       ObservabilityMonitors
@@ -524,6 +537,12 @@ func (h *ObservabilityHandler) WithAdvisories(reader ObservabilityAdvisories) *O
 // WithMonitors adds monitors.
 func (h *ObservabilityHandler) WithMonitors(store ObservabilityMonitors) *ObservabilityHandler {
 	h.monitors = store
+	return h
+}
+
+// WithIncidents adds incidents.
+func (h *ObservabilityHandler) WithIncidents(store ObservabilityIncidents) *ObservabilityHandler {
+	h.incidents = store
 	return h
 }
 
@@ -723,6 +742,10 @@ func (h *ObservabilityHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	}
 	if sub == "notebook" {
 		h.notebook(w, r, caller)
+		return
+	}
+	if sub == "incidents" || sub == "incident" {
+		h.incident(w, r, caller, sub)
 		return
 	}
 	if sub == "slo-target" {
@@ -2555,4 +2578,94 @@ func beforeParam(raw string) (time.Time, bool) {
 	}
 	t, err := time.Parse(time.RFC3339Nano, raw)
 	return t, err == nil
+}
+
+// canWorkIncidents: anyone but a guest opens and works incidents; reading
+// them follows the workspace grant like every other page.
+func canWorkIncidents(caller observabilityCaller) bool { return caller.admin || caller.role != "guest" }
+
+func (h *ObservabilityHandler) incident(w http.ResponseWriter, r *http.Request, caller observabilityCaller, sub string) {
+	if h.incidents == nil {
+		writeJSONError(w, http.StatusServiceUnavailable, observabilityUnavailable)
+		return
+	}
+	ws, ok := h.workspaceFor(w, r, caller)
+	if !ok {
+		return
+	}
+	canWork := canWorkIncidents(caller)
+	if sub == "incidents" {
+		if r.Method != http.MethodGet {
+			writeMethodNotAllowed(w, "GET, OPTIONS")
+			return
+		}
+		list, err := h.incidents.Incidents(r.Context(), ws)
+		if err != nil {
+			h.logFailure(r, "incidents", err)
+			writeJSONError(w, http.StatusInternalServerError, "The incidents could not be read")
+			return
+		}
+		writeJSON(w, r, http.StatusOK, map[string]any{"incidents": list, "can_edit": canWork})
+		return
+	}
+	id, ok := requestID(w, r)
+	if !ok {
+		return
+	}
+	answer := func(in *artemis.Incident, err error, what string) {
+		switch {
+		case errors.Is(err, artemis.ErrIncidentNotFound):
+			writeJSONError(w, http.StatusNotFound, "incident not found")
+		case errors.Is(err, artemis.ErrInvalidIncident):
+			writeJSONError(w, http.StatusBadRequest, "invalid incident")
+		case err != nil:
+			h.logFailure(r, what, err)
+			writeJSONError(w, http.StatusInternalServerError, "The incident could not be saved")
+		default:
+			writeJSON(w, r, http.StatusOK, map[string]any{"incident": in, "can_edit": canWork})
+		}
+	}
+	switch r.Method {
+	case http.MethodGet:
+		if id == 0 {
+			writeJSONError(w, http.StatusBadRequest, "invalid id")
+			return
+		}
+		in, err := h.incidents.IncidentByID(r.Context(), ws, id)
+		if err != nil && !errors.Is(err, artemis.ErrIncidentNotFound) {
+			h.logFailure(r, "incident", err)
+			writeJSONError(w, http.StatusInternalServerError, "The incident could not be read")
+			return
+		}
+		answer(in, err, "incident")
+	case http.MethodPost, http.MethodPatch:
+		if !canWork {
+			writeJSONError(w, http.StatusForbidden, "Guests cannot open or change incidents")
+			return
+		}
+		body := io.LimitReader(r.Body, 16<<10)
+		if r.Method == http.MethodPost {
+			var in artemis.Incident
+			if err := json.NewDecoder(body).Decode(&in); err != nil {
+				writeJSONError(w, http.StatusBadRequest, "invalid JSON body")
+				return
+			}
+			created, err := h.incidents.CreateIncident(r.Context(), ws, in, caller.username)
+			answer(created, err, "incident open")
+			return
+		}
+		if id == 0 {
+			writeJSONError(w, http.StatusBadRequest, "invalid id")
+			return
+		}
+		var ch artemis.IncidentChange
+		if err := json.NewDecoder(body).Decode(&ch); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid JSON body")
+			return
+		}
+		updated, err := h.incidents.UpdateIncident(r.Context(), ws, id, ch, caller.username)
+		answer(updated, err, "incident change")
+	default:
+		writeMethodNotAllowed(w, "GET, POST, PATCH, OPTIONS")
+	}
 }

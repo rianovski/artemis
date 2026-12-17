@@ -1,6 +1,6 @@
 import type { ObsHealthIssue } from "../api/observability.ts";
 
-export type Tab = "home" | "overview" | "map" | "traces" | "errors" | "profiling" | "deployments" | "slos" | "hosts" | "processes" | "workloads" | "logs" | "rum" | "synthetics" | "databases" | "queues" | "security" | "network" | "kubernetes" | "events" | "watchdog" | "catalog" | "explorer" | "dashboards" | "rum-explorer" | "mobile" | "scorecards" | "usm" | "notebooks" | "hostmap" | "containermap" | "metrics-summary" | "db-queries" | "azure" | "monitors" | "siem" | "siem-rules" | "instrument";
+export type Tab = "home" | "overview" | "map" | "traces" | "errors" | "profiling" | "deployments" | "slos" | "hosts" | "processes" | "workloads" | "logs" | "rum" | "synthetics" | "databases" | "queues" | "security" | "network" | "kubernetes" | "events" | "watchdog" | "catalog" | "explorer" | "dashboards" | "rum-explorer" | "mobile" | "scorecards" | "usm" | "notebooks" | "hostmap" | "containermap" | "metrics-summary" | "db-queries" | "azure" | "monitors" | "siem" | "siem-rules" | "instrument" | "incidents";
 
 export type NavGroup = { label: string; tabs: ReadonlyArray<readonly [Tab, string]> };
 
@@ -8,7 +8,7 @@ export const TAB_GROUPS: ReadonlyArray<NavGroup> = [
   { label: "Home", tabs: [["home", "What needs attention"]] },
   { label: "APM", tabs: [["overview", "Service Directory"], ["map", "Service Topology"], ["traces", "Traces"], ["errors", "Error Inbox"], ["profiling", "Profiling"], ["deployments", "Deployments"], ["slos", "SLO"]] },
   { label: "Infrastructure", tabs: [["hosts", "Hosts"], ["processes", "Processes"], ["workloads", "Containers"], ["kubernetes", "Kubernetes"], ["network", "Network"]] },
-  { label: "Monitors", tabs: [["monitors", "Monitors"]] },
+  { label: "Monitors", tabs: [["monitors", "Monitors"], ["incidents", "Incidents"]] },
   { label: "Events", tabs: [["events", "Events"]] },
   { label: "Logs", tabs: [["logs", "Explorer"]] },
   { label: "Metrics", tabs: [["explorer", "Metric Explorer"], ["metrics-summary", "Metric Inventory"], ["dashboards", "Dashboards"], ["notebooks", "Notebooks"]] },

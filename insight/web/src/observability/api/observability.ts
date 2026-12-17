@@ -1359,6 +1359,17 @@ export interface ObsHealthSource { key: string; label: string; status: "ok" | "u
 /** pending: the sources read so far, while the others (status "pending") are still read; progress counts the parts. */
 export interface ObsHealth { workspace: { cluster: string; project: string }; range: string; generated_at: string; status: "ok" | "warning" | "critical"; counts: { critical: number; warning: number; info: number }; issues: ObsHealthIssue[]; sources: ObsHealthSource[]; releases: ObsHealthChange[]; pending?: boolean; progress?: { done: number; total: number } }
 
+// Incidents (2026-12-17): the work of fixing a problem, opened from what found it.
+export type ObsIncidentSeverity = "critical" | "high" | "medium" | "low";
+export type ObsIncidentStatus = "open" | "acknowledged" | "resolved";
+export interface ObsIncidentEvent { time: string; by: string; kind: "opened" | "acknowledged" | "resolved" | "reopened" | "assigned" | "severity" | "note"; text?: string }
+export interface ObsIncident {
+  id: number; title: string; service: string; severity: ObsIncidentSeverity; status: ObsIncidentStatus; assignee: string; summary: string;
+  issue_id?: string; timeline: ObsIncidentEvent[]; created_by: string; created_at: string; updated_at: string; acknowledged_at?: string; resolved_at?: string;
+}
+export interface ObsIncidentDraft { title: string; service: string; severity: ObsIncidentSeverity; summary: string; assignee?: string; issue_id?: string }
+export interface ObsIncidentChange { status?: ObsIncidentStatus; assignee?: string; severity?: ObsIncidentSeverity; note?: string }
+
 export interface ObservabilityApi {
   workspaces(): Promise<ObsWorkspaces>;
   health(cluster: string, project: string, range: string): Promise<ObsHealth>;
@@ -1475,6 +1486,9 @@ export interface ObservabilityApi {
   /** part "summary": the samples and stack only (partial), answered before the count is read. */
   issue(cluster: string, project: string, range: string, issue: ObsIssue, part?: "summary"): Promise<{ detail: ObsIssueDetail; state: { status: ObsIssueStatus; updated_by: string; updated_at: string }; can_edit: boolean }>;
   setIssueStatus(cluster: string, project: string, id: string, status: ObsIssueStatus): Promise<void>;
+  incidents(cluster: string, project: string): Promise<{ incidents: ObsIncident[]; can_edit: boolean }>;
+  openIncident(cluster: string, project: string, draft: ObsIncidentDraft): Promise<{ incident: ObsIncident; can_edit: boolean }>;
+  changeIncident(cluster: string, project: string, id: number, change: ObsIncidentChange): Promise<{ incident: ObsIncident; can_edit: boolean }>;
   source(cluster: string, project: string, ref: ObsSourceRef, frame: { file: string; fn: string; line: number | null }): Promise<ObsSourceAnswer>;
   dbQuery(cluster: string, project: string, range: string, queryId: string): Promise<ObsQueryDetail>;
   dbQueries(cluster: string, project: string, range: string): Promise<ObsQueryMetrics>;
@@ -1648,6 +1662,9 @@ export const observabilityApi: ObservabilityApi = {
   logFacets: (cluster, project, range, search) => apiRequest<ObsFacets>(`${BASE}/log-facets?${query({ cluster, project, range, ...defined({ search }) })}`),
   issue: (cluster, project, range, issue, part) => apiRequest(`${BASE}/issue?${query({ cluster, project, range, service: issue.service, operation: issue.operation, message: issue.message, status: issue.http_status, ...defined({ part }) })}`),
   source: (cluster, project, ref, frame) => apiRequest<ObsSourceAnswer>(`${BASE}/source?${query({ cluster, project, repository: ref.repository, commit: ref.commit, file: frame.file, fn: frame.fn, line: String(frame.line ?? 0) })}`),
+  incidents: (cluster, project) => apiRequest(`${BASE}/incidents?${query({ cluster, project })}`),
+  openIncident: (cluster, project, draft) => apiRequest(`${BASE}/incident?${query({ cluster, project })}`, { method: "POST", body: JSON.stringify(draft) }),
+  changeIncident: (cluster, project, id, change) => apiRequest(`${BASE}/incident?${query({ cluster, project, id: String(id) })}`, { method: "PATCH", body: JSON.stringify(change) }),
   setIssueStatus: async (cluster, project, id, status) => { await apiRequest(`${BASE}/issue-status?${query({ cluster, project })}`, { method: "PUT", body: JSON.stringify({ id, status }) }); },
   endpoint: (cluster, project, range, service, endpoint, compare) => apiRequest<ObsEndpointDetail>(`${BASE}/endpoint?${query({ cluster, project, range, service, endpoint, ...(compare ? { compare } : {}) })}`),
   endpointBreakdown: (cluster, project, range, service, endpoint) => apiRequest<ObsRequestBreakdown>(`${BASE}/endpoint-breakdown?${query({ cluster, project, range, service, endpoint })}`),

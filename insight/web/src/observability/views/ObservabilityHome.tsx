@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
 import { Icon, type IconName } from "../components/Icon.tsx";
-import type { ObservabilityApi, ObsHealth, ObsHealthIssue, ObsHealthSignal, ObsLogLine, ObsWorkspace } from "../api/observability.ts";
+import type { ObservabilityApi, ObsHealth, ObsHealthIssue, ObsIncident, ObsHealthSignal, ObsLogLine, ObsWorkspace } from "../api/observability.ts";
 import { ENTITY_KIND_LABELS, SOURCE_LABELS, coverage, evidenceTarget, explainIssue, filterIssues, headline, healthEntity, issueSeed, readingPercent, sinceText, unitCount } from "../domain/observabilityHealth.ts";
 import { checkCauses, foldTimeline, issueStory, splitSignals, type CheckedCause } from "../domain/observabilityIssueStory.ts";
 import type { Explanation } from "../domain/observabilityExplain.ts";
@@ -9,6 +9,8 @@ import { rangeText } from "../domain/observabilityQuery.ts";
 import { EntityLink, useObsNav } from "./observabilityEntity.tsx";
 import type { ObservedIncident } from "../domain/observedIncident.ts";
 import { LoadError, usePageData } from "./observabilityShared.tsx";
+import { OpenIncidentDialog } from "./ObservabilityIncidents.tsx";
+import { activeIncidentFor, severityFromIssue } from "../domain/incidents.ts";
 import { RootCausePanel } from "./ObservabilityRootCause.tsx";
 
 // Observability › Home (phase 14.0): what needs attention in the workspace,
@@ -88,7 +90,7 @@ function CheckedWhy({ x, causes }: { x: Explanation; causes: CheckedCause[] }) {
   </article>;
 }
 
-function IssueRow({ issue, now, open, onToggle, onInvestigate, api, workspace }: { issue: ObsHealthIssue; now: number; open: boolean; onToggle: () => void; onInvestigate?: Seeded; api: ObservabilityApi; workspace: ObsWorkspace }) {
+function IssueRow({ issue, now, open, onToggle, onInvestigate, incident, onOpenIncident, api, workspace }: { issue: ObsHealthIssue; now: number; open: boolean; onToggle: () => void; onInvestigate?: Seeded; incident?: ObsIncident; onOpenIncident?: () => void; api: ObservabilityApi; workspace: ObsWorkspace }) {
   const nav = useObsNav();
   const entity = healthEntity(issue.entity);
   const story = useMemo(() => issueStory(issue), [issue]);
@@ -114,6 +116,7 @@ function IssueRow({ issue, now, open, onToggle, onInvestigate, api, workspace }:
           {story.headline && <small className="muted">{issue.title}</small>}</span></span>
       <span className="obs-home-meta muted">
         {issue.sources.length > 1 && <span title={`Reported by ${issue.sources.length} independent sources: ${issue.sources.map((s) => SOURCE_LABELS[s] ?? s).join(", ")}`}>{issue.sources.length} sources agree</span>}
+        {incident && <span className={`obs-home-incident is-${incident.status}`} title={`Incident #${incident.id}: ${incident.status === "open" ? "nobody has taken it yet" : `${incident.assignee || "someone"} is on it`}`}>#{incident.id} {incident.status === "open" ? "open" : incident.assignee || "in progress"}</span>}
         {lasted && <span title={`Since ${clock(issue.since!)}`}>{lasted === "just now" ? "just now" : `for ${lasted}`}</span>}
       </span>
       <button type="button" className="obs-home-toggle" aria-expanded={open} aria-controls={bodyId} aria-label={`${open ? "Hide" : "Show"} details for ${issue.entity.name}`} onClick={(e) => { e.stopPropagation(); onToggle(); }}><Icon name="chevron" /></button>
@@ -154,9 +157,11 @@ function IssueRow({ issue, now, open, onToggle, onInvestigate, api, workspace }:
           </section>}
         </div>
         <aside className="obs-home-sidepane">
-          {issue.severity !== "info" && (onInvestigate || podEntity) && <div className="obs-home-sideactions">
+          {issue.severity !== "info" && (onInvestigate || podEntity || onOpenIncident || incident) && <div className="obs-home-sideactions">
             {onInvestigate && <button type="button" className="btn btn-primary" onClick={() => onInvestigate(issueSeed(issue))}>Investigate</button>}
             <div>
+              {incident && nav?.view ? <button type="button" className="btn btn-secondary" onClick={() => nav.view?.("incidents", { id: incident.id, status: "all" })}>Incident #{incident.id}</button>
+                : onOpenIncident && <button type="button" className="btn btn-secondary" onClick={onOpenIncident}>Open incident</button>}
               {podEntity && nav && <button type="button" className="btn btn-secondary" onClick={() => nav.open(podEntity)}>Open the pod</button>}
             </div>
           </div>}
@@ -177,6 +182,10 @@ export function HomeTab({ api, workspace, range, tick, onInvestigate }: { api: O
   const [text, setText] = useState("");
   // Opened and closed by hand; until then the worst critical issue is open.
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  // Incidents already opened for these issues, and the one being opened.
+  const [incidentsRead, setIncidentsRead] = useState(0);
+  const incidents = usePageData(() => api.incidents(workspace.cluster, workspace.project).catch(() => ({ incidents: [] as ObsIncident[], can_edit: false })), [api, workspace.cluster, workspace.project, tick, incidentsRead]);
+  const [openingFor, setOpeningFor] = useState<ObsHealthIssue | null>(null);
   if (error) return <LoadError message={error} />;
   if (!data) return <div className="obs-page obs-home"><Skeleton lines={2} /><Skeleton lines={8} /></div>;
   const now = Date.parse(data.generated_at);
@@ -242,7 +251,8 @@ export function HomeTab({ api, workspace, range, tick, onInvestigate }: { api: O
           ? <div className="card obs-home-clear"><span className="obs-home-mark" aria-hidden="true"><Icon name="check" /></span><div><strong>Nothing needs attention.</strong>
               <p className="muted">{azure ? "No monitor is in alert, and every checked App Service answers without 5xx errors and quickly, by Azure Monitor's last 10 minutes." : <>No monitor is in alert, no service is failing or burning its error budget, every workload has its replicas, and hosts, volumes and checks are within bounds{cover.unread.length ? ", among the sources that could be read" : ""}.</>}</p></div></div>
           : shown.length === 0 ? <p className="muted obs-empty">No issue matches the filter.</p>
-          : <ul className="obs-home-list">{shown.map((issue) => <IssueRow key={issue.id} issue={issue} now={now} open={isOpen(issue.id)} onToggle={() => toggle(issue.id)} onInvestigate={onInvestigate} api={api} workspace={workspace} />)}</ul>}
+          : <ul className="obs-home-list">{shown.map((issue) => <IssueRow key={issue.id} issue={issue} now={now} open={isOpen(issue.id)} onToggle={() => toggle(issue.id)} onInvestigate={onInvestigate}
+            incident={activeIncidentFor(incidents.data?.incidents, issue.id)} onOpenIncident={incidents.data?.can_edit ? () => setOpeningFor(issue) : undefined} api={api} workspace={workspace} />)}</ul>}
       </section>
 
       <aside className="obs-home-aside">
@@ -266,5 +276,8 @@ export function HomeTab({ api, workspace, range, tick, onInvestigate }: { api: O
         </section>}
       </aside>
     </div>
+    {openingFor && <OpenIncidentDialog api={api} workspace={workspace} onClose={() => setOpeningFor(null)}
+      seed={{ title: issueSeed(openingFor).title, service: issueSeed(openingFor).service, summary: issueSeed(openingFor).detail, severity: severityFromIssue(openingFor.severity), issue_id: openingFor.id }}
+      onOpened={() => { setOpeningFor(null); setIncidentsRead((v) => v + 1); }} />}
   </div>;
 }
