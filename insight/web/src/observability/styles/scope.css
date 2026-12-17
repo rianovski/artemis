@@ -477,13 +477,13 @@
 .aira-native .aira-stats-grid > .card:nth-child(2) {border-top-color: color-mix(in srgb, var(--green-600) 42%, transparent);}
 .aira-native .aira-stats-grid > .card:nth-child(3) {border-top-color: color-mix(in srgb, var(--purple-400) 38%, transparent);}
 .aira-native .aira-stats-grid h3 {margin: 9px 0 0; color: var(--text-primary); font-size: 20px; letter-spacing: -.02em;}
-.aira-native .aira-analytics-insight-grid > .card {min-height: 76px; background: color-mix(in srgb, var(--neutral-50) 60%, transparent);}
+.aira-native .aira-analytics-insight-grid > .card {min-height: 76px;}
 .aira-native .card {min-width: 0;
   padding: 16px;
   border: 1px solid color-mix(in srgb, var(--blue-600) 13%, transparent);
   border-radius: 14px;
-  background: color-mix(in srgb, var(--neutral-0) 52%, transparent);
-  box-shadow: none;}
+  background: var(--bg-card);
+  box-shadow: var(--shadow-panel);}
 .aira-native .card > small {display: block;}
 .aira-native .card > strong {display: block; margin-top: 5px;}
 .aira-native .card .section-heading {margin-bottom: 12px;}
