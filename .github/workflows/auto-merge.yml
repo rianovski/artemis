@@ -1,0 +1,46 @@
+# Pull requests opened by the repository owner merge themselves once the
+# checks below pass. Vercel deploys main to production on every merge.
+name: Checks and auto-merge
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  insight-web:
+    name: insight/web typecheck, test, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: insight/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: insight/web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: VITE_DEMO=1 npm run build
+
+  merge:
+    name: Auto-merge
+    needs: insight-web
+    if: github.event.pull_request.user.login == github.repository_owner && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge the pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/pulls/${PR}/merge" -f merge_method=merge -f sha="$SHA"
