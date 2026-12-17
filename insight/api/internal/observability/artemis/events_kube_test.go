@@ -25,9 +25,9 @@ func TestKubeEventsJoinCountsAndScope(t *testing.T) {
 }
 
 func TestKubeEventQueriesAreScoped(t *testing.T) {
-	w := Workspace{Cluster: "lab-k3s", Project: "p"}
+	w := Workspace{Cluster: "shop-k3s", Project: "p"}
 	for name, q := range kubeEventQueries(w, Range{Duration: 3600e9}) {
-		if !strings.Contains(q, "artemis_pod_tags") || !strings.Contains(q, `cluster="lab-k3s"`) {
+		if !strings.Contains(q, "artemis_pod_tags") || !strings.Contains(q, `cluster="shop-k3s"`) {
 			t.Fatalf("%s is not scoped: %s", name, q)
 		}
 		if strings.HasPrefix(name, "k8s_pod") != strings.Contains(q, `object_kind="Pod"`) {

@@ -187,7 +187,7 @@ func TestThreadLinksClientSpansOfTheSameThread(t *testing.T) {
 		t.Errorf("self time ignores the attached calls: %+v", got.Spans[0])
 	}
 	for _, q := range f.searches {
-		if !strings.HasPrefix(q, `{ resource.k8s.cluster.name="lab-k3s" && resource.artemis.project="lab-platform" && `) {
+		if !strings.HasPrefix(q, `{ resource.k8s.cluster.name="shop-k3s" && resource.artemis.project="shop-platform" && `) {
 			t.Errorf("search without the workspace: %s", q)
 		}
 	}

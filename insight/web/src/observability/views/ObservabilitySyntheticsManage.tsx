@@ -92,7 +92,7 @@ export function ManageChecks({ api, workspace, onClose, onChanged, inline = fals
       <p role="status" className={saved ? "notice" : "obs-sr-only"}>{saved}</p>
       {data && <>
         <section className="obs-section">
-          <div className="aira-analytics-section-heading"><div><h3>Added here</h3>
+          <div className="ui-analytics-section-heading"><div><h3>Added here</h3>
             <p className="muted">{applied ? "The managed Gatus runs this list, from PDC and DRC." : "Waiting for the hub to write the latest list to the managed Gatus (within a minute)."}</p></div></div>
           {!mine.length ? <p className="muted">No check added from here in this workspace yet.</p>
             : <ul className="obs-manage-list">{mine.map((c) => <li key={c.id}>
@@ -107,7 +107,7 @@ export function ManageChecks({ api, workspace, onClose, onChanged, inline = fals
             </li>)}</ul>}
         </section>
         <section className="obs-section">
-          <div className="aira-analytics-section-heading"><div><h3>Connected Gatus</h3>
+          <div className="ui-analytics-section-heading"><div><h3>Connected Gatus</h3>
             <p className="muted">A Gatus your team already runs: its checks show here read only, with an External Gatus badge. Import copies one into the managed Gatus.</p></div></div>
           {sources.length > 0 && <ul className="obs-manage-list">{sources.map((s) => <li key={s.id}>
             <div><strong>{s.name}</strong> <code>{s.url}</code>

@@ -56,7 +56,7 @@ export function TraceMap({ spans, colorOf, peerOf, critical, onSelect }: { spans
       </svg>
     </div>
     <p className="muted obs-tm-legend"><span className="obs-tm-key is-critical" /> the path the request waited on <span className="obs-tm-key is-error" /> calls that failed · the bar under a box is its share of the request's time</p>
-    <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+    <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
       <thead><tr><th>In this trace</th><th className="num">Spans</th><th className="num">Failed</th><th className="num">Own time</th><th className="num">% exec</th><th className="num">Waited on</th><th><span className="sr-only">Select</span></th></tr></thead>
       <tbody>{[...graph.nodes].sort((a, b) => b.criticalMs - a.criticalMs || b.selfMs - a.selfMs).map((n) => <tr key={n.id}>
         <td>{n.kind === "service" ? <EntityLink entity={{ kind: "service", name: n.name }} /> : <><code>{n.name}</code> <small className="muted">{n.kind}</small></>}

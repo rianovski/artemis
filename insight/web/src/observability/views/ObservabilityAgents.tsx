@@ -44,9 +44,9 @@ function AgentPanel({ api, agent, range, tick, now, onClose }: { api: Observabil
       <TimeChart title="Sent to the hub" series={data.sent} rangeKey={data.range} format={rate} />
       <TimeChart title="Batches failed or dropped" hint="Per 5 minutes" series={data.failures} rangeKey={data.range} format={(v) => fixed(v, 0)} />
       <TimeChart title="Collector duration" series={data.collectors} rangeKey={data.range} format={(v) => `${fixed(v, 2)} s`} />
-      <div className="aira-analytics-section-heading"><div><h3>Recent logs</h3><p className="muted">The agent's own log, last hour.</p></div></div>
+      <div className="ui-analytics-section-heading"><div><h3>Recent logs</h3><p className="muted">The agent's own log, last hour.</p></div></div>
       {!data.logs.length ? <p className="muted obs-empty">No log lines from this agent in the last hour.</p> :
-      <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+      <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
         <thead><tr><th>Time</th><th>Level</th><th>Message</th></tr></thead>
         <tbody>{data.logs.map((l, i) => <tr key={i}><td>{new Date(l.time).toLocaleTimeString()}</td><td>{l.level}</td><td>{l.message}</td></tr>)}</tbody>
       </table></div>}
@@ -92,7 +92,7 @@ export function AgentsTab({ api, range, tick }: { api: ObservabilityApi; range: 
     <section className="agent-install-card">
       <div className="manage-obs-head"><div><h3>Clusters</h3><p>Every cluster whose agents reported in the last 24 hours. Pick one to see only its agents.</p></div></div>
       {!summary.length ? <p className="muted obs-empty">No agent has reported in the last 24 hours.</p> :
-      <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+      <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
         <thead><tr><th>Cluster</th><th>Status</th><th className="num">Agents</th><th className="num">Healthy</th><th className="num">Degraded</th><th className="num">Silent</th><th>Version</th><th>Last report</th></tr></thead>
         <tbody>{summary.map((c) => {
           const state = c.silent === c.agents ? "silent" : c.silent || c.degraded ? "degraded" : "healthy";
@@ -127,8 +127,8 @@ export function AgentsTab({ api, range, tick }: { api: ObservabilityApi; range: 
       </div>
       {unsupported > 0 && <p className="muted obs-agents-note">Profiling is not supported on {unsupported} {unsupported === 1 ? "node" : "nodes"} with a kernel older than 5.10. Those show n/a and do not count as a problem.</p>}
       {!shown.length ? <p className="muted obs-empty">No agent to show.</p> :
-      <Paged rows={shown} reset={JSON.stringify(filter)}>{(page, pager) => <><div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table">
+      <Paged rows={shown} reset={JSON.stringify(filter)}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table">
           <thead><tr><th>Status</th><th>Agent</th><th>Cluster</th><th>Last seen</th><th className="num" title="Millicores: 1000m is one CPU core">CPU (millicores)</th><th className="num">Memory</th><th className="num">Series</th><th className="num">Sent</th><th>Slowest collector</th><th>Modules</th></tr></thead>
           <tbody>{page.map((a) => {
             const over = a.memory_bytes !== null && a.memory_bytes > a.memory_budget_bytes;

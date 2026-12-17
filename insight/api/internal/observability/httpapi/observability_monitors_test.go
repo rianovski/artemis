@@ -40,11 +40,11 @@ func (f *fakeMonitors) DeleteMonitor(_ context.Context, _ artemis.Workspace, id 
 
 func monitorsHandler(store *fakeMonitors, s obsSession) http.Handler {
 	h := observabilityHandler(discovered(), &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}}, s)
-	return h.(*ConsoleObservabilityHandler).WithMonitors(store)
+	return h.(*ObservabilityHandler).WithMonitors(store)
 }
 
 func monitorRequest(h http.Handler, method, query, body string) *httptest.ResponseRecorder {
-	request := httptest.NewRequest(method, consoleObservabilityPath+query, strings.NewReader(body))
+	request := httptest.NewRequest(method, observabilityPath+query, strings.NewReader(body))
 	response := httptest.NewRecorder()
 	h.ServeHTTP(response, request)
 	return response

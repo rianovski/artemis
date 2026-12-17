@@ -26,7 +26,7 @@ export function EndpointTimeBreakdown({ api, workspace, service, endpoint, range
   // No refresh beat: joining is costly and the server keeps the answer two minutes.
   const { data, error } = usePageData<ObsRequestBreakdown>(() => api.endpointBreakdown(workspace.cluster, workspace.project, range, service, endpoint),
     [api, workspace.cluster, workspace.project, range, service, endpoint]);
-  const heading = (note: ReactNode) => <div className="aira-analytics-section-heading"><div><h3>Where the time goes</h3><p className="muted">{note}</p></div></div>;
+  const heading = (note: ReactNode) => <div className="ui-analytics-section-heading"><div><h3>Where the time goes</h3><p className="muted">{note}</p></div></div>;
   if (error) {
     return <div className="obs-section">{heading("Calls this endpoint makes per request.")}
       {fallback ?? <p className="muted obs-empty">The joined requests could not be read. {error}</p>}</div>;
@@ -45,8 +45,8 @@ export function EndpointTimeBreakdown({ api, workspace, service, endpoint, range
   const share = (v: number) => (request > 0 ? `${Math.round((100 * v) / request)}%` : "");
   return <div className="obs-section">
     {heading(breakdownBasis(data))}
-    <div className="table-wrap aira-analytics-table-shell">
-      <table className="aira-analytics-table obs-table">
+    <div className="table-wrap ui-analytics-table-shell">
+      <table className="ui-analytics-table obs-table">
         <thead><tr><th>Call</th><th>Type</th><th className="num">Requests</th><th className="num">Per request</th><th className="num">Median</th><th>Time per request</th><th><span className="sr-only">Example</span></th></tr></thead>
         <tbody>
           <tr>
@@ -97,7 +97,7 @@ export function ServiceCallsSection({ api, workspace, service, range, tick, onOp
 }) {
   const { data, error } = usePageData<ObsServiceCalls>(() => api.serviceCalls(workspace.cluster, workspace.project, range, service),
     [api, workspace.cluster, workspace.project, range, service, tick]);
-  const heading = <div className="aira-analytics-section-heading"><div><h3>Which endpoints call what</h3>
+  const heading = <div className="ui-analytics-section-heading"><div><h3>Which endpoints call what</h3>
     <p className="muted">{data ? serviceCallsNote(data) : "Calls per request of each endpoint, from requests joined to the calls they made."}</p></div></div>;
   if (error) return <div className="obs-section">{heading}<p className="muted obs-empty">The joined requests could not be read. {error}</p></div>;
   if (!data || data.service !== service) return <div className="obs-section" aria-busy="true">{heading}<p className="muted obs-loading-note">Joining recent requests to the calls they made. This can take up to a minute the first time.</p><Skeleton lines={3} /></div>;
@@ -105,8 +105,8 @@ export function ServiceCallsSection({ api, workspace, service, range, tick, onOp
     return <div className="obs-section">{heading}<p className="muted obs-empty">{data.pending ? "Joining recent requests…" : "No joined request of these endpoints made a call."}</p></div>;
   }
   return <div className="obs-section">{heading}
-    <div className="table-wrap aira-analytics-table-shell">
-      <table className="aira-analytics-table obs-table">
+    <div className="table-wrap ui-analytics-table-shell">
+      <table className="ui-analytics-table obs-table">
         <thead><tr><th>Dependency</th><th>Endpoint</th><th>Call</th><th className="num">Requests</th><th className="num">Per request</th><th className="num">Time per request</th><th><span className="sr-only">Example</span></th></tr></thead>
         <tbody>{data.calls.flatMap((c) => c.endpoints.map((e, i) => <tr key={`${c.kind}/${c.peer_id}/${c.system}/${e.endpoint}/${e.operation}`}>
           {i === 0 && <td rowSpan={c.endpoints.length}>

@@ -51,16 +51,16 @@ func TestEndpointBreaksTimeDownPerRequest(t *testing.T) {
 		t.Fatalf("call = %+v", c)
 	}
 	for _, q := range f.traceQL {
-		if !strings.Contains(q, `resource.k8s.cluster.name="lab-k3s"`) || !strings.Contains(q, `resource.artemis.project="lab-platform"`) ||
+		if !strings.Contains(q, `resource.k8s.cluster.name="shop-k3s"`) || !strings.Contains(q, `resource.artemis.project="shop-platform"`) ||
 			!strings.Contains(q, `name="GET /orders/<int:id>"`) {
 			t.Fatalf("unscoped TraceQL: %s", q)
 		}
 	}
 	for _, q := range f.asked {
-		if strings.Contains(q, `project="lab-platform"`) && !strings.Contains(q, `service_name="orders"`) {
+		if strings.Contains(q, `project="shop-platform"`) && !strings.Contains(q, `service_name="orders"`) {
 			continue // the overview reads that tell whether the service is a CronJob group
 		}
-		if !strings.Contains(q, `artemis_project="lab-platform"`) || !strings.Contains(q, `span_name="GET /orders/<int:id>"`) {
+		if !strings.Contains(q, `artemis_project="shop-platform"`) || !strings.Contains(q, `span_name="GET /orders/<int:id>"`) {
 			t.Fatalf("unscoped PromQL: %s", q)
 		}
 	}

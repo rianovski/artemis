@@ -154,7 +154,7 @@ export function ManageDatabases({ api, workspace, onClose, onChanged, onAdd, ref
       <p role="status" className={notice || saved ? "notice" : "obs-sr-only"}>{saved || notice}</p>
       {problem && <div className="notice error" role="alert">{problem}</div>}
       {data && <section className="obs-section">
-        <div className="aira-analytics-section-heading"><div><h3>Added here</h3>
+        <div className="ui-analytics-section-heading"><div><h3>Added here</h3>
           <p className="muted">The agent in {workspace.cluster} checks each connection every few minutes. <button type="button" className="obs-link" onClick={() => setTick((t) => t + 1)}>Refresh</button></p></div></div>
         {!mine.length ? <div className="obs-empty-cta"><p className="muted">No database added from here in this workspace yet.</p>{add}</div>
           : <ul className="obs-manage-list">{mine.map((d) => {

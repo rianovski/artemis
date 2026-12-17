@@ -39,7 +39,7 @@ const rate = (value: number | null | undefined) => (value !== null && value !== 
 function Attention({ findings }: { findings: IntegrationFinding[] }) {
   if (!findings.length) return null;
   return <div className="obs-section">
-    <div className="aira-analytics-section-heading"><div><h3>What needs attention</h3><p className="muted">{findings.length} finding{findings.length === 1 ? "" : "s"}, from the numbers below.</p></div></div>
+    <div className="ui-analytics-section-heading"><div><h3>What needs attention</h3><p className="muted">{findings.length} finding{findings.length === 1 ? "" : "s"}, from the numbers below.</p></div></div>
     <ul className="obs-finding-list">{findings.map((f, i) => <li key={i} className={`is-${f.severity}`}>
       <div className="obs-finding-head"><span className={`obs-chip is-${f.severity}`}>{f.severity === "bad" ? "problem" : f.severity === "warn" ? "warning" : "advice"}</span><strong>{f.title}</strong></div>
       <p>{f.evidence}</p>
@@ -124,7 +124,7 @@ function CheckPanel({ probe, data, onClose }: { probe: ObsProbe; data: ObsSynthe
       </div>
       {why.length > 0 && <div className="obs-callout is-bad">{why.map((line) => <span key={line} className="obs-block">{line}</span>)}</div>}
       {probe.locations.length > 0 && <section className="obs-section"><h3>Sites</h3>
-        <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+        <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
           <thead><tr><th>Site</th><th>Status</th><th className="num">Duration</th></tr></thead>
           <tbody>{probe.locations.map((l) => <tr key={l.location}><td>{l.location.toUpperCase()}</td><td><span className={`obs-chip ${l.up ? "is-ok" : "is-bad"}`}>{l.up ? "up" : "down"}</span></td><td className="num">{ms(l.duration_ms)}</td></tr>)}</tbody>
         </table></div>
@@ -136,7 +136,7 @@ function CheckPanel({ probe, data, onClose }: { probe: ObsProbe; data: ObsSynthe
           markers={outages.map((o) => ({ t: o.start, faulty: true, label: `${o.end === null ? "Failing since" : "Down from"} ${when(o.start)}${o.end !== null ? `, ${lasted(o.end - o.start)}` : ""}` }))} />
       </div>
       <section className="obs-section"><h3>Failed stretches</h3>
-        {!outages.length ? <p className="muted obs-empty">{success.length ? `It passed every time ${span}.` : "No result to read yet."}</p> : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+        {!outages.length ? <p className="muted obs-empty">{success.length ? `It passed every time ${span}.` : "No result to read yet."}</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
           <thead><tr><th>From</th><th>Recovered</th><th className="num">Lasted</th><th className="num">Lowest success</th></tr></thead>
           <tbody>{outages.map((o) => <tr key={o.start}><td className="obs-nowrap">{when(o.start)}</td>
             <td className="obs-nowrap">{o.end === null ? <span className="obs-chip is-bad">still failing</span> : when(o.end)}</td>
@@ -228,8 +228,8 @@ export function SyntheticsTab({ api, workspace, range, tick, isAdmin = false, sh
       </div>}
       <span className="obs-k8s-count muted">{shown.length === data.probes.length ? `${data.probes.length} checks` : `${shown.length} of ${data.probes.length} checks`}</span>
     </div>
-    <Paged rows={shown} reset={JSON.stringify(f)}>{(page, pager) => <><div className="table-wrap aira-analytics-table-shell obs-synthetics-wrap">
-      <table className="aira-analytics-table obs-table obs-synthetics">
+    <Paged rows={shown} reset={JSON.stringify(f)}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell obs-synthetics-wrap">
+      <table className="ui-analytics-table obs-table obs-synthetics">
         <thead><tr><th>Check</th><th>Status</th>{sites && <th>Sites</th>}<th className="num">Uptime</th><th className="num">Duration</th><th className="num">HTTP</th><th className="num">Certificate</th></tr></thead>
         <tbody>{!shown.length && <tr><td colSpan={columns} className="muted obs-empty">No check matches this filter.</td></tr>}{page.map((probe) => { const where = siteSummary(probe), why = failureLines(probe.failing), points = probePoints(probe, data.success, data.duration);
           return <tr key={probeRowKey(probe)} onClick={() => setOpenKey(probeRowKey(probe))} className={`obs-row-open obs-event-row is-${probe.up === false ? "bad" : checkIs(probe, "flaky") || checkIs(probe, "cert") ? "warn" : probe.up ? "ok" : "info"}`}>
@@ -325,8 +325,8 @@ export function DatabasesTab({ api, workspace, range, tick, onOpenAzure, isAdmin
       {data.redis.length > 0 && <Stat label="Redis ops/s" value={rate(data.redis.reduce((t, r) => t + (r.ops_per_sec ?? 0), 0))} />}
     </div>
     <Attention findings={databaseFindings(data)} />
-    <div className="table-wrap aira-analytics-table-shell">
-      <table className="aira-analytics-table obs-table obs-db-list">
+    <div className="table-wrap ui-analytics-table-shell">
+      <table className="ui-analytics-table obs-table obs-db-list">
         <thead><tr><th>Instance</th><th>Engine</th><th>Status</th><th className="num">Connections</th><th className="num">Queries/s</th><th className="num">Average latency</th><th className="num">Cache hit</th><th className="num">Trend</th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.key} className={`obs-row-open obs-event-row is-${row.up ? "ok" : "bad"}`} onClick={() => setOpen(row.key)}>
           <td><button type="button" className="obs-link" onClick={(e) => { e.stopPropagation(); setOpen(row.key); }}>{row.instance}</button><small className="muted obs-block">{row.namespace || "-"}</small></td>
@@ -382,14 +382,14 @@ function PostgresPanel({ api, workspace, range, tick, data, pg, onClose }: { api
         : <TimeChart title="TPS" hint="commits + rollbacks per second" series={data.pg_tps.filter((l) => l.name === pg.instance)} rangeKey={data.range} format={(v) => v.toFixed(2)} />}
       <DatabaseInstanceView api={api} workspace={workspace} range={range} tick={tick} instance={pg.instance} onQuery={setQuery} />
       <section className="obs-section"><h3>{mysql ? "Schemas" : "Databases"} ({databases.length})</h3>
-        {!databases.length ? <p className="muted">None.</p> : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+        {!databases.length ? <p className="muted">None.</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
           <thead><tr><th>Database</th><th className="num">Size</th><th className="num">TPS</th><th className="num">Rollback</th></tr></thead>
           <tbody>{databases.map((db) => <tr key={db.name}><td>{db.name}</td><td className="num">{bytes(db.size_bytes)}</td><td className="num">{fixed(db.tps, 2)}</td>
             <td className={`num${db.rollback_pct !== null && db.rollback_pct > 5 ? " is-warn" : ""}`}>{pct(db.rollback_pct)}</td></tr>)}</tbody>
         </table></div>}
       </section>
       <section className="obs-section"><h3>Heaviest queries</h3>
-        {!statements.length ? <p className="muted">No queries in this range.</p> : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+        {!statements.length ? <p className="muted">No queries in this range.</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
           <thead><tr><th>Query</th><th className="num">Time share</th><th className="num">Average</th><th className="num">Calls/s</th></tr></thead>
           <tbody>{statements.map((st) => <tr key={`${st.database}/${st.query_id}`} className="obs-row-open" onClick={() => setQuery(st)}>
             <td className="obs-clip obs-clip-wide" title={st.text || st.query_id}><code>{st.text || `#${st.query_id}`}</code><small className="muted obs-block">{st.database}</small></td>
@@ -427,9 +427,9 @@ export function QueuesTab({ api, workspace, range, tick }: TabProps) {
       {data.kafka.length > 0 && <TimeChart title="Kafka lag" hint="per consumer group → topic" series={data.lag} rangeKey={data.range} format={messages} />}
     </div>
     {data.rabbitmq.length > 0 && <div className="obs-section">
-      <div className="aira-analytics-section-heading"><div><h3 className="obs-web-agent-row"><EngineLogo engine="rabbitmq" size={18} />RabbitMQ</h3><p className="muted">Rates from the last 5 minutes.</p></div></div>
-      <div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table">
+      <div className="ui-analytics-section-heading"><div><h3 className="obs-web-agent-row"><EngineLogo engine="rabbitmq" size={18} />RabbitMQ</h3><p className="muted">Rates from the last 5 minutes.</p></div></div>
+      <div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table">
           <thead><tr><th>Instance</th><th>Queue</th><th className="num">Ready</th><th className="num">Unacked</th><th className="num">Consumers</th><th className="num">In/s</th><th className="num">Out/s</th><th className="num">Redeliver/s</th><th className="num">Oldest message</th></tr></thead>
           <tbody>{sortRabbit(data.rabbitmq).map((q) => <tr key={`${q.instance}/${q.vhost}/${q.queue}`} className={`obs-event-row is-${rabbitState(q)}`}>
             <td>{q.instance}</td>
@@ -446,9 +446,9 @@ export function QueuesTab({ api, workspace, range, tick }: TabProps) {
       </div>
     </div>}
     {data.kafka.length > 0 && <div className="obs-section">
-      <div className="aira-analytics-section-heading"><div><h3 className="obs-web-agent-row"><EngineLogo engine="kafka" size={18} />Kafka</h3><p className="muted">Lag per consumer group and topic; rates from the last 5 minutes.</p></div></div>
-      <div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table">
+      <div className="ui-analytics-section-heading"><div><h3 className="obs-web-agent-row"><EngineLogo engine="kafka" size={18} />Kafka</h3><p className="muted">Lag per consumer group and topic; rates from the last 5 minutes.</p></div></div>
+      <div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table">
           <thead><tr><th>Instance</th><th>Consumer group</th><th>Topic</th><th className="num">Lag</th><th className="num">Members</th><th className="num">Produced/s</th><th className="num">Consumed/s</th></tr></thead>
           <tbody>{sortKafka(data.kafka).map((g) => <tr key={`${g.instance}/${g.group}/${g.topic}`} className={`obs-event-row is-${kafkaState(g)}`}>
             <td>{g.instance}</td>

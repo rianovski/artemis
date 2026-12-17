@@ -185,7 +185,7 @@ func (r *AdvisoryReader) get(ctx context.Context, raw string, limit int64, into 
 		return 0, err
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "console-observability")
+	req.Header.Set("User-Agent", "artemis-insight")
 	resp, err := r.http.Do(req)
 	if err != nil {
 		return 0, err

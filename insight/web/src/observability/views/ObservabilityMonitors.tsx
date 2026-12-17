@@ -184,8 +184,8 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
         <Stat label="No data" value={String(firing("no_data"))} />
         <Stat label="OK" value={String(firing("ok"))} />
       </div>
-      <div className="table-wrap aira-analytics-table-shell obs-phone-cards-wrap">
-        <table className="aira-analytics-table obs-table obs-phone-cards">
+      <div className="table-wrap ui-analytics-table-shell obs-phone-cards-wrap">
+        <table className="ui-analytics-table obs-table obs-phone-cards">
           <thead><tr><th>Status</th><th>Monitor</th><th>Watching</th><th className="num">Warn</th><th className="num">Critical</th><th className="num">Lasting</th><th className="num">Affected</th><th>Checked</th></tr></thead>
           <tbody>{monitors.map((m) => {
             const t = templateOf(m.template);
@@ -210,7 +210,7 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
                 </div>}
                 {affected.length > 0 && <ExplainCard x={explainMonitor(m.template, m.groups)} />}
                 {!m.groups.length ? <p className="muted obs-empty">Nothing read for this monitor yet.</p> :
-                  <table className="aira-analytics-table obs-table obs-phone-cards">
+                  <table className="ui-analytics-table obs-table obs-phone-cards">
                     <thead><tr><th>{t ? t.grouped_by[0].toUpperCase() + t.grouped_by.slice(1) : "Group"}</th><th>Status</th><th className="num">Value</th><th>Since</th><th>Heading to</th></tr></thead>
                     <tbody>{m.groups.map((g) => <tr key={g.group}>
                       <td>{g.group}</td><td data-label="Status"><Status status={g.status} /></td>
@@ -226,8 +226,8 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
       </div>
       <div className="obs-section-head"><h3>History</h3><span className="muted">Latest status changes, kept for 90 days</span></div>
       {!events.length ? <p className="muted obs-empty">No status changes yet.</p> :
-        <Paged rows={events} reset={null}>{(page, pager) => <><div className="table-wrap aira-analytics-table-shell obs-phone-cards-wrap">
-          <table className="aira-analytics-table obs-table obs-phone-cards">
+        <Paged rows={events} reset={null}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell obs-phone-cards-wrap">
+          <table className="ui-analytics-table obs-table obs-phone-cards">
             <thead><tr><th>When</th><th>Monitor</th><th>Affected</th><th>Change</th><th className="num">Value</th></tr></thead>
             <tbody>{page.map((e, index) => {
               const unit = templateOf(monitors.find((m) => m.id === e.monitor_id)?.template ?? "")?.unit ?? "";

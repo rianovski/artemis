@@ -131,15 +131,15 @@ func TestObservabilityPhase9Routes(t *testing.T) {
 	views := &fakeSavedViews{saved: map[int64]artemis.SavedView{}}
 	books := &fakeNotebooks{saved: map[int64]artemis.Notebook{}}
 	catalog := &fakeObservabilityCatalog{entries: map[string]artemis.CatalogEntry{"orders": {Service: "orders", TeamID: "lab"}}}
-	ws := "?cluster=lab-k3s&project=lab-platform"
+	ws := "?cluster=shop-k3s&project=shop-platform"
 	grants := &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}}
 	as := func(role, user string) http.Handler {
-		h := observabilityHandler(discovered(), grants, obsSession{role: role, permission: true, teams: "lab", username: user}).(*ConsoleObservabilityHandler)
+		h := observabilityHandler(discovered(), grants, obsSession{role: role, permission: true, teams: "lab", username: user}).(*ObservabilityHandler)
 		return h.WithSavedViews(views).WithNotebooks(books).WithCatalog(catalog)
 	}
 	call := func(h http.Handler, method, path, body string) *httptest.ResponseRecorder {
 		response := httptest.NewRecorder()
-		h.ServeHTTP(response, httptest.NewRequest(method, consoleObservabilityPath+path, strings.NewReader(body)))
+		h.ServeHTTP(response, httptest.NewRequest(method, observabilityPath+path, strings.NewReader(body)))
 		return response
 	}
 
@@ -228,7 +228,7 @@ func TestObservabilityAcceptsAbsoluteRanges(t *testing.T) {
 		"&range=abs:x-y": http.StatusBadRequest,
 	} {
 		response := httptest.NewRecorder()
-		h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, consoleObservabilityPath+"/overview?cluster=lab-k3s&project=lab-platform"+query, nil))
+		h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, observabilityPath+"/overview?cluster=shop-k3s&project=shop-platform"+query, nil))
 		if response.Code != want {
 			t.Errorf("%s = %d, want %d", query, response.Code, want)
 		}
@@ -238,7 +238,7 @@ func TestObservabilityAcceptsAbsoluteRanges(t *testing.T) {
 func TestObservabilitySpanPercentileAndPod(t *testing.T) {
 	grants := &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}}
 	h := observabilityHandler(discovered(), grants, obsSession{role: "staff", permission: true, teams: "lab"})
-	ws := "?cluster=lab-k3s&project=lab-platform"
+	ws := "?cluster=shop-k3s&project=shop-platform"
 	for path, want := range map[string]int{
 		"/span-percentile" + ws + "&service=orders&name=GET%20%2Fx&duration_ms=120&at=1792750000": http.StatusOK,
 		"/span-percentile" + ws + "&service=orders&name=x&duration_ms=abc&at=1":                   http.StatusBadRequest,
@@ -248,7 +248,7 @@ func TestObservabilitySpanPercentileAndPod(t *testing.T) {
 		"/pod?cluster=demo-prod&project=demo-prod&range=1h&namespace=shop&pod=owned":        http.StatusNotFound,
 	} {
 		response := httptest.NewRecorder()
-		h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, consoleObservabilityPath+path, nil))
+		h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, observabilityPath+path, nil))
 		if response.Code != want {
 			t.Errorf("%s = %d, want %d", path, response.Code, want)
 		}
@@ -293,12 +293,12 @@ func TestObservabilityExplorerSearchAndIssues(t *testing.T) {
 	grants := &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}}
 	states := &fakeIssueStates{states: map[string]artemis.IssueState{}}
 	as := func(role string) http.Handler {
-		return observabilityHandler(discovered(), grants, obsSession{role: role, permission: true, teams: "lab"}).(*ConsoleObservabilityHandler).WithIssueStates(states)
+		return observabilityHandler(discovered(), grants, obsSession{role: role, permission: true, teams: "lab"}).(*ObservabilityHandler).WithIssueStates(states)
 	}
-	ws := "?cluster=lab-k3s&project=lab-platform&range=1h"
+	ws := "?cluster=shop-k3s&project=shop-platform&range=1h"
 	call := func(h http.Handler, method, path, body string) *httptest.ResponseRecorder {
 		response := httptest.NewRecorder()
-		h.ServeHTTP(response, httptest.NewRequest(method, consoleObservabilityPath+path, strings.NewReader(body)))
+		h.ServeHTTP(response, httptest.NewRequest(method, observabilityPath+path, strings.NewReader(body)))
 		return response
 	}
 	for path, want := range map[string]int{
@@ -371,24 +371,24 @@ func TestObservabilityDatabaseQuery(t *testing.T) {
 	grants := &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}}
 	h := observabilityHandler(discovered(), grants, obsSession{role: "staff", permission: true, teams: "lab"})
 	for path, want := range map[string]int{
-		"/db-query?cluster=lab-k3s&project=lab-platform&range=1h&query_id=-2439163490342110424":     http.StatusOK,
-		"/db-query?cluster=lab-k3s&project=lab-platform&range=1h&query_id=1%7D%20or%20%7B":          http.StatusBadRequest,
+		"/db-query?cluster=shop-k3s&project=shop-platform&range=1h&query_id=-2439163490342110424":     http.StatusOK,
+		"/db-query?cluster=shop-k3s&project=shop-platform&range=1h&query_id=1%7D%20or%20%7B":          http.StatusBadRequest,
 		"/db-query?cluster=demo-prod&project=demo-prod&range=1h&query_id=1":                   http.StatusNotFound,
-		"/db-queries?cluster=lab-k3s&project=lab-platform&range=1h":                                 http.StatusOK,
-		"/network-flows?cluster=lab-k3s&project=lab-platform&range=1h":                              http.StatusOK,
-		"/dns?cluster=lab-k3s&project=lab-platform&range=1h":                                        http.StatusOK,
+		"/db-queries?cluster=shop-k3s&project=shop-platform&range=1h":                                 http.StatusOK,
+		"/network-flows?cluster=shop-k3s&project=shop-platform&range=1h":                              http.StatusOK,
+		"/dns?cluster=shop-k3s&project=shop-platform&range=1h":                                        http.StatusOK,
 		"/network-flows?cluster=demo-prod&project=demo-prod&range=1h":                         http.StatusNotFound,
 		"/dns?cluster=demo-prod&project=demo-prod&range=1h":                                   http.StatusNotFound,
 		"/db-queries?cluster=demo-prod&project=demo-prod&range=1h":                            http.StatusNotFound,
-		"/db-instance?cluster=lab-k3s&project=lab-platform&range=1h&instance=lab":                   http.StatusOK,
-		"/db-instance?cluster=lab-k3s&project=lab-platform&range=1h&instance=bad":                   http.StatusBadRequest,
+		"/db-instance?cluster=shop-k3s&project=shop-platform&range=1h&instance=lab":                   http.StatusOK,
+		"/db-instance?cluster=shop-k3s&project=shop-platform&range=1h&instance=bad":                   http.StatusBadRequest,
 		"/db-instance?cluster=demo-prod&project=demo-prod&range=1h&instance=lab":              http.StatusNotFound,
-		"/db-query-match?cluster=lab-k3s&project=lab-platform&range=1h&trace_id=ab&span_id=cd":      http.StatusOK,
-		"/db-query-match?cluster=lab-k3s&project=lab-platform&range=1h&trace_id=ab":                 http.StatusNotFound,
+		"/db-query-match?cluster=shop-k3s&project=shop-platform&range=1h&trace_id=ab&span_id=cd":      http.StatusOK,
+		"/db-query-match?cluster=shop-k3s&project=shop-platform&range=1h&trace_id=ab":                 http.StatusNotFound,
 		"/db-query-match?cluster=demo-prod&project=demo-prod&range=1h&trace_id=ab&span_id=cd": http.StatusNotFound,
 	} {
 		response := httptest.NewRecorder()
-		h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, consoleObservabilityPath+path, nil))
+		h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, observabilityPath+path, nil))
 		if response.Code != want {
 			t.Errorf("%s = %d, want %d", path, response.Code, want)
 		}

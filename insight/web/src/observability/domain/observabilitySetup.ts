@@ -141,7 +141,7 @@ export function androidSteps(app: string, workspace: SetupWorkspace): SetupStep[
   return [
     {
       title: "Get an app key",
-      text: "Send this to an Artemis Insight administrator. They add the app in Artemis Insight and send its key.",
+      text: "Send this to an administrator. They add the app in Artemis Insight and send its key.",
       code: keyRequest("android", app, workspace),
       label: "Message",
     },
@@ -196,7 +196,7 @@ export function iosSteps(app: string, workspace: SetupWorkspace): SetupStep[] {
   return [
     {
       title: "Get an app key",
-      text: "Send this to an Artemis Insight administrator. They add the app in Artemis Insight and send its key.",
+      text: "Send this to an administrator. They add the app in Artemis Insight and send its key.",
       code: keyRequest("ios", app, workspace),
       label: "Message",
     },
@@ -255,7 +255,7 @@ export function reactNativeSteps(app: string, workspace: SetupWorkspace): SetupS
   return [
     {
       title: "Get an app key",
-      text: "Send this to an Artemis Insight administrator. They add the app in Artemis Insight and send its key; Android and iOS use the same key.",
+      text: "Send this to an administrator. They add the app in Artemis Insight and send its key; Android and iOS use the same key.",
       code: keyRequest("react-native", app, workspace),
       label: "Message",
     },
@@ -349,7 +349,7 @@ export function webSteps(app: string, workspace: SetupWorkspace, origins: string
   const steps: SetupStep[] = [
     {
       title: "Get an app key",
-      text: "Send this to an Artemis Insight administrator. They add the site in Artemis Insight and send its key, which is shown to them only once. The key is accepted only from the addresses listed, so list every one the site runs on.",
+      text: "Send this to an administrator. They add the site in Artemis Insight and send its key, which is shown to them only once. The key is accepted only from the addresses listed, so list every one the site runs on.",
       code: keyRequest("web", app, workspace, origins),
       label: "Message",
     },

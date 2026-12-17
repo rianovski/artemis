@@ -241,7 +241,7 @@ func TestEndpointListsSlowAndFailingRequestsOfTheLastHour(t *testing.T) {
 	defer f.smu.Unlock()
 	sawSlowFilter, sawStatus := false, false
 	for _, q := range f.searches {
-		if !strings.Contains(q, `resource.k8s.cluster.name="lab-k3s"`) {
+		if !strings.Contains(q, `resource.k8s.cluster.name="shop-k3s"`) {
 			t.Fatalf("unscoped search: %s", q)
 		}
 		if strings.Contains(q, "duration > 40ms") {

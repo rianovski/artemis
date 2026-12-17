@@ -15,140 +15,138 @@ import (
 	"artemis-insight/internal/observability/artemis"
 )
 
-// consoleObservabilityPath is where Artemis Insight serves the module (it was
-// /api/v1/observability in Artemis Insight; the name stays so the
-// code moved from there reads the same).
-const consoleObservabilityPath = "/api/v1/observability"
+// observabilityPath is where Artemis Insight serves the module.
+const observabilityPath = "/api/v1/observability"
 
-// ConsoleObservabilityRoutes is every path ConsoleObservabilityHandler serves.
-var ConsoleObservabilityRoutes = []string{
-	consoleObservabilityPath + "/enrollment-tokens",
-	consoleObservabilityPath + "/agent-clusters",
-	consoleObservabilityPath + "/agent-package",
-	consoleObservabilityPath + "/agent-apm",
-	consoleObservabilityPath + "/hub-settings",
-	consoleObservabilityPath + "/synthetic-checks",
-	consoleObservabilityPath + "/synthetic-checks/gatus",
-	consoleObservabilityPath + "/managed-databases",
-	consoleObservabilityPath + "/notify-settings",
-	consoleObservabilityPath + "/notify-routes",
-	consoleObservabilityPath + "/notify-outbox",
-	consoleObservabilityPath + "/workspaces",
-	consoleObservabilityPath + "/live",
-	consoleObservabilityPath + "/registry",
-	consoleObservabilityPath + "/registry-workspace",
-	consoleObservabilityPath + "/registry-project",
-	consoleObservabilityPath + "/registry-team",
-	consoleObservabilityPath + "/registry-app-key",
-	consoleObservabilityPath + "/registry-origins",
-	consoleObservabilityPath + "/registry-mobile-settings",
-	consoleObservabilityPath + "/registry-project-merge",
-	consoleObservabilityPath + "/registry-project-split",
-	consoleObservabilityPath + "/health",
-	consoleObservabilityPath + "/siem-signals",
-	consoleObservabilityPath + "/siem-signal",
-	consoleObservabilityPath + "/siem-rules",
-	consoleObservabilityPath + "/siem-rule",
-	consoleObservabilityPath + "/siem-rule-setting",
-	consoleObservabilityPath + "/siem-rule-test",
-	consoleObservabilityPath + "/overview",
-	consoleObservabilityPath + "/service",
-	consoleObservabilityPath + "/workloads",
-	consoleObservabilityPath + "/map",
-	consoleObservabilityPath + "/synthetics",
-	consoleObservabilityPath + "/databases",
-	consoleObservabilityPath + "/queues",
-	consoleObservabilityPath + "/logs",
-	consoleObservabilityPath + "/traces",
-	consoleObservabilityPath + "/spans",
-	consoleObservabilityPath + "/trace-flow",
-	consoleObservabilityPath + "/trace",
-	consoleObservabilityPath + "/rum",
-	consoleObservabilityPath + "/rum-explorer",
-	consoleObservabilityPath + "/web-replay",
-	consoleObservabilityPath + "/web-replay-data",
-	consoleObservabilityPath + "/mobile",
-	consoleObservabilityPath + "/mobile-counts",
-	consoleObservabilityPath + "/mobile-facets",
-	consoleObservabilityPath + "/mobile-issues",
-	consoleObservabilityPath + "/mobile-issue",
-	consoleObservabilityPath + "/mobile-summary",
-	consoleObservabilityPath + "/mobile-vital",
-	consoleObservabilityPath + "/mobile-explorer",
-	consoleObservabilityPath + "/mobile-replay",
-	consoleObservabilityPath + "/mobile-replay-data",
-	consoleObservabilityPath + "/errors",
-	consoleObservabilityPath + "/error-samples",
-	consoleObservabilityPath + "/hosts",
-	consoleObservabilityPath + "/processes",
-	consoleObservabilityPath + "/profiling",
-	consoleObservabilityPath + "/profile",
-	consoleObservabilityPath + "/deployments",
-	consoleObservabilityPath + "/slos",
-	consoleObservabilityPath + "/security",
-	consoleObservabilityPath + "/security-workload",
-	consoleObservabilityPath + "/security-priorities",
-	consoleObservabilityPath + "/security-trend",
-	consoleObservabilityPath + "/security-cluster",
-	consoleObservabilityPath + "/security-overview",
-	consoleObservabilityPath + "/security-checks",
-	consoleObservabilityPath + "/security-check",
-	consoleObservabilityPath + "/security-decisions",
-	consoleObservabilityPath + "/vulnerability",
-	consoleObservabilityPath + "/image",
-	consoleObservabilityPath + "/pod-detail",
-	consoleObservabilityPath + "/service-links",
-	consoleObservabilityPath + "/service-insights",
-	consoleObservabilityPath + "/endpoint-breakdown",
-	consoleObservabilityPath + "/service-calls",
-	consoleObservabilityPath + "/security-state",
-	consoleObservabilityPath + "/network",
-	consoleObservabilityPath + "/kubernetes",
-	consoleObservabilityPath + "/events",
-	consoleObservabilityPath + "/watchdog",
-	consoleObservabilityPath + "/catalog",
-	consoleObservabilityPath + "/metrics-catalog",
-	consoleObservabilityPath + "/metrics-labels",
-	consoleObservabilityPath + "/metrics-query",
-	consoleObservabilityPath + "/dashboards",
-	consoleObservabilityPath + "/dashboard",
-	consoleObservabilityPath + "/log-patterns",
-	consoleObservabilityPath + "/log-analytics",
-	consoleObservabilityPath + "/trace-analytics",
-	consoleObservabilityPath + "/endpoint",
-	consoleObservabilityPath + "/usm",
-	consoleObservabilityPath + "/scorecards",
-	consoleObservabilityPath + "/saved-views",
-	consoleObservabilityPath + "/monitors",
-	consoleObservabilityPath + "/monitor",
-	consoleObservabilityPath + "/notebooks",
-	consoleObservabilityPath + "/notebook",
-	consoleObservabilityPath + "/span-percentile",
-	consoleObservabilityPath + "/pod",
-	consoleObservabilityPath + "/trace-facets",
-	consoleObservabilityPath + "/log-facets",
-	consoleObservabilityPath + "/issue",
-	consoleObservabilityPath + "/source",
-	consoleObservabilityPath + "/issue-status",
-	consoleObservabilityPath + "/slo-target",
-	consoleObservabilityPath + "/advisory",
-	consoleObservabilityPath + "/host-detail",
-	consoleObservabilityPath + "/db-query",
-	consoleObservabilityPath + "/db-queries",
-	consoleObservabilityPath + "/db-instance",
-	consoleObservabilityPath + "/db-query-match",
-	consoleObservabilityPath + "/network-flows",
-	consoleObservabilityPath + "/dns",
-	consoleObservabilityPath + "/agents",
-	consoleObservabilityPath + "/agent",
-	consoleObservabilityPath + "/hub",
-	consoleObservabilityPath + "/azure",
-	consoleObservabilityPath + "/azure-resource",
-	consoleObservabilityPath + "/azure-endpoints",
-	consoleObservabilityPath + "/azure-cost",
-	consoleObservabilityPath + "/azure-catalog",
-	consoleObservabilityPath + "/azure-selection",
-	consoleObservabilityPath + "/access",
+// ObservabilityRoutes is every path ObservabilityHandler serves.
+var ObservabilityRoutes = []string{
+	observabilityPath + "/enrollment-tokens",
+	observabilityPath + "/agent-clusters",
+	observabilityPath + "/agent-package",
+	observabilityPath + "/agent-apm",
+	observabilityPath + "/hub-settings",
+	observabilityPath + "/synthetic-checks",
+	observabilityPath + "/synthetic-checks/gatus",
+	observabilityPath + "/managed-databases",
+	observabilityPath + "/notify-settings",
+	observabilityPath + "/notify-routes",
+	observabilityPath + "/notify-outbox",
+	observabilityPath + "/workspaces",
+	observabilityPath + "/live",
+	observabilityPath + "/registry",
+	observabilityPath + "/registry-workspace",
+	observabilityPath + "/registry-project",
+	observabilityPath + "/registry-team",
+	observabilityPath + "/registry-app-key",
+	observabilityPath + "/registry-origins",
+	observabilityPath + "/registry-mobile-settings",
+	observabilityPath + "/registry-project-merge",
+	observabilityPath + "/registry-project-split",
+	observabilityPath + "/health",
+	observabilityPath + "/siem-signals",
+	observabilityPath + "/siem-signal",
+	observabilityPath + "/siem-rules",
+	observabilityPath + "/siem-rule",
+	observabilityPath + "/siem-rule-setting",
+	observabilityPath + "/siem-rule-test",
+	observabilityPath + "/overview",
+	observabilityPath + "/service",
+	observabilityPath + "/workloads",
+	observabilityPath + "/map",
+	observabilityPath + "/synthetics",
+	observabilityPath + "/databases",
+	observabilityPath + "/queues",
+	observabilityPath + "/logs",
+	observabilityPath + "/traces",
+	observabilityPath + "/spans",
+	observabilityPath + "/trace-flow",
+	observabilityPath + "/trace",
+	observabilityPath + "/rum",
+	observabilityPath + "/rum-explorer",
+	observabilityPath + "/web-replay",
+	observabilityPath + "/web-replay-data",
+	observabilityPath + "/mobile",
+	observabilityPath + "/mobile-counts",
+	observabilityPath + "/mobile-facets",
+	observabilityPath + "/mobile-issues",
+	observabilityPath + "/mobile-issue",
+	observabilityPath + "/mobile-summary",
+	observabilityPath + "/mobile-vital",
+	observabilityPath + "/mobile-explorer",
+	observabilityPath + "/mobile-replay",
+	observabilityPath + "/mobile-replay-data",
+	observabilityPath + "/errors",
+	observabilityPath + "/error-samples",
+	observabilityPath + "/hosts",
+	observabilityPath + "/processes",
+	observabilityPath + "/profiling",
+	observabilityPath + "/profile",
+	observabilityPath + "/deployments",
+	observabilityPath + "/slos",
+	observabilityPath + "/security",
+	observabilityPath + "/security-workload",
+	observabilityPath + "/security-priorities",
+	observabilityPath + "/security-trend",
+	observabilityPath + "/security-cluster",
+	observabilityPath + "/security-overview",
+	observabilityPath + "/security-checks",
+	observabilityPath + "/security-check",
+	observabilityPath + "/security-decisions",
+	observabilityPath + "/vulnerability",
+	observabilityPath + "/image",
+	observabilityPath + "/pod-detail",
+	observabilityPath + "/service-links",
+	observabilityPath + "/service-insights",
+	observabilityPath + "/endpoint-breakdown",
+	observabilityPath + "/service-calls",
+	observabilityPath + "/security-state",
+	observabilityPath + "/network",
+	observabilityPath + "/kubernetes",
+	observabilityPath + "/events",
+	observabilityPath + "/watchdog",
+	observabilityPath + "/catalog",
+	observabilityPath + "/metrics-catalog",
+	observabilityPath + "/metrics-labels",
+	observabilityPath + "/metrics-query",
+	observabilityPath + "/dashboards",
+	observabilityPath + "/dashboard",
+	observabilityPath + "/log-patterns",
+	observabilityPath + "/log-analytics",
+	observabilityPath + "/trace-analytics",
+	observabilityPath + "/endpoint",
+	observabilityPath + "/usm",
+	observabilityPath + "/scorecards",
+	observabilityPath + "/saved-views",
+	observabilityPath + "/monitors",
+	observabilityPath + "/monitor",
+	observabilityPath + "/notebooks",
+	observabilityPath + "/notebook",
+	observabilityPath + "/span-percentile",
+	observabilityPath + "/pod",
+	observabilityPath + "/trace-facets",
+	observabilityPath + "/log-facets",
+	observabilityPath + "/issue",
+	observabilityPath + "/source",
+	observabilityPath + "/issue-status",
+	observabilityPath + "/slo-target",
+	observabilityPath + "/advisory",
+	observabilityPath + "/host-detail",
+	observabilityPath + "/db-query",
+	observabilityPath + "/db-queries",
+	observabilityPath + "/db-instance",
+	observabilityPath + "/db-query-match",
+	observabilityPath + "/network-flows",
+	observabilityPath + "/dns",
+	observabilityPath + "/agents",
+	observabilityPath + "/agent",
+	observabilityPath + "/hub",
+	observabilityPath + "/azure",
+	observabilityPath + "/azure-resource",
+	observabilityPath + "/azure-endpoints",
+	observabilityPath + "/azure-cost",
+	observabilityPath + "/azure-catalog",
+	observabilityPath + "/azure-selection",
+	observabilityPath + "/access",
 }
 
 // ObservabilityMetrics is what the pages read; artemis.Service is the real one.
@@ -396,7 +394,7 @@ type ObservabilityGrants interface {
 	SetGrant(ctx context.Context, teamID string, w artemis.Workspace, allowed bool, actor string) error
 }
 
-// ConsoleObservabilityHandler serves Observability, the module that
+// ObservabilityHandler serves Observability, the module that
 // shows what Artemis collects (services, latency, errors, workloads).
 //
 //	GET /api/v1/observability/workspaces                  workspaces the caller may open
@@ -475,7 +473,7 @@ type ObservabilityGrants interface {
 // pass and see every workspace. Everyone else sees only the workspaces granted
 // to one of their teams. Every answer is read-only, and the page is never told
 // where the metrics come from or why a query failed: that goes to the log.
-type ConsoleObservabilityHandler struct {
+type ObservabilityHandler struct {
 	intake         func() string
 	azureCost      ObservabilityAzureCost
 	azureSelect    ObservabilityAzureSelections
@@ -503,7 +501,7 @@ type ConsoleObservabilityHandler struct {
 	notifyServerOn func() bool
 	advisories     ObservabilityAdvisories
 	registry       ObservabilityRegistry
-	// healthMemo shares Home's joined read (console_observability_health.go).
+	// healthMemo shares Home's joined read (observability_health.go).
 	healthMemo healthMemo
 	// prewarm reads the other tabs' first answers once a workspace is opened
 	// (observability_prewarm.go).
@@ -512,61 +510,61 @@ type ConsoleObservabilityHandler struct {
 
 // WithPagePrewarm makes health start the other tabs' first reads
 // (observability_prewarm.go).
-func (h *ConsoleObservabilityHandler) WithPagePrewarm() *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithPagePrewarm() *ObservabilityHandler {
 	h.prewarm.on = true
 	return h
 }
 
 // WithAdvisories adds public vulnerability advisories to the CVE panel.
-func (h *ConsoleObservabilityHandler) WithAdvisories(reader ObservabilityAdvisories) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithAdvisories(reader ObservabilityAdvisories) *ObservabilityHandler {
 	h.advisories = reader
 	return h
 }
 
 // WithMonitors adds monitors.
-func (h *ConsoleObservabilityHandler) WithMonitors(store ObservabilityMonitors) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithMonitors(store ObservabilityMonitors) *ObservabilityHandler {
 	h.monitors = store
 	return h
 }
 
 // WithIssueStates adds Error Tracking issue statuses.
-func (h *ConsoleObservabilityHandler) WithIssueStates(store ObservabilityIssueStates) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithIssueStates(store ObservabilityIssueStates) *ObservabilityHandler {
 	h.issues = store
 	return h
 }
 
 // WithSources adds the code of a stack frame at its commit (phase 17.0).
-func (h *ConsoleObservabilityHandler) WithSources(reader *artemis.SourceReader) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithSources(reader *artemis.SourceReader) *ObservabilityHandler {
 	h.sources = reader
 	return h
 }
 
 // WithSavedViews adds saved views.
-func (h *ConsoleObservabilityHandler) WithSavedViews(store ObservabilitySavedViews) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithSavedViews(store ObservabilitySavedViews) *ObservabilityHandler {
 	h.views = store
 	return h
 }
 
 // WithNotebooks adds notebooks.
-func (h *ConsoleObservabilityHandler) WithNotebooks(store ObservabilityNotebooks) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithNotebooks(store ObservabilityNotebooks) *ObservabilityHandler {
 	h.notebooks = store
 	return h
 }
 
 // WithDashboards adds custom dashboards.
-func (h *ConsoleObservabilityHandler) WithDashboards(store ObservabilityDashboards) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithDashboards(store ObservabilityDashboards) *ObservabilityHandler {
 	h.dashboards = store
 	return h
 }
 
 // WithCatalog adds the service catalog.
-func (h *ConsoleObservabilityHandler) WithCatalog(catalog ObservabilityCatalog) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithCatalog(catalog ObservabilityCatalog) *ObservabilityHandler {
 	h.catalog = catalog
 	return h
 }
 
-func NewConsoleObservabilityHandler(metrics ObservabilityMetrics, grants ObservabilityGrants, callers CallerResolver) *ConsoleObservabilityHandler {
-	h := &ConsoleObservabilityHandler{metrics: metrics, grants: grants, callers: callers}
+func NewObservabilityHandler(metrics ObservabilityMetrics, grants ObservabilityGrants, callers CallerResolver) *ObservabilityHandler {
+	h := &ObservabilityHandler{metrics: metrics, grants: grants, callers: callers}
 	if registry, ok := grants.(ObservabilityRegistry); ok {
 		h.registry = registry
 	}
@@ -611,7 +609,7 @@ type observabilityCaller struct {
 
 const observabilityUnavailable = "Monitoring data cannot be read right now. Try again in a moment."
 
-func (h *ConsoleObservabilityHandler) caller(w http.ResponseWriter, r *http.Request) (observabilityCaller, bool) {
+func (h *ObservabilityHandler) caller(w http.ResponseWriter, r *http.Request) (observabilityCaller, bool) {
 	if h.callers == nil {
 		writeJSONError(w, http.StatusServiceUnavailable, "Observability access check unavailable")
 		return observabilityCaller{}, false
@@ -643,14 +641,14 @@ func (h *ConsoleObservabilityHandler) caller(w http.ResponseWriter, r *http.Requ
 	return caller, true
 }
 
-func (h *ConsoleObservabilityHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (h *ObservabilityHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	caller, ok := h.caller(w, r)
 	if !ok {
 		return
 	}
-	sub := strings.Trim(strings.TrimPrefix(r.URL.Path, consoleObservabilityPath), "/")
+	sub := strings.Trim(strings.TrimPrefix(r.URL.Path, observabilityPath), "/")
 	if sub == "access" {
 		h.access(w, r, caller)
 		return
@@ -796,7 +794,7 @@ func (h *ConsoleObservabilityHandler) ServeHTTP(w http.ResponseWriter, r *http.R
 	}
 }
 
-func (h *ConsoleObservabilityHandler) logFailure(r *http.Request, what string, err error) {
+func (h *ObservabilityHandler) logFailure(r *http.Request, what string, err error) {
 	slog.Default().WarnContext(r.Context(), "observability: "+what, slog.String("cause", err.Error()))
 }
 
@@ -805,7 +803,7 @@ func (h *ConsoleObservabilityHandler) logFailure(r *http.Request, what string, e
 // sends anything). Administrators also see reporting pairs that belong to no
 // project. It fails closed: grants that cannot be read show nothing to a
 // non-administrator.
-func (h *ConsoleObservabilityHandler) visible(r *http.Request, caller observabilityCaller) ([]artemis.WorkspaceSummary, error) {
+func (h *ObservabilityHandler) visible(r *http.Request, caller observabilityCaller) ([]artemis.WorkspaceSummary, error) {
 	discovered, err := h.metrics.Workspaces(r.Context())
 	if err != nil {
 		return nil, err
@@ -860,14 +858,14 @@ func (h *ConsoleObservabilityHandler) visible(r *http.Request, caller observabil
 // Observability. A new install with a new token takes a cluster off the list.
 // When the list cannot be read nothing is hidden: a page with an extra
 // workspace is better than one with none.
-func (h *ConsoleObservabilityHandler) removedClusters(r *http.Request) map[string]bool {
+func (h *ObservabilityHandler) removedClusters(r *http.Request) map[string]bool {
 	removed, _ := h.agentClusterFacts(r)
 	return removed
 }
 
 // agentClusterFacts reads the agent clusters once: those removed, and per
 // group of hosts the OS its hosts run (HostGroupPlatform).
-func (h *ConsoleObservabilityHandler) agentClusterFacts(r *http.Request) (map[string]bool, map[string]string) {
+func (h *ObservabilityHandler) agentClusterFacts(r *http.Request) (map[string]bool, map[string]string) {
 	removed, hostOS := map[string]bool{}, map[string]string{}
 	if h.agentControl == nil {
 		return removed, hostOS
@@ -888,7 +886,7 @@ func (h *ConsoleObservabilityHandler) agentClusterFacts(r *http.Request) (map[st
 	return removed, hostOS
 }
 
-func (h *ConsoleObservabilityHandler) workspaces(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) workspaces(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	list, err := h.visible(r, caller)
 	if err != nil {
 		h.logFailure(r, "workspaces", err)
@@ -903,7 +901,7 @@ func (h *ConsoleObservabilityHandler) workspaces(w http.ResponseWriter, r *http.
 		"mobile_intake": h.publicIntake()})
 }
 
-func (h *ConsoleObservabilityHandler) page(w http.ResponseWriter, r *http.Request, caller observabilityCaller, page string) {
+func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, caller observabilityCaller, page string) {
 	query := r.URL.Query()
 	rng, ok := artemis.ParseRange(query.Get("range"))
 	if page == "logs" && query.Get("live") == "1" {
@@ -1675,7 +1673,7 @@ type observabilityGrantRequest struct {
 	Allowed bool   `json:"allowed"`
 }
 
-func (h *ConsoleObservabilityHandler) access(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) access(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if !caller.admin {
 		writeJSONError(w, http.StatusForbidden, "Only administrators manage Observability access")
 		return
@@ -1736,7 +1734,7 @@ type CatalogService struct {
 }
 
 // workspaceFor resolves and authorizes the workspace a request names.
-func (h *ConsoleObservabilityHandler) workspaceFor(w http.ResponseWriter, r *http.Request, caller observabilityCaller) (artemis.Workspace, bool) {
+func (h *ObservabilityHandler) workspaceFor(w http.ResponseWriter, r *http.Request, caller observabilityCaller) (artemis.Workspace, bool) {
 	query := r.URL.Query()
 	want := artemis.Workspace{Cluster: strings.TrimSpace(query.Get("cluster")), Project: strings.TrimSpace(query.Get("project"))}
 	list, err := h.visible(r, caller)
@@ -1755,7 +1753,7 @@ func (h *ConsoleObservabilityHandler) workspaceFor(w http.ResponseWriter, r *htt
 	return want, false
 }
 
-func (h *ConsoleObservabilityHandler) serviceCatalog(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) serviceCatalog(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if h.metrics == nil || h.catalog == nil {
 		writeJSONError(w, http.StatusServiceUnavailable, observabilityUnavailable)
 		return
@@ -1820,7 +1818,7 @@ func (h *ConsoleObservabilityHandler) serviceCatalog(w http.ResponseWriter, r *h
 	writeJSON(w, r, http.StatusOK, map[string]any{"services": rows, "tiers": artemis.CatalogTiers, "can_edit": caller.admin || caller.leader})
 }
 
-func (h *ConsoleObservabilityHandler) metricsQuery(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) metricsQuery(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if h.metrics == nil {
 		writeJSONError(w, http.StatusServiceUnavailable, observabilityUnavailable)
 		return
@@ -1865,7 +1863,7 @@ func canEditDashboard(caller observabilityCaller, d *artemis.Dashboard) bool {
 	return caller.role != "guest" && (d == nil || (caller.username != "" && d.CreatedBy == caller.username))
 }
 
-func (h *ConsoleObservabilityHandler) dashboard(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) dashboard(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if h.dashboards == nil {
 		writeJSONError(w, http.StatusServiceUnavailable, observabilityUnavailable)
 		return
@@ -1979,7 +1977,7 @@ func canEditSavedView(caller observabilityCaller, v *artemis.SavedView) bool {
 	return (caller.username != "" && v.CreatedBy == caller.username) || (v.Shared && (caller.admin || caller.leader))
 }
 
-func (h *ConsoleObservabilityHandler) savedViews(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) savedViews(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if h.views == nil {
 		writeJSONError(w, http.StatusServiceUnavailable, observabilityUnavailable)
 		return
@@ -2082,7 +2080,7 @@ func canEditMonitor(caller observabilityCaller) bool {
 	return caller.admin || caller.leader || caller.role == "staff"
 }
 
-func (h *ConsoleObservabilityHandler) monitorList(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) monitorList(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if r.Method != http.MethodGet {
 		writeMethodNotAllowed(w, "GET, OPTIONS")
 		return
@@ -2110,7 +2108,7 @@ func (h *ConsoleObservabilityHandler) monitorList(w http.ResponseWriter, r *http
 	writeJSON(w, r, http.StatusOK, map[string]any{"monitors": monitors, "events": events, "templates": artemis.MonitorTemplatesFor(ws), "can_edit": canEditMonitor(caller)})
 }
 
-func (h *ConsoleObservabilityHandler) monitor(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) monitor(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if r.Method != http.MethodPut && r.Method != http.MethodDelete {
 		writeMethodNotAllowed(w, "PUT, DELETE, OPTIONS")
 		return
@@ -2169,7 +2167,7 @@ func (h *ConsoleObservabilityHandler) monitor(w http.ResponseWriter, r *http.Req
 	}
 }
 
-func (h *ConsoleObservabilityHandler) notebook(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) notebook(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if h.notebooks == nil {
 		writeJSONError(w, http.StatusServiceUnavailable, observabilityUnavailable)
 		return
@@ -2257,7 +2255,7 @@ func (h *ConsoleObservabilityHandler) notebook(w http.ResponseWriter, r *http.Re
 	}
 }
 
-func (h *ConsoleObservabilityHandler) scorecards(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) scorecards(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if r.Method != http.MethodGet {
 		writeMethodNotAllowed(w, "GET, OPTIONS")
 		return
@@ -2293,14 +2291,14 @@ type ObservabilityAzureCost interface {
 }
 
 // WithAzureCost adds what each Azure resource type costs.
-func (h *ConsoleObservabilityHandler) WithAzureCost(cost ObservabilityAzureCost) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithAzureCost(cost ObservabilityAzureCost) *ObservabilityHandler {
 	h.azureCost = cost
 	return h
 }
 
 // azureCostPage is administrators-only, as the page it belongs to. Without
 // billing data the page simply shows no cost.
-func (h *ConsoleObservabilityHandler) azureCostPage(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) azureCostPage(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if r.Method != http.MethodGet {
 		writeMethodNotAllowed(w, "GET, OPTIONS")
 		return
@@ -2324,7 +2322,7 @@ func (h *ConsoleObservabilityHandler) azureCostPage(w http.ResponseWriter, r *ht
 	writeJSON(w, r, http.StatusOK, body)
 }
 
-func (h *ConsoleObservabilityHandler) agents(w http.ResponseWriter, r *http.Request, caller observabilityCaller, sub string) {
+func (h *ObservabilityHandler) agents(w http.ResponseWriter, r *http.Request, caller observabilityCaller, sub string) {
 	if r.Method != http.MethodGet {
 		writeMethodNotAllowed(w, "GET, OPTIONS")
 		return
@@ -2376,7 +2374,7 @@ func (h *ConsoleObservabilityHandler) agents(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, r, http.StatusOK, body)
 }
 
-func (h *ConsoleObservabilityHandler) issueStatus(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) issueStatus(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if h.issues == nil {
 		writeJSONError(w, http.StatusServiceUnavailable, observabilityUnavailable)
 		return
@@ -2413,7 +2411,7 @@ func (h *ConsoleObservabilityHandler) issueStatus(w http.ResponseWriter, r *http
 	writeJSON(w, r, http.StatusOK, map[string]any{"id": request.ID, "status": request.Status})
 }
 
-func (h *ConsoleObservabilityHandler) sloTarget(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) sloTarget(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	store, ok := h.issues.(ObservabilitySLOTargets)
 	if !ok {
 		writeJSONError(w, http.StatusServiceUnavailable, observabilityUnavailable)
@@ -2463,7 +2461,7 @@ func (h *ConsoleObservabilityHandler) sloTarget(w http.ResponseWriter, r *http.R
 	writeJSON(w, r, http.StatusOK, target)
 }
 
-func (h *ConsoleObservabilityHandler) securityState(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) securityState(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	store, ok := h.issues.(ObservabilityFindingStates)
 	if !ok {
 		writeJSONError(w, http.StatusServiceUnavailable, observabilityUnavailable)
@@ -2519,12 +2517,12 @@ func (h *ConsoleObservabilityHandler) securityState(w http.ResponseWriter, r *ht
 // WithPublicIntake names the public address mobile apps send to, read on each
 // request (ARTEMIS_MOBILE_PUBLIC_URL); the mobile install guide shows it. Web
 // RUM keeps its own address.
-func (h *ConsoleObservabilityHandler) WithPublicIntake(read func() string) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithPublicIntake(read func() string) *ObservabilityHandler {
 	h.intake = read
 	return h
 }
 
-func (h *ConsoleObservabilityHandler) publicIntake() string {
+func (h *ObservabilityHandler) publicIntake() string {
 	if h.intake != nil {
 		if clean, ok := artemis.CleanIntakeURL(h.intake()); ok {
 			return clean

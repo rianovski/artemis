@@ -99,14 +99,14 @@ func siemRulesHandler(store *fakeSiemRules, metrics *siemRulesMetrics, role stri
 		return Caller{Authenticated: true, Role: role, Username: "ana", Observability: true, SIEM: siem, Teams: teamList("lab")}
 	}
 	grants := &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}}
-	return NewConsoleObservabilityHandler(metrics, grants, callers).WithIssueStates(store)
+	return NewObservabilityHandler(metrics, grants, callers).WithIssueStates(store)
 }
 
 func TestSiemRulesPermissionsAndChanges(t *testing.T) {
 	store := &fakeSiemRules{}
 	metrics := &siemRulesMetrics{siemMetrics: siemMetrics{fakeObservabilityMetrics: discovered(), namespaces: []string{"shop"}}}
-	ws := "?cluster=lab-k3s&project=lab-platform"
-	path := consoleObservabilityPath
+	ws := "?cluster=shop-k3s&project=shop-platform"
+	path := observabilityPath
 	if r := siemRequest(siemRulesHandler(store, metrics, "staff", false), http.MethodGet, path+"/siem-rules"+ws, ""); r.Code != http.StatusForbidden {
 		t.Fatalf("without observability:siem: %d", r.Code)
 	}
@@ -151,10 +151,10 @@ func TestSiemRulesPermissionsAndChanges(t *testing.T) {
 		t.Fatalf("update: %d %s", r.Code, r.Body.String())
 	}
 	// The rule's title explains its signals on the Signals page.
-	if r := siemRequest(leader, http.MethodGet, path+"/siem-signals?range=24h&cluster=lab-k3s&project=lab-platform", ""); r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"CR-1"`) || !strings.Contains(r.Body.String(), `"SH-002"`) {
+	if r := siemRequest(leader, http.MethodGet, path+"/siem-signals?range=24h&cluster=shop-k3s&project=shop-platform", ""); r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"CR-1"`) || !strings.Contains(r.Body.String(), `"SH-002"`) {
 		t.Fatalf("signals catalog: %d", r.Code)
 	}
-	if r := siemRequest(leader, http.MethodPost, path+"/siem-rule-test"+ws, good); r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"windows":2`) || metrics.tested[0] != "lab-k3s:shop:oops" {
+	if r := siemRequest(leader, http.MethodPost, path+"/siem-rule-test"+ws, good); r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"windows":2`) || metrics.tested[0] != "shop-k3s:shop:oops" {
 		t.Fatalf("test: %d %s %v", r.Code, r.Body.String(), metrics.tested)
 	}
 	if r := siemRequest(leader, http.MethodGet, path+"/siem-rule"+ws, ""); r.Code != http.StatusMethodNotAllowed {

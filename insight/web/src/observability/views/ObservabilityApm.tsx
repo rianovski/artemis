@@ -120,8 +120,8 @@ export function HostsTab({ api, workspace, range, tick }: TabProps) {
       </div>
       {pooled && <button type="button" className={`obs-state-pill obs-group-toggle${groups ? " is-on" : ""}`} aria-pressed={!!groups} onClick={() => setFilter({ ...filter, group: groups ? undefined : "pool" })}>Group by pool</button>}
     </div>
-    <div className="table-wrap aira-analytics-table-shell">
-      <table className="aira-analytics-table obs-table obs-hosts-table obs-k8s-pods" data-own-filter="">
+    <div className="table-wrap ui-analytics-table-shell">
+      <table className="ui-analytics-table obs-table obs-hosts-table obs-k8s-pods" data-own-filter="">
         <thead><tr><HostSortHead id="name" label={kube ? "Host" : workspace.platform === "windows" ? "Server" : "VM"} f={filter} onFilter={setFilter} num={false} /><HostSortHead id="cpu" label="CPU" f={filter} onFilter={setFilter} /><HostSortHead id="memory" label="Memory" f={filter} onFilter={setFilter} /><HostSortHead id="disk" label="Disk" f={filter} onFilter={setFilter} /><HostSortHead id="net" label="Network" f={filter} onFilter={setFilter} />{workspace.platform !== "windows" && <HostSortHead id="retrans" label="TCP retrans" f={filter} onFilter={setFilter} />}{kube && <HostSortHead id="pods" label="Pods" f={filter} onFilter={setFilter} />}</tr></thead>
         <tbody>{!shown.length && <tr><td colSpan={columns} className="muted obs-empty">No {noun} matches this filter.</td></tr>}
           {groups ? groups.flatMap((g) => [
@@ -225,8 +225,8 @@ export function ProcessesTab({ api, workspace, tick }: TabProps) {
       </button>)}
     </div>}
     {!data.processes.length ? <p className="muted obs-empty">No host of this workspace reports processes yet. Agents from version shadow.79 send them.</p> :
-      <Paged rows={rows} reset={JSON.stringify(state)}>{(page, pager) => <><div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table" data-own-filter="">
+      <Paged rows={rows} reset={JSON.stringify(state)}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table" data-own-filter="">
           <thead><tr><ProcSortHead id="name" label="Process" f={state} onFilter={setState} num={false} /><th>Host</th><th>User</th><th>Pod</th><ProcSortHead id="cpu" label="CPU" f={state} onFilter={setState} /><ProcSortHead id="memory" label="Memory" f={state} onFilter={setState} /><ProcSortHead id="threads" label="Threads" f={state} onFilter={setState} /><ProcSortHead id="age" label="Running for" f={state} onFilter={setState} num={false} /></tr></thead>
           <tbody>{!rows.length && <tr><td colSpan={8} className="muted obs-empty">No process matches this filter.</td></tr>}{page.map((p) => <tr key={`${p.node}-${p.pid}`}>
             <td><span className="obs-proc-cell">{(() => { const t = processTech(p.name); return t ? <span className="obs-proc-mark" title={t.label}><TechLogo tech={t.key} size={22} /></span> : <span className="obs-proc-mark is-plain" aria-hidden="true" />; })()}<span className="obs-proc-text"><span className="obs-proc-name"><strong>{p.name}</strong> <small className="muted">PID {p.pid}</small>{(() => { const t = processTracer(p.command); return t && <span className={`obs-chip obs-tracer-chip is-${t.key}`} title={`Loads the ${t.label} agent: its requests carry a trace id`}>{t.label}</span>; })()}</span><small className="muted obs-block obs-command" title={p.command}>{p.command}</small></span></span></td>
@@ -306,8 +306,8 @@ export function DeploymentsTab({ api, workspace, range, tick }: TabProps) {
         <Segmented label="Deployments view" value={view.v ?? "lanes"} onChange={(id) => setView({ v: id === "table" ? "table" : undefined })} options={[["lanes", "By service"], ["table", "Table"]]} />
         <span className="obs-toolbar-meta"><span>{data.versions.length} {data.versions.length === 1 ? "version" : "versions"}{latest ? ` · latest ${latest.service} ${latest.version} at ${clock(latest.first_seen)}` : " · no new version in this range"}</span><InfoTip text={versionNote} label="Where versions come from" /></span>
       </div>
-      {view.v !== "table" ? <DeployLanes data={data} /> : <div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table">
+      {view.v !== "table" ? <DeployLanes data={data} /> : <div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table">
           <thead><tr><th>Service</th><th>Version</th><th className="num">Requests</th><th className="num">Error</th><th className="num">p95</th><th>First seen</th><th>Last seen</th></tr></thead>
           <tbody>{deployLanes(data.versions, 0, 1).flatMap((lane) => lane.versions).map((v) => <tr key={`${v.service}/${v.version}`}>
             <td><EntityLink entity={{ kind: "service", name: v.service }} className="obs-service-tag" /></td>

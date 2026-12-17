@@ -70,7 +70,7 @@ func TestHubMonitorsAnswerOnlyForTheHubsWorkspace(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s missing", key)
 		}
-		if expr := tmpl.expr(demo, Monitor{}); !strings.Contains(expr, `artemis_pod_tags{cluster="lab-k3s",project="lab-platform",namespace="artemis-hub"}`) {
+		if expr := tmpl.expr(demo, Monitor{}); !strings.Contains(expr, `artemis_pod_tags{cluster="shop-k3s",project="shop-platform",namespace="artemis-hub"}`) {
 			t.Errorf("%s not gated: %s", key, expr)
 		}
 	}

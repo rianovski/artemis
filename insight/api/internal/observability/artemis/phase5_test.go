@@ -17,8 +17,8 @@ func TestSecurityAndNetworkStayInTheWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	scoped := []string{
-		`artemis_pod_tags{cluster="lab-k3s",project="lab-platform"}`,
-		`node_boot_time_seconds{cluster="lab-k3s",project="lab-platform"}`,
+		`artemis_pod_tags{cluster="shop-k3s",project="shop-platform"}`,
+		`node_boot_time_seconds{cluster="shop-k3s",project="shop-platform"}`,
 	}
 	// Agent series carry the cluster only; cluster-wide answers are gated on
 	// the workspace having pods there (artemis_pod_tags).
@@ -26,7 +26,7 @@ func TestSecurityAndNetworkStayInTheWorkspace(t *testing.T) {
 	// were, the same for every workspace and naming none.
 	hubStatus := []string{"min(last_over_time(artemis_vulndb_updated_timestamp_seconds[25m]))", "max(last_over_time(artemis_vulns_match_timestamp_seconds[25m]))", lastMatchExpr}
 	for _, expr := range f.asked {
-		ok := strings.Contains(expr, `project="lab-platform"`) || contains(hubStatus, expr)
+		ok := strings.Contains(expr, `project="shop-platform"`) || contains(hubStatus, expr)
 		for _, s := range scoped {
 			ok = ok || strings.Contains(expr, s)
 		}
@@ -52,7 +52,7 @@ func TestSecurityTotals(t *testing.T) {
 		{contains: "kubescape_vulnerabilities_total_workload_critical", samples: []Sample{vuln("orders", "app", 3), vuln("orders", "sidecar", 1), vuln("redis", "redis", 2)}},
 		{contains: "kubescape_vulnerabilities_total_workload_high", samples: []Sample{vuln("redis", "redis", 9)}},
 		// Cluster-wide objects one by one: Kubernetes' own defaults count out.
-		{contains: `artemis_posture_control_failed{cluster="lab-k3s",namespace=""}`, samples: []Sample{
+		{contains: `artemis_posture_control_failed{cluster="shop-k3s",namespace=""}`, samples: []Sample{
 			{Labels: map[string]string{"workload": "ops-all", "workload_kind": "ClusterRole", "control": "AE-203", "severity": "high"}, Value: 1},
 			{Labels: map[string]string{"workload": "ops-all", "workload_kind": "ClusterRole", "control": "AE-204", "severity": "medium"}, Value: 1},
 			{Labels: map[string]string{"workload": "rbac-users", "workload_kind": "ClusterRoleBinding", "control": "AE-201", "severity": "high"}, Value: 1},

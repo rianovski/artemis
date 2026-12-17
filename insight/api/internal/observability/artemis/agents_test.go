@@ -139,7 +139,7 @@ func TestAgentMonitorsStayOnTheWorkspacesHosts(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s missing", key)
 		}
-		if expr := tmpl.expr(demo, Monitor{}); !strings.Contains(expr, "artemis_pod_tags") || !strings.Contains(expr, `cluster="lab-k3s"`) {
+		if expr := tmpl.expr(demo, Monitor{}); !strings.Contains(expr, "artemis_pod_tags") || !strings.Contains(expr, `cluster="shop-k3s"`) {
 			t.Errorf("%s not scoped: %s", key, expr)
 		}
 	}

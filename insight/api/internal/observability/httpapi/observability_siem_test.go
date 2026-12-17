@@ -59,7 +59,7 @@ func siemHandler(store *fakeSiem, role string, siem bool) http.Handler {
 	}
 	grants := &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}}
 	metrics := siemMetrics{fakeObservabilityMetrics: discovered(), namespaces: []string{"shop"}}
-	return NewConsoleObservabilityHandler(metrics, grants, callers).WithIssueStates(store)
+	return NewObservabilityHandler(metrics, grants, callers).WithIssueStates(store)
 }
 
 func siemRequest(h http.Handler, method, target, body string) *httptest.ResponseRecorder {
@@ -70,55 +70,55 @@ func siemRequest(h http.Handler, method, target, body string) *httptest.Response
 
 func TestSiemNeedsItsOwnPermission(t *testing.T) {
 	store := &fakeSiem{}
-	ws := "cluster=lab-k3s&project=lab-platform"
+	ws := "cluster=shop-k3s&project=shop-platform"
 	closed := siemHandler(store, "staff", false)
-	if r := siemRequest(closed, http.MethodGet, consoleObservabilityPath+"/siem-signals?range=24h&"+ws, ""); r.Code != http.StatusForbidden {
+	if r := siemRequest(closed, http.MethodGet, observabilityPath+"/siem-signals?range=24h&"+ws, ""); r.Code != http.StatusForbidden {
 		t.Fatalf("without observability:siem: %d", r.Code)
 	}
-	_, body := obsGet(t, closed, consoleObservabilityPath+"/workspaces")
+	_, body := obsGet(t, closed, observabilityPath+"/workspaces")
 	if body["can_siem"] != false {
 		t.Fatalf("can_siem = %v", body["can_siem"])
 	}
 	open := siemHandler(store, "staff", true)
-	if _, body := obsGet(t, open, consoleObservabilityPath+"/workspaces"); body["can_siem"] != true {
+	if _, body := obsGet(t, open, observabilityPath+"/workspaces"); body["can_siem"] != true {
 		t.Fatalf("can_siem = %v", body["can_siem"])
 	}
-	if r := siemRequest(open, http.MethodGet, consoleObservabilityPath+"/siem-signals?range=24h&"+ws, ""); r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"TD-003"`) {
+	if r := siemRequest(open, http.MethodGet, observabilityPath+"/siem-signals?range=24h&"+ws, ""); r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"TD-003"`) {
 		t.Fatalf("list: %d %s", r.Code, r.Body.String())
 	}
-	if len(store.asked) != 1 || store.asked[0] != "lab-k3s:shop" {
+	if len(store.asked) != 1 || store.asked[0] != "shop-k3s:shop" {
 		t.Fatalf("scope asked: %v", store.asked)
 	}
 	// A workspace the team was not granted is not found, signals or not.
-	if r := siemRequest(open, http.MethodGet, consoleObservabilityPath+"/siem-signals?range=24h&cluster=demo-prod&project=demo-prod", ""); r.Code != http.StatusNotFound {
+	if r := siemRequest(open, http.MethodGet, observabilityPath+"/siem-signals?range=24h&cluster=demo-prod&project=demo-prod", ""); r.Code != http.StatusNotFound {
 		t.Fatalf("ungranted workspace: %d", r.Code)
 	}
-	if r := siemRequest(open, http.MethodGet, consoleObservabilityPath+"/siem-signal?id=8&"+ws, ""); r.Code != http.StatusNotFound {
+	if r := siemRequest(open, http.MethodGet, observabilityPath+"/siem-signal?id=8&"+ws, ""); r.Code != http.StatusNotFound {
 		t.Fatalf("unknown signal: %d", r.Code)
 	}
 }
 
 func TestSiemTriage(t *testing.T) {
 	store := &fakeSiem{}
-	ws := "?cluster=lab-k3s&project=lab-platform"
+	ws := "?cluster=shop-k3s&project=shop-platform"
 	h := siemHandler(store, "staff", true)
-	if r := siemRequest(h, http.MethodPut, consoleObservabilityPath+"/siem-signal"+ws, `{"id":7,"action":"assign","assignee":"me"}`); r.Code != http.StatusOK {
+	if r := siemRequest(h, http.MethodPut, observabilityPath+"/siem-signal"+ws, `{"id":7,"action":"assign","assignee":"me"}`); r.Code != http.StatusOK {
 		t.Fatalf("assign: %d %s", r.Code, r.Body.String())
 	}
 	if store.changes[0].Assignee != "ana" || store.actor != "ana" {
 		t.Fatalf("assigned %+v by %s", store.changes[0], store.actor)
 	}
-	if r := siemRequest(h, http.MethodPut, consoleObservabilityPath+"/siem-signal"+ws, `{"id":7,"action":"assign","assignee":"budi"}`); r.Code != http.StatusBadRequest {
+	if r := siemRequest(h, http.MethodPut, observabilityPath+"/siem-signal"+ws, `{"id":7,"action":"assign","assignee":"budi"}`); r.Code != http.StatusBadRequest {
 		t.Fatalf("assigning someone else by name: %d", r.Code)
 	}
-	if r := siemRequest(h, http.MethodPut, consoleObservabilityPath+"/siem-signal"+ws, `{"id":7,"action":"status","status":"closed"}`); r.Code != http.StatusBadRequest || !strings.Contains(r.Body.String(), "resolution") {
+	if r := siemRequest(h, http.MethodPut, observabilityPath+"/siem-signal"+ws, `{"id":7,"action":"status","status":"closed"}`); r.Code != http.StatusBadRequest || !strings.Contains(r.Body.String(), "resolution") {
 		t.Fatalf("closing without a resolution: %d %s", r.Code, r.Body.String())
 	}
 	guest := siemHandler(store, "guest", true)
-	if r := siemRequest(guest, http.MethodPut, consoleObservabilityPath+"/siem-signal"+ws, `{"id":7,"action":"note","note":"x"}`); r.Code != http.StatusForbidden {
+	if r := siemRequest(guest, http.MethodPut, observabilityPath+"/siem-signal"+ws, `{"id":7,"action":"note","note":"x"}`); r.Code != http.StatusForbidden {
 		t.Fatalf("guest triage: %d", r.Code)
 	}
-	if r := siemRequest(h, http.MethodDelete, consoleObservabilityPath+"/siem-signal"+ws, ""); r.Code != http.StatusMethodNotAllowed {
+	if r := siemRequest(h, http.MethodDelete, observabilityPath+"/siem-signal"+ws, ""); r.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("delete: %d", r.Code)
 	}
 }

@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Moh. Ferian Fakhrul Zain. See LICENSE. */
-/* Observability (internal/artemis). Built on the AIRA page's surface (.aira-native); only what it adds lives here. */
+/* Observability (internal/artemis). Built on the shared page surface (.ui-native); only what it adds lives here. */
 .observability {
   /* Never rendered; a property because the build strips comments. */
   --obs-copyright: "Copyright (c) 2026 Moh. Ferian Fakhrul Zain";
@@ -48,7 +48,7 @@
 .obs-meta { margin: -6px 0 14px; }
 .obs-page { display: grid; gap: 16px; margin-top: 14px; min-width: 0; }
 .obs-section { min-width: 0; }
-.obs-section .aira-analytics-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.obs-section .ui-analytics-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .obs-empty { margin: 4px 0; }
 
 .observability .card-grid.obs-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; padding-bottom: 16px; border-bottom: 1px solid var(--obs-line); }
@@ -129,7 +129,7 @@
   .obs-chart-grid, .obs-columns { grid-template-columns: minmax(0, 1fr); }
   .observability .obs-select select, .obs-filter { min-width: 0; width: 100%; }
   .observability .obs-controls, .obs-select { width: 100%; }
-  .obs-section .aira-analytics-section-heading { flex-direction: column; align-items: stretch; }
+  .obs-section .ui-analytics-section-heading { flex-direction: column; align-items: stretch; }
   .observability .obs-content-heading > .btn, .observability .obs-select select,
   .observability .obs-ranges .btn, .obs-overview .obs-link, .obs-empty-state .btn { min-height: 44px; }
   .observability .obs-health-summary summary { min-height: 44px; }
@@ -265,7 +265,7 @@ button.obs-map-open:hover strong { text-decoration: underline; }
 
 /* Phase 4: grouped tabs, issues, hosts, flame graph */
 .obs-subtabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 0; }
-.aira-analytics-section-heading > .obs-subtabs { flex: 0 0 auto; flex-wrap: nowrap; }
+.ui-analytics-section-heading > .obs-subtabs { flex: 0 0 auto; flex-wrap: nowrap; }
 .obs-subtabs button { padding: 5px 12px; border: 1px solid var(--obs-line); border-radius: 999px; background: var(--bg-card); color: var(--text-secondary); font: inherit; font-size: var(--text-xs); font-weight: 600; cursor: pointer; }
 .obs-subtabs button.active { border-color: var(--accent-color); background: var(--accent-tint); color: var(--accent-color-strong); }
 .obs-block { display: block; }
@@ -706,7 +706,7 @@ button.obs-map-open:hover strong { text-decoration: underline; }
   .obs-facet li label, .obs-facet-head, .obs-facet-only { min-height: 44px; }
   .obs-facet-only { min-width: 44px; }
 }
-.obs-sidepanel-body.aira-native { border: 0; background: none; }
+.obs-sidepanel-body.ui-native { border: 0; background: none; }
 
 /* Phase 10.4: host and container maps, a tessellated honeycomb per group. */
 .obs-hexmap { display: grid; gap: 12px; min-width: 0; }
@@ -1052,7 +1052,7 @@ button.obs-map-open:hover strong { text-decoration: underline; }
   .panel.observability .obs-section-head .obs-service-filters input[type="search"] { width: 220px; min-height: 34px; height: 34px; }
   .observability .obs-section-head .obs-service-filters select { width: 180px; min-height: 34px; height: 34px; }
 }
-.observability .table-wrap.aira-analytics-table-shell { border: 1px solid var(--obs-line); border-radius: var(--radius-md); background: var(--bg-card); box-shadow: var(--shadow-panel); }
+.observability .table-wrap.ui-analytics-table-shell { border: 1px solid var(--obs-line); border-radius: var(--radius-md); background: var(--bg-card); box-shadow: var(--shadow-panel); }
 .observability .obs-table th { position: sticky; top: 0; z-index: 1; padding-block: 8px; background: var(--bg-secondary); color: var(--text-muted); font-size: var(--text-xs); font-weight: 600; }
 .observability .obs-table td { padding-block: 8px; }
 .observability .obs-table tbody tr { transition: background var(--motion-fast) var(--ease-out); }
@@ -1213,7 +1213,7 @@ button.obs-map-open:hover strong { text-decoration: underline; }
 .observability .obs-event-row.is-bad > td:first-child { box-shadow: inset 3px 0 0 var(--red-500); }
 .observability .obs-event-row.is-bad { background: color-mix(in srgb, var(--red-500) 5%, transparent); }
 /* The first column keeps an opaque background (it can stick); the row's tint is laid over it. */
-.observability .aira-analytics-table-shell .obs-table tbody tr.obs-event-row.is-bad > td:first-child { background-image: linear-gradient(color-mix(in srgb, var(--red-500) 5%, transparent), color-mix(in srgb, var(--red-500) 5%, transparent)); }
+.observability .ui-analytics-table-shell .obs-table tbody tr.obs-event-row.is-bad > td:first-child { background-image: linear-gradient(color-mix(in srgb, var(--red-500) 5%, transparent), color-mix(in srgb, var(--red-500) 5%, transparent)); }
 .obs-all-clear { display: flex; align-items: center; gap: 16px; padding: 18px 20px; }
 .obs-all-clear-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: color-mix(in srgb, var(--green-500) 14%, transparent); color: var(--green-600); }
 .obs-all-clear-mark svg { width: 20px; height: 20px; }
@@ -1411,8 +1411,8 @@ button.obs-map-open:hover strong { text-decoration: underline; }
    badge with a countdown to the next read, numbers that roll to their new value, a
    short highlight on what changed and rows that fade in. Reduced motion keeps the
    badge's words and drops every animation. */
-/* Same frame as the tab group beside it (aira-tabs): 44px tall, 4px inset, 34px controls. */
-.obs-live { box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 3px 2px 12px; border: 1px solid var(--aira-line, var(--obs-line)); border-radius: 13px; background: color-mix(in srgb, var(--neutral-50) 56%, transparent); font-size: var(--text-xs); color: var(--text-secondary); }
+/* Same frame as the tab group beside it (ui-tabs): 44px tall, 4px inset, 34px controls. */
+.obs-live { box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 3px 2px 12px; border: 1px solid var(--ui-line, var(--obs-line)); border-radius: 13px; background: color-mix(in srgb, var(--neutral-50) 56%, transparent); font-size: var(--text-xs); color: var(--text-secondary); }
 .obs-live-label { display: inline-flex; align-items: baseline; gap: 8px; line-height: 1.2; min-width: 92px; white-space: nowrap; }
 .obs-live-label strong { font-size: var(--text-xs); font-weight: 600; color: var(--text-primary); }
 .obs-live-label span { font-variant-numeric: tabular-nums; }
@@ -1444,7 +1444,7 @@ button.obs-map-open:hover strong { text-decoration: underline; }
 
 .manage-agents-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
 .manage-agents-bar { margin-bottom: 16px; }
-.aira-native .manage-agents-bar > .tabs.aira-tabs { margin: 0; }
+.ui-native .manage-agents-bar > .tabs.ui-tabs { margin: 0; }
 
 /* A value that just changed: a soft wash that fades, and an arrow for a number's direction. */
 .obs-num { font-variant-numeric: tabular-nums; }
@@ -1589,7 +1589,7 @@ label.obs-check { justify-self: start; }
 .obs-check input { width: 16px; height: 16px; margin: 0; cursor: pointer; }
 .obs-fix-first tr.is-selected td { background: var(--accent-tint); }
 .obs-toolbar-end { display: flex; justify-content: flex-end; margin-bottom: 8px; }
-.obs-section .aira-analytics-section-heading > .button { white-space: nowrap; flex-shrink: 0; }
+.obs-section .ui-analytics-section-heading > .button { white-space: nowrap; flex-shrink: 0; }
 @media (max-width: 599px) {
   .obs-decide input { min-width: 0; width: 100%; }
   .obs-decide label { width: 100%; }
@@ -2220,7 +2220,7 @@ button.obs-home-count:focus-visible { outline: 2px solid var(--accent-color); ou
 /* Tables: one unbroken value stays on one line (tableKit marks the cell), and a
    table wider than the page shows a shadow at the edge it scrolls towards. */
 .observability .obs-table td.is-token, .observability .obs-table td.is-token :is(code, a, button, span) { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
-.observability .table-wrap.aira-analytics-table-shell {
+.observability .table-wrap.ui-analytics-table-shell {
   background:
     linear-gradient(to right, var(--bg-card) 30%, transparent) left / 24px 100% no-repeat local,
     linear-gradient(to left, var(--bg-card) 30%, transparent) right / 24px 100% no-repeat local,
@@ -2272,10 +2272,7 @@ button.obs-home-count:focus-visible { outline: 2px solid var(--accent-color); ou
   .obs-topbar { gap: 8px; }
 }
 
-/* AIRA's launcher floats over the bottom-right of every page. Over Observability's
-   tables it shrinks to its mark, and the page keeps room below its last row. */
-body:has(.observability) .aira-chat-launcher:not([aria-label^="Close"]) { padding: 0 6px; gap: 0; }
-body:has(.observability) .aira-chat-launcher:not([aria-label^="Close"]) > span:last-child { display: none; }
+/* The page keeps room below its last row. */
 .observability .obs-content { padding-bottom: 88px; }
 
 /* SLO: the default objective said once above the table. */
@@ -2779,8 +2776,8 @@ p.obs-all-clear .ui-icon { width: 16px; height: 16px; }
 .observability tbody tr[aria-selected="true"] > td { background-color: var(--accent-tint); }
 
 /* The table's card: a lit top edge, the toolbar and pager blended into it. */
-.observability .aira-analytics-table-shell { position: relative; border-radius: var(--radius-lg); box-shadow: var(--shadow-panel); overflow-x: auto; overflow-y: hidden; }
-.observability .aira-analytics-table-shell::before { content: ""; position: absolute; inset: 0 0 auto; z-index: 2; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent-color) 45%, transparent), transparent); pointer-events: none; }
+.observability .ui-analytics-table-shell { position: relative; border-radius: var(--radius-lg); box-shadow: var(--shadow-panel); overflow-x: auto; overflow-y: hidden; }
+.observability .ui-analytics-table-shell::before { content: ""; position: absolute; inset: 0 0 auto; z-index: 2; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent-color) 45%, transparent), transparent); pointer-events: none; }
 .observability .obs-table-pager { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
 /* Cards: a hairline of light along the top, a lift when they lead somewhere,
@@ -2789,8 +2786,8 @@ p.obs-all-clear .ui-icon { width: 16px; height: 16px; }
 .observability .card:not(.obs-stat):not(.obs-chart)::after { content: ""; position: absolute; inset: 0 12% auto; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--neutral-0) 90%, var(--accent-color)), transparent); opacity: .8; pointer-events: none; }
 .observability .card:has(> button:only-child, > a:only-child):hover,
 .observability .card.is-clickable:hover, .observability li.card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent-color) 30%, var(--obs-line)); box-shadow: var(--shadow-panel), 0 12px 28px -16px color-mix(in srgb, var(--accent-color) 50%, transparent); }
-.observability .obs-section .aira-analytics-section-heading h3, .observability .obs-section > h3 { position: relative; padding-left: 12px; }
-.observability .obs-section .aira-analytics-section-heading h3::before, .observability .obs-section > h3::before { content: ""; position: absolute; left: 0; top: .2em; bottom: .2em; width: 3px; border-radius: 3px; background: linear-gradient(180deg, var(--accent-color), color-mix(in srgb, var(--accent-color) 30%, var(--cyan-500))); }
+.observability .obs-section .ui-analytics-section-heading h3, .observability .obs-section > h3 { position: relative; padding-left: 12px; }
+.observability .obs-section .ui-analytics-section-heading h3::before, .observability .obs-section > h3::before { content: ""; position: absolute; left: 0; top: .2em; bottom: .2em; width: 3px; border-radius: 3px; background: linear-gradient(180deg, var(--accent-color), color-mix(in srgb, var(--accent-color) 30%, var(--cyan-500))); }
 
 /* Issue and insight lists are cards too: a state stripe that glows a little. */
 .obs-mobile-recent > li, .obs-mobile-insights > li { transition: transform var(--motion-normal) var(--ease-out), box-shadow var(--motion-normal) var(--ease-out); }
@@ -3322,21 +3319,21 @@ button.obs-svc-sort.is-on .obs-svc-arrow { opacity: 1; color: var(--accent-color
   .obs-pod-table td.obs-ident { max-width: 160px; }
 }
 /* Wide tables: the first column (the entity) stays pinned while the rest scrolls sideways. */
-.observability .aira-analytics-table-shell { scroll-timeline: --obs-table-x inline; }
-.observability .aira-analytics-table-shell .obs-table :is(th, td):first-child { position: sticky; left: 0; z-index: 1; }
-.observability .aira-analytics-table-shell .obs-table thead th:first-child { z-index: 3; }
-.observability .aira-analytics-table-shell .obs-table tbody td:first-child { background-color: var(--bg-card); }
+.observability .ui-analytics-table-shell { scroll-timeline: --obs-table-x inline; }
+.observability .ui-analytics-table-shell .obs-table :is(th, td):first-child { position: sticky; left: 0; z-index: 1; }
+.observability .ui-analytics-table-shell .obs-table thead th:first-child { z-index: 3; }
+.observability .ui-analytics-table-shell .obs-table tbody td:first-child { background-color: var(--bg-card); }
 /* The pinned cell is opaque, so it repeats the row stripe and the shell's accent line stays on top. */
-.observability .aira-analytics-table-shell .obs-table tbody tr:nth-child(even) > td:first-child { background-color: color-mix(in srgb, var(--neutral-100) 45%, var(--bg-card)); }
-.observability .aira-analytics-table-shell::before { z-index: 4; }
-.observability .aira-analytics-table-shell .obs-table tbody tr:hover > td:first-child { background-image: linear-gradient(color-mix(in srgb, var(--accent-color) 6%, transparent), color-mix(in srgb, var(--accent-color) 6%, transparent)); }
-.observability .aira-analytics-table-shell .obs-table :is(th, td):first-child::after { content: ""; position: absolute; top: 0; bottom: 0; right: -10px; width: 10px; pointer-events: none; background: linear-gradient(90deg, rgba(15, 23, 42, .12), transparent); opacity: 0; }
+.observability .ui-analytics-table-shell .obs-table tbody tr:nth-child(even) > td:first-child { background-color: color-mix(in srgb, var(--neutral-100) 45%, var(--bg-card)); }
+.observability .ui-analytics-table-shell::before { z-index: 4; }
+.observability .ui-analytics-table-shell .obs-table tbody tr:hover > td:first-child { background-image: linear-gradient(color-mix(in srgb, var(--accent-color) 6%, transparent), color-mix(in srgb, var(--accent-color) 6%, transparent)); }
+.observability .ui-analytics-table-shell .obs-table :is(th, td):first-child::after { content: ""; position: absolute; top: 0; bottom: 0; right: -10px; width: 10px; pointer-events: none; background: linear-gradient(90deg, rgba(15, 23, 42, .12), transparent); opacity: 0; }
 @supports (animation-timeline: scroll()) {
-  .observability .aira-analytics-table-shell .obs-table :is(th, td):first-child::after { animation: obs-pinned-edge linear both; animation-timeline: --obs-table-x; animation-range: 0 24px; }
+  .observability .ui-analytics-table-shell .obs-table :is(th, td):first-child::after { animation: obs-pinned-edge linear both; animation-timeline: --obs-table-x; animation-range: 0 24px; }
 }
 @keyframes obs-pinned-edge { to { opacity: 1; } }
 .obs-group-toggle { margin-left: auto; }
-.observability .aira-analytics-table-shell .obs-table tbody tr.obs-host-group > td { position: static; padding: 0; background: var(--bg-secondary); border-top: 1px solid var(--obs-line); }
+.observability .ui-analytics-table-shell .obs-table tbody tr.obs-host-group > td { position: static; padding: 0; background: var(--bg-secondary); border-top: 1px solid var(--obs-line); }
 .obs-host-group-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; border: 0; background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
 .obs-host-group-head:hover { background: color-mix(in srgb, var(--accent-color) 5%, transparent); }
 .obs-host-group-head:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; }

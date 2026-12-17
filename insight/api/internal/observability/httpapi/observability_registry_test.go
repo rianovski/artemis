@@ -140,7 +140,7 @@ func registryHandler(metrics *fakeObservabilityMetrics, registry *fakeObservabil
 	callers := func(*http.Request) Caller {
 		return Caller{Authenticated: true, Role: s.role, Username: "tester", Observability: s.permission, Teams: teamList(s.teams)}
 	}
-	return NewConsoleObservabilityHandler(metrics, registry, callers)
+	return NewObservabilityHandler(metrics, registry, callers)
 }
 
 func demoShopRegistry() *fakeObservabilityRegistry {
@@ -160,7 +160,7 @@ func demoShopRegistry() *fakeObservabilityRegistry {
 func TestObservabilityRegisteredProjectOpensBeforeItReports(t *testing.T) {
 	metrics := discovered() // reports obsDemo and obsOther, never the mobile app
 	h := registryHandler(metrics, demoShopRegistry(), obsSession{role: "staff", permission: true, teams: "demo-shop"})
-	_, body := obsGet(t, h, consoleObservabilityPath+"/workspaces")
+	_, body := obsGet(t, h, observabilityPath+"/workspaces")
 	list := body["workspaces"].([]any)
 	if len(list) != 2 {
 		t.Fatalf("workspaces = %v", list)
@@ -174,13 +174,13 @@ func TestObservabilityRegisteredProjectOpensBeforeItReports(t *testing.T) {
 	if mobile == nil || mobile["registered"] != true || mobile["reporting"] != false || mobile["workspace_name"] != "Demo Shop" || mobile["kind"] != "mobile" {
 		t.Fatalf("mobile project = %v", mobile)
 	}
-	if demo := byProject["lab-platform"]; demo["reporting"] != true || demo["registered"] != true {
+	if demo := byProject["shop-platform"]; demo["reporting"] != true || demo["registered"] != true {
 		t.Fatalf("agent project = %v", demo)
 	}
-	if response, _ := obsGet(t, h, consoleObservabilityPath+"/mobile?cluster=mobile&project=orders-android&range=1h"); response.Code != http.StatusOK {
+	if response, _ := obsGet(t, h, observabilityPath+"/mobile?cluster=mobile&project=orders-android&range=1h"); response.Code != http.StatusOK {
 		t.Fatalf("a registered project's page answered %d", response.Code)
 	}
-	if response, _ := obsGet(t, h, consoleObservabilityPath+"/overview?cluster=demo-prod&project=demo-prod&range=1h"); response.Code != http.StatusNotFound {
+	if response, _ := obsGet(t, h, observabilityPath+"/overview?cluster=demo-prod&project=demo-prod&range=1h"); response.Code != http.StatusNotFound {
 		t.Fatalf("an ungranted pair answered %d", response.Code)
 	}
 }
@@ -191,16 +191,16 @@ func TestObservabilityUnassignedPairsAreForAdministrators(t *testing.T) {
 	registry := demoShopRegistry()
 	registry.allowed["network"] = map[string]bool{obsOther.Key(): true} // a stale grant on an unregistered pair
 	staff := registryHandler(discovered(), registry, obsSession{role: "staff", permission: true, teams: "network"})
-	_, body := obsGet(t, staff, consoleObservabilityPath+"/workspaces")
+	_, body := obsGet(t, staff, observabilityPath+"/workspaces")
 	if list := body["workspaces"].([]any); len(list) != 1 {
 		t.Fatalf("staff workspaces = %v", list)
 	}
 	admin := registryHandler(discovered(), registry, obsSession{role: "admin"})
-	_, body = obsGet(t, admin, consoleObservabilityPath+"/workspaces")
+	_, body = obsGet(t, admin, observabilityPath+"/workspaces")
 	if list := body["workspaces"].([]any); len(list) != 3 {
 		t.Fatalf("admin workspaces = %v", list)
 	}
-	_, body = obsGet(t, admin, consoleObservabilityPath+"/registry")
+	_, body = obsGet(t, admin, observabilityPath+"/registry")
 	unassigned := body["unassigned"].([]any)
 	if len(unassigned) != 1 || unassigned[0].(map[string]any)["cluster"] != "demo-prod" {
 		t.Fatalf("unassigned = %v", unassigned)
@@ -213,7 +213,7 @@ func TestObservabilityUnassignedPairsAreForAdministrators(t *testing.T) {
 func TestObservabilityRegistryIsAdministratorOnly(t *testing.T) {
 	h := registryHandler(discovered(), demoShopRegistry(), obsSession{role: "leader", permission: true, teams: "demo-shop"})
 	for _, target := range []string{"/registry", "/registry-workspace", "/registry-project", "/registry-team"} {
-		if response, _ := obsGet(t, h, consoleObservabilityPath+target); response.Code != http.StatusForbidden {
+		if response, _ := obsGet(t, h, observabilityPath+target); response.Code != http.StatusForbidden {
 			t.Fatalf("%s answered %d to a leader", target, response.Code)
 		}
 	}
@@ -224,7 +224,7 @@ func TestObservabilityRegistryWrites(t *testing.T) {
 	h := registryHandler(discovered(), registry, obsSession{role: "admin"})
 	send := func(method, target, body string) int {
 		response := httptest.NewRecorder()
-		h.ServeHTTP(response, httptest.NewRequest(method, consoleObservabilityPath+target, strings.NewReader(body)))
+		h.ServeHTTP(response, httptest.NewRequest(method, observabilityPath+target, strings.NewReader(body)))
 		return response.Code
 	}
 	if code := send(http.MethodPost, "/registry-workspace", `{"name":"Acme Pay"}`); code != http.StatusOK {
@@ -273,7 +273,7 @@ func TestObservabilityRegistryWrites(t *testing.T) {
 		t.Fatalf("bad namespace = %d", code)
 	}
 	taken := httptest.NewRecorder()
-	h.ServeHTTP(taken, httptest.NewRequest(http.MethodPut, consoleObservabilityPath+"/registry-project-namespaces", strings.NewReader(`{"id":1,"namespaces":["taken"]}`)))
+	h.ServeHTTP(taken, httptest.NewRequest(http.MethodPut, observabilityPath+"/registry-project-namespaces", strings.NewReader(`{"id":1,"namespaces":["taken"]}`)))
 	if taken.Code != http.StatusConflict || !strings.Contains(taken.Body.String(), "taken is in Project B") {
 		t.Fatalf("taken namespace = %d %s", taken.Code, taken.Body.String())
 	}
@@ -286,7 +286,7 @@ func TestObservabilityRegistryWrites(t *testing.T) {
 	}
 	// Every write answers the registry, so the page needs no second read.
 	response := httptest.NewRecorder()
-	h.ServeHTTP(response, httptest.NewRequest(http.MethodPut, consoleObservabilityPath+"/registry-team", strings.NewReader(`{"workspace_id":1,"team_id":"network","allowed":true}`)))
+	h.ServeHTTP(response, httptest.NewRequest(http.MethodPut, observabilityPath+"/registry-team", strings.NewReader(`{"workspace_id":1,"team_id":"network","allowed":true}`)))
 	var body map[string]any
 	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil || body["workspaces"] == nil {
 		t.Fatalf("team answer = %d %s", response.Code, response.Body.String())
@@ -298,7 +298,7 @@ func TestObservabilityAppKeyIsShownOnce(t *testing.T) {
 	registry := demoShopRegistry()
 	h := registryHandler(discovered(), registry, obsSession{role: "admin"})
 	response := httptest.NewRecorder()
-	h.ServeHTTP(response, httptest.NewRequest(http.MethodPost, consoleObservabilityPath+"/registry-app-key", strings.NewReader(`{"project_id":2,"grace_hours":0}`)))
+	h.ServeHTTP(response, httptest.NewRequest(http.MethodPost, observabilityPath+"/registry-app-key", strings.NewReader(`{"project_id":2,"grace_hours":0}`)))
 	var body map[string]any
 	_ = json.Unmarshal(response.Body.Bytes(), &body)
 	if response.Code != http.StatusOK || body["key"] != "aem_secret-value" || response.Header().Get("Cache-Control") != "no-store" || body["hub_apps"] == nil {
@@ -307,16 +307,16 @@ func TestObservabilityAppKeyIsShownOnce(t *testing.T) {
 	if registry.created[len(registry.created)-1] != "key 0s" {
 		t.Fatalf("grace = %v", registry.created)
 	}
-	if _, again := obsGet(t, h, consoleObservabilityPath+"/registry"); again["key"] != nil {
+	if _, again := obsGet(t, h, observabilityPath+"/registry"); again["key"] != nil {
 		t.Fatalf("the registry repeated the key: %v", again)
 	}
 	response = httptest.NewRecorder()
-	h.ServeHTTP(response, httptest.NewRequest(http.MethodPost, consoleObservabilityPath+"/registry-app-key", strings.NewReader(`{"project_id":1}`)))
+	h.ServeHTTP(response, httptest.NewRequest(http.MethodPost, observabilityPath+"/registry-app-key", strings.NewReader(`{"project_id":1}`)))
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("a key for an agent project = %d", response.Code)
 	}
 	response = httptest.NewRecorder()
-	h.ServeHTTP(response, httptest.NewRequest(http.MethodPut, consoleObservabilityPath+"/registry-origins", strings.NewReader(`{"id":3,"origins":["http://evil.example.com"]}`)))
+	h.ServeHTTP(response, httptest.NewRequest(http.MethodPut, observabilityPath+"/registry-origins", strings.NewReader(`{"id":3,"origins":["http://evil.example.com"]}`)))
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("an http origin = %d", response.Code)
 	}

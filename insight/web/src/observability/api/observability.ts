@@ -1,4 +1,4 @@
-import { apiBlob, apiRequest } from "./consoleAira.ts";
+import { apiBlob, apiRequest } from "./http.ts";
 import type { ListPageInfo, TraceSampleInfo } from "../domain/listPages.ts";
 import type { ReplaySegmentData } from "../domain/mobileReplay.ts";
 
@@ -1150,7 +1150,7 @@ export interface ObsAgentCluster { platform?: "kubernetes" | "hosts"; hosts?: Ob
 export interface ObsAgentClusters { clusters: ObsAgentCluster[]; latest: { version: string; image: string } | null; poll_seconds: number;
   /** The newest host package (VM and Windows). */
   host_latest?: { version: string } | null;
-  /** false when Artemis Insight is not the control plane (Artemis Insight manages agents). */
+  /** false when this instance is not the control plane (another instance manages agents). */
   control_plane?: boolean }
 /** APM per namespace (phase 17.0a): zero-code OpenTelemetry, Datadog tracers pointed at the agent. */
 export type ObsApmLanguage = "java" | "nodejs" | "python" | "dotnet";

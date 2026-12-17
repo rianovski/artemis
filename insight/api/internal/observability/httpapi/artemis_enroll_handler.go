@@ -177,12 +177,12 @@ type ObservabilityEnrollTokens interface {
 }
 
 // WithEnrollTokens adds the administrators' token list.
-func (h *ConsoleObservabilityHandler) WithEnrollTokens(store ObservabilityEnrollTokens) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithEnrollTokens(store ObservabilityEnrollTokens) *ObservabilityHandler {
 	h.enrollTokens = store
 	return h
 }
 
-func (h *ConsoleObservabilityHandler) enrollmentTokens(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) enrollmentTokens(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if !caller.admin {
 		writeJSONError(w, http.StatusForbidden, "Only administrators manage agent tokens")
 		return
@@ -256,7 +256,7 @@ type clusterNamespaceReader interface {
 // addSeenNamespaces fills in the namespaces each cluster's agents see, from
 // the metrics, where the controller did not report them itself. A failed read
 // only leaves the lists as they were.
-func (h *ConsoleObservabilityHandler) addSeenNamespaces(r *http.Request, clusters []artemis.AgentCluster) {
+func (h *ObservabilityHandler) addSeenNamespaces(r *http.Request, clusters []artemis.AgentCluster) {
 	reader, ok := h.metrics.(clusterNamespaceReader)
 	if !ok {
 		return
@@ -291,14 +291,14 @@ type HostPackages interface {
 }
 
 // WithHostPackages adds the host package list and download.
-func (h *ConsoleObservabilityHandler) WithHostPackages(packages HostPackages) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithHostPackages(packages HostPackages) *ObservabilityHandler {
 	h.hostPackages = packages
 	return h
 }
 
 // agentPackage downloads the newest host package for an OS (an
 // administrator copies it to hosts that cannot reach the registry).
-func (h *ConsoleObservabilityHandler) agentPackage(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) agentPackage(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if !caller.admin {
 		writeJSONError(w, http.StatusForbidden, "Only administrators manage agents")
 		return
@@ -354,18 +354,18 @@ func (h *ConsoleObservabilityHandler) agentPackage(w http.ResponseWriter, r *htt
 }
 
 // WithAgentControl adds Manage Observability's cluster actions.
-func (h *ConsoleObservabilityHandler) WithAgentControl(store ObservabilityAgentControl, releases artemis.AgentReleases) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithAgentControl(store ObservabilityAgentControl, releases artemis.AgentReleases) *ObservabilityHandler {
 	h.agentControl, h.releases = store, releases
 	return h
 }
 
-func (h *ConsoleObservabilityHandler) agentClusters(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) agentClusters(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if !caller.admin {
 		writeJSONError(w, http.StatusForbidden, "Only administrators manage agents")
 		return
 	}
 	if h.agentControl == nil {
-		// Not the control plane here (Artemis Insight is): the admin page asks
+		// Not the control plane here (another instance is): the admin page asks
 		// this route to find out. A 503 on every Manage Observability load
 		// read as a failure in the browser console; GET answers plainly.
 		if r.Method == http.MethodGet {
@@ -491,7 +491,7 @@ func (h *ConsoleObservabilityHandler) agentClusters(w http.ResponseWriter, r *ht
 // choice with what its controller reports and the languages its agents
 // detected, PUT the choice (namespaces and per-workload overrides), POST a
 // restart of one workload.
-func (h *ConsoleObservabilityHandler) agentApm(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) agentApm(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if !caller.admin {
 		writeJSONError(w, http.StatusForbidden, "Only administrators manage agents")
 		return

@@ -26,9 +26,10 @@ const WIDGET_LABELS: Record<ObsWidgetType, string> = { line: "Timeseries", stat:
 const METRIC_TYPES: ObsWidgetType[] = ["line", "stat", "toplist", "table"];
 
 // Favourite dashboards are a per-viewer convenience, kept in the browser.
-const FAVOURITES = "console_observability_dashboard_favourites";
+const FAVOURITES = "artemis.observability.dashboard_favourites";
+const OLD_FAVOURITES = "console_observability_dashboard_favourites";
 function readFavourites(): string[] {
-  try { return JSON.parse(localStorage.getItem(FAVOURITES) ?? "[]") as string[]; } catch { return []; }
+  try { return JSON.parse(localStorage.getItem(FAVOURITES) ?? localStorage.getItem(OLD_FAVOURITES) ?? "[]") as string[]; } catch { return []; }
 }
 
 const clock = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -75,7 +76,7 @@ function TraceListWidget({ api, workspace, range, tick, widget, onTrace }: TabPr
   const { data, error } = usePageData<ObsTraces>(() => api.traces(workspace.cluster, workspace.project, range, { search: widget.search }), [api, workspace.cluster, workspace.project, range, tick, widget.search]);
   return <article className="card obs-chart obs-widget-scroll"><div className="obs-chart-heading"><h3>{widget.title || "Trace List"}</h3><small className="muted">{widget.search || "all traces"}</small></div>
     {error ? <p className="muted">Traces could not be read.</p> : !data ? <Skeleton lines={3} /> : !data.traces.length ? <p className="muted obs-empty">No traces.</p>
-      : <table className="aira-analytics-table obs-table"><tbody>{data.traces.slice(0, 20).map((t) => <tr key={t.trace_id}><td><code>{t.root_name}</code><small className="muted obs-block">{t.root_service}</small></td>
+      : <table className="ui-analytics-table obs-table"><tbody>{data.traces.slice(0, 20).map((t) => <tr key={t.trace_id}><td><code>{t.root_name}</code><small className="muted obs-block">{t.root_service}</small></td>
         <td className="num">{ms(t.duration_ms)}</td><td><TraceLink id={t.trace_id} onTrace={onTrace} /></td></tr>)}</tbody></table>}
   </article>;
 }

@@ -35,7 +35,7 @@ type observabilitySiemMetrics interface {
 	SiemTrend(ctx context.Context, w artemis.Workspace, r artemis.Range, namespaces []string) []artemis.NamedSeries
 }
 
-func (h *ConsoleObservabilityHandler) siem(w http.ResponseWriter, r *http.Request, caller observabilityCaller, sub string) {
+func (h *ObservabilityHandler) siem(w http.ResponseWriter, r *http.Request, caller observabilityCaller, sub string) {
 	store, okStore := h.issues.(ObservabilitySiemStore)
 	metrics, okMetrics := h.metrics.(observabilitySiemMetrics)
 	if !okStore || !okMetrics {

@@ -290,9 +290,9 @@ export function ServiceMapTab({ api, workspace, range, tick, onOpen }: TabProps 
       return box ? <NodePanel box={box} links={links} names={names} onSelect={setChosen} onOpenService={onOpen} onClose={() => setChosen(null)} /> : null;
     })()}
     <div className="obs-section">
-      <div className="aira-analytics-section-heading"><div><h3>Calls</h3><p className="muted">What the map shows, as a table. A name opens its details, as a box on the map does.</p></div></div>
-      <div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table">
+      <div className="ui-analytics-section-heading"><div><h3>Calls</h3><p className="muted">What the map shows, as a table. A name opens its details, as a box on the map does.</p></div></div>
+      <div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table">
           <thead><tr><th>From</th><th>To</th><th>Type</th><th className="num">Requests/s</th><th className="num">Error</th><th className="num">p95</th></tr></thead>
           <tbody>{links.map((edge) => <tr key={`${edge.source}->${edge.target}`}>
             <td><button type="button" className="obs-link" onClick={() => setChosen(edge.source)}>{names.get(edge.source) ?? edge.source}</button></td>

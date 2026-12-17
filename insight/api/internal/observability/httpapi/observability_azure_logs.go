@@ -30,7 +30,7 @@ type ObservabilityAzureLogs interface {
 
 // WithAzureLogs adds an Azure application's Logs and Traces; nil (no
 // principal) answers them empty.
-func (h *ConsoleObservabilityHandler) WithAzureLogs(logs ObservabilityAzureLogs) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithAzureLogs(logs ObservabilityAzureLogs) *ObservabilityHandler {
 	h.azureLogs = logs
 	return h
 }
@@ -44,7 +44,7 @@ var azureTelemetryPages = map[string]bool{"logs": true, "log-facets": true, "log
 const azureSiteP95Budget = 6 * time.Second
 
 // azureTelemetry answers an Azure application's Logs and Traces pages.
-func (h *ConsoleObservabilityHandler) azureTelemetry(w http.ResponseWriter, r *http.Request, want artemis.Workspace, page string, rng artemis.Range) {
+func (h *ObservabilityHandler) azureTelemetry(w http.ResponseWriter, r *http.Request, want artemis.Workspace, page string, rng artemis.Range) {
 	query := r.URL.Query()
 	items, err := h.azureItems(r, want)
 	if err != nil {
@@ -153,7 +153,7 @@ func (h *ConsoleObservabilityHandler) azureTelemetry(w http.ResponseWriter, r *h
 
 // azureTelemetryEmpty is what the pages read on an install with no Azure
 // principal: nothing, not an error.
-func (h *ConsoleObservabilityHandler) azureTelemetryEmpty(w http.ResponseWriter, r *http.Request, want artemis.Workspace, page string, rng artemis.Range) {
+func (h *ObservabilityHandler) azureTelemetryEmpty(w http.ResponseWriter, r *http.Request, want artemis.Workspace, page string, rng artemis.Range) {
 	now := time.Now().UTC()
 	var body any
 	switch page {
@@ -184,7 +184,7 @@ func (h *ConsoleObservabilityHandler) azureTelemetryEmpty(w http.ResponseWriter,
 
 // withSiteP95 puts each App Service's p95 (Log Analytics) on Performance in
 // place of its average; one Log Analytics cannot read in time keeps the average.
-func (h *ConsoleObservabilityHandler) withSiteP95(ctx context.Context, overview *artemis.Overview, items []artemis.AzureCatalogItem, rng artemis.Range) {
+func (h *ObservabilityHandler) withSiteP95(ctx context.Context, overview *artemis.Overview, items []artemis.AzureCatalogItem, rng artemis.Range) {
 	if h.azureLogs == nil || overview == nil || len(overview.Services) == 0 {
 		return
 	}

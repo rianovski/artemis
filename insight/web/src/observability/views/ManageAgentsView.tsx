@@ -292,9 +292,9 @@ export function ManageAgentsView({ api = observabilityApi, controlPlane = true, 
     api.agentClusterAction(cluster, action).then(refresh, (err: Error) => setError(err.message)).finally(() => setBusy(false));
   }
 
-  return <ObsLiveContext.Provider value={tracker}><section ref={root} className="panel aira-native observability agent-install manage-agents" aria-label="Manage Observability">
+  return <ObsLiveContext.Provider value={tracker}><section ref={root} className="panel ui-native observability agent-install manage-agents" aria-label="Manage Observability">
     <div className="manage-agents-bar">
-      <div className="tabs aira-tabs" role="tablist" aria-label="Manage Observability">{tabs.map(([value, label]) =>
+      <div className="tabs ui-tabs" role="tablist" aria-label="Manage Observability">{tabs.map(([value, label]) =>
         <button key={value} type="button" role="tab" aria-selected={tab === value} className={`tab ${tab === value ? "active" : ""}`} onClick={() => select(value)}>{label}</button>)}
       </div>
       <LiveBadge status={liveStatus} onRefresh={refreshNow} onToggle={() => setPaused((v) => !v)} onInterval={setLiveMs} />

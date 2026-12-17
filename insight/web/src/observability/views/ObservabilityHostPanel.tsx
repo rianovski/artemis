@@ -89,7 +89,7 @@ export function HostPanel({ api, workspace, range, host, onClose }: Props) {
       {tab === "services" && <HostServices services={data.services ?? []} />}
       {tab === "containers" && <HostContainers containers={data.containers ?? []} />}
       {tab === "processes" && <HostProcesses api={api} workspace={workspace} node={host} />}
-      {tab === "pods" && kube && (!workloads.data ? <Skeleton lines={3} /> : !pods.length ? <p className="muted obs-empty">No workspace pods on this host.</p> : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+      {tab === "pods" && kube && (!workloads.data ? <Skeleton lines={3} /> : !pods.length ? <p className="muted obs-empty">No workspace pods on this host.</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
         <thead><tr><th>Pod</th><th>Workload</th><th className="num">CPU</th><th className="num">Memory</th></tr></thead>
         <tbody>{[...pods].sort((a, b) => (b.memory_bytes ?? 0) - (a.memory_bytes ?? 0)).map((p) => <tr key={`${p.namespace}/${p.pod}`}>
           <td><EntityLink entity={{ kind: "pod", namespace: p.namespace, name: p.pod }} code /><small className="muted obs-block"><EntityLink entity={{ kind: "namespace", name: p.namespace }} /></small></td>
@@ -139,7 +139,7 @@ function HostStorage({ data }: { data: ObsHostDetail }) {
   const inodes = data.filesystems.some((f) => f.inodes_used_pct !== null && f.inodes_used_pct !== undefined);
   return <>
     <section className="obs-section"><h4>Filesystems</h4>
-      {!data.filesystems.length ? <p className="muted obs-empty">No host filesystem reported (container and kubelet mounts are left out).</p> : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+      {!data.filesystems.length ? <p className="muted obs-empty">No host filesystem reported (container and kubelet mounts are left out).</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
         <thead><tr><th>Mount</th><th>Device</th><th className="num">Size</th><th className="num">Free</th><th>Used</th>{inodes && <th className="num">Inodes</th>}<th className="num">Full in</th></tr></thead>
         <tbody>{data.filesystems.map((f) => <tr key={f.mountpoint} className={f.read_only || (f.used_pct ?? 0) >= 90 ? "obs-event-row is-bad" : (f.used_pct ?? 0) >= 85 || (f.days_to_full ?? 99) < 7 ? "obs-event-row is-warn" : undefined}>
           <td><code>{f.mountpoint}</code>{f.read_only && <span className="obs-chip is-bad">read-only</span>}</td><td><code className="muted">{f.device}</code> <small className="muted">{f.fstype}</small></td>
@@ -149,7 +149,7 @@ function HostStorage({ data }: { data: ObsHostDetail }) {
       <p className="muted">"Full in" extrapolates the last 6 hours; it is empty while free space stays flat or grows.</p>
     </section>
     <section className="obs-section"><h4>Disks</h4>
-      {!data.disks.length ? <p className="muted obs-empty">No block device reported.</p> : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+      {!data.disks.length ? <p className="muted obs-empty">No block device reported.</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
         <thead><tr><th>Device</th><th className="num">Read</th><th className="num">Write</th><th>Busy</th></tr></thead>
         <tbody>{data.disks.map((d) => <tr key={d.device} className={(d.busy_pct ?? 0) >= 80 ? "obs-event-row is-warn" : undefined}><td><code>{d.device}</code></td><td className="num">{rate(d.read_bps)}</td><td className="num">{rate(d.write_bps)}</td>
           <td><Meter value={d.busy_pct} /> {pct(d.busy_pct)}</td></tr>)}</tbody>
@@ -161,7 +161,7 @@ function HostStorage({ data }: { data: ObsHostDetail }) {
 
 function HostNetwork({ data, kube }: { data: ObsHostDetail; kube: boolean }) {
   return <section className="obs-section"><h4>Interfaces</h4>
-    {!data.interfaces.length ? <p className="muted obs-empty">No physical interface reported.</p> : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+    {!data.interfaces.length ? <p className="muted obs-empty">No physical interface reported.</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
       <thead><tr><th>Interface</th><th className="num">Received</th><th className="num">Sent</th><th className="num">Errors in/out</th><th className="num">Drops in/out</th></tr></thead>
       <tbody>{[...data.interfaces].sort((a, b) => ((b.rx_bps ?? 0) + (b.tx_bps ?? 0)) - ((a.rx_bps ?? 0) + (a.tx_bps ?? 0))).map((i) => {
         const trouble = (i.rx_errors_per_sec ?? 0) + (i.tx_errors_per_sec ?? 0) > 0.01 || (i.rx_drops_per_sec ?? 0) + (i.tx_drops_per_sec ?? 0) > 1;
@@ -182,7 +182,7 @@ function HostProcesses({ api, workspace, node }: { api: ObservabilityApi; worksp
   const rows = [...data.processes].filter((p) => p.node === node || !p.node).sort((a, b) => (b.cpu_pct ?? 0) - (a.cpu_pct ?? 0)).slice(0, 50);
   if (!rows.length) return <p className="muted obs-empty">The agent on this host reports no processes (process collection may be off).</p>;
   return <>
-    <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+    <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
       <thead><tr><th>Process</th><th>{kube ? "Pod" : "Runs in"}</th><th className="num">CPU</th><th className="num">Memory</th><th className="num">Threads</th></tr></thead>
       <tbody>{rows.map((p) => <tr key={`${p.pid}/${p.name}`}><td><code>{p.name}</code><small className="muted obs-block">pid {p.pid}{p.user ? ` · ${p.user}` : ""}</small></td>
         <td>{p.pod ? (kube ? <EntityLink entity={{ kind: "pod", namespace: p.namespace, name: p.pod }} code /> : <code>{p.pod}</code>) : <span className="muted">host</span>}</td>
@@ -197,7 +197,7 @@ function HostIIS({ iis, range }: { iis: NonNullable<ObsHostDetail["iis"]>; range
   return <>
     {nonEmpty(iis.requests) && <div className="obs-chart-grid"><TimeChart title="Requests by site" hint="per second" series={iis.requests} rangeKey={range} format={(v) => `${v.toFixed(1)}/s`} /></div>}
     <section className="obs-section"><h4>Sites</h4>
-      {!iis.sites.length ? <p className="muted obs-empty">No site reported.</p> : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+      {!iis.sites.length ? <p className="muted obs-empty">No site reported.</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
         <thead><tr><th>Site</th><th className="num">Requests</th><th className="num">Not found</th><th className="num">Connections</th><th className="num">Received</th><th className="num">Sent</th></tr></thead>
         <tbody>{[...iis.sites].sort((a, b) => (b.requests_per_sec ?? 0) - (a.requests_per_sec ?? 0)).map((x) => <tr key={x.site}>
           <td>{x.site}</td><td className="num">{perSec(x.requests_per_sec)}</td><td className="num">{perSec(x.not_found_per_sec)}</td><td className="num">{x.connections ?? "-"}</td>
@@ -205,7 +205,7 @@ function HostIIS({ iis, range }: { iis: NonNullable<ObsHostDetail["iis"]>; range
       </table></div>}
     </section>
     <section className="obs-section"><h4>Application pools</h4>
-      {!iis.pools.length ? <p className="muted obs-empty">No application pool reported.</p> : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+      {!iis.pools.length ? <p className="muted obs-empty">No application pool reported.</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
         <thead><tr><th>Pool</th><th>State</th><th className="num">Workers</th><th className="num">Queue</th><th className="num">Recycles</th><th className="num">Failures</th><th className="num">Up</th><th><span className="obs-sr-only">APM</span></th></tr></thead>
         <tbody>{iis.pools.map((p) => <tr key={p.app} className={p.state && p.state !== "Running" ? "obs-event-row is-bad" : p.failures ? "obs-event-row is-warn" : undefined}>
           <td>{p.app}</td><td>{p.state || "-"}</td><td className="num">{p.workers ?? "-"}</td><td className="num">{p.queue ?? "-"}</td>
@@ -224,7 +224,7 @@ function HostIIS({ iis, range }: { iis: NonNullable<ObsHostDetail["iis"]>; range
 function HostServices({ services }: { services: NonNullable<ObsHostDetail["services"]> }) {
   if (!services.length) return <p className="muted obs-empty">None of the watched services is installed here.</p>;
   return <>
-    <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+    <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
       <thead><tr><th>Service</th><th>State</th></tr></thead>
       <tbody>{services.map((v) => <tr key={v.name} className={v.state !== "running" ? "obs-event-row is-bad" : undefined}><td><code>{v.name}</code></td><td>{v.state.replace("_", " ")}</td></tr>)}</tbody>
     </table></div>
@@ -234,7 +234,7 @@ function HostServices({ services }: { services: NonNullable<ObsHostDetail["servi
 
 function HostContainers({ containers }: { containers: NonNullable<ObsHostDetail["containers"]> }) {
   return <>
-    <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+    <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
       <thead><tr><th>Container</th><th>Image</th><th className="num">CPU</th><th className="num">Memory</th><th className="num">Memory kills</th></tr></thead>
       <tbody>{[...containers].sort((a, b) => (b.memory_bytes ?? 0) - (a.memory_bytes ?? 0)).map((c) => <tr key={`${c.name}/${c.image}`} className={c.oom_kills ? "obs-event-row is-bad" : undefined}>
         <td><code>{c.name}</code></td><td><small className="muted">{c.image}</small></td><td className="num">{millicores(c.cpu_cores)}</td><td className="num">{bytes(c.memory_bytes)}</td><td className="num">{c.oom_kills ?? "-"}</td></tr>)}</tbody>

@@ -22,7 +22,7 @@ type ObservabilityManagedDatabases interface {
 }
 
 // WithManagedDatabases lets administrators add databases to monitor.
-func (h *ConsoleObservabilityHandler) WithManagedDatabases(store ObservabilityManagedDatabases) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithManagedDatabases(store ObservabilityManagedDatabases) *ObservabilityHandler {
 	h.databases = store
 	return h
 }
@@ -36,7 +36,7 @@ func (h *ConsoleObservabilityHandler) WithManagedDatabases(store ObservabilityMa
 //
 // Administrators only (observability:admin). The password is sealed to the
 // cluster's agent key before it is stored and is never sent back.
-func (h *ConsoleObservabilityHandler) managedDatabases(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) managedDatabases(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if !caller.admin {
 		writeJSONError(w, http.StatusForbidden, "Only administrators manage monitored databases")
 		return

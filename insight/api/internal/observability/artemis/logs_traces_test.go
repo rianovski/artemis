@@ -115,7 +115,7 @@ func TestEveryLogQueryStartsWithTheWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, q := range f.logQL {
-		if !strings.Contains(q, `{cluster="lab-k3s", project="lab-platform"`) {
+		if !strings.Contains(q, `{cluster="shop-k3s", project="shop-platform"`) {
 			t.Errorf("LogQL without the workspace: %s", q)
 		}
 	}
@@ -145,7 +145,7 @@ func TestEveryLogQueryStartsWithTheWorkspace(t *testing.T) {
 		t.Fatalf("server %d, client %d of %d: %v", server, client, len(f.traceQL), f.traceQL)
 	}
 	for _, q := range f.traceQL {
-		if !strings.HasPrefix(q, `{ resource.k8s.cluster.name="lab-k3s" && resource.artemis.project="lab-platform"`) ||
+		if !strings.HasPrefix(q, `{ resource.k8s.cluster.name="shop-k3s" && resource.artemis.project="shop-platform"`) ||
 			!strings.Contains(q, "status=error") || !strings.Contains(q, "duration>500ms") {
 			t.Fatalf("TraceQL = %v", f.traceQL)
 		}
@@ -194,9 +194,9 @@ func traceFixture() *OTLPTrace {
 		}
 		return s
 	}
-	add("lab-k3s", "lab-platform", "orders", span("a", "", "GET /orders", 1_000_000, 51_000_000, true), span("c", "a", "SELECT", 21_000_000, 31_000_000, false))
-	add("lab-k3s", "lab-platform", "inventory", span("b", "a", "GET /inventory", 11_000_000, 41_000_000, false))
-	add("lab-k3s", "someone-else", "billing", span("x", "b", "POST /bill", 12_000_000, 13_000_000, false))
+	add("shop-k3s", "shop-platform", "orders", span("a", "", "GET /orders", 1_000_000, 51_000_000, true), span("c", "a", "SELECT", 21_000_000, 31_000_000, false))
+	add("shop-k3s", "shop-platform", "inventory", span("b", "a", "GET /inventory", 11_000_000, 41_000_000, false))
+	add("shop-k3s", "someone-else", "billing", span("x", "b", "POST /bill", 12_000_000, 13_000_000, false))
 	return trace
 }
 
@@ -222,7 +222,7 @@ func TestTraceDetailShowsOnlyTheWorkspacesSpans(t *testing.T) {
 	if !got.Spans[0].Error || got.Spans[1].StartMs != 10 || got.DurationMs != 50 {
 		t.Fatalf("root = %+v, b start %v, duration %v", got.Spans[0], got.Spans[1].StartMs, got.DurationMs)
 	}
-	other := Workspace{Cluster: "lab-k3s", Project: "nobody"}
+	other := Workspace{Cluster: "shop-k3s", Project: "nobody"}
 	if _, err := NewService(&fakeLogsTraces{trace: traceFixture()}).TraceDetail(context.Background(), other, "690026b34062494fe48abff07cd4caed"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("a workspace with no span in the trace got %v", err)
 	}

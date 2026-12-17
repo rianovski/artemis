@@ -185,7 +185,7 @@ func TestMobileCountsAreCountedOverTheRangeWithTheFilter(t *testing.T) {
 	}
 	// Every query is scoped to the workspace and app and carries the filter.
 	for _, q := range f.vectors {
-		if !strings.Contains(q, `{cluster="lab-k3s",project="lab-platform",source="mobile",service_name="orders"}`) || !strings.Contains(q, `geo_country="ID"`) {
+		if !strings.Contains(q, `{cluster="shop-k3s",project="shop-platform",source="mobile",service_name="orders"}`) || !strings.Contains(q, `geo_country="ID"`) {
 			t.Fatalf("unscoped or unfiltered: %s", q)
 		}
 	}
@@ -222,7 +222,7 @@ func TestMobileListFollowsTheSameFilter(t *testing.T) {
 	if _, err := s.MobileOf(context.Background(), demo, r, RumFilter{Session: "s1", Search: "user.email:a@b.co"}); err != nil {
 		t.Fatal(err)
 	}
-	want := `{cluster="lab-k3s",project="lab-platform",source="mobile"} | kind!="replay" | logfmt session_id, user_email | session_id="s1" | user_email="a@b.co"`
+	want := `{cluster="shop-k3s",project="shop-platform",source="mobile"} | kind!="replay" | logfmt session_id, user_email | session_id="s1" | user_email="a@b.co"`
 	if len(f.logQL) != 1 || f.logQL[0] != want {
 		t.Fatalf("got %v", f.logQL)
 	}

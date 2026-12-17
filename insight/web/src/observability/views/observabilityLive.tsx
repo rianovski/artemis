@@ -14,11 +14,12 @@ export const LIVE_MS = 5_000;
 
 /** The beats a reader can pick; the choice is kept per browser. */
 export const LIVE_CHOICES = [5_000, 10_000, 15_000, 30_000, 60_000] as const;
-const LIVE_KEY = "console_observability_live_ms";
+const LIVE_KEY = "artemis.observability.live_ms";
+const OLD_LIVE_KEY = "console_observability_live_ms";
 
 function storedInterval() {
   try {
-    const value = Number(localStorage.getItem(LIVE_KEY));
+    const value = Number(localStorage.getItem(LIVE_KEY) ?? localStorage.getItem(OLD_LIVE_KEY));
     return (LIVE_CHOICES as readonly number[]).includes(value) ? value : LIVE_MS;
   } catch { return LIVE_MS; }
 }

@@ -302,8 +302,8 @@ function SpanList({ spans, totalSelf, onSelect }: { spans: ObsSpan[]; totalSelf:
     }
     return [...map.values()].sort((a, b) => b.self - a.self);
   }, [spans]);
-  return <div className="table-wrap aira-analytics-table-shell">
-    <table className="aira-analytics-table obs-table">
+  return <div className="table-wrap ui-analytics-table-shell">
+    <table className="ui-analytics-table obs-table">
       <thead><tr><th>Resource</th><th>Service</th><th className="num">Span</th><th className="num">Average</th><th className="num">Total</th><th className="num">% exec</th><th className="num">Error</th></tr></thead>
       <tbody>{groups.map((g) => <tr key={`${g.service}/${g.name}`}>
         <td><button type="button" className="obs-link" onClick={() => onSelect(g.first)}><code>{g.name}</code></button></td>
@@ -480,7 +480,7 @@ function Profiles({ api, workspace, trace, span }: { api: ObservabilityApi; work
   if (!around.data.functions.length) return <p className="muted obs-empty">The profile is empty in this range.</p>;
   return <div className="obs-page">
     <p className="muted">The profiler took no sample inside this trace. These are the functions using the most CPU in {span.service}, 5 minutes before and after the span.</p>
-    <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+    <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
       <thead><tr><th>Function</th><th className="num">Self</th><th className="num">Total</th></tr></thead>
       <tbody>{around.data.functions.slice(0, 15).map((f) => <tr key={f.name}><td><code className="obs-break">{f.name}</code></td><td className="num">{f.self_pct.toFixed(1)}%</td><td className="num">{f.total_pct.toFixed(1)}%</td></tr>)}</tbody>
     </table></div>

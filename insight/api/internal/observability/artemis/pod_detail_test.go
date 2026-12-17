@@ -32,7 +32,7 @@ func TestPodDetail(t *testing.T) {
 		t.Fatalf("container = %+v", c)
 	}
 	for _, expr := range f.asked {
-		if !strings.Contains(expr, `cluster="lab-k3s"`) {
+		if !strings.Contains(expr, `cluster="shop-k3s"`) {
 			t.Errorf("query not pinned to the workspace's cluster: %s", expr)
 		}
 	}

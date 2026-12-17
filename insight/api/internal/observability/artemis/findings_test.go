@@ -35,7 +35,7 @@ func TestKubernetesReadsInitContainersAndDisruptionBudgets(t *testing.T) {
 		t.Fatalf("pdbs = %+v", got.PDBs)
 	}
 	for _, expr := range f.asked {
-		if (strings.Contains(expr, "poddisruptionbudget") || strings.Contains(expr, "init_container")) && !strings.Contains(expr, `artemis_pod_tags{cluster="lab-k3s",project="lab-platform"}`) {
+		if (strings.Contains(expr, "poddisruptionbudget") || strings.Contains(expr, "init_container")) && !strings.Contains(expr, `artemis_pod_tags{cluster="shop-k3s",project="shop-platform"}`) {
 			t.Errorf("query is not limited to the workspace: %s", expr)
 		}
 	}
@@ -74,7 +74,7 @@ func TestKubernetesReadsAutoscalers(t *testing.T) {
 		t.Errorf("web = %+v", web)
 	}
 	for _, expr := range f.asked {
-		if strings.Contains(expr, "horizontalpodautoscaler") && !strings.Contains(expr, `artemis_pod_tags{cluster="lab-k3s",project="lab-platform"}`) {
+		if strings.Contains(expr, "horizontalpodautoscaler") && !strings.Contains(expr, `artemis_pod_tags{cluster="shop-k3s",project="shop-platform"}`) {
 			t.Errorf("query is not limited to the workspace: %s", expr)
 		}
 	}
@@ -100,7 +100,7 @@ func TestHostsReadPressureConntrackAndBusyDisk(t *testing.T) {
 	}
 	for _, expr := range f.asked {
 		if strings.Contains(expr, "node_pressure_") || strings.Contains(expr, "conntrack") || strings.Contains(expr, "node_disk_io_time") {
-			if !strings.Contains(expr, `artemis_pod_tags{cluster="lab-k3s",project="lab-platform"}`) || !strings.Contains(expr, `cluster="lab-k3s"`) {
+			if !strings.Contains(expr, `artemis_pod_tags{cluster="shop-k3s",project="shop-platform"}`) || !strings.Contains(expr, `cluster="shop-k3s"`) {
 				t.Errorf("host query not joined to the workspace's hosts: %s", expr)
 			}
 		}
@@ -135,8 +135,8 @@ func TestFlowsCarryRetransmitsOnlyWhenSent(t *testing.T) {
 	}
 	f := &fakeQuerier{instant: []rule{
 		{contains: "max(unified_pixie_flows_query_success", samples: []Sample{{Value: 1}}},
-		{contains: `unified_pixie_conn_retransmits_30s{cluster="lab-k3s"}[5m]), "namespace", "$1", "src_namespace"`, samples: []Sample{sample("shop/orders-1", 90)}},
-		{contains: `unified_pixie_conn_bytes_sent_30s{cluster="lab-k3s"}[5m]), "namespace", "$1", "src_namespace"`, samples: []Sample{sample("shop/orders-1", 300), sample("shop/billing-1", 30)}},
+		{contains: `unified_pixie_conn_retransmits_30s{cluster="shop-k3s"}[5m]), "namespace", "$1", "src_namespace"`, samples: []Sample{sample("shop/orders-1", 90)}},
+		{contains: `unified_pixie_conn_bytes_sent_30s{cluster="shop-k3s"}[5m]), "namespace", "$1", "src_namespace"`, samples: []Sample{sample("shop/orders-1", 300), sample("shop/billing-1", 30)}},
 	}}
 	r, _ := ParseRange("1h")
 	got, err := NewService(f).NetworkFlowsOf(context.Background(), demo, r)

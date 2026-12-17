@@ -134,8 +134,8 @@ function WorkloadPanel({ api, workspace, range, target, canTriage, onClose }: { 
       {target.namespace !== "" && <section className="obs-section">
         <h4>Image vulnerabilities</h4>
         <p className="muted">{count(data.counts.critical)} critical · {count(data.counts.high)} high · {count(data.counts.medium)} medium · {count(data.counts.low)} low. Critical and high are listed, fixable first.</p>
-        {!data.vulnerabilities.length ? null : <div className="table-wrap aira-analytics-table-shell">
-          <table className="aira-analytics-table obs-table">
+        {!data.vulnerabilities.length ? null : <div className="table-wrap ui-analytics-table-shell">
+          <table className="ui-analytics-table obs-table">
             <thead><tr><th>Vulnerability</th><th>Package</th><th>Installed</th><th>Fixed in</th><th>Container</th><th>Decision</th></tr></thead>
             <tbody>{data.vulnerabilities.map((v) => <tr key={`${v.container}|${v.id}|${v.package}`} className={`obs-event-row is-${v.severity === "critical" ? "bad" : "warn"}`}>
               <td><EntityLink entity={{ kind: "cve", id: v.id }} code /><small className="muted obs-block">{v.severity}</small></td>
@@ -202,7 +202,7 @@ function FixFirst({ data, scanned, api, workspace, canTriage, owners, onSaved }:
   const toggle = (id: string) => setChosen((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const all = data.fix_first.length > 0 && picked.length === data.fix_first.length;
   return <div className="obs-section">
-    <div className="aira-analytics-section-heading">
+    <div className="ui-analytics-section-heading">
       <div><h3>Fix first</h3><p className="muted">Critical and high vulnerabilities in this workspace's running images, ranked by known exploitation (CISA KEV), the chance of exploitation in the next 30 days (FIRST EPSS), exposure to the internet or an ingress, severity, an available fix and how many workloads run them. A decision on a workload's finding takes it off this list for that workload.</p></div>
       {data.fix_first.length > 0 && <button type="button" className="button" onClick={() => download(`fix-first-${workspace.project}-${today()}.csv`, fixFirstCsv(data.fix_first))}>Export CSV</button>}
     </div>
@@ -215,8 +215,8 @@ function FixFirst({ data, scanned, api, workspace, canTriage, owners, onSaved }:
         <Decide key={[...chosen].join(",")} api={api} workspace={workspace} keys={vulnKeys(picked)} onSaved={() => { setChosen(new Set()); onSaved(); }} />
         <button type="button" className="button-link" onClick={() => setChosen(new Set())}>Clear</button>
       </div>}
-      <div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table obs-fix-first">
+      <div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table obs-fix-first">
           <thead><tr>
             {canTriage && <th className="obs-check"><input type="checkbox" aria-label="Select all" checked={all} onChange={() => setChosen(all ? new Set() : new Set(data.fix_first.map((v) => v.id)))} /></th>}
             <th className="num">#</th><th>Vulnerability</th><th>Package</th><th>Why it ranks here</th><th>Runs in</th><th>Owner</th>
@@ -247,8 +247,8 @@ function ImagesView({ data, scanned, project }: { data: ObsSecurityPriorities | 
   if (!data.images.length) return <EmptyCard icon="check" tone="ok" title="No vulnerable images"><small className="muted obs-block">No running image in this workspace carries a known vulnerability.</small></EmptyCard>;
   return <>
     <div className="obs-toolbar-end"><button type="button" className="button" onClick={() => download(`images-${project}-${today()}.csv`, imagesCsv(data.images))}>Export CSV</button></div>
-    <div className="table-wrap aira-analytics-table-shell">
-      <table className="aira-analytics-table obs-table">
+    <div className="table-wrap ui-analytics-table-shell">
+      <table className="ui-analytics-table obs-table">
         <thead><tr><th>Image</th><th>Runs in</th><th className="num">Critical</th><th className="num">High</th><th className="num">Fixable</th><th>Upgrade to remove the most</th></tr></thead>
         <tbody>{data.images.map((img: ObsImageRisk) => <tr key={img.image_id} className={`obs-event-row is-${postureState(img.counts)}`}>
           <td><strong>{img.containers.join(", ") || "image"}</strong>{img.tag && <code className="muted"> :{img.tag}</code>}
@@ -275,8 +275,8 @@ function ClusterView({ api, workspace, range, tick, canTriage, onOpen }: { api: 
   if (!data) return <Skeleton lines={4} />;
   const findings = data.findings.filter((f) => !f.default);
   const defaults = data.findings.filter((f) => f.default);
-  const table = (list: ObsClusterFinding[], triage: boolean) => <div className="table-wrap aira-analytics-table-shell">
-    <table className="aira-analytics-table obs-table">
+  const table = (list: ObsClusterFinding[], triage: boolean) => <div className="table-wrap ui-analytics-table-shell">
+    <table className="ui-analytics-table obs-table">
       <thead><tr><th>Object</th><th>Check</th><th>Severity</th>{triage && <th>Decision</th>}</tr></thead>
       <tbody>{list.map((f) => <tr key={f.key} className={`obs-event-row is-${f.state || f.default ? "info" : f.severity === "critical" ? "bad" : f.severity === "high" ? "warn" : "info"}`}>
         <td><button type="button" className="button-link" onClick={() => onOpen(f)}><strong>{f.object}</strong></button><small className="muted obs-block">{f.kind}</small></td>
@@ -324,8 +324,8 @@ function CheckPanel({ api, workspace, range, control, canTriage, onClose, onWork
           <button type="button" className="button-link" onClick={() => setChosen(new Set())}>Clear</button>
         </div>}
         <Paged rows={data.workloads} reset={control}>{(page, pager) => <>
-          <div className="table-wrap aira-analytics-table-shell">
-            <table className="aira-analytics-table obs-table">
+          <div className="table-wrap ui-analytics-table-shell">
+            <table className="ui-analytics-table obs-table">
               <thead><tr>
                 {canTriage && <th className="obs-check"><input type="checkbox" aria-label="Select every open workload" checked={open.length > 0 && open.every((w) => chosen.has(w.key))} onChange={() => setChosen(open.every((w) => chosen.has(w.key)) ? new Set() : new Set(open.map((w) => w.key)))} /></th>}
                 <th>Namespace</th><th>Workload</th><th>Decision</th>
@@ -362,8 +362,8 @@ function ChecksView({ api, workspace, range, tick, canTriage, open, setOpen, onW
       <small className="muted">Most workloads fail the same hygiene checks together ({h.controls.join(", ")}). This pod spec fixes them at once. Leave out automountServiceAccountToken for an app that calls the Kubernetes API, and mount an emptyDir wherever the app writes files.</small>
       <details className="obs-explain-more"><summary>Show the pod spec</summary><CopyBlock code={h.snippet} label="Pod spec" /></details>
     </div>}
-    <div className="table-wrap aira-analytics-table-shell">
-      <table className="aira-analytics-table obs-table">
+    <div className="table-wrap ui-analytics-table-shell">
+      <table className="ui-analytics-table obs-table">
         <thead><tr><th>Check</th><th>Severity</th><th className="num">Workloads</th><th className="num">Namespaces</th><th>How to fix</th></tr></thead>
         <tbody>{data.checks.map((c) => <tr key={c.control} className={`obs-row-open obs-event-row is-${c.workloads ? severityTone(c.severity) : "info"}`} tabIndex={0} onClick={() => setOpen(c.control)} onKeyDown={(e) => { if (e.key === "Enter") setOpen(c.control); }}>
           <td className="wrap-cell"><strong>{c.title || c.control}</strong><small className="muted obs-block"><code>{c.control}</code></small></td>
@@ -390,15 +390,15 @@ function Decisions({ api, workspace, tick, version, canTriage, onSaved }: { api:
   const soon = expiringSoon(data.decisions);
   const rows = all ? data.decisions : soon;
   return <div className="obs-section">
-    <div className="aira-analytics-section-heading">
+    <div className="ui-analytics-section-heading">
       <div><h3>Decisions</h3><p className="muted">{soon.length ? `${count(soon.length)} accepted risk${soon.length === 1 ? " ends" : "s end"} within 14 days or already ended: renew it with a new reason, or fix it.` : `No accepted risk ends within 14 days. ${count(data.decisions.length)} decision${data.decisions.length === 1 ? "" : "s"} in this workspace.`}</p></div>
       {data.decisions.length > 0 && <div className="obs-subtabs" role="tablist" aria-label="Decisions shown">
         <button type="button" role="tab" aria-selected={!all} className={!all ? "active" : ""} onClick={() => setAll(false)}>Ending soon ({soon.length})</button>
         <button type="button" role="tab" aria-selected={all} className={all ? "active" : ""} onClick={() => setAll(true)}>All ({data.decisions.length})</button>
       </div>}
     </div>
-    {rows.length > 0 && <div className="table-wrap aira-analytics-table-shell">
-      <table className="aira-analytics-table obs-table">
+    {rows.length > 0 && <div className="table-wrap ui-analytics-table-shell">
+      <table className="ui-analytics-table obs-table">
         <thead><tr><th>Finding</th><th>Where</th><th>Decision</th><th>Reason</th><th>By</th><th /></tr></thead>
         <tbody>{rows.map((d) => {
           const k = keyParts(d.key);
@@ -426,7 +426,7 @@ function TrendSla({ api, workspace, tick, version }: { api: ObservabilityApi; wo
   const { data, error } = usePageData<ObsSecurityTrend>(() => api.securityTrend(workspace.cluster, workspace.project, span), [api, workspace.cluster, workspace.project, span, tick, version]);
   const overdue = data ? data.overdue.critical + data.overdue.high : 0;
   return <div className="obs-section">
-    <div className="aira-analytics-section-heading">
+    <div className="ui-analytics-section-heading">
       <div><h3>Trend and SLA</h3><p className="muted">{data ? `Critical findings are due within ${data.policy.critical_days} days, high within ${data.policy.high_days}, and known exploited ones (CISA KEV) within ${data.policy.kev_days}. A finding is one vulnerability in one workload; it counts as fixed once it has been gone for two hours.` : "How open critical and high vulnerabilities change, and which stay open past their fix window."}</p></div>
       <div className="obs-subtabs" role="tablist" aria-label="Trend range">
         {(["30d", "90d"] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={span === k} className={span === k ? "active" : ""} onClick={() => setSpan(k)}>{k === "30d" ? "30 days" : "90 days"}</button>)}
@@ -441,8 +441,8 @@ function TrendSla({ api, workspace, tick, version }: { api: ObservabilityApi; wo
       </div>}
       <TimeChart title="Open vulnerabilities" hint="critical and high, in running workloads" series={data.open.map((s) => ({ ...s, name: s.name === "critical" ? "Critical" : "High" }))} rangeKey={data.range} format={(v) => count(v)} integer />
       {data.tracking_since && <>
-        <div className="table-wrap aira-analytics-table-shell">
-          <table className="aira-analytics-table obs-table obs-age-table">
+        <div className="table-wrap ui-analytics-table-shell">
+          <table className="ui-analytics-table obs-table obs-age-table">
             <caption className="muted">How long open findings have been open</caption>
             <thead><tr><th>Severity</th>{data.ages.map((a) => <th key={a.label} className="num">{a.label}</th>)}</tr></thead>
             <tbody>
@@ -452,8 +452,8 @@ function TrendSla({ api, workspace, tick, version }: { api: ObservabilityApi; wo
           </table>
         </div>
         <h4 className="obs-subhead">Longest overdue</h4>
-        {!data.oldest_overdue.length ? <p className="muted">Nothing is past its fix window.</p> : <div className="table-wrap aira-analytics-table-shell">
-          <table className="aira-analytics-table obs-table">
+        {!data.oldest_overdue.length ? <p className="muted">Nothing is past its fix window.</p> : <div className="table-wrap ui-analytics-table-shell">
+          <table className="ui-analytics-table obs-table">
             <thead><tr><th>Vulnerability</th><th>Workload</th><th>Package</th><th className="num">Open for</th><th className="num">Window</th><th className="num">Overdue by</th></tr></thead>
             <tbody>{data.oldest_overdue.map((f) => <tr key={`${f.namespace}/${f.workload}/${f.vuln}`} className={`obs-event-row is-${f.kev || f.severity === "critical" ? "bad" : "warn"}`}>
               <td><EntityLink entity={{ kind: "cve", id: f.vuln }} code /><small className="muted obs-block">{f.severity}{f.kev ? " · known exploited" : ""}</small></td>
@@ -493,11 +493,11 @@ function SecurityOverviewView({ api, workspace, range, tick, version, onGo, onWo
     {sourceNotices(data.sources).map((s) => <p key={s.name} className={`notice obs-block${s.state === "stopped" ? " error" : s.state === "stale" ? " warning" : ""}`} role={s.state === "stopped" ? "alert" : undefined}><strong>{s.label}:</strong> {s.note}</p>)}
     {missing && <p className="notice warning obs-block">{missing}</p>}
     <div className="obs-section">
-      <div className="aira-analytics-section-heading"><div><h3>What to do first</h3><p className="muted">Known exploited vulnerabilities on workloads reached from outside come first, then high signals not closed, other known exploited vulnerabilities, failed checks on exposed workloads, findings past their fix window, cluster objects and accepted risks that end soon. Open an item where it is handled; a decision takes it off this list.</p>
+      <div className="ui-analytics-section-heading"><div><h3>What to do first</h3><p className="muted">Known exploited vulnerabilities on workloads reached from outside come first, then high signals not closed, other known exploited vulnerabilities, failed checks on exposed workloads, findings past their fix window, cluster objects and accepted risks that end soon. Open an item where it is handled; a decision takes it off this list.</p>
         {summary.length > 0 && <p className="obs-block"><strong>Waiting:</strong> {summary.join(" · ")}</p>}</div></div>
       {!data.actions.length ? <EmptyCard icon="check" tone="ok" title="Nothing urgent">
-        <small className="muted obs-block">No known exploited vulnerability, open high signal or high failed check on an exposed workload{data.missing.length ? " in what could be read" : ""}.</small></EmptyCard> : <div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table">
+        <small className="muted obs-block">No known exploited vulnerability, open high signal or high failed check on an exposed workload{data.missing.length ? " in what could be read" : ""}.</small></EmptyCard> : <div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table">
           <thead><tr><th className="num">#</th><th>What</th><th>Where</th><th>Why it ranks here</th></tr></thead>
           <tbody>{data.actions.map((a, i) => <tr key={`${a.kind}|${a.target ?? ""}|${a.namespace ?? ""}|${a.workload ?? ""}`} className={`obs-event-row is-${a.severity === "critical" || a.severity === "high" ? "bad" : "warn"}`}>
             <td className="num">{i + 1}</td>
@@ -510,9 +510,9 @@ function SecurityOverviewView({ api, workspace, range, tick, version, onGo, onWo
       {data.more_actions > 0 && <p className="muted obs-block">{count(data.more_actions)} more in the tabs above.</p>}
     </div>
     <div className="obs-section">
-      <div className="aira-analytics-section-heading"><div><h3>Riskiest workloads</h3><p className="muted">Weighed by known exploited and fixable critical vulnerabilities, failed checks, open signals and findings past their fix window; a workload reached from outside weighs more. Open one for what to fix.</p></div></div>
-      {!data.workloads.length ? <p className="muted obs-empty">No workload carries a known exploited vulnerability, a critical finding or an open signal.</p> : <div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table">
+      <div className="ui-analytics-section-heading"><div><h3>Riskiest workloads</h3><p className="muted">Weighed by known exploited and fixable critical vulnerabilities, failed checks, open signals and findings past their fix window; a workload reached from outside weighs more. Open one for what to fix.</p></div></div>
+      {!data.workloads.length ? <p className="muted obs-empty">No workload carries a known exploited vulnerability, a critical finding or an open signal.</p> : <div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table">
           <thead><tr><th>Workload</th><th>Why it ranks here</th></tr></thead>
           <tbody>{data.workloads.map((w) => <tr key={`${w.namespace}/${w.kind}/${w.workload}`} className="obs-row-open" tabIndex={0} onClick={() => onWorkload(w)} onKeyDown={(e) => { if (e.key === "Enter") onWorkload(w); }}>
             <td><strong>{w.workload}</strong><small className="muted obs-block">{w.namespace} · {w.kind}</small></td>
@@ -522,7 +522,7 @@ function SecurityOverviewView({ api, workspace, range, tick, version, onGo, onWo
       </div>}
     </div>
     {(trend.vulnerabilities.length > 0 || trend.misconfigurations.length > 0 || trend.detections.length > 0) && <div className="obs-section">
-      <div className="aira-analytics-section-heading"><div><h3>Last 30 days</h3><p className="muted">Open critical and high vulnerabilities and failed checks in this workspace's workloads, and threat detections by severity.</p></div></div>
+      <div className="ui-analytics-section-heading"><div><h3>Last 30 days</h3><p className="muted">Open critical and high vulnerabilities and failed checks in this workspace's workloads, and threat detections by severity.</p></div></div>
       <div className="obs-chart-grid is-three">
         <TimeChart title="Open vulnerabilities" hint="critical and high" series={trend.vulnerabilities.map((s) => ({ ...s, name: s.name === "critical" ? "Critical" : "High" }))} rangeKey="30d" format={count} integer />
         <TimeChart title="Failed checks" hint="critical and high" series={trend.misconfigurations.map((s) => ({ ...s, name: s.name === "critical" ? "Critical" : "High" }))} rangeKey="30d" format={count} integer />
@@ -583,7 +583,7 @@ export function SecurityTab({ api, workspace, range, tick, teams }: SecurityProp
   const saved = () => setVersion((n) => n + 1);
   // The posture section, on the Vulnerabilities and Misconfigurations tabs with their own views.
   const posture = <div className="obs-section">
-      <div className="aira-analytics-section-heading">
+      <div className="ui-analytics-section-heading">
         <div><h3>{tab === "misconfigurations" ? "Failed checks" : "Where they run"}</h3><p className="muted">{view === "cluster" ? "Roles, bindings and other cluster-wide objects that fail a check. The cluster admins own these; they affect every workspace in the cluster." : view === "images" ? "Running images by what upgrading them removes: one image upgrade fixes every workload that runs it. Open an image for its full list." : view === "misconfigurations" && byCheck ? "Kubernetes configuration checks across this workspace's workloads, one row per check. Open a check for the workloads that fail it and the fix." : view === "misconfigurations" ? "Kubernetes configuration checks per workload in this workspace's namespaces. Open a workload for what to fix." : "Image vulnerabilities per workload in this workspace's namespaces. Open a workload for what to fix."}</p></div>
         <div className="obs-subtabs" role="tablist" aria-label="Shown">
           {(tab === "misconfigurations" ? [["misconfigurations", "In workloads"], ["cluster", `Cluster-wide${clusterTotal ? ` (${count(clusterTotal)})` : ""}`]] as const : [["vulnerabilities", "By workload"], ["images", "By image"]] as const).map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? "active" : ""} onClick={() => setView(id)}>{text}</button>)}
@@ -596,8 +596,8 @@ export function SecurityTab({ api, workspace, range, tick, teams }: SecurityProp
       {view === "misconfigurations" && byCheck && Boolean(data.scanners?.posture_at) ? <ChecksView api={api} workspace={workspace} range={range} tick={tick} canTriage={data.can_triage} open={ui.check ?? null} setOpen={setCheck} onWorkload={setSelected} />
         : view === "cluster" ? <ClusterView api={api} workspace={workspace} range={range} tick={tick} canTriage={data.can_triage} onOpen={(f) => setSelected({ namespace: "", workload: f.object, kind: f.kind, containers: [], vulnerabilities: { critical: 0, high: 0, medium: 0, low: 0 }, misconfigurations: { critical: 0, high: 0, medium: 0, low: 0 } })} />
         : view === "images" ? (priorities.error ? <LoadError message={priorities.error} /> : <ImagesView data={priorities.data} scanned={scanned} project={workspace.project} />) : !rows.length ? <EmptyCard icon={scanned ? "check" : "alert"} tone={scanned ? "ok" : undefined} title={!scanned ? "Not scanned yet" : view === "vulnerabilities" ? "No CVE findings" : "No misconfigurations"}>
-        <small className="muted obs-block">{scanned ? "Every workload in this workspace passes." : "Results appear once the source above reports."}</small></EmptyCard> : <div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table">
+        <small className="muted obs-block">{scanned ? "Every workload in this workspace passes." : "Results appear once the source above reports."}</small></EmptyCard> : <div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table">
           <thead><tr><th>Namespace</th><th>Workload</th><th>Container</th><th className="num">Critical</th><th className="num">High</th><th className="num">Medium</th><th className="num">Low</th></tr></thead>
           <tbody>{rows.map((w) => <tr key={`${w.namespace}/${w.kind}/${w.workload}`} className={`obs-row-open obs-event-row is-${postureState(view === "vulnerabilities" ? w.vulnerabilities : w.misconfigurations)}`} tabIndex={0} onClick={() => setSelected(w)} onKeyDown={(e) => { if (e.key === "Enter") setSelected(w); }}>
             <td>{w.namespace ? <EntityLink entity={{ kind: "namespace", name: w.namespace }} /> : "cluster-wide"}</td>
@@ -627,12 +627,12 @@ export function SecurityTab({ api, workspace, range, tick, teams }: SecurityProp
     {tab === "misconfigurations" && posture}
     {tab === "threats" && <>
       <div className="obs-section">
-        <div className="aira-analytics-section-heading">
+        <div className="ui-analytics-section-heading">
           <div><h3>Threat signals</h3><p className="muted">Unusual programs in this workspace's pods: shells, network or package tools, programs run from temporary directories or memory, and programs a workload never ran while it was learning.</p></div>
         </div>
         {!signals.length ? <EmptyCard icon="check" tone="ok" title="No threat signals">
-          <small className="muted obs-block">{data.scanners?.threat ? "Nothing unusual in this range." : "Threat detection is not reporting for this workspace."}</small></EmptyCard> : <div className="table-wrap aira-analytics-table-shell">
-          <table className="aira-analytics-table obs-table">
+          <small className="muted obs-block">{data.scanners?.threat ? "Nothing unusual in this range." : "Threat detection is not reporting for this workspace."}</small></EmptyCard> : <div className="table-wrap ui-analytics-table-shell">
+          <table className="ui-analytics-table obs-table">
             <thead><tr><th>Signal</th><th>Where</th><th className="num">Times</th><th>Decision</th></tr></thead>
             <tbody>{signals.map((sig) => <tr key={sig.key} className={`obs-event-row is-${sig.state ? "info" : sig.severity === "critical" || sig.severity === "high" ? "bad" : "warn"}`}>
               <td><strong>{sig.title || sig.rule}</strong><small className="muted obs-block">{sig.severity} · {sig.rule}</small></td>
@@ -644,15 +644,15 @@ export function SecurityTab({ api, workspace, range, tick, teams }: SecurityProp
         </div>}
       </div>
       <div className="obs-section">
-        <div className="aira-analytics-section-heading"><div><h3>Runtime</h3><p className="muted">Process events captured by the agent's eBPF probe in this workspace's pods and on its own hosts{data.host_events ? ` (${count(data.host_events)} on the host)` : ""}. New marks a program the workload or host did not start in the 7 days before this range.</p>
+        <div className="ui-analytics-section-heading"><div><h3>Runtime</h3><p className="muted">Process events captured by the agent's eBPF probe in this workspace's pods and on its own hosts{data.host_events ? ` (${count(data.host_events)} on the host)` : ""}. New marks a program the workload or host did not start in the 7 days before this range.</p>
             {data.runtime_new_missing && <p className="muted obs-block">New marks are missing: the hub did not answer the comparison with the 7 days before this range. It refuses it while busy, and when those days hold too many workload names (often a CronJob whose every run is its own workload).</p>}</div>
           {data.runtime.length > 0 && !data.runtime_new_missing && <div className="obs-subtabs" role="tablist" aria-label="Programs shown">
             <button type="button" role="tab" aria-selected={!onlyNew} className={!onlyNew ? "active" : ""} onClick={() => setOnlyNew(false)}>All</button>
             <button type="button" role="tab" aria-selected={onlyNew} className={onlyNew ? "active" : ""} onClick={() => setOnlyNew(true)}>New ({fresh.length})</button>
           </div>}</div>
         <TimeChart title="Process events" hint="per second" series={data.activity.map((a) => ({ ...a, name: TYPE_LABELS[a.name] ?? a.name }))} rangeKey={data.range} format={(value) => value.toFixed(1)} />
-        {!runtime.length ? <p className="muted obs-empty">{onlyNew ? "Every program started in this range ran in the week before too." : "No process events in this range."}</p> : <div className="table-wrap aira-analytics-table-shell">
-          <table className="aira-analytics-table obs-table">
+        {!runtime.length ? <p className="muted obs-empty">{onlyNew ? "Every program started in this range ran in the week before too." : "No process events in this range."}</p> : <div className="table-wrap ui-analytics-table-shell">
+          <table className="ui-analytics-table obs-table">
             <thead><tr><th>Where</th><th>Binary</th><th className="num">Times started</th></tr></thead>
             <tbody>{runtime.map((row, index) => <tr key={index} className={row.new ? "obs-event-row is-warn" : undefined}>
               <td>{row.node ? <>host <strong><EntityLink entity={{ kind: "node", name: row.node }} /></strong></> : <><EntityLink entity={{ kind: "namespace", name: row.namespace }} /> / {row.workload ? <EntityLink entity={{ kind: "workload", namespace: row.namespace, name: row.workload }} /> : "-"}</>}</td>
@@ -705,8 +705,8 @@ function DnsView({ api, workspace, range, tick }: TabProps) {
       <Stat label="No answer" value={`${timeouts.toFixed(2)}/s`} note="no reply within 5 seconds" state={timeouts > 0 ? "warn" : undefined} />
       <Stat label="Pods with failures" value={String(failing)} state={failing ? "warn" : undefined} />
     </div>
-    <div className="table-wrap aira-analytics-table-shell">
-      <table className="aira-analytics-table obs-table">
+    <div className="table-wrap ui-analytics-table-shell">
+      <table className="ui-analytics-table obs-table">
         <thead><tr><th>Namespace</th><th>Pod</th><th className="num">Queries/s</th><th className="num">Failed</th><th className="num">Not found</th><th className="num">No answer/s</th><th className="num">Average time</th></tr></thead>
         <tbody>{data.pods.map((p) => <tr key={`${p.namespace}/${p.pod}`}>
           <td><EntityLink entity={{ kind: "namespace", name: p.namespace }} /></td>
@@ -741,8 +741,8 @@ function PodTraffic({ api, workspace, range, tick }: TabProps) {
       <TimeChart title="Inbound per pod" hint="top 10, KiB/s" series={data.receive} rangeKey={data.range} format={compact} />
       <TimeChart title="Outbound per pod" hint="top 10, KiB/s" series={data.transmit} rangeKey={data.range} format={compact} />
     </div>
-    <div className="table-wrap aira-analytics-table-shell">
-      <table className="aira-analytics-table obs-table">
+    <div className="table-wrap ui-analytics-table-shell">
+      <table className="ui-analytics-table obs-table">
         <thead><tr><th>Namespace</th><th>Pod</th><th className="num">Inbound</th><th className="num">Outbound</th><th className="num">Error/s</th><th className="num">HTTP/s</th><th className="num">HTTP error</th><th className="num">Average HTTP</th></tr></thead>
         <tbody>{data.pods.map((p) => <tr key={`${p.namespace}/${p.pod}`}>
           <td><EntityLink entity={{ kind: "namespace", name: p.namespace }} /></td>

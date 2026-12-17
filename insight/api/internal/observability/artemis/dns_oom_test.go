@@ -17,8 +17,8 @@ func TestFlowsCarryFailedConnectsOnlyWhenSent(t *testing.T) {
 		return Sample{Labels: map[string]string{"src_pod": src, "remote_pod": "", "remote_service": "shop/inventory", "role": "client"}, Value: v}
 	}
 	f := &fakeQuerier{instant: []rule{
-		{contains: `unified_pixie_conn_connect_failed_30s{cluster="lab-k3s"}[5m]), "namespace", "$1", "src_namespace"`, samples: []Sample{sample("shop/orders-1", 60)}},
-		{contains: `unified_pixie_conn_bytes_sent_30s{cluster="lab-k3s"}[5m]), "namespace", "$1", "src_namespace"`, samples: []Sample{sample("shop/orders-1", 300), sample("shop/billing-1", 30)}},
+		{contains: `unified_pixie_conn_connect_failed_30s{cluster="shop-k3s"}[5m]), "namespace", "$1", "src_namespace"`, samples: []Sample{sample("shop/orders-1", 60)}},
+		{contains: `unified_pixie_conn_bytes_sent_30s{cluster="shop-k3s"}[5m]), "namespace", "$1", "src_namespace"`, samples: []Sample{sample("shop/orders-1", 300), sample("shop/billing-1", 30)}},
 	}}
 	r, _ := ParseRange("1h")
 	got, err := NewService(f).NetworkFlowsOf(context.Background(), demo, r)
@@ -68,7 +68,7 @@ func TestDNSReadsSharesAndStaysEmptyWithoutSeries(t *testing.T) {
 		t.Fatalf("web = %+v", web)
 	}
 	for _, expr := range f.asked {
-		if strings.Contains(expr, "unified_dns") && !strings.Contains(expr, `artemis_pod_tags{cluster="lab-k3s",project="lab-platform"}`) {
+		if strings.Contains(expr, "unified_dns") && !strings.Contains(expr, `artemis_pod_tags{cluster="shop-k3s",project="shop-platform"}`) {
 			t.Errorf("query is not limited to the workspace: %s", expr)
 		}
 	}
@@ -131,7 +131,7 @@ func TestKubernetesReadsOOMEvents(t *testing.T) {
 		t.Fatalf("no series must give an empty list: %+v, %v", empty.OOMEvents, err)
 	}
 	for _, expr := range f.asked {
-		if strings.Contains(expr, "container_oom_events_total") && !strings.Contains(expr, `artemis_pod_tags{cluster="lab-k3s",project="lab-platform"}`) {
+		if strings.Contains(expr, "container_oom_events_total") && !strings.Contains(expr, `artemis_pod_tags{cluster="shop-k3s",project="shop-platform"}`) {
 			t.Errorf("query is not limited to the workspace: %s", expr)
 		}
 	}
@@ -193,7 +193,7 @@ func TestNewMonitorTemplatesAreScopedToTheWorkspace(t *testing.T) {
 			t.Fatalf("%s is not a template", key)
 		}
 		expr := tpl.expr(demo, Monitor{})
-		if !strings.Contains(expr, `artemis_pod_tags{cluster="lab-k3s",project="lab-platform"}`) {
+		if !strings.Contains(expr, `artemis_pod_tags{cluster="shop-k3s",project="shop-platform"}`) {
 			t.Errorf("%s is not limited to the workspace: %s", key, expr)
 		}
 	}

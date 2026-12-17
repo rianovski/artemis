@@ -45,9 +45,10 @@ export const SERVICE_TABS: ReadonlyArray<readonly [ServiceTab, string]> = [
 
 interface Props { api: ObservabilityApi; workspace: ObsWorkspace; service: string; range: string; tick: number }
 
-const FAVOURITES = "console_obs_favourite_services";
+const FAVOURITES = "artemis.observability.favourite_services";
+const OLD_FAVOURITES = "console_obs_favourite_services";
 function readFavourites(): string[] {
-  try { return JSON.parse(localStorage.getItem(FAVOURITES) ?? "[]") as string[]; } catch { return []; }
+  try { return JSON.parse(localStorage.getItem(FAVOURITES) ?? localStorage.getItem(OLD_FAVOURITES) ?? "[]") as string[]; } catch { return []; }
 }
 
 const clock = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -68,8 +69,8 @@ function DependencyTable({ title, hint, rows, onOpen }: { title: string; hint: s
   const sorted = [...rows].sort((x, y) => (y.rps ?? -1) - (x.rps ?? -1) || x.service.localeCompare(y.service));
   return <div className="obs-section">
     <div className="obs-section-head"><h3>{title} <span className="obs-tab-count">{rows.length}</span></h3><small className="muted">{hint}</small></div>
-    {!rows.length ? <EmptyState kind="no-data" what="No peers in this range." /> : <div className="table-wrap aira-analytics-table-shell">
-      <table className="aira-analytics-table obs-table obs-dependency-table">
+    {!rows.length ? <EmptyState kind="no-data" what="No peers in this range." /> : <div className="table-wrap ui-analytics-table-shell">
+      <table className="ui-analytics-table obs-table obs-dependency-table">
         <thead><tr><th>Peer</th><th className="num" title="Last 5 minutes; the line is the range">Requests/s</th><th className="num" title="Last 5 minutes; the line is the range">Error</th><th className="num" title="Last 5 minutes; the line is the range">p95</th></tr></thead>
         <tbody>{sorted.map((row) => <tr key={row.id ?? row.service}>
           <td><span className="obs-dependency-peer">{row.kind === "service" ? <button type="button" className="obs-link" onClick={() => onOpen(row.service)}>{row.service}</button> : <span className="obs-peer-plain" title="Not a traced service, so it has no page of its own"><Icon name={row.kind === "database" || row.kind === "cache" ? "database" : row.kind === "queue" ? "queue" : "globe"} />{row.service}</span>}<span className={`obs-chip obs-kind is-${row.kind}`}>{peerKind(row.kind).label}</span>{row.via && <span className="obs-chip" title="Called through a public address (its own hostname) that leads back in here.">via public address</span>}</span></td>
@@ -172,8 +173,8 @@ function Endpoints({ data, onEndpoint, limit }: { data: ObsServiceDetail; onEndp
   const most = { requests: top((r) => r.requests), total: top((r) => r.total_s), p95: top((r) => r.range_p95_ms ?? r.p95_ms), errors: top((r) => r.errors) };
   const bar = (value: number | null | undefined, max: number, tone = "") => <span className={`obs-bar${tone}`} aria-hidden="true"><span style={{ width: `${max ? ((value ?? 0) / max) * 100 : 0}%` }} /></span>;
   const head = (key: EndpointSort, label: string, title?: string) => <th className="num" title={title} aria-sort={sort === key ? "descending" : "none"}><button type="button" className={`obs-sort${sort === key ? " is-active" : ""}`} aria-pressed={sort === key} onClick={() => setSort(key)}>{label}</button></th>;
-  return <div className="table-wrap aira-analytics-table-shell">
-    <table className="aira-analytics-table obs-table obs-endpoint-table">
+  return <div className="table-wrap ui-analytics-table-shell">
+    <table className="ui-analytics-table obs-table obs-endpoint-table">
       <thead><tr><th>Resource</th>
         {ranged && head("requests", "Requests", "Requests in the range")}
         {ranged && head("total_s", "Total time", "Requests times their duration: where the service spends its time")}
@@ -361,7 +362,7 @@ function DeploymentsTab({ api, workspace, service, range, tick, deployments }: P
         <p className="muted">{d.evidence?.reasons.join("; ")} in the {d.evidence?.window_minutes} minutes after it started, against the 30 before.</p></div>
     </div>)}
     {deployments.length > 0 && <div className="obs-section"><div className="obs-section-head"><h3>Versions <span className="obs-tab-count">{deployments.length}</span></h3><small className="muted">from the image the pods run</small></div>
-      <div className="table-wrap aira-analytics-table-shell obs-phone-cards-wrap"><table className="aira-analytics-table obs-table obs-phone-cards">
+      <div className="table-wrap ui-analytics-table-shell obs-phone-cards-wrap"><table className="ui-analytics-table obs-table obs-phone-cards">
         <thead><tr><th>Version</th><th>First seen</th><th>Last seen</th><th className="num">Pods</th><th className="num">Requests</th><th className="num">Error</th><th className="num">p95</th><th>Check</th></tr></thead>
         <tbody>{deployments.map((d) => <tr key={d.version}>
           <td><code>{d.version}</code>{d.deployed && <span className="obs-chip">new</span>}</td>
@@ -375,7 +376,7 @@ function DeploymentsTab({ api, workspace, service, range, tick, deployments }: P
       <p className="muted obs-table-note">Figures are for the time each version ran. A deployment is compared with the 30 minutes before it when it has run for at least 10 minutes: worse means errors up by 2 points and double, or p95 up 1.5 times and 100 ms, with at least 0.05 requests/s.</p>
     </div>}
     {traffic.length > 0 && <TimeChart title="Traffic per version" hint="requests/s" series={traffic} rangeKey={data.range} format={(v) => v.toFixed(2)} />}
-    {versions.length > 0 && <div className="table-wrap aira-analytics-table-shell obs-phone-cards-wrap"><table className="aira-analytics-table obs-table obs-phone-cards">
+    {versions.length > 0 && <div className="table-wrap ui-analytics-table-shell obs-phone-cards-wrap"><table className="ui-analytics-table obs-table obs-phone-cards">
       <thead><tr><th>Version</th><th>First seen</th><th>Last seen</th><th className="num">Requests</th><th className="num">Error</th><th className="num">p95</th></tr></thead>
       <tbody>{versions.map((v) => <tr key={v.version}><td><code>{v.version || "-"}</code>{v.deployed && <span className="obs-chip">new</span>}</td><td data-label="First seen">{v.deployed ? clock(v.first_seen) : "before this range"}</td><td data-label="Last seen">{clock(v.last_seen)}</td>
         <td className="num" data-label="Requests">{v.requests === null ? "-" : Math.round(v.requests).toLocaleString("en-GB")}</td><td className={`num${errorState(v.error_pct) ? ` is-${errorState(v.error_pct)}` : ""}`} data-label="Error">{pct(v.error_pct)}</td><td className="num" data-label="p95">{ms(v.p95_ms)}</td></tr>)}</tbody>
@@ -413,7 +414,7 @@ function TracesTab({ api, workspace, service, range, tick, onTrace }: Props & { 
     {all.error ? <LoadError message={all.error} /> : !all.data ? <Skeleton lines={6} /> : <>
       <TraceScatter traces={pages.rows} errorIds={errorIds} rangeKey={all.data.range} onTrace={onTrace} />
       {allCapturedAlone(all.data.traces.map((t) => t.spans)) && <div className="obs-callout" role="note">{ALONE_NOTE}</div>}
-      {!all.data.traces.length ? <EmptyState kind="no-data" what="No traces in this range." /> : <div className="table-wrap aira-analytics-table-shell obs-phone-cards-wrap"><table className="aira-analytics-table obs-table obs-phone-cards">
+      {!all.data.traces.length ? <EmptyState kind="no-data" what="No traces in this range." /> : <div className="table-wrap ui-analytics-table-shell obs-phone-cards-wrap"><table className="ui-analytics-table obs-table obs-phone-cards">
         <thead><tr><th>Time</th><th>Resource</th><th className="num">Duration</th><th>Status</th><th>Trace</th></tr></thead>
         <tbody>{shown.map((t) => <tr key={t.trace_id}>
           <td className="obs-nowrap">{clock(t.start)}</td><td className="obs-phone-cards-wide" data-label="Resource"><code>{traceLabel(t)}</code></td><td className="num" data-label="Duration">{ms(t.duration_ms)}</td>
@@ -433,7 +434,7 @@ function ErrorsTab({ api, workspace, service, range, tick }: Props) {
   const issues = data.issues.filter((i) => i.service === service);
   return <div className="obs-page">
     {(data.capped || data.covered_from) && <div className="notice">{cappedNote(data.capped, "Errors")} <CoverageChip coveredFrom={data.covered_from} /></div>}
-    {!issues.length ? <EmptyState kind="no-data" what="No errors in this range." /> : <div className="table-wrap aira-analytics-table-shell obs-phone-cards-wrap"><table className="aira-analytics-table obs-table obs-issues obs-phone-cards">
+    {!issues.length ? <EmptyState kind="no-data" what="No errors in this range." /> : <div className="table-wrap ui-analytics-table-shell obs-phone-cards-wrap"><table className="ui-analytics-table obs-table obs-issues obs-phone-cards">
       <thead><tr><th>Issue</th><th>Trend</th><th className="num">Count</th><th>Last</th></tr></thead>
       <tbody>{issues.map((i) => <tr key={i.id}><td><strong>{issueTitle(i)}</strong><small className="muted obs-block"><code>{i.operation}</code></small></td>
         <td className="obs-phone-cards-wide" data-label="Trend"><Spark points={i.points} /></td><td className="num" data-label="Count">{i.count.toLocaleString("en-GB")}</td><td className="obs-nowrap" data-label="Last seen">{clock(i.last_seen)}</td></tr>)}</tbody>
@@ -453,7 +454,7 @@ function InfrastructureTab({ api, workspace, service, range, tick, namespace, on
       <TimeChart title="CPU" series={podLines(mine, data.pod_cpu, data.cpu)} rangeKey={data.range} format={millicores} />
       <TimeChart title="Memory" series={podLines(mine, data.pod_memory, data.memory)} rangeKey={data.range} format={(v) => bytes(v)} />
     </div>
-    {!mine.length ? <EmptyState kind="not-collected" what={`No pod named ${service} in namespace ${namespace || "this service"}.`} /> : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+    {!mine.length ? <EmptyState kind="not-collected" what={`No pod named ${service} in namespace ${namespace || "this service"}.`} /> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
       <thead><tr><th>Pod</th><th>Phase</th><th className="num">CPU</th><th className="num">Memory</th><th className="num">Restart</th></tr></thead>
       <tbody>{mine.map((p) => <tr key={p.pod}><td><EntityLink entity={{ kind: "pod", namespace: p.namespace, name: p.pod }} code /></td><td><span className="obs-chip">{p.phase}</span></td>
         <td className="num">{millicores(p.cpu_cores)}</td><td className="num">{bytes(p.memory_bytes)}</td><td className={`num${p.restarts ? " is-warn" : ""}`}>{p.restarts}</td></tr>)}</tbody>

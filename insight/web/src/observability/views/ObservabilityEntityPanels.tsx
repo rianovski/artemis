@@ -60,7 +60,7 @@ const advice = (a: string) => (ADVICE[a] ? <span className={`obs-chip is-${ADVIC
 /** Requests and limits against the peak each container reached in the range. */
 function Rightsizing({ rows }: { rows: ObsRightsize[] }) {
   if (!rows.length) return <p className="muted obs-empty">No request or usage reported for these containers in this range.</p>;
-  return <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+  return <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
     <thead><tr><th>Pod / container</th><th className="num">CPU request</th><th className="num">CPU peak</th><th>CPU</th><th className="num">Memory request</th><th className="num">Limit</th><th className="num">Peak</th><th>Memory</th></tr></thead>
     <tbody>{rows.map((r) => <tr key={`${r.pod}/${r.container}`}>
       <td><EntityLink entity={{ kind: "pod", namespace: r.namespace, name: r.pod }} code /><small className="muted obs-block">{r.container}</small></td>
@@ -78,7 +78,7 @@ function NodePanel({ node, onClose, ...props }: Props & { node: string; onClose:
 /** Pods as a table whose every name opens. */
 function PodTable({ pods, showWorkload = true }: { pods: ObsPod[]; showWorkload?: boolean }) {
   if (!pods.length) return <p className="muted obs-empty">No pods in this range.</p>;
-  return <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+  return <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
     <thead><tr><th>Pod</th>{showWorkload && <th>Workload</th>}<th>Node</th><th>Phase</th><th className="num">Restarts</th><th className="num">CPU</th><th className="num">Memory</th></tr></thead>
     <tbody>{pods.map((p) => <tr key={`${p.namespace}/${p.pod}`}>
       <td><EntityLink entity={{ kind: "pod", namespace: p.namespace, name: p.pod }} code /></td>
@@ -166,14 +166,14 @@ function NamespacePanel({ namespace, onClose, ...props }: Props & { namespace: s
           ? <div className="obs-callout is-ok"><strong>Nothing needs attention.</strong> Every workload here has its replicas ready and no container is failing or near its memory limit.</div>
           : perWorkload.map(({ w, f }) => <div key={w} className="obs-section"><h5><EntityLink entity={{ kind: "workload", namespace, name: w }} /></h5><WorkloadFindings findings={f.filter((x) => x.severity !== "info")} healthy="" /></div>)}</section>
         <section className="obs-section"><h4>Workloads ({workloads.length})</h4>
-          {!workloads.length ? <p className="muted obs-empty">No workload of this workspace runs here.</p> : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+          {!workloads.length ? <p className="muted obs-empty">No workload of this workspace runs here.</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
             <thead><tr><th>Workload</th><th>Kind</th><th className="num">Ready</th><th className="num">Pods</th><th className="num">Restarts</th></tr></thead>
             <tbody>{workloads.map((w) => { const c = controllers.find((x) => x.name === w); const ps = mine.filter((p) => ownerOf(p) === w);
               return <tr key={w}><td><EntityLink entity={{ kind: "workload", namespace, name: w }} /></td><td>{c?.kind || ps.find((p) => p.owner_kind)?.owner_kind || "-"}</td>
                 <td className="num">{c ? <span className={c.ready < c.desired ? `obs-chip is-${c.ready === 0 ? "bad" : "warn"}` : undefined}>{c.ready}/{c.desired}</span> : "-"}</td><td className="num">{ps.length}</td><td className="num">{ps.reduce((n, p) => n + p.restarts, 0)}</td></tr>; })}</tbody>
           </table></div>}
         </section>
-        {pvcs.length > 0 && <section className="obs-section"><h4>Volumes ({pvcs.length})</h4><div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+        {pvcs.length > 0 && <section className="obs-section"><h4>Volumes ({pvcs.length})</h4><div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
           <thead><tr><th>Claim</th><th>Class</th><th>Phase</th><th className="num">Requested</th></tr></thead>
           <tbody>{pvcs.map((v) => <tr key={v.name}><td><code>{v.name}</code></td><td>{v.storage_class || "-"}</td><td>{v.phase}</td><td className="num">{bytes(v.requested_bytes)}</td></tr>)}</tbody>
         </table></div></section>}
@@ -187,7 +187,7 @@ function NamespacePanel({ namespace, onClose, ...props }: Props & { namespace: s
 const shortImage = (id: string) => (id.startsWith("sha256:") ? `${id.slice(0, 19)}…` : id);
 
 function Placements({ rows }: { rows: ObsPlacement[] }) {
-  return <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+  return <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
     <thead><tr><th>Workload</th><th>Namespace</th><th>Container</th><th>Image</th></tr></thead>
     <tbody>{rows.map((p) => <tr key={`${p.namespace}/${p.workload}/${p.container}/${p.image_id}`}>
       <td><EntityLink entity={{ kind: "workload", namespace: p.namespace, name: p.workload }} />{p.workload_kind && <small className="muted obs-block">{p.workload_kind}</small>}</td>
@@ -202,7 +202,7 @@ type VulnRow = { id: string; package: string; version: string; fixed: string; se
 
 function VulnList({ rows, whereLabel }: { rows: VulnRow[]; whereLabel?: string }) {
   if (!rows.length) return <p className="muted obs-empty">No known vulnerabilities.</p>;
-  return <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+  return <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
     <thead><tr><th>Severity</th><th>Vulnerability</th><th>Package</th><th>Installed</th><th>Fixed in</th>{whereLabel && <th>{whereLabel}</th>}</tr></thead>
     <tbody>{rows.map((v) => <tr key={`${v.id}/${v.package}/${v.where ?? ""}`}>
       <td><span className={`obs-chip is-${sevClass(v.severity)}`}>{v.severity}</span></td>

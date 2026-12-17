@@ -34,8 +34,8 @@ const clock = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "2-d
 
 function TraceList({ traces, onTrace, empty }: { traces: ObsTraceSummary[]; onTrace: (id: string) => void; empty: string }) {
   if (!traces.length) return <p className="muted obs-empty">{empty}</p>;
-  return <div className="table-wrap aira-analytics-table-shell">
-    <table className="aira-analytics-table obs-table">
+  return <div className="table-wrap ui-analytics-table-shell">
+    <table className="ui-analytics-table obs-table">
       <thead><tr><th>Time</th><th>Service</th><th>Operation</th><th className="num">Duration</th><th>Trace</th></tr></thead>
       <tbody>{traces.map((t) => <tr key={t.trace_id}>
         <td className="obs-nowrap">{clock(t.start)}</td>
@@ -114,7 +114,7 @@ function EndpointStatusCodes({ status, recent }: { status: ObsEndpointDetail["st
   return <div className="obs-section">
     <div className="obs-section-head"><h3>Status codes</h3><span className="obs-chip">{recent}</span>
       <CoverageChip coveredFrom={status.covered_from} /></div>
-    <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+    <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
       <thead><tr><th>Status</th><th className="num">Requests/s</th><th className="num">Requests</th><th>Share</th></tr></thead>
       <tbody>{status.codes.map((c) => <tr key={c.code}>
         <td><span className={`obs-chip${c.class === "5xx" ? " is-bad" : c.class === "4xx" ? " is-warn" : ""}`}>{c.code}</span></td>
@@ -160,8 +160,8 @@ export function EndpointPage({ api, workspace, service, endpoint, range, tick, o
     <EndpointTimeBreakdown api={api} workspace={workspace} service={service} endpoint={endpoint} range={range} onTrace={onTrace}
       fallback={!data.calls.length ? null : <>
         {(data.calls_capped || data.covered_from) && <p className="muted">{data.calls_capped ? cappedNote(true, "This breakdown") : ""} <CoverageChip coveredFrom={data.covered_from} /></p>}
-        <div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table">
+        <div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table">
           <thead><tr><th>Calls</th><th>Type</th><th className="num">Per request</th><th className="num">Median</th><th>Time per request</th></tr></thead>
           <tbody>{data.calls.map((c, i) => <tr key={`${c.kind}/${c.system}/${c.name}/${i}`}>
             <td><code>{c.name}</code>{c.system && <small className="muted obs-block">{c.system}</small>}</td>
@@ -212,8 +212,8 @@ export function UniversalServicesTab({ api, workspace, range, tick, onOpen }: Ta
       </div>
       <span className="obs-k8s-count muted">{rows.length === data.services.length ? `${rows.length} workloads` : `${rows.length} of ${data.services.length} workloads`}</span>
     </div>
-    {!data.services.length ? <p className="muted obs-empty">No HTTP traffic seen.</p> : <div className="table-wrap aira-analytics-table-shell">
-      <table className="aira-analytics-table obs-table obs-k8s-pods" data-own-filter="">
+    {!data.services.length ? <p className="muted obs-empty">No HTTP traffic seen.</p> : <div className="table-wrap ui-analytics-table-shell">
+      <table className="ui-analytics-table obs-table obs-k8s-pods" data-own-filter="">
         <thead><tr><UsmSortHead id="name" label={azure ? "App Service" : "Workload"} f={f} onFilter={setF} num={false} /><th>{azure ? "Resource group" : "Namespace"}</th>{!azure && <th className="num">Pod</th>}<UsmSortHead id="rps" label="Requests/s" f={f} onFilter={setF} /><UsmSortHead id="errors" label="Error 5xx" f={f} onFilter={setF} /><UsmSortHead id="mean" label="Average" f={f} onFilter={setF} /><th>Trace</th></tr></thead>
         <tbody>{!rows.length && <tr><td colSpan={7} className="muted obs-empty">No workload matches this filter.</td></tr>}{rows.map((s) => <tr key={`${s.namespace}/${s.workload}`} className={`obs-k8s-row is-${failing(s) ? "failed" : !s.traced ? "pending" : "running"}`}>
           {azure ? <><td><button type="button" className="obs-link" onClick={() => onOpen(s.workload)}>{s.workload}</button><small className="muted obs-block">{s.kind}</small></td><td>{s.namespace}</td></>
@@ -266,8 +266,8 @@ export function ScorecardsTab({ api, workspace, tick, onOpen, onCatalog }: Omit<
       <p className="muted">Every service is checked against production readiness, observability and security rules (activity in the past 24 hours). Owner, runbook, repository and tier are set on the Ownership tab.</p>
       <button type="button" className="btn btn-secondary" onClick={onCatalog}>Open Ownership</button>
     </div>
-    {!data.services.length ? <p className="muted obs-empty">No services yet.</p> : <div className="table-wrap aira-analytics-table-shell">
-      <table className="aira-analytics-table obs-table obs-scorecard">
+    {!data.services.length ? <p className="muted obs-empty">No services yet.</p> : <div className="table-wrap ui-analytics-table-shell">
+      <table className="ui-analytics-table obs-table obs-scorecard">
         <thead>
           <tr><th rowSpan={2}>Service</th><th rowSpan={2} className="num">Score</th>{groups.map((g) => <th key={g} colSpan={data.rules.filter((r) => r.group === g).length} className="obs-score-group">{GROUP_LABELS[g] ?? g}</th>)}</tr>
           <tr>{data.rules.map((r) => <th key={r.id} className="obs-score-rule">{RULE_LABELS[r.id] ?? r.id}</th>)}</tr>

@@ -120,8 +120,8 @@ export function CloudDatabases({ api, workspace, tick, onOpen, isAdmin }: { api:
   return <details className="obs-cloud-db-box">
     <summary><strong>Azure databases</strong> <span className="muted">{total.toLocaleString("en-GB")} resources{busy ? ` · ${busy} busy` : ""}</span></summary>
     <div className="obs-page">
-    <div className="table-wrap aira-analytics-table-shell obs-phone-cards-wrap">
-      <table className="aira-analytics-table obs-table obs-cloud-db obs-phone-cards">
+    <div className="table-wrap ui-analytics-table-shell obs-phone-cards-wrap">
+      <table className="ui-analytics-table obs-table obs-cloud-db obs-phone-cards">
         <thead><tr><th>Type</th><th className="num">Resources</th><th className="num">Busy</th><th className="num">Watch</th><th className="num">Subscriptions</th>{cost && <th className="num">Cost, 30 days</th>}</tr></thead>
         <tbody>{rows.map(({ kind, bad, warn, subscriptions }) => <tr key={kind.key} className={`obs-row-open obs-event-row is-${bad ? "bad" : warn ? "warn" : "ok"}`} onClick={() => onOpen(kind.key)}>
           <td><button type="button" className="obs-link" onClick={(e) => { e.stopPropagation(); onOpen(kind.key); }}>{kind.label}</button></td>
@@ -135,8 +135,8 @@ export function CloudDatabases({ api, workspace, tick, onOpen, isAdmin }: { api:
     </div>
     {attention.length > 0 && <>
       <div className="obs-section-head"><h3>Needs a look</h3><span className="muted">{attention.length.toLocaleString("en-GB")} resources{attention.length > ATTENTION_ROWS ? `, worst ${ATTENTION_ROWS} shown` : ""}</span></div>
-      <div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table obs-azure">
+      <div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table obs-azure">
           <thead><tr><th>Name</th><th>Type</th><th>Why</th></tr></thead>
           <tbody>{attention.slice(0, ATTENTION_ROWS).map(({ kind, r, level, reasons }) => <tr key={r.id} className={`obs-event-row is-${level === 0 ? "bad" : "warn"}`}>
             <td><button type="button" className="obs-link" onClick={() => onOpen(kind.key)}>{r.name}</button><small className="muted obs-block">{r.subscription}</small></td>
@@ -220,8 +220,8 @@ export function AzureTab({ api, workspace, range, tick, initialKind, isAdmin }: 
       <RankList title="Cost by subscription" rows={kindCost.subscriptions.slice(0, 5).map((c) => ({ name: c.name, count: c.cost }))} empty="No cost in this period." format={usd} />
     </div>}
     {!rows.length ? <p className="muted obs-empty">No {kind.label.toLowerCase()} match the filter.</p> :
-      <div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table obs-azure" data-own-filter="">
+      <div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table obs-azure" data-own-filter="">
           <thead><tr><th>Name</th><th>Subscription</th>{kind.columns.map((c) => <th key={c.key} className="num">{c.label}</th>)}{hasStorage && <th className="num">Storage full in</th>}</tr></thead>
           <tbody>{rows.map((r) => <tr key={r.id}>
             <td><button type="button" className="obs-link" onClick={() => setOpen(r)}>{r.name}</button><small className="muted obs-block">{r.resource_group}{waiting(r) ? " · waiting for first data" : ""}</small></td>
@@ -246,8 +246,8 @@ function AzureEndpointsTable({ api, workspace, resource, range, tick }: { api: O
       : data.source === "" ? <p className="muted">This App Service sends neither HTTP logs nor Application Insights to Log Analytics, so its routes are not known. Turn on a diagnostic setting (AppServiceHTTPLogs) or Application Insights in Azure to see them.</p>
       : data.endpoints.length === 0 ? <p className="muted">No requests in this range. {source}</p>
       : <>
-        <div className="table-wrap aira-analytics-table-shell">
-          <table className="aira-analytics-table obs-table">
+        <div className="table-wrap ui-analytics-table-shell">
+          <table className="ui-analytics-table obs-table">
             <thead><tr><th>Endpoint</th><th className="num">Requests/s</th><th className="num">Requests</th><th className="num">Error</th><th className="num">p50</th><th className="num">p95</th><th className="num">p99</th></tr></thead>
             <tbody>
               {data.endpoints.map((e) => <tr key={`${e.method} ${e.route}`}>

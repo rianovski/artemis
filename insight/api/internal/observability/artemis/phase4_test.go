@@ -35,7 +35,7 @@ func TestErrorsGroupIssuesAndCapTheRange(t *testing.T) {
 	if top.Service != "orders" || top.Count != 5 || top.FirstSeen.Unix() != 1060 || top.LastSeen.Unix() != 1180 || top.ID == "" {
 		t.Fatalf("top issue = %+v", top)
 	}
-	if !strings.HasPrefix(f.traceQL[0], `{ resource.k8s.cluster.name="lab-k3s" && resource.artemis.project="lab-platform" && status=error }`) {
+	if !strings.HasPrefix(f.traceQL[0], `{ resource.k8s.cluster.name="shop-k3s" && resource.artemis.project="shop-platform" && status=error }`) {
 		t.Fatalf("TraceQL = %s", f.traceQL[0])
 	}
 }
@@ -50,7 +50,7 @@ func TestIssueSamplesQuoteTheIssue(t *testing.T) {
 	}
 	q := f.traceQL[0]
 	if !strings.Contains(q, `name="GET /x\" || true || \""`) || !strings.Contains(q, `statusMessage="a\"b"`) || !strings.Contains(q, "span.http.status_code=402") ||
-		!strings.Contains(q, `resource.artemis.project="lab-platform"`) {
+		!strings.Contains(q, `resource.artemis.project="shop-platform"`) {
 		t.Fatalf("TraceQL = %s", q)
 	}
 	for _, bad := range []IssueRef{{Service: `a"`, Operation: "x"}, {Service: "a", Operation: ""}, {Service: "a", Operation: "x", HTTPStatus: "5xx"}, {Service: "a", Operation: "x\ny"},
@@ -153,7 +153,7 @@ func TestProfilesStayInTheWorkspace(t *testing.T) {
 		t.Fatalf("a service without profiles: %v", err)
 	}
 	for _, sel := range f.selectors {
-		if !strings.Contains(sel, `cluster="lab-k3s",project="lab-platform"`) {
+		if !strings.Contains(sel, `cluster="shop-k3s",project="shop-platform"`) {
 			t.Errorf("selector without the workspace: %s", sel)
 		}
 	}
@@ -167,7 +167,7 @@ func TestHostsAndReleasesStayInTheWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, expr := range f.asked {
-		if strings.Contains(expr, "node_") && !strings.Contains(expr, `artemis_pod_tags{cluster="lab-k3s",project="lab-platform"}`) {
+		if strings.Contains(expr, "node_") && !strings.Contains(expr, `artemis_pod_tags{cluster="shop-k3s",project="shop-platform"}`) {
 			t.Errorf("host query not joined to the workspace's hosts: %s", expr)
 		}
 	}
@@ -180,7 +180,7 @@ func TestHostsAndReleasesStayInTheWorkspace(t *testing.T) {
 	}
 	for _, expr := range f.asked {
 		// Span metrics carry artemis_project; the image and pod series are scoped by the pod tags' project.
-		if !strings.Contains(expr, `project="lab-platform"`) {
+		if !strings.Contains(expr, `project="shop-platform"`) {
 			t.Errorf("query is not limited to the workspace: %s", expr)
 		}
 	}

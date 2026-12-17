@@ -22,7 +22,7 @@ const percent = (value: number | null) => value === null ? "-" : `${(value * 100
 const clock = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 function Table({ head, children }: { head: ReactNode; children: ReactNode }) {
-  return <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table"><thead><tr>{head}</tr></thead><tbody>{children}</tbody></table></div>;
+  return <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table"><thead><tr>{head}</tr></thead><tbody>{children}</tbody></table></div>;
 }
 
 function Select<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Array<readonly [T, string]>; onChange: (v: T) => void }) {

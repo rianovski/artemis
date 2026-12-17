@@ -75,7 +75,7 @@ func publicBase(r *http.Request) string {
 	}
 	host = strings.TrimSpace(strings.Split(host, ",")[0])
 	if strings.ContainsAny(host, "/\\\"'` $;&|<>") || host == "" {
-		host = "console.example.com"
+		host = "insight.example.com"
 	}
 	return "https://" + host
 }

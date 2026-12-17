@@ -25,7 +25,7 @@ type ObservabilitySynthetics interface {
 
 // WithSynthetics lets administrators add checks and connect a Gatus; targets
 // pass policy.
-func (h *ConsoleObservabilityHandler) WithSynthetics(store ObservabilitySynthetics, policy artemis.TargetPolicy) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithSynthetics(store ObservabilitySynthetics, policy artemis.TargetPolicy) *ObservabilityHandler {
 	h.synthetics, h.targetPolicy = store, policy
 	return h
 }
@@ -40,7 +40,7 @@ func (h *ConsoleObservabilityHandler) WithSynthetics(store ObservabilitySyntheti
 //	DELETE synthetic-checks/gatus?id=
 //
 // Administrators only (observability:admin).
-func (h *ConsoleObservabilityHandler) syntheticChecks(w http.ResponseWriter, r *http.Request, caller observabilityCaller, sub string) {
+func (h *ObservabilityHandler) syntheticChecks(w http.ResponseWriter, r *http.Request, caller observabilityCaller, sub string) {
 	if !caller.admin {
 		writeJSONError(w, http.StatusForbidden, "Only administrators manage uptime checks")
 		return
@@ -159,7 +159,7 @@ func (h *ConsoleObservabilityHandler) syntheticChecks(w http.ResponseWriter, r *
 }
 
 // canOpen says whether want is a workspace the caller may open.
-func (h *ConsoleObservabilityHandler) canOpen(r *http.Request, caller observabilityCaller, want artemis.Workspace) bool {
+func (h *ObservabilityHandler) canOpen(r *http.Request, caller observabilityCaller, want artemis.Workspace) bool {
 	if h.metrics == nil {
 		return false
 	}

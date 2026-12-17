@@ -20,7 +20,7 @@ func TestKubernetesAndEventsStayInTheWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, expr := range f.asked {
-		if !strings.Contains(expr, `project="lab-platform"`) && !strings.Contains(expr, `artemis_project="lab-platform"`) {
+		if !strings.Contains(expr, `project="shop-platform"`) && !strings.Contains(expr, `artemis_project="shop-platform"`) {
 			t.Errorf("query is not limited to the workspace: %s", expr)
 		}
 	}

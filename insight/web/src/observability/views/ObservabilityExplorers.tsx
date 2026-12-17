@@ -302,7 +302,7 @@ function TraceTotalsTable({ totals, group, measure, format, additive }: {
   const rows = [...totals].sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || a.name.localeCompare(b.name));
   const sum = rows.reduce((total, t) => total + (t.value ?? 0), 0);
   const max = Math.max(1e-9, ...rows.map((t) => t.value ?? 0));
-  return <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table obs-totals-table">
+  return <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table obs-totals-table">
     <thead><tr><th>{group}</th><th className="num">{measure}</th><th>{additive ? "Share" : "Against the highest"}</th></tr></thead>
     <tbody>{rows.map((t) => <tr key={t.name}>
       <td title={t.name}><code>{t.name}</code></td>
@@ -384,7 +384,7 @@ function LogList({ api, workspace, range, tick, search, onOpen, onTrace }: TabPr
     {error ? <LoadError message={error} /> : !data ? <Skeleton lines={8} /> : <>
       {!live && <LogVolume volume={data.volume} rangeKey={data.range} byLevel={data.volume_by_level ?? true} note={data.volume_note} />}
       {!data.lines.length ? <p className="muted obs-empty">No matching logs in this range.</p> : <>
-        <Paged rows={pages.rows} reset={`${search}|${range}|${live}`}>{(page, pager) => <><div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table obs-log-table">
+        <Paged rows={pages.rows} reset={`${search}|${range}|${live}`}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table obs-log-table">
           <thead><tr><th>Time</th><th>Service</th><th>Level</th><th>Message</th><th>Trace</th></tr></thead>
           <tbody>{page.map((line, i) => { const v = readLogLine(line.level, line.message); return <tr key={`${line.time}/${i}`} className={`obs-row-open obs-log-row is-${levelKey(v.level)}`} onClick={() => onOpen(line)}>
             <td className="obs-nowrap">{clock(line.time)}</td><td>{line.service ? <EntityLink entity={{ kind: "service", name: line.service }} className="obs-service-tag" /> : "-"}</td>
@@ -446,7 +446,7 @@ function LogPatternsView({ api, workspace, range, tick, search, onPattern, onTra
   const narrow = (p: ObsLogPattern) => onPattern(p.pattern.split("<")[0].trim().split(" ").slice(0, 3).join(" "));
   return <>
     <p className="muted">{data.lines.toLocaleString("en-GB")} lines{data.truncated ? " (the newest, capped)" : ""} grouped into {data.patterns.length} patterns: numbers, ids and addresses are replaced by placeholders. Open a pattern for its lines, requests and likely cause.</p>
-    <Paged rows={data.patterns} reset={`${search}|${range}`}>{(page, pager) => <><div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+    <Paged rows={data.patterns} reset={`${search}|${range}`}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
       <thead><tr><th className="num">Count</th><th>Level</th><th>Pattern</th><th>Over the range</th><th>Service</th></tr></thead>
       <tbody>{page.map((p) => <tr key={p.pattern} className={`obs-row-open obs-log-row is-${levelKey(p.level)}`} tabIndex={0} onClick={() => setOpen(p)} onKeyDown={(e) => { if (e.key === "Enter") setOpen(p); }}>
         <td className="num">{p.count.toLocaleString("en-GB")}</td><td><span className="obs-log-level">{p.level || "-"}</span></td>
@@ -507,7 +507,7 @@ function LogTransactions({ api, workspace, range, tick, search, onTrace }: TabPr
   if (error) return <LoadError message={error} />;
   if (!data) return <Skeleton lines={6} />;
   if (!groups.length) return <p className="muted obs-empty">No logs carry a trace id in this range.</p>;
-  return <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+  return <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
     <thead><tr><th>Start</th><th>Service</th><th className="num">Log</th><th className="num">Error</th><th className="num">Span</th><th>Trace</th></tr></thead>
     <tbody>{groups.map((g) => <tr key={g.id}><td className="obs-nowrap">{clock(new Date(g.start).toISOString())}</td><td>{g.services.join(", ")}</td><td className="num">{g.lines.length}</td>
       <td className={`num${g.errors ? " is-bad" : ""}`}>{g.errors}</td><td className="num">{ms(g.span)}</td><td><TraceLink id={g.id} onTrace={onTrace} /></td></tr>)}</tbody>
@@ -573,7 +573,7 @@ export function ErrorTracking({ api, workspace, range, tick, onTrace, onInvestig
           <option value="">All services</option>{services.map(([name, n]) => <option key={name} value={name}>service:{name} ({n})</option>)}</select></label>}
         <span className="obs-toolbar-meta">{shown.length} {shown.length === 1 ? "issue" : "issues"}</span>
       </div>
-      {!shown.length ? <p className="muted obs-empty">{needle ? "No issue matches the filter." : "No issues with this status."}</p> : <Paged rows={shown} reset={`${status}|${state.service ?? ""}|${needle}|${state.sort ?? ""}|${range}`}>{(page, pager) => <><div className="table-wrap aira-analytics-table-shell obs-phone-cards-wrap"><table className="aira-analytics-table obs-table obs-issues obs-phone-cards" data-own-filter="">
+      {!shown.length ? <p className="muted obs-empty">{needle ? "No issue matches the filter." : "No issues with this status."}</p> : <Paged rows={shown} reset={`${status}|${state.service ?? ""}|${needle}|${state.sort ?? ""}|${range}`}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell obs-phone-cards-wrap"><table className="ui-analytics-table obs-table obs-issues obs-phone-cards" data-own-filter="">
         <thead><tr><th>Issue</th>{sortHead("count", "Count", true)}<ServiceHeader label="Service" prefix={prefix} />{sortHead("last", "Last seen")}{sortHead("first", "Age")}</tr></thead>
         <tbody>{page.map((issue) => <tr key={issue.id} aria-selected={issue.id === opened?.id} className={`obs-row-open obs-issue is-${issue.status ?? "open"}`} onClick={() => setState({ ...state, issue: issue.id })}>
           <td><span className={`obs-health-dot is-${issue.status === "resolved" ? "ok" : issue.status === "ignored" ? "idle" : "bad"}`} role="img" aria-label={STATUS_LABELS[issue.status ?? "open"]} />
@@ -679,7 +679,7 @@ function IssuePanel({ api, workspace, range, issue, onClose, onTrace, onChanged,
         <SampleTrace api={api} workspace={workspace} traceId={data.detail.sample_trace_id || data.detail.samples[0].trace_id} onTrace={onTrace} />
       </section>}
       <section className="obs-section"><h3>More samples</h3>
-        {!data.detail.samples.length ? <p className="muted obs-empty">None.</p> : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+        {!data.detail.samples.length ? <p className="muted obs-empty">None.</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
           <thead><tr><th>Time</th><th>Resource</th><th className="num">Duration</th><th>Trace</th></tr></thead>
           <tbody>{data.detail.samples.slice(0, 10).map((t) => <tr key={t.trace_id}><td className="obs-nowrap">{clock(t.start)}</td><td><code>{t.root_name}</code></td>
             <td className="num">{ms(t.duration_ms)}</td><td><TraceLink id={t.trace_id} onTrace={onTrace} /></td></tr>)}</tbody>

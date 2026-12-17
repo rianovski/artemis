@@ -23,10 +23,10 @@ test("the offline Windows command runs install.ps1 with the group, project and t
 });
 
 test("the one-line commands fetch the bootstrap from Artemis Insight", () => {
-  const linux = linuxInstallCommand("https://console.example", "web-vm", "aet_z", "", "production");
-  assert.equal(linux, "curl -fsSL https://console.example/api/public/artemis/install.sh | sudo sh -s -- --token aet_z --cluster web-vm --project web-vm --env production");
-  const windows = windowsInstallCommand("https://console.example", "iis", "aet_w", "demo-shop", "sit");
-  assert.match(windows, /irm https:\/\/console\.example\/api\/public\/artemis\/install\.ps1\)\)\) -Token aet_w -Group iis -Project demo-shop -Env sit$/);
+  const linux = linuxInstallCommand("https://insight.example", "web-vm", "aet_z", "", "production");
+  assert.equal(linux, "curl -fsSL https://insight.example/api/public/artemis/install.sh | sudo sh -s -- --token aet_z --cluster web-vm --project web-vm --env production");
+  const windows = windowsInstallCommand("https://insight.example", "iis", "aet_w", "demo-shop", "sit");
+  assert.match(windows, /irm https:\/\/insight\.example\/api\/public\/artemis\/install\.ps1\)\)\) -Token aet_w -Group iis -Project demo-shop -Env sit$/);
 });
 
 test("the install line can turn APM on", () => {

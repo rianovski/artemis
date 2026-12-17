@@ -41,7 +41,7 @@ const healthAnswerWait = 1200 * time.Millisecond
 // parts read so far each time a part is done, before the whole answer.
 type healthRead func(report func(*artemis.Health)) (*artemis.Health, error)
 
-func (h *ConsoleObservabilityHandler) health(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) health(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if r.Method != http.MethodGet {
 		writeMethodNotAllowed(w, "GET, OPTIONS")
 		return
@@ -99,7 +99,7 @@ var errHealthUnread = errors.New("observability health: no source could be read"
 // waiting must not cancel the read the next beat will be served from. Each
 // time a part is done, report (when not nil) gets the answer joined from the
 // parts read so far, the others' sources marked pending.
-func (h *ConsoleObservabilityHandler) readHealth(base context.Context, ws artemis.Workspace, rng artemis.Range, caller observabilityCaller, report func(*artemis.Health)) (*artemis.Health, error) {
+func (h *ObservabilityHandler) readHealth(base context.Context, ws artemis.Workspace, rng artemis.Range, caller observabilityCaller, report func(*artemis.Health)) (*artemis.Health, error) {
 	ctx, cancel := context.WithTimeout(base, healthReadTimeout)
 	defer cancel()
 
@@ -481,7 +481,7 @@ func (m *healthMemo) warmOnce(now time.Time) {
 
 // readAzureHealth is an Azure application's home: its monitors and its
 // workspace's App Services, read at once (two small reads, no parts).
-func (h *ConsoleObservabilityHandler) readAzureHealth(ctx context.Context, ws artemis.Workspace, rng artemis.Range, now time.Time) (*artemis.Health, error) {
+func (h *ObservabilityHandler) readAzureHealth(ctx context.Context, ws artemis.Workspace, rng artemis.Range, now time.Time) (*artemis.Health, error) {
 	in := artemis.HealthInputs{Workspace: ws, Range: rng, Now: now}
 	var siteErr, monitorErr error
 	if reader, ok := h.metrics.(azureAPM); ok && h.azureSelect != nil && h.registry != nil {

@@ -423,7 +423,7 @@ func TestAReplayIsListedThenReadAFewSegmentsAtATime(t *testing.T) {
 		t.Fatalf("index = %+v, %v", got, err)
 	}
 	q := index.logQL[0]
-	for _, want := range []string{`cluster="lab-k3s"`, `service_name="demo-workshop"`, `kind="replay"`, `session_id="abc"`, `line_format`} {
+	for _, want := range []string{`cluster="shop-k3s"`, `service_name="demo-workshop"`, `kind="replay"`, `session_id="abc"`, `line_format`} {
 		if !strings.Contains(q, want) {
 			t.Fatalf("query %s lacks %s", q, want)
 		}

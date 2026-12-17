@@ -89,7 +89,7 @@ type registryTeamRequest struct {
 	Allowed     bool   `json:"allowed"`
 }
 
-func (h *ConsoleObservabilityHandler) registryRoute(w http.ResponseWriter, r *http.Request, caller observabilityCaller, sub string) {
+func (h *ObservabilityHandler) registryRoute(w http.ResponseWriter, r *http.Request, caller observabilityCaller, sub string) {
 	if !caller.admin {
 		writeJSONError(w, http.StatusForbidden, "Only administrators manage Observability workspaces")
 		return
@@ -212,7 +212,7 @@ func (h *ConsoleObservabilityHandler) registryRoute(w http.ResponseWriter, r *ht
 // writeRegistry answers every workspace with its projects and teams, the
 // reporting pairs no project holds yet and whether the hub has the app list.
 // key is a key just made: the only answer that carries one.
-func (h *ConsoleObservabilityHandler) writeRegistry(w http.ResponseWriter, r *http.Request, key string) {
+func (h *ObservabilityHandler) writeRegistry(w http.ResponseWriter, r *http.Request, key string) {
 	workspaces, err := h.registry.Registry(r.Context())
 	if err != nil {
 		h.logFailure(r, "registry", err)
@@ -271,7 +271,7 @@ func registryID(r *http.Request) int64 {
 // see with each one's own project label: the clusters a new project can be
 // made on and what an agent project's namespaces are chosen from. A failed
 // read answers none.
-func (h *ConsoleObservabilityHandler) registryNamespaces(r *http.Request) map[string][]artemis.ReportedNamespace {
+func (h *ObservabilityHandler) registryNamespaces(r *http.Request) map[string][]artemis.ReportedNamespace {
 	out := map[string][]artemis.ReportedNamespace{}
 	reader, ok := h.metrics.(clusterNamespaceReader)
 	if !ok {

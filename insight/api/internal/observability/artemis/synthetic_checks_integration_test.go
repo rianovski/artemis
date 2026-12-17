@@ -87,7 +87,7 @@ func TestSyntheticChecksReachTheHubAndGatusTokensAreSealed(t *testing.T) {
 		t.Fatalf("the hub did not get the edit: %+v", answer)
 	}
 	moved := edit
-	moved.Cluster = "console-k3s"
+	moved.Cluster = "demo-k3s"
 	if _, _, err := store.UpdateSyntheticCheck(ctx, saved.ID, moved, "admin"); !errors.Is(err, ErrInvalidSynthetic) {
 		t.Fatalf("workspace change: %v", err)
 	}
@@ -121,7 +121,7 @@ func TestSyntheticChecksReachTheHubAndGatusTokensAreSealed(t *testing.T) {
 		t.Fatalf("an empty list is still sent: %+v", answer)
 	}
 
-	in := GatusSourceInput{Name: "Lab", URL: "https://lab-gatus.example.com/", Token: "s3cret", Cluster: "console-k3s", Groups: []string{"DevOps"}}
+	in := GatusSourceInput{Name: "Lab", URL: "https://lab-gatus.example.com/", Token: "s3cret", Cluster: "demo-k3s", Groups: []string{"DevOps"}}
 	if err := in.Valid(policy); err != nil {
 		t.Fatal(err)
 	}

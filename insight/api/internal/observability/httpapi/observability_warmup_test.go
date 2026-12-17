@@ -65,7 +65,7 @@ func waitUntil(t *testing.T, what string, ok func() bool) {
 
 func TestAViewIsRecordedOncePerPrewarmPeriodAndNeverLive(t *testing.T) {
 	store := &viewStore{}
-	h := NewConsoleObservabilityHandler(&healthMetrics{}, &fakeObservabilityGrants{}, nil).WithPagePrewarm().WithIssueStates(store)
+	h := NewObservabilityHandler(&healthMetrics{}, &fakeObservabilityGrants{}, nil).WithPagePrewarm().WithIssueStates(store)
 	r, _ := artemis.ParseRange("1h")
 	h.recordView(context.Background(), obsDemo, r, true)
 	h.recordView(context.Background(), obsDemo, r, true)
@@ -81,7 +81,7 @@ func TestWarmUpReadsTheLatestViewsThenSaysReady(t *testing.T) {
 	r, _ := artemis.ParseRange("1h")
 	store := &viewStore{views: []artemis.RecentView{{Workspace: obsDemo, Range: r.Key}, {Workspace: obsDemo, Range: artemis.Live.Key}}}
 	metrics := &healthMetrics{fakeObservabilityMetrics: &fakeObservabilityMetrics{}}
-	h := NewConsoleObservabilityHandler(metrics, &fakeObservabilityGrants{}, nil).WithPagePrewarm().WithIssueStates(store)
+	h := NewObservabilityHandler(metrics, &fakeObservabilityGrants{}, nil).WithPagePrewarm().WithIssueStates(store)
 	ready := h.startWarmUp(context.Background(), time.Hour)
 	waitUntil(t, "the warm-up to finish", ready)
 	h.healthMemo.mu.Lock()
@@ -102,7 +102,7 @@ func TestWarmUpReadsTheLatestViewsThenSaysReady(t *testing.T) {
 func TestWarmUpSaysReadyAfterItsBudget(t *testing.T) {
 	store := &viewStore{block: make(chan struct{})}
 	defer close(store.block)
-	h := NewConsoleObservabilityHandler(&healthMetrics{}, &fakeObservabilityGrants{}, nil).WithPagePrewarm().WithIssueStates(store)
+	h := NewObservabilityHandler(&healthMetrics{}, &fakeObservabilityGrants{}, nil).WithPagePrewarm().WithIssueStates(store)
 	ready := h.startWarmUp(context.Background(), 30*time.Millisecond)
 	if ready() {
 		t.Fatal("ready before the warm-up read anything")
@@ -112,12 +112,12 @@ func TestWarmUpSaysReadyAfterItsBudget(t *testing.T) {
 
 func TestWithoutViewsTheAPIIsReadyAtOnce(t *testing.T) {
 	// No store of views: nothing to read first.
-	h := NewConsoleObservabilityHandler(&healthMetrics{}, &fakeObservabilityGrants{}, nil).WithPagePrewarm()
+	h := NewObservabilityHandler(&healthMetrics{}, &fakeObservabilityGrants{}, nil).WithPagePrewarm()
 	if !h.StartWarmUp(context.Background())() {
 		t.Fatal("an API with no views to read was not ready at once")
 	}
 	// The prewarm off (tests, local runs): never waits.
-	off := NewConsoleObservabilityHandler(&healthMetrics{}, &fakeObservabilityGrants{}, nil).WithIssueStates(&viewStore{})
+	off := NewObservabilityHandler(&healthMetrics{}, &fakeObservabilityGrants{}, nil).WithIssueStates(&viewStore{})
 	if !off.StartWarmUp(context.Background())() {
 		t.Fatal("an API without the prewarm was not ready at once")
 	}
@@ -139,7 +139,7 @@ func TestWarmUpReadsEveryViewsHomeBeforeItsOtherTabs(t *testing.T) {
 	other := artemis.Workspace{Cluster: "demo-shop-dev", Project: "demo-shop-dev"}
 	store := &viewStore{views: []artemis.RecentView{{Workspace: obsDemo, Range: r.Key}, {Workspace: other, Range: r.Key}}}
 	metrics := &tabAfterHome{healthMetrics: &healthMetrics{fakeObservabilityMetrics: &fakeObservabilityMetrics{}}}
-	h := NewConsoleObservabilityHandler(metrics, &fakeObservabilityGrants{}, nil).WithPagePrewarm().WithIssueStates(store)
+	h := NewObservabilityHandler(metrics, &fakeObservabilityGrants{}, nil).WithPagePrewarm().WithIssueStates(store)
 	var once sync.Once
 	tabs, homesFirst := false, false
 	metrics.onTab = func() {
@@ -176,7 +176,7 @@ func TestAStartingAPIReadsBackItsKeptAnswersBeforeItServes(t *testing.T) {
 	metrics := &recallingMetrics{healthMetrics: &healthMetrics{fakeObservabilityMetrics: discovered()}}
 	// Even with the prewarm off, and before the ready gate is handed out: a
 	// lone API is ready at once.
-	h := NewConsoleObservabilityHandler(metrics, &fakeObservabilityGrants{}, nil)
+	h := NewObservabilityHandler(metrics, &fakeObservabilityGrants{}, nil)
 	ready := h.startWarmUp(context.Background(), time.Hour)
 	if !metrics.recalled.Load() {
 		t.Fatal("the API could serve before reading back the answers the last one kept")

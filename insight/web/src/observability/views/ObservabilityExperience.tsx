@@ -101,7 +101,7 @@ export function RumExplorerTab(props: Props) {
       <Tabs value={view} onChange={(v) => setState({ ...state, view: v })} label="Web Explorer" tabs={[["sessions", "Sessions", sessions.length], ["views", "Views", data?.pages.length], ["actions", "Actions", tabCount("actions", actions.length)], ["errors", "Errors", tabCount("errors", errors.length)], ["resources", "Resources", tabCount("resources", resources.length)]]} />
       {error ? <div className="notice error" role="alert">{error}</div> : !data ? <Skeleton lines={6} /> : !data.lines ? <RumSetup workspace={workspace} /> : <>
         <p className="muted">From the {data.lines.toLocaleString("en-GB")} latest browser entries (max. 2,000).{data.truncated ? " Limit reached; pick an application or a shorter range." : ""}{data.without_session > 0 ? ` ${data.without_session} entries without a session ID.` : ""}{data.events_capped ? ` Event lists show the latest ${data.events.length}; tab counts cover every entry read.` : ""}</p>
-        {view === "sessions" && (!sessions.length ? <p className="muted obs-empty">No browser sessions in this range.</p> : <Paged rows={sessions} reset={JSON.stringify(state)}>{(page, pager) => <><div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table obs-k8s-pods obs-rum-sessions">
+        {view === "sessions" && (!sessions.length ? <p className="muted obs-empty">No browser sessions in this range.</p> : <Paged rows={sessions} reset={JSON.stringify(state)}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table obs-k8s-pods obs-rum-sessions">
           <thead><tr><th>Session / Application</th><th>Browser / OS</th><th>First / Last</th><th>Observed duration</th><th className="num">Event</th><th className="num">JS errors</th><th className="num">Failed requests</th><th>Page</th></tr></thead>
           <tbody>{page.map((row) => <tr key={`${row.app}/${row.id}`} className={`obs-row-open obs-k8s-row is-${row.errors ? "failed" : row.failed_requests ? "pending" : "running"}${isCurrent(row) ? " is-selected" : ""}`} onClick={() => openSession(row.id, row.app)}><td><button type="button" className="obs-link obs-break" onClick={(e) => { e.stopPropagation(); openSession(row.id, row.app); }}>{row.id}</button><small className="muted obs-block">{row.app}</small></td>
             <td><span className="obs-web-agent-row">{row.browser && <BrowserLogo name={row.browser} size={14} />}{row.browser || "N/A"}</span><small className="muted obs-block obs-web-agent-row">{row.os && <SystemLogo name={row.os} size={12} />}{row.os}</small></td><td className="obs-nowrap" title={`${clock(row.first_seen)} – ${clock(row.last_seen)}`}>{ago(row.first_seen, Date.now())}<small className="muted obs-block">last {ago(row.last_seen, Date.now())}</small></td>
@@ -110,7 +110,7 @@ export function RumExplorerTab(props: Props) {
             <td className="obs-break" title={row.pages.join("\n")}>{row.pages.map(pathOf).join(", ") || "N/A"}</td></tr>)}</tbody>
         </table></div>{pager}</>}</Paged>)}
         {view === "views" && <>
-          {!data.pages.length ? <p className="muted obs-empty">No views reported by browsers yet.</p> : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+          {!data.pages.length ? <p className="muted obs-empty">No views reported by browsers yet.</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
             <thead><tr><th>View / Application</th><th className="num">Session</th><th className="num">Event</th><th className="num">JS errors</th><th className="num">Failed requests</th><th>LCP p75</th><th>INP p75</th><th>CLS p75</th><th>FCP p75</th><th>TTFB p75</th></tr></thead>
             <tbody>{data.pages.filter((p) => !want("page").length || want("page").includes(pathOf(p.url))).map((row) => <tr key={`${row.app}/${row.url}`}><td className="obs-break"><code>{pathOf(row.url)}</code><small className="muted obs-block">{row.app}</small></td>
               <td className="num">{row.sessions}</td><td className="num">{row.events}</td><td className="num">{row.errors}</td><td className="num">{row.failed_requests}</td>
@@ -128,7 +128,7 @@ export function RumExplorerTab(props: Props) {
 }
 
 function EventTable({ events, onTrace, onSession }: { events: ObsRumEvent[]; onTrace: (id: string) => void; onSession: (id: string, app?: string) => void }) {
-  return <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table obs-session-events">
+  return <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table obs-session-events">
     <thead><tr><th>Time</th><th>Activity</th><th className="num">Status</th><th className="num">Duration</th><th>Page</th><th>Session</th><th>Trace</th></tr></thead>
     <tbody>{events.map((e, i) => <tr key={`${e.time}/${i}`}>
       <td className="obs-nowrap">{clock(e.time)}</td>

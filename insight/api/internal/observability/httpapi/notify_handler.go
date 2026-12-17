@@ -25,12 +25,12 @@ type ObservabilityNotify interface {
 
 // WithNotify adds monitor notifications. serverEnabled reports the
 // server-side lock (artemis.NotifyServerEnabled) and is shown, never changed, here.
-func (h *ConsoleObservabilityHandler) WithNotify(store ObservabilityNotify, serverEnabled func() bool) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithNotify(store ObservabilityNotify, serverEnabled func() bool) *ObservabilityHandler {
 	h.notify, h.notifyServerOn = store, serverEnabled
 	return h
 }
 
-func (h *ConsoleObservabilityHandler) notifyAdmin(w http.ResponseWriter, caller observabilityCaller) bool {
+func (h *ObservabilityHandler) notifyAdmin(w http.ResponseWriter, caller observabilityCaller) bool {
 	if !caller.admin {
 		writeJSONError(w, http.StatusForbidden, "Only administrators manage notifications")
 		return false
@@ -46,7 +46,7 @@ func (h *ConsoleObservabilityHandler) notifyAdmin(w http.ResponseWriter, caller 
 // control plane (module.go wires notifications only there): 200 and
 // control_plane false, as agent-clusters does, so Monitors says where
 // notifications live instead of showing a failure. A change still answers 503.
-func (h *ConsoleObservabilityHandler) notifyElsewhere(w http.ResponseWriter, r *http.Request, caller observabilityCaller, empty map[string]any) bool {
+func (h *ObservabilityHandler) notifyElsewhere(w http.ResponseWriter, r *http.Request, caller observabilityCaller, empty map[string]any) bool {
 	if h.notify != nil || !caller.admin || r.Method != http.MethodGet {
 		return false
 	}
@@ -63,13 +63,13 @@ type notifyState struct {
 	Teams         []string              `json:"teams"`
 }
 
-func (h *ConsoleObservabilityHandler) notifyServer() bool {
+func (h *ObservabilityHandler) notifyServer() bool {
 	return h.notifyServerOn != nil && h.notifyServerOn()
 }
 
 // notifySettings: GET the switch, the server-side lock (as a boolean) and the
 // routes; PUT {enabled, confirm} flips the switch. Turning it on needs confirm.
-func (h *ConsoleObservabilityHandler) notifySettings(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) notifySettings(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if h.notifyElsewhere(w, r, caller, map[string]any{"enabled": false, "revision": 0, "updated_by": "", "updated_at": nil, "server_enabled": false, "routes": []artemis.NotifyRoute{}, "teams": []string{}}) {
 		return
 	}
@@ -132,7 +132,7 @@ func (h *ConsoleObservabilityHandler) notifySettings(w http.ResponseWriter, r *h
 
 // notifyRoutes: PUT {team_id, chat_id} saves a team's route; an
 // empty chat_id removes it.
-func (h *ConsoleObservabilityHandler) notifyRoutes(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) notifyRoutes(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if !h.notifyAdmin(w, caller) {
 		return
 	}
@@ -173,7 +173,7 @@ func (h *ConsoleObservabilityHandler) notifyRoutes(w http.ResponseWriter, r *htt
 }
 
 // notifyOutbox: GET the newest 100 messages, held ones included.
-func (h *ConsoleObservabilityHandler) notifyOutbox(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) notifyOutbox(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if h.notifyElsewhere(w, r, caller, map[string]any{"messages": []any{}}) {
 		return
 	}

@@ -52,7 +52,7 @@ func (f *fakeNotifyAdmin) NotifyOutbox(context.Context, int) ([]artemis.NotifyOu
 
 func notifyHandler(store *fakeNotifyAdmin, role string, serverOn bool) http.Handler {
 	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: role, permission: true, teams: "lab"})
-	return h.(*ConsoleObservabilityHandler).WithNotify(store, func() bool { return serverOn })
+	return h.(*ObservabilityHandler).WithNotify(store, func() bool { return serverOn })
 }
 
 func TestNotificationSettingsAreForAdministrators(t *testing.T) {

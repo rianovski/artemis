@@ -35,8 +35,8 @@ function RouteRow({ team, route, onSave }: { team: string; route: ObsNotifyRoute
 
 function Outbox({ messages }: { messages: ObsNotifyMessage[] }) {
   if (!messages.length) return <p className="muted obs-empty">No messages yet. A message is recorded each time a monitor turns warning, critical or back to normal for a team with a chat.</p>;
-  return <div className="table-wrap aira-analytics-table-shell">
-    <table className="aira-analytics-table obs-table">
+  return <div className="table-wrap ui-analytics-table-shell">
+    <table className="ui-analytics-table obs-table">
       <thead><tr><th>When</th><th>Severity</th><th>Monitor</th><th>Team</th><th>Status</th><th>Message</th></tr></thead>
       <tbody>{messages.map((m) => <tr key={m.id}>
         <td>{clock(m.created_at)}</td>
@@ -100,8 +100,8 @@ export function NotifySection({ api, showToast }: { api: ObservabilityApi; showT
     <h4>Where alerts go</h4>
     <p className="muted">A workspace's alerts go to the teams it is open to. Warnings and critical alerts go to the team's group chat. A team without a chat gets nothing.</p>
     {!allTeams.length ? <p className="muted obs-empty">No team has a workspace yet.</p> :
-      <div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table">
+      <div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table">
           <thead><tr><th>Team</th><th>Teams group chat id</th><th><span className="obs-sr-only">Action</span></th></tr></thead>
           <tbody>{allTeams.map((team) => <RouteRow key={`${team}:${routeOf(team)?.chat_id ?? ""}`} team={team} route={routeOf(team)} onSave={saveRoute} />)}</tbody>
         </table>
