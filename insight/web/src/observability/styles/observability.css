@@ -2862,7 +2862,12 @@ p.obs-all-clear .ui-icon { width: 16px; height: 16px; }
    rows scrolling under it stay covered edge to edge. */
 .obs-root > .panel.observability { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .obs-root > .observability .obs-content { padding-left: 0; padding-right: 0; background: none; }
-.obs-root > .observability .obs-topbar { gap: 10px; padding-top: 0; padding-bottom: 10px; }
+.obs-root > .observability .obs-topbar { gap: 10px; padding-top: 0; padding-bottom: 14px; }
+/* The frameless page must not clip the topbar's bleed: the clip kept the white band to the
+   content width, so the toolbar touched its edges. The root clips sideways instead, at its own
+   padding edge, which is exactly where the bleed ends. */
+.obs-root > .panel.observability { overflow: visible; }
+.obs-root { overflow-x: clip; }
 /* The page scrolls inside Artemis Insight's <main>, whose padding (p-3 sm:p-4 md:p-6) sits above the
    topbar. Sticking at top: 0 left that padding as a strip where rows showed through, so the
    topbar sticks one padding higher and fills it with its own background. */
