@@ -1571,7 +1571,7 @@ button.obs-map-open:hover strong { text-decoration: underline; }
 .obs-noisy p { margin: 0; }
 .obs-noisy .button-row { margin-top: 4px; }
 .obs-finding-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.obs-finding-list li { padding: 10px 12px; border: 1px solid var(--obs-line); border-left: 3px solid var(--neutral-300); border-radius: var(--radius-sm); }
+.obs-finding-list > li { padding: 10px 12px; border: 1px solid var(--obs-line); border-left: 3px solid var(--neutral-300); border-radius: var(--radius-sm); background: var(--bg-card); box-shadow: var(--shadow-panel); }
 .obs-finding-list li.is-bad { border-left-color: var(--red-500); }
 .obs-finding-list li.is-warn { border-left-color: var(--amber-500); }
 .obs-finding-list p { margin: 6px 0 0; }
@@ -3451,7 +3451,7 @@ button.obs-svc-sort.is-on .obs-svc-arrow { opacity: 1; color: var(--accent-color
 
 /* Uptime Checks: every check's failed stretches as one log. */
 .obs-outage-log h3 { display: flex; align-items: center; gap: 8px; }
-.obs-outage-log ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.obs-outage-log ol { list-style: none; margin: 0; padding: 8px; display: grid; gap: 4px; border: 1px solid var(--obs-line); border-radius: var(--radius-md); background: var(--bg-card); box-shadow: var(--shadow-panel); }
 .obs-outage-log li { display: grid; grid-template-columns: minmax(140px, 1.2fr) auto minmax(0, 1fr); align-items: baseline; gap: 4px 16px; padding: 8px 12px; border-left: 3px solid var(--amber-500); border-radius: 6px; background: color-mix(in srgb, var(--neutral-100) 55%, transparent); font-variant-numeric: tabular-nums; }
 .obs-outage-log li.is-bad { border-left-color: var(--red-500); background: var(--red-50); }
 .obs-outage-log .obs-outage-what { color: var(--text-secondary); }
