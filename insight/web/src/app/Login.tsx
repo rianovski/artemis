@@ -19,10 +19,12 @@ function returnPath(): string {
   return r.startsWith("/") && !r.startsWith("//") && r !== "/login" ? r : "/observability";
 }
 
+const DEMO = import.meta.env.VITE_DEMO === "1";
+
 export function Login({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
   const [config, setConfig] = useState<AuthConfig | null>(null);
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const [username, setUsername] = useState(DEMO ? "demo" : "");
+  const [password, setPassword] = useState(DEMO ? "demo" : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(() => SSO_ERRORS[new URLSearchParams(window.location.search).get("error") ?? ""] ?? "");
 
@@ -69,6 +71,7 @@ export function Login({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
         <h1 id="ai-login-title">Sign in</h1>
         <p>to Artemis Insight</p>
       </div>
+      {DEMO && <p className="ai-login-demo">Demo with made-up data. Any username and password sign in.</p>}
       {error && <p className="ai-alert" role="alert">{error}</p>}
       {config?.password_login !== false && <form onSubmit={submit} className="ai-form">
         <label>Username
