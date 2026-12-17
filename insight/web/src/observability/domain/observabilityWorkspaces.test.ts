@@ -7,7 +7,7 @@ const list: ObsWorkspace[] = [
   { ...base, cluster: "demo-prod", project: "demo-prod", registered: false, reporting: true },
   { ...base, cluster: "mobile", project: "demo-shop-android", registered: true, reporting: false, kind: "mobile", project_name: "DemoShop Android", workspace_slug: "demo-shop", workspace_name: "DemoShop" },
   { ...base, cluster: "demo-shop-dev", project: "demo-shop-dev", registered: true, reporting: true, kind: "agent", project_name: "demo-shop-dev", workspace_slug: "demo-shop", workspace_name: "DemoShop" },
-  { ...base, cluster: "lab-k3s", project: "lab-platform", registered: true, reporting: true, kind: "agent", project_name: "Platform", workspace_slug: "acme", workspace_name: "Acme Platform" },
+  { ...base, cluster: "shop-k3s", project: "shop-platform", registered: true, reporting: true, kind: "agent", project_name: "Platform", workspace_slug: "acme", workspace_name: "Acme Platform" },
 ];
 
 {
@@ -21,7 +21,7 @@ const list: ObsWorkspace[] = [
 }
 
 {
-  assert.equal(projectLabel(list[3]!), "Platform (lab-platform · lab-k3s)", "a named cluster project keeps its pair");
+  assert.equal(projectLabel(list[3]!), "Platform (shop-platform · shop-k3s)", "a named cluster project keeps its pair");
   assert.equal(projectLabel(list[0]!), "demo-prod · demo-prod", "an unassigned pair reads as before");
   assert.equal(slugify("  Demo / Workshop "), "demo-workshop");
   assert.equal(slugify("a".repeat(70)), "a".repeat(63));

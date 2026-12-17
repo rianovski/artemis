@@ -17,13 +17,13 @@ import (
 // port-forwarded Loki (`kubectl -n artemis-hub port-forward svc/artemis-loki-read
 // 23100:3100`, ARTEMIS_LIVE_LOKI_URL=http://127.0.0.1:23100), adding the tenant
 // header the query proxy sets in production. ARTEMIS_LIVE_CLUSTER/PROJECT pick
-// the workspace (default mobile/console-android).
+// the workspace (default mobile/demo-android).
 // TestLiveMobileIssues lists each demo workspace's issues and opens the first.
 func TestLiveMobileIssues(t *testing.T) {
 	svc := liveMobileService(t)
 	ctx := context.Background()
 	r, _ := ParseRange("7d")
-	for _, project := range []string{"console-android", "artemis-sdk-demo", "artemis-ios-demo"} {
+	for _, project := range []string{"demo-android", "artemis-sdk-demo", "artemis-ios-demo"} {
 		w := Workspace{Cluster: "mobile", Project: project}
 		started := time.Now()
 		list, err := svc.MobileIssuesOf(ctx, w, r, RumFilter{})
@@ -92,7 +92,7 @@ func TestLiveMobileCounts(t *testing.T) {
 	svc := NewService(client)
 	w := Workspace{Cluster: os.Getenv("ARTEMIS_LIVE_CLUSTER"), Project: os.Getenv("ARTEMIS_LIVE_PROJECT")}
 	if w.Cluster == "" {
-		w = Workspace{Cluster: "mobile", Project: "console-android"}
+		w = Workspace{Cluster: "mobile", Project: "demo-android"}
 	}
 	ctx := context.Background()
 	for _, key := range []string{"24h", "7d", "30d"} {
@@ -145,7 +145,7 @@ func derefF(p *float64) any {
 func TestLiveMobileSummary(t *testing.T) {
 	svc := liveMobileService(t)
 	ctx := context.Background()
-	for _, project := range []string{"console-android", "artemis-sdk-demo", "artemis-ios-demo"} {
+	for _, project := range []string{"demo-android", "artemis-sdk-demo", "artemis-ios-demo"} {
 		w := Workspace{Cluster: "mobile", Project: project}
 		for _, key := range []string{"24h", "7d"} {
 			r, _ := ParseRange(key)
@@ -187,7 +187,7 @@ func TestLiveMobileExplorer(t *testing.T) {
 	svc := liveMobileService(t)
 	ctx := context.Background()
 	r, _ := ParseRange("7d")
-	w := Workspace{Cluster: "mobile", Project: "console-android"}
+	w := Workspace{Cluster: "mobile", Project: "demo-android"}
 	for _, q := range []MobileExplorerQuery{
 		{}, {With: []string{"crash"}}, {Type: "views"}, {Type: "resources", Viz: "timeseries", Group: "status"},
 		{Type: "views", Viz: "toplist", Group: "screen"}, {Type: "resources", Viz: "table", Group: "route"},

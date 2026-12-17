@@ -87,7 +87,7 @@ func TestMetricQueriesAreScopedAndChecked(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, expr := range f.asked {
-		if !strings.Contains(expr, `project="lab-platform"`) {
+		if !strings.Contains(expr, `project="shop-platform"`) {
 			t.Errorf("explorer query not limited to the workspace: %s", expr)
 		}
 		if strings.Contains(expr, "or vector") && !strings.Contains(expr, `pod=~"demo-\"} or vector`) {
@@ -121,7 +121,7 @@ func TestMetricLabelsUseTheWorkspaceJoin(t *testing.T) {
 		}
 	}
 	for _, query := range f.asked {
-		if !strings.Contains(query, `project="lab-platform"`) {
+		if !strings.Contains(query, `project="shop-platform"`) {
 			t.Errorf("metadata query has no project join: %s", query)
 		}
 	}

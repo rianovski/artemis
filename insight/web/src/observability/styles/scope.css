@@ -166,9 +166,9 @@
   --obs-hue-count: color-mix(in srgb, var(--cyan-500) 55%, var(--green-500));
   --obs-glow: 0 0 0 1px color-mix(in srgb, var(--obs-hue, var(--accent-color)) 22%, transparent), 0 10px 28px -12px color-mix(in srgb, var(--obs-hue, var(--accent-color)) 55%, transparent);
   font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  /* The module was drawn on Artemis Insight's 14px base; Artemis Insight's root is the
-     browser's 16px, which made every inherited size (controls, tooltips, map
-     labels inside fixed-height boxes) about 14% larger. */
+  /* The module is drawn on a 14px base; the app's root is the browser's 16px,
+     which would make every inherited size (controls, tooltips, map labels
+     inside fixed-height boxes) about 14% larger. */
   font-size: 14px;
   line-height: 1.5;
   color: var(--text-primary);
@@ -342,37 +342,28 @@
   .obs-load-line > span {animation: none;}
   .obs-load-line > span, :where(.obs-root, .observability) .skeleton-progress-track > span {transition: none;}
 }
-/* Artemis Insight's panel and AIRA page surface (.aira-native), which the module is built on. */
+/* The shared panel and page surface (.ui-native), which the module is built on. */
 .panel.observability { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--border-radius, var(--radius-lg)); padding: 20px; min-width: 0; }
-.aira-native {min-width: 0;
+.ui-native {min-width: 0;
   border-color: color-mix(in srgb, var(--blue-600) 14%, transparent);
   background: color-mix(in srgb, var(--neutral-0) 62%, transparent);
   box-shadow: none;}
-.aira-native {--aira-line: color-mix(in srgb, var(--blue-600) 14%, transparent);
-  --aira-blue: var(--blue-600);}
-.aira-native .section-heading {display: flex;
+.ui-native {--ui-line: color-mix(in srgb, var(--blue-600) 14%, transparent);
+  --ui-blue: var(--blue-600);}
+.ui-native .section-heading {display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 18px;
   margin-bottom: 18px;}
-.aira-native .section-heading h2, .aira-native .section-heading h3 {margin: 0;}
-.aira-native .section-heading p {margin: 6px 0 0;}
-.aira-native > .aira-page-header {align-items: center;
-  margin: -4px 0 18px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--aira-line);}
-.aira-native .aira-page-header h2 {margin-top: 3px; font-size: clamp(19px, 1.5vw, 24px); letter-spacing: -.02em;}
-.aira-native .aira-eyebrow {display: block;
-  color: var(--aira-blue);
-  font-size: 12px; font-weight: 650; letter-spacing: 0; text-transform: none;}
-.aira-native .aira-page-header > .btn {flex-shrink: 0;}
-.aira-native .tabs.aira-tabs {gap: 4px;
+.ui-native .section-heading h2, .ui-native .section-heading h3 {margin: 0;}
+.ui-native .section-heading p {margin: 6px 0 0;}
+.ui-native .tabs.ui-tabs {gap: 4px;
   margin: 0 0 16px;
   padding: 4px;
-  border: 1px solid var(--aira-line);
+  border: 1px solid var(--ui-line);
   border-radius: 13px;
   background: color-mix(in srgb, var(--neutral-50) 56%, transparent);}
-.aira-native .aira-tabs .tab {min-height: 34px;
+.ui-native .ui-tabs .tab {min-height: 34px;
   padding: 7px 12px;
   border: 1px solid transparent;
   border-radius: 9px;
@@ -380,454 +371,68 @@
   font-size: 12px;
   font-weight: 650;
   white-space: nowrap;}
-.aira-native .aira-tabs .tab:hover:not(:disabled) {color: var(--aira-blue); background: color-mix(in srgb, var(--neutral-0) 62%, transparent);}
-.aira-native .aira-tabs .tab.active {color: var(--accent-color-strong);
+.ui-native .ui-tabs .tab:hover:not(:disabled) {color: var(--ui-blue); background: color-mix(in srgb, var(--neutral-0) 62%, transparent);}
+.ui-native .ui-tabs .tab.active {color: var(--accent-color-strong);
   border-color: color-mix(in srgb, var(--accent-color) 18%, transparent);
   background: color-mix(in srgb, var(--neutral-0) 86%, transparent);
   box-shadow: none;}
-.aira-native .filter-bar {display: flex;
+.ui-native .filter-bar {display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
   margin: 16px 0;}
-.aira-native .filter-bar select {min-width: 170px;}
-.aira-native .filter-bar input {flex: 1 1 240px; min-width: 220px;}
-.aira-native .table-wrap {min-width: 0;
+.ui-native .filter-bar select {min-width: 170px;}
+.ui-native .filter-bar input {flex: 1 1 240px; min-width: 220px;}
+.ui-native .table-wrap {min-width: 0;
   overflow-x: auto;
   margin-top: 12px;
   border: 1px solid color-mix(in srgb, var(--blue-600) 13%, transparent);
   border-radius: 14px;
   background: color-mix(in srgb, var(--neutral-0) 38%, transparent);
   box-shadow: none;}
-.aira-native .table-wrap thead th {position: sticky; top: 0; z-index: 1; box-shadow: inset 0 -1px color-mix(in srgb, var(--blue-600) 12%, transparent);}
-.aira-native .table-wrap tbody tr:hover {background: color-mix(in srgb, var(--neutral-100) 55%, transparent);}
-.aira-native .button-row {display: flex;
+.ui-native .table-wrap thead th {position: sticky; top: 0; z-index: 1; box-shadow: inset 0 -1px color-mix(in srgb, var(--blue-600) 12%, transparent);}
+.ui-native .table-wrap tbody tr:hover {background: color-mix(in srgb, var(--neutral-100) 55%, transparent);}
+.ui-native .button-row {display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;}
-.aira-native .wrap-cell {min-width: 0;
+.ui-native .wrap-cell {min-width: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
   line-height: 1.5;}
-.aira-native pre {margin: 12px 0; font: inherit;}
-.aira-native .card-grid {display: grid;
+.ui-native pre {margin: 12px 0; font: inherit;}
+.ui-native .card-grid {display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 14px;}
-.aira-native .card-grid.aira-routing-grid {grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 12px; margin-bottom: 12px;}
-.aira-native .aira-routing-sections {margin-top: 12px; margin-bottom: 12px;}
-.aira-native .aira-tone-select {display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary);}
-.aira-native .aira-tone-select select {min-width: 120px;}
-.aira-native .aira-groups-table table {min-width: 860px;}
-.aira-native .aira-groups-table th, .aira-native .aira-groups-table td {padding: 12px 14px; vertical-align: top;}
-.aira-native .aira-groups-table th {font-size: 12px; color: var(--text-secondary); font-weight: 600; white-space: nowrap;}
-.aira-native .aira-groups-table tbody tr + tr td {border-top: 1px solid color-mix(in srgb, var(--blue-600) 10%, transparent);}
-.aira-native .aira-groups-table tr.is-disabled td:not(.aira-group-actions) {opacity: .6;}
-.aira-native .aira-group-name {width: 32%;}
-.aira-native .aira-group-name strong, .aira-native .aira-group-name small, .aira-native .aira-group-name code {display: block;}
-.aira-native .aira-group-name small {margin-top: 2px;}
-.aira-native .aira-group-name code {margin-top: 6px; font-size: 11px; color: var(--text-muted); word-break: break-all;}
-.aira-native .aira-groups-table select {width: 100%; min-width: 130px; margin: 0;}
-.aira-native .aira-tone-hint {display: block; margin-top: 4px; max-width: 240px; color: var(--text-muted); font-size: 11px; line-height: 1.35;}
-.aira-native .aira-group-actions {white-space: nowrap; text-align: right;}
-.aira-native .aira-group-actions .btn + .btn {margin-left: 6px;}
-.aira-native .aira-routing-heading {margin: 18px 0 10px;}
-.aira-native .aira-routing-heading:first-child {margin-top: 0;}
-.aira-native .aira-routing-heading h3 {margin: 0;}
-.aira-native .aira-routing-heading p {margin: 5px 0 0;}
-.aira-native .card-grid.aira-stats-grid {grid-template-columns: repeat(3, minmax(0, 1fr));}
-.aira-native .aira-analytics-content {display: grid; gap: 24px; margin-top: 12px; margin-bottom: 12px;}
-.aira-native .aira-analytics-section {min-width: 0;}
-.aira-native .aira-analytics-section-heading {display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 12px;}
-.aira-native .aira-analytics-section-heading h3 {margin: 0; color: var(--text-primary); font-size: 14px;}
-.aira-native .aira-analytics-section-heading p {margin: 5px 0 0; font-size: 12px;}
-.aira-native .aira-section-badge {flex: 0 0 auto; padding: 5px 9px; border: 1px solid color-mix(in srgb, var(--accent-color) 16%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--neutral-100) 66%, transparent); color: var(--aira-blue); font-size: 11px; font-weight: 750;}
-.aira-native .aira-analytics-content > .aira-stats-grid, .aira-native .aira-analytics-content > .aira-analytics-insight-grid {margin: 0;}
-.aira-native .aira-analytics-content > .aira-stats-grid {grid-template-columns: repeat(4, minmax(0, 1fr));}
-.aira-native .aira-analytics-content > .aira-stats-grid::before {content: "Performance summary"; grid-column: 1 / -1; color: var(--text-primary); font-size: 14px; font-weight: 800;}
-.aira-native .aira-analytics-content > .aira-analytics-insight-grid {grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 20px; border-top: 1px solid var(--aira-line);}
-.aira-native .aira-analytics-content > .aira-analytics-insight-grid::before {content: "Key signals"; grid-column: 1 / -1; color: var(--text-primary); font-size: 14px; font-weight: 800;}
-.aira-native .aira-stats-grid > .card {min-height: 96px; padding: 18px; border-top: 3px solid color-mix(in srgb, var(--accent-color) 24%, transparent);}
-.aira-native .aira-stats-grid > .card:nth-child(2) {border-top-color: color-mix(in srgb, var(--green-600) 42%, transparent);}
-.aira-native .aira-stats-grid > .card:nth-child(3) {border-top-color: color-mix(in srgb, var(--purple-400) 38%, transparent);}
-.aira-native .aira-stats-grid h3 {margin: 9px 0 0; color: var(--text-primary); font-size: 20px; letter-spacing: -.02em;}
-.aira-native .aira-analytics-insight-grid > .card {min-height: 76px;}
-.aira-native .card {min-width: 0;
+.ui-native .ui-analytics-section-heading {display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 12px;}
+.ui-native .ui-analytics-section-heading h3 {margin: 0; color: var(--text-primary); font-size: 14px;}
+.ui-native .ui-analytics-section-heading p {margin: 5px 0 0; font-size: 12px;}
+.ui-native .card {min-width: 0;
   padding: 16px;
   border: 1px solid color-mix(in srgb, var(--blue-600) 13%, transparent);
   border-radius: 14px;
   background: var(--bg-card);
   box-shadow: var(--shadow-panel);}
-.aira-native .card > small {display: block;}
-.aira-native .card > strong {display: block; margin-top: 5px;}
-.aira-native .card .section-heading {margin-bottom: 12px;}
-.aira-native .card small {color: var(--text-muted);}
-.aira-native details {margin-top: 14px;}
-.aira-native details summary {cursor: pointer; color: var(--accent-color-strong); font-weight: 600;}
-.aira-native .aira-data-preview {margin: 0;
-  padding: 10px 12px;
-  max-height: 190px;
-  overflow: auto;
-  border: 1px solid color-mix(in srgb, var(--blue-600) 11%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--neutral-50) 62%, transparent);
-  color: var(--blue-700);
-  font-size: 12px;}
-.aira-native .aira-human-preview {min-height: 46px;
-  padding: 11px 12px;
-  border: 1px solid color-mix(in srgb, var(--blue-600) 11%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--neutral-50) 62%, transparent);
-  color: var(--blue-700);
-  line-height: 1.5;}
-.aira-native .aira-rule-summary {display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
-  margin: 4px 0 14px;}
-.aira-native .aira-routing-grid .aira-rule-summary > div:first-child {grid-column: 1 / -1;}
-.aira-native .aira-rule-summary > div {min-width: 0;
-  padding: 10px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--neutral-50) 58%, transparent);}
-.aira-native .aira-rule-summary small {display: block;}
-.aira-native .aira-rule-summary strong {display: block; margin-top: 4px; overflow-wrap: anywhere; font-size: 13px;}
-.aira-native .aira-status, .aira-native .aira-route, .aira-native .aira-outcome {display: inline-flex; align-items: center; width: fit-content; padding: 4px 8px; border-radius: 999px; font-size: 12px; font-weight: 650;}
-.aira-native .aira-status {background: color-mix(in srgb, var(--neutral-100) 90%, transparent); color: var(--neutral-700);}
-.aira-native .aira-route {background: color-mix(in srgb, var(--neutral-100) 80%, transparent); color: var(--blue-700);}
-.aira-native .aira-outcome-answered, .aira-native .aira-outcome-created, .aira-native .aira-outcome-updated {background: color-mix(in srgb, var(--neutral-100) 86%, transparent); color: var(--green-700);}
-.aira-native .aira-outcome-error, .aira-native .aira-outcome-not_understood {background: color-mix(in srgb, var(--neutral-100) 90%, transparent); color: var(--red-700);}
-.aira-native .aira-analytics-table td {vertical-align: top;}
-.aira-native .aira-analytics-table td:first-child {white-space: nowrap;}
-.aira-native .aira-analytics-table td.wrap-cell:first-child {white-space: pre-wrap;}
-.aira-native .aira-risk-table {min-width: 980px;}
-.aira-native .aira-log-table {min-width: 820px;}
-.aira-native .aira-analytics-insight-grid {grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 16px 0;}
-.aira-native .aira-analytics-insight-grid strong {display: block; margin-top: 8px; line-height: 1.45;}
-.aira-native .aira-audit-stack {display: grid; gap: 0; margin-top: 24px;}
-.aira-native .aira-input-audit {gap: 0;}
-.aira-native .aira-moderation-stack {gap: 12px; margin-top: 16px;}
-.aira-native .aira-moderation-card {padding: 16px;}
-.aira-native .aira-moderation-card > h3 {margin: 0; font-size: 16px;}
-.aira-native .aira-moderation-card > p.muted {max-width: 1120px; margin: 8px 0 0; line-height: 1.55;}
-.aira-native .aira-signal-card {margin-top: 14px; background: color-mix(in srgb, var(--neutral-50) 64%, transparent);}
-.aira-native .aira-block-form {display: grid; width: 100%; max-width: 1180px; box-sizing: border-box; grid-template-columns: minmax(220px, 1.25fr) minmax(160px, .85fr) minmax(150px, .8fr) minmax(200px, 1.1fr) auto; align-items: start; gap: 12px; margin: 18px 0 0;}
-.aira-native .aira-block-form label {display: grid; gap: 6px; min-width: 0; color: var(--text-secondary); font-size: 12px; font-weight: 650;}
-.aira-native .aira-block-form input, .aira-native .aira-block-form select {width: 100%; min-width: 0; margin: 0;}
-.aira-native .aira-block-form .btn {align-self: start; min-width: 96px; min-height: 40px; margin-top: 20px; white-space: nowrap;}
-.aira-native .aira-block-table-shell {margin-top: 0;}
-.aira-native .aira-moderation-note {margin: 0; padding: 0 2px 4px; line-height: 1.45;}
-.aira-native .aira-subsection-heading {display: flex; align-items: end; justify-content: space-between; gap: 14px; margin: 22px 0 10px;}
-.aira-native .aira-subsection-heading h4 {margin: 0; font-size: 14px;}
-.aira-native .aira-subsection-heading p {margin: 4px 0 0; font-size: 12px;}
-.aira-native .audit-subtext {display: block; margin-top: 4px; color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere;}
-.aira-native .aira-risk {display: inline-flex; max-width: 260px; padding: 4px 8px; border-radius: 999px; font-size: 12px; line-height: 1.35;}
-.aira-native .aira-risk-low {background: color-mix(in srgb, var(--neutral-100) 86%, transparent); color: var(--green-700);}
-.aira-native .aira-risk-medium {background: color-mix(in srgb, var(--amber-100) 92%, transparent); color: var(--amber-700);}
-.aira-native .aira-risk-high {background: color-mix(in srgb, var(--neutral-100) 92%, transparent); color: var(--red-700);}
-.aira-native .aira-chart-section {padding-top: 20px; border-top: 1px solid var(--aira-line);}
-.aira-native .aira-chart-grid {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 0;}
-.aira-native .aira-chart-card {min-width: 0;}
-.aira-native .aira-chart-card {min-height: 268px;}
-.aira-native .aira-chart-card .section-heading {align-items: center; margin-bottom: 8px;}
-.aira-native .aira-chart-card .section-heading h3 {font-size: 14px;}
-.aira-native .aira-chart-card .section-heading small {white-space: nowrap;}
-.aira-native .aira-chart-card > .muted {display: grid; min-height: 190px; place-items: center; margin: 0; padding: 20px; border: 1px dashed color-mix(in srgb, var(--blue-500) 20%, transparent); border-radius: 11px; background: color-mix(in srgb, var(--neutral-50) 36%, transparent); text-align: center;}
-.aira-native .aira-chart-card .recharts-text {fill: var(--neutral-600);}
-.aira-native .aira-chart-card .recharts-tooltip-wrapper {outline: none;}
-.aira-native .aira-analytics-breakdowns {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px;}
-.aira-native .aira-breakdown-list {display: grid; gap: 8px;}
-.aira-native .aira-breakdown-row {display: flex; justify-content: space-between; gap: 12px; padding: 9px 10px; border-radius: 9px; background: color-mix(in srgb, var(--neutral-50) 58%, transparent);}
-.aira-native .aira-breakdown-row span {overflow-wrap: anywhere;}
-.aira-native .aira-models {display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; margin-top: 16px;}
-.aira-native .aira-models-section {display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0;}
-.aira-native .aira-models-heading {display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;}
-.aira-native .aira-models-heading > div:first-child {flex: 1 1 auto; min-width: 0;}
-.aira-native .aira-models-heading > .button-row {flex: 0 0 auto; flex-wrap: nowrap;}
-.aira-native .aira-models-heading .btn {white-space: nowrap;}
-.aira-native .aira-models-heading h3 {margin: 0; font-size: 15px; color: var(--text-primary);}
-.aira-native .aira-models-heading p {margin: 4px 0 0; font-size: 12.5px;}
-.aira-native .aira-models-list {border: 1px solid var(--aira-line);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--neutral-0) 55%, transparent);
-  box-shadow: none;
-  overflow: hidden;}
-.aira-native .aira-models-row {display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
-  align-items: center;
-  gap: 24px;
-  padding: 16px 18px;}
-.aira-native .aira-models-row + .aira-models-row {border-top: 1px solid var(--aira-line);}
-.aira-native .aira-models-info {min-width: 0;}
-.aira-native .aira-models-title {display: flex; align-items: center; flex-wrap: wrap; gap: 8px;}
-.aira-native .aira-models-title strong {font-size: 14px; color: var(--text-primary);}
-.aira-native .aira-models-info p {margin: 4px 0 0; color: var(--text-secondary); font-size: 12.5px; line-height: 1.45;}
-.aira-native .aira-models-provider {padding: 2px 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--neutral-100) 70%, transparent);
-  color: var(--aira-blue);
-  font-size: 11px;
-  font-weight: 650;}
-.aira-native .aira-models-control {display: grid; gap: 6px; min-width: 0;}
-.aira-native .aira-models-control select {width: 100%; margin: 0; font-size: 13px; font-weight: 500; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;}
-.aira-native .aira-models-meta {display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-height: 18px; color: var(--text-muted); font-size: 11.5px;}
-.aira-native .aira-models-state {padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: .02em;}
-.aira-native .aira-models-state.is-default {background: color-mix(in srgb, var(--neutral-600) 12%, transparent); color: var(--text-secondary);}
-.aira-native .aira-models-state.is-changed {background: color-mix(in srgb, var(--accent-color) 12%, transparent); color: var(--accent-color-strong);}
-.aira-native .aira-models-link {min-height: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent-color-strong);
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;}
-.aira-native .aira-models-link:hover:not(:disabled) {background: none; text-decoration: underline;}
-.aira-native .aira-models-providers {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;}
-.aira-native .aira-models-provider-card {display: grid;
-  align-content: start;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--aira-line);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--neutral-0) 55%, transparent);}
-.aira-native .aira-models-provider-head {display: flex; align-items: baseline; justify-content: space-between; gap: 8px;}
-.aira-native .aira-models-provider-head strong {font-size: 13.5px; color: var(--text-primary);}
-.aira-native .aira-models-provider-head .muted {font-size: 11.5px;}
-.aira-native .aira-models-chips {display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none;}
-.aira-native .aira-models-chip {display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 6px 0 10px;
-  border: 1px solid var(--aira-line);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--neutral-50) 90%, transparent);}
-.aira-native .aira-models-chip code {font-size: 12px; color: var(--text-primary); background: none; padding: 0;}
-.aira-native .aira-models-chip:not(:has(.aira-models-remove)):not(:has(.aira-models-inuse)) {padding-right: 10px;}
-.aira-native .aira-models-inuse {padding: 1px 6px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--green-700) 12%, transparent);
-  color: var(--green-700);
-  font-size: 10.5px;
-  font-weight: 700;}
-.aira-native .aira-models-remove {display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 15px;
-  line-height: 1;
-  cursor: pointer;}
-.aira-native .aira-models-remove:hover:not(:disabled) {background: color-mix(in srgb, var(--red-600) 10%, transparent); color: var(--red-700);}
-.aira-native .aira-models-add {display: flex; gap: 8px;}
-.aira-native .aira-models-add input {flex: 1 1 auto; min-width: 0; margin: 0; font-size: 13px;}
-.aira-native .aira-models-add .btn {flex: 0 0 auto;}
-.aira-native .aira-knowledge-group + .aira-knowledge-group {margin-top: 18px;}
-.aira-native .aira-knowledge-group h4 {margin: 0 0 8px; color: var(--text-secondary); font-size: 11.5px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase;}
-.aira-native .aira-knowledge-row {grid-template-columns: minmax(0, 1fr) auto;}
-.aira-native .aira-knowledge-row.is-off .aira-models-info {opacity: .55;}
-.aira-native .aira-knowledge-meta {margin-top: 4px !important; color: var(--text-muted); font-size: 11.5px;}
-.aira-native .aira-switch {display: inline-flex; align-items: center; gap: 9px; cursor: pointer; user-select: none;}
-.aira-native .aira-switch input {position: absolute; width: 1px; height: 1px; opacity: 0;}
-.aira-native .aira-switch-track {position: relative; width: 38px; height: 22px; flex: 0 0 auto; border-radius: 999px; background: color-mix(in srgb, var(--neutral-600) 35%, transparent); transition: background .18s ease;}
-.aira-native .aira-switch-thumb {position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--bg-card); box-shadow: 0 1px 3px color-mix(in srgb, var(--blue-900) 25%, transparent); transition: transform .18s ease;}
-.aira-native .aira-switch.is-on .aira-switch-track {background: var(--green-500);}
-.aira-native .aira-switch.is-on .aira-switch-thumb {transform: translateX(16px);}
-.aira-native .aira-switch input:focus-visible + .aira-switch-track {outline: 2px solid var(--accent-fill-strong); outline-offset: 2px;}
-.aira-native .aira-switch input:disabled + .aira-switch-track {opacity: .55; cursor: not-allowed;}
-.aira-native .aira-switch-text {min-width: 44px; color: var(--text-secondary); font-size: 12px; font-weight: 700;}
-.aira-native .aira-module-access {margin-top: 18px;}
-.aira-native .aira-module-access code {overflow-wrap: anywhere;}
-.aira-native .aira-module-access .aira-models-add {flex-wrap: wrap; margin-top: 10px;}
-.aira-native .aira-module-access .aira-models-add select {flex: 0 1 auto; min-width: 0; margin: 0; font-size: 13px;}
-.aira-native .aira-module-access .aira-models-add input {flex: 1 1 180px;}
-.aira-native .aira-module-access-search {width: 100%; max-width: 420px; margin: 0;}
-.aira-native .aira-module-access-picker {display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px;}
-.aira-native .aira-data-filters {display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 4px 0 14px;}
-.aira-native .aira-data-filters label {display: grid; gap: 4px; min-width: 140px; flex: 1 1 140px; max-width: 240px;}
-.aira-native .aira-data-filters label span {font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted, var(--neutral-600));}
-.aira-native .aira-data-filters input, .aira-native .aira-data-filters select, .aira-native .aira-data-filters textarea {width: 100%; min-width: 0;}
-.aira-native .aira-data-filters label:has(textarea) {max-width: 520px; flex-basis: 320px;}
-.aira-native .aira-data-summary {display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px;}
-.aira-native .aira-data-result .notice {margin: 0 0 10px;}
-.aira-native .aira-rag .aira-models-section + .aira-models-section {margin-top: 18px;}
-.aira-native .aira-rag .aira-models-heading .aira-module-access-picker {flex: 0 0 auto; flex-wrap: nowrap; margin: 0;}
-.aira-native .aira-rag .aira-section-badge.is-warning {border-color: color-mix(in srgb, var(--orange-600) 30%, transparent); background: color-mix(in srgb, var(--neutral-100) 70%, transparent); color: var(--amber-700);}
-.aira-native .aira-rag-breakdowns {display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin: 14px 0;}
-.aira-native .aira-rag-breakdowns > .aira-rag-breakdown {grid-column: span 2;}
-.aira-native .aira-rag-breakdowns > .aira-rag-breakdown.is-wide {grid-column: span 3;}
-.aira-native .aira-rag-breakdown > small {display: block; margin-bottom: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted, var(--neutral-600));}
-.aira-native .aira-rag-trend {display: flex; align-items: flex-end; gap: 4px; height: 96px; margin: 6px 0 16px; padding: 8px 0 0; border-bottom: 1px solid var(--aira-line);}
-.aira-native .aira-rag-trend-day {display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px;}
-.aira-native .aira-rag-trend-day small {font-size: 10px; color: var(--text-muted, var(--neutral-600)); white-space: nowrap;}
-.aira-native .aira-rag-trend-bar {display: flex; flex-direction: column; justify-content: flex-start; width: 100%; max-width: 28px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--aira-blue); overflow: hidden;}
-.aira-native .aira-rag-trend-zero {width: 100%; background: var(--orange-600);}
-.aira-native .aira-rag-columns {display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px;}
-.aira-native .aira-rag-link {padding: 0; border: 0; background: none; color: var(--aira-blue); font: inherit; text-align: left; cursor: pointer;}
-.aira-native .aira-rag-link:hover {text-decoration: underline;}
-.aira-native .aira-data-filters .aira-rag-check {display: flex; flex: 0 0 auto; align-items: center; gap: 8px; min-width: 0; padding-bottom: 8px;}
-.aira-native .aira-data-filters .aira-rag-check input {width: auto;}
-.aira-native .aira-data-filters .aira-rag-test {max-width: 520px; flex-basis: 320px;}
-.aira-native .aira-rag-traces {display: grid; gap: 8px;}
-.aira-native .aira-rag-trace {min-width: 0; border: 1px solid var(--aira-line); border-radius: 10px; background: var(--bg-card, var(--neutral-0));}
-.aira-native .aira-rag-trace .table-wrap {overflow-x: auto;}
-.aira-native .aira-rag-trace.is-empty {border-left: 3px solid var(--orange-600);}
-.aira-native .aira-rag-trace.is-error {border-left: 3px solid var(--red-600);}
-.aira-native .aira-rag-trace > summary {display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; cursor: pointer; list-style: none;}
-.aira-native .aira-rag-trace > summary::-webkit-details-marker {display: none;}
-.aira-native .aira-rag-trace[open] > summary {border-bottom: 1px solid var(--aira-line);}
-.aira-native .aira-rag-trace-time {font-size: 12px; color: var(--text-muted, var(--neutral-600));}
-.aira-native .aira-rag-trace-question {min-width: 0; overflow-wrap: anywhere;}
-.aira-native .aira-rag-trace-meta {display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; font-size: 12px;}
-.aira-native .aira-rag-trace .table-wrap, .aira-native .aira-rag-trace .notice {margin: 10px 12px;}
-.aira-native .aira-rag-trace-ids {display: block; padding: 0 12px 10px; overflow-wrap: anywhere;}
-.aira-native .aira-rag-snippet {margin-top: 4px; line-height: 1.45;}
-.aira-native .aira-rag-hits {min-width: 640px;}
-.aira-native .aira-rag-hits td:nth-child(2) {min-width: 260px;}
-.aira-native .aira-section-badge.is-warning {border-color: color-mix(in srgb, var(--orange-600) 30%, transparent); background: color-mix(in srgb, var(--neutral-100) 70%, transparent); color: var(--amber-700);}
-.aira-native .aira-feedback {margin-top: 18px;}
-.aira-native .aira-usage .aira-models-heading .aira-module-access-picker {flex: 0 0 auto; flex-wrap: nowrap; margin: 0;}
-.aira-native .aira-feedback .card-grid.aira-stats-grid, .aira-native .aira-usage .card-grid.aira-stats-grid, .aira-native .aira-golden-run .card-grid.aira-stats-grid {grid-template-columns: repeat(4, minmax(0, 1fr));}
+.ui-native .card > small {display: block;}
+.ui-native .card > strong {display: block; margin-top: 5px;}
+.ui-native .card .section-heading {margin-bottom: 12px;}
+.ui-native .card small {color: var(--text-muted);}
+.ui-native details {margin-top: 14px;}
+.ui-native details summary {cursor: pointer; color: var(--accent-color-strong); font-weight: 600;}
+.ui-native .ui-analytics-table td {vertical-align: top;}
+.ui-native .ui-analytics-table td:first-child {white-space: nowrap;}
+.ui-native .ui-analytics-table td.wrap-cell:first-child {white-space: pre-wrap;}
+.ui-native .audit-subtext {display: block; margin-top: 4px; color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere;}
 @media (max-width: 760px) {
-  .aira-native .aira-models-heading { flex-wrap: wrap; }
-  .aira-native .aira-models-heading > div:first-child { flex: 1 1 100%; }
-  .aira-native .aira-feedback .card-grid.aira-stats-grid, .aira-native .aira-usage .card-grid.aira-stats-grid, .aira-native .aira-golden-run .card-grid.aira-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-.aira-native .aira-feedback-reply {margin: 10px 12px; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--neutral-100) 35%, transparent); white-space: pre-line; overflow-wrap: anywhere; font-size: 13px; line-height: 1.55;}
-.aira-native .aira-rag-trace > .btn {margin: 0 12px 12px;}
-.aira-native .aira-golden .aira-models-section + .aira-models-section, .aira-native .aira-models > .aira-models-section + .aira-models-section {margin-top: 18px;}
-.aira-native .aira-golden-form {display: grid; gap: 12px; margin: 4px 0 16px; padding: 16px;}
-.aira-native .aira-golden-form label {display: grid; gap: 4px;}
-.aira-native .aira-golden-form label > span {font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted, var(--neutral-600));}
-.aira-native .aira-golden-form textarea, .aira-native .aira-golden-form input:not([type="checkbox"]) {width: 100%; min-width: 0; box-sizing: border-box; font: inherit;}
-.aira-native .aira-golden-form .aira-rag-check {display: flex; align-items: center; gap: 8px;}
-.aira-native .aira-golden-form-grid {display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;}
-.aira-native .aira-golden tr.is-muted td {opacity: .55;}
-.aira-native .aira-golden-runs > .aira-data-summary {margin-bottom: 14px;}
-.aira-native .aira-golden-state {display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 750; background: color-mix(in srgb, var(--neutral-600) 12%, transparent); color: var(--text-secondary);}
-.aira-native .aira-golden-state.is-passed {background: color-mix(in srgb, var(--green-600) 12%, transparent); color: var(--green-700);}
-.aira-native .aira-golden-state.is-failed {background: color-mix(in srgb, var(--orange-600) 16%, transparent); color: var(--amber-700);}
-.aira-native .aira-golden-state.is-error {background: color-mix(in srgb, var(--red-600) 12%, transparent); color: var(--red-700);}
-.aira-native .aira-usage-prices input {width: 100%; max-width: 120px; min-width: 70px; box-sizing: border-box;}
-@media (max-width: 760px) {
-  .aira-native .aira-rag-trace > summary { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .aira-native .aira-rag-trace-meta { justify-content: flex-start; }
-}
-@media (max-width: 760px) {
-  .aira-native .aira-models-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .aira-native .aira-models-providers { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 760px) {
-  .aira-native .section-heading { flex-direction: column; align-items: stretch; gap: 12px; }
-  .aira-native > .aira-page-header { align-items: stretch; margin-top: 0; }
-  .aira-native > .aira-page-header > .btn { width: 100%; }
-  .aira-native .tabs.aira-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: thin; }
-  .aira-native .aira-tabs .tab { flex: 0 0 auto; }
-  .aira-native .aira-block-form { grid-template-columns: 1fr; align-items: stretch; gap: 10px; margin-top: 16px; }
-  .aira-native .aira-block-form .btn { width: 100%; align-self: stretch; margin-top: 0; }
-  .aira-native .aira-risk-table-shell, .aira-native .aira-log-table-shell, .aira-native .aira-block-table-shell { overflow: visible; border: 0; background: transparent; box-shadow: none; }
-  .aira-native .aira-risk-table, .aira-native .aira-log-table, .aira-native .aira-block-table { display: block; width: 100%; min-width: 0; table-layout: fixed; }
-  .aira-native .aira-risk-table thead, .aira-native .aira-log-table thead, .aira-native .aira-block-table thead { display: none; }
-  .aira-native .aira-risk-table tbody, .aira-native .aira-risk-table tr, .aira-native .aira-risk-table td, .aira-native .aira-log-table tbody, .aira-native .aira-log-table tr, .aira-native .aira-log-table td, .aira-native .aira-block-table tbody, .aira-native .aira-block-table tr, .aira-native .aira-block-table td { display: block; }
-  .aira-native .aira-risk-table tbody tr, .aira-native .aira-log-table tbody tr, .aira-native .aira-block-table tbody tr { margin: 0 0 10px; padding: 12px; border: 1px solid color-mix(in srgb, var(--blue-600) 13%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--neutral-0) 55%, transparent); }
-  .aira-native .aira-risk-table td, .aira-native .aira-log-table td, .aira-native .aira-block-table td { display: grid; grid-template-columns: minmax(86px, .38fr) minmax(0, 1fr); gap: 10px; padding: 6px 0; border: 0; white-space: normal !important; overflow-wrap: anywhere; }
-  .aira-native .aira-risk-table td::before, .aira-native .aira-log-table td::before, .aira-native .aira-block-table td::before { color: var(--text-muted); font-size: 11px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
-  .aira-native .aira-risk-table td:nth-child(1)::before { content: "Sender"; }
-  .aira-native .aira-risk-table td:nth-child(2)::before { content: "Source"; }
-  .aira-native .aira-risk-table td:nth-child(3)::before { content: "Total"; }
-  .aira-native .aira-risk-table td:nth-child(4)::before { content: "Repetition"; }
-  .aira-native .aira-risk-table td:nth-child(5)::before { content: "Signal"; }
-  .aira-native .aira-risk-table td:nth-child(6)::before { content: "Last seen"; }
-  .aira-native .aira-risk-table td:nth-child(7)::before { content: "Chatbot access"; }
-  .aira-native .aira-log-table td:nth-child(1)::before { content: "Time"; }
-  .aira-native .aira-log-table td:nth-child(2)::before { content: "Sender"; }
-  .aira-native .aira-log-table td:nth-child(3)::before { content: "Request input"; }
-  .aira-native .aira-log-table td:nth-child(4)::before { content: "Route"; }
-  .aira-native .aira-log-table td:nth-child(5)::before { content: "Outcome"; }
-  .aira-native .aira-block-table td:nth-child(1)::before { content: "Sender"; }
-  .aira-native .aira-block-table td:nth-child(2)::before { content: "Status"; }
-  .aira-native .aira-block-table td:nth-child(3)::before { content: "Expires"; }
-  .aira-native .aira-block-table td:nth-child(4)::before { content: "Reason"; }
-  .aira-native .aira-block-table td:nth-child(5)::before { content: "Admin"; }
-  .aira-native .aira-block-table td:nth-child(6)::before { content: "Actions"; }
-  .aira-native .aira-analytics-table-shell .empty-state, .aira-native .aira-block-table-shell .empty-state { margin: 0; padding: 14px; border: 1px dashed color-mix(in srgb, var(--blue-600) 20%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--neutral-50) 36%, transparent); text-align: center; }
-  .aira-native .aira-risk-table-shell:has(.aira-risk-table + .empty-state) .aira-risk-table, .aira-native .aira-log-table-shell:has(.aira-log-table + .empty-state) .aira-log-table, .aira-native .aira-block-table-shell:has(.aira-block-table + .empty-state) .aira-block-table { display: none; }
-  .aira-native .aira-subsection-heading { align-items: flex-start; flex-direction: column; gap: 0; }
-  .aira-native .card-grid.aira-routing-grid { grid-template-columns: 1fr; }
-  .aira-native .aira-analytics-content > .aira-stats-grid, .aira-native .aira-analytics-content > .aira-analytics-insight-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .aira-native .aira-analytics-content > .aira-analytics-insight-grid > .card:nth-child(3) { grid-column: 1 / -1; }
-  .aira-native .aira-chart-grid { grid-template-columns: 1fr; }
-  .aira-native .aira-analytics-breakdowns { grid-template-columns: 1fr; }
-  .aira-native .aira-rule-summary { grid-template-columns: 1fr; }
+  .ui-native .section-heading { flex-direction: column; align-items: stretch; gap: 12px; }
+  .ui-native .tabs.ui-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: thin; }
+  .ui-native .ui-tabs .tab { flex: 0 0 auto; }
+  .ui-native .ui-analytics-table-shell .empty-state { margin: 0; padding: 14px; border: 1px dashed color-mix(in srgb, var(--blue-600) 20%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--neutral-50) 36%, transparent); text-align: center; }
 }
 @media (max-width: 520px) {
-  .aira-native .aira-analytics-content > .aira-stats-grid, .aira-native .aira-analytics-content > .aira-analytics-insight-grid { grid-template-columns: 1fr; }
-  .aira-native .aira-analytics-content > .aira-stats-grid > .card:nth-child(3), .aira-native .aira-analytics-content > .aira-analytics-insight-grid > .card:nth-child(3) { grid-column: auto; }
-  .aira-native .aira-analytics-section-heading { flex-direction: column; gap: 8px; }
-  .aira-native .aira-section-badge { align-self: flex-start; }
-}
-.aira-native .aira-rag-breakdown {min-width: 0; padding: 12px 14px; border: 1px solid var(--aira-line); border-radius: 12px; background: color-mix(in srgb, var(--neutral-0) 55%, transparent);}
-.aira-native .aira-rag-breakdown-list {display: grid; gap: 6px; margin: 0; padding: 0; list-style: none;}
-.aira-native .aira-rag-breakdown-list li {position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 5px 8px; border-radius: 7px; font-size: 12px; isolation: isolate;}
-.aira-native .aira-rag-breakdown-label {min-width: 0; overflow: hidden; color: var(--text-primary); text-overflow: ellipsis; white-space: nowrap;}
-.aira-native .aira-rag-breakdown-count {flex: 0 0 auto; color: var(--aira-blue); font-weight: 750; font-variant-numeric: tabular-nums;}
-.aira-native .aira-rag-breakdown-bar {position: absolute; inset: 0 auto 0 0; z-index: -1; border-radius: 7px; background: color-mix(in srgb, var(--accent-color) 10%, transparent);}
-.aira-native .aira-rag-more {margin-top: 8px; font-size: 12px; font-weight: 650;}
-.aira-native .aira-rag-withheld {display: flex; flex-wrap: wrap; align-items: center; gap: 4px; grid-column: 2 / -1; min-width: 0; margin-top: -4px;}
-.aira-native .aira-rag-withheld-label {margin-right: 2px; color: var(--amber-700); font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: .04em;}
-.aira-native .aira-rag-chip {padding: 2px 8px; border: 1px solid color-mix(in srgb, var(--orange-600) 25%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--neutral-100) 80%, transparent); color: var(--amber-700); font-size: 11px; font-weight: 650; white-space: nowrap;}
-.aira-native .aira-rag-chip.is-more {background: transparent;}
-.aira-native .aira-rag-trace > summary:hover {background: color-mix(in srgb, var(--neutral-100) 35%, transparent);}
-.aira-native .aira-rag-trace-meta {flex-wrap: nowrap; white-space: nowrap;}
-.aira-native .aira-candidate-list {display: grid; gap: 0; margin: 0; padding: 0; list-style: none;}
-.aira-native .aira-candidate-list li {display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 2px;}
-.aira-native .aira-candidate-list li + li {border-top: 1px solid color-mix(in srgb, var(--blue-600) 10%, transparent);}
-.aira-native .aira-candidate-list .aira-group-name {width: auto; min-width: 0;}
-@media (max-width: 1100px) {
-  .aira-native .aira-rag-breakdowns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .aira-native .aira-rag-breakdowns > .aira-rag-breakdown, .aira-native .aira-rag-breakdowns > .aira-rag-breakdown.is-wide { grid-column: auto; }
+  .ui-native .ui-analytics-section-heading { flex-direction: column; gap: 8px; }
 }
 @media (max-width: 760px) {
-  .aira-native .aira-rag-breakdowns { grid-template-columns: minmax(0, 1fr); }
-  .aira-native .aira-rag-withheld { grid-column: 1 / -1; margin-top: 0; }
-  .aira-native .aira-rag-trace-meta { flex-wrap: wrap; white-space: normal; }
-  .aira-native .aira-candidate-list li { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .ui-native .filter-bar select, .ui-native .filter-bar input { flex: 1 1 100%; min-width: 0; }
 }
-.aira-native .aira-data-result {min-width: 0; transition: opacity var(--motion-fast, .15s);}
-.aira-native .aira-data-result.is-loading {opacity: .55; pointer-events: none;}
-.aira-native .aira-data-table-wrap {max-height: min(70vh, 760px); overflow: auto; margin-top: 0;}
-.aira-native .aira-data-table {width: max-content; min-width: 100%; font-size: 12.5px;}
-.aira-native .aira-data-table th, .aira-native .aira-data-table td {max-width: 260px; padding: 8px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;}
-.aira-native .aira-data-table td:has(> .aira-datadog-response) {max-width: min(70vw, 900px); white-space: normal;}
-.aira-native .aira-datadog-response {white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 400;}
-.aira-native .aira-data-table th {font-size: 11px; letter-spacing: .02em; text-transform: uppercase;}
-.aira-native .aira-data-table tbody tr:nth-child(even) {background: color-mix(in srgb, var(--neutral-50) 45%, transparent);}
-.aira-native .aira-data-table th:first-child, .aira-native .aira-data-table td:first-child {position: sticky; left: 0; font-weight: 650;}
-.aira-native .aira-data-table td:first-child {z-index: 1; background: color-mix(in srgb, var(--neutral-0) 97%, transparent); box-shadow: inset -1px 0 color-mix(in srgb, var(--blue-600) 12%, transparent);}
-.aira-native .aira-data-table thead th:first-child {z-index: 2; background: rgb(237, 244, 252);}
-.aira-native .aira-data-table thead th {background: rgb(237, 244, 252);}
-.aira-native .aira-data-status {display: inline-flex; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--neutral-100) 90%, transparent); color: var(--neutral-700); font-size: 11px; font-weight: 700;}
-.aira-native .aira-data-status.is-up, .aira-native .aira-data-status.is-ok {background: color-mix(in srgb, var(--neutral-100) 90%, transparent); color: var(--green-700);}
-.aira-native .aira-data-status.is-down {background: color-mix(in srgb, var(--neutral-100) 95%, transparent); color: var(--red-700);}
-.aira-native .aira-data-pager {display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;}
-.aira-native .aira-data-pager .pager {flex: 1 1 auto; margin: 0;}
-.aira-native .aira-data-page-size {display: inline-flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 12px;}
-.aira-native .aira-data-page-size select {min-width: 76px; margin: 0;}
-@media (max-width: 760px) {
-  .aira-native .filter-bar select, .aira-native .filter-bar input { flex: 1 1 100%; min-width: 0; }
-}
-.aira-native .aira-feedback-split {display: grid; gap: 8px; margin: 0; padding: 0; list-style: none;}
-.aira-native .aira-feedback-split li {display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 12px;}
-.aira-native .aira-feedback-split-label {min-width: 0; overflow: hidden; color: var(--text-primary); text-overflow: ellipsis; white-space: nowrap;}
-.aira-native .aira-feedback-split-track {height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--blue-500) 8%, transparent); overflow: hidden;}
-.aira-native .aira-feedback-split-bar {display: flex; height: 100%; min-width: 4px;}
-.aira-native .aira-feedback-split-bar > span {flex-basis: 0; min-width: 0;}
-.aira-native .aira-feedback-split-bar .is-positive {background: var(--green-500);}
-.aira-native .aira-feedback-split-bar .is-negative {background: var(--red-400);}
-.aira-native .aira-feedback-split-count {color: var(--text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap;}
-.aira-native .aira-feedback-split-count .is-bad {color: var(--red-700); font-weight: 700;}

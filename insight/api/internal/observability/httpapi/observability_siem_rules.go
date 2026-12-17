@@ -44,7 +44,7 @@ func isSiemRulesRoute(sub string) bool {
 	return sub == "siem-rules" || sub == "siem-rule" || sub == "siem-rule-setting" || sub == "siem-rule-test"
 }
 
-func (h *ConsoleObservabilityHandler) siemRules(w http.ResponseWriter, r *http.Request, caller observabilityCaller, sub string) {
+func (h *ObservabilityHandler) siemRules(w http.ResponseWriter, r *http.Request, caller observabilityCaller, sub string) {
 	store, okStore := h.issues.(ObservabilitySiemRulesStore)
 	metrics, okMetrics := h.metrics.(observabilitySiemRulesMetrics)
 	if !okStore || !okMetrics {
@@ -171,7 +171,7 @@ func (h *ConsoleObservabilityHandler) siemRules(w http.ResponseWriter, r *http.R
 }
 
 // siemRuleOfWorkspace: a built-in rule, or one of the workspace's own.
-func (h *ConsoleObservabilityHandler) siemRuleOfWorkspace(ctx context.Context, store ObservabilitySiemRulesStore, ws artemis.Workspace, id string) bool {
+func (h *ObservabilityHandler) siemRuleOfWorkspace(ctx context.Context, store ObservabilitySiemRulesStore, ws artemis.Workspace, id string) bool {
 	for _, r := range artemis.SiemBuiltinRules() {
 		if r.ID == id {
 			return true
@@ -194,7 +194,7 @@ func ruleProblem(err error) string {
 }
 
 // siemRuleError answers a failed rule change and says whether it did.
-func (h *ConsoleObservabilityHandler) siemRuleError(w http.ResponseWriter, r *http.Request, err error) bool {
+func (h *ObservabilityHandler) siemRuleError(w http.ResponseWriter, r *http.Request, err error) bool {
 	switch {
 	case err == nil:
 		return false

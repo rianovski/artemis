@@ -161,7 +161,7 @@ export function MetricChart({ api, workspace, range, tick, widget }: { api: Obse
   }
   if (widget.type === "table") {
     return <article className="card obs-chart"><h3>{title}</h3>{!data.current.length ? <EmptyState kind="no-data" />
-      : <div className="table-wrap"><table className="aira-analytics-table obs-table"><thead><tr><th>{widget.query.group_by.join(", ") || "Seri"}</th><th className="num">Value</th></tr></thead>
+      : <div className="table-wrap"><table className="ui-analytics-table obs-table"><thead><tr><th>{widget.query.group_by.join(", ") || "Seri"}</th><th className="num">Value</th></tr></thead>
         <tbody>{data.current.map((c) => <tr key={c.name}><td><GroupName query={widget.query} name={c.name} /></td><td className="num">{compact(c.value)}</td></tr>)}</tbody></table></div>}</article>;
   }
   if (widget.type === "toplist") {
@@ -269,8 +269,8 @@ export function MetricsSummaryTab({ api, workspace, tick, onExplore }: Omit<TabP
     <div className="obs-explorer-main">
       <QueryBar value={search} onSubmit={(next) => setState({ ...state, search: next || undefined })} facets={Object.fromEntries(facets.map((f) => [f.key, f.values.map((v) => v.value)]))} placeholder="e.g. http_server kind:histogram -scope:node" />
       <p className="muted">{rows.length.toLocaleString("en-GB")} of {data.metrics.length.toLocaleString("en-GB")} metrics. Series = how many tag combinations are active now.</p>
-      <div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table">
+      <div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table">
           <thead><tr>
             <th><button type="button" className="obs-sort" aria-pressed={sort === "name"} onClick={() => setState({ ...state, sort: "name" })}>Metric</button></th>
             <th>Type</th><th>Source</th>

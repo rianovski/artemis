@@ -58,10 +58,10 @@ func TestWorkspacesSeedKeepAccessAndMirrorGrants(t *testing.T) {
 			observability.observability_workspaces, observability.observability_workspace_state`,
 		`DELETE FROM observability.observability_team_scopes`,
 		`INSERT INTO observability.observability_team_scopes (team_id, cluster, project, granted_by) VALUES
-			('lab', 'lab-k3s', 'lab-platform', 'admin'),
+			('lab', 'shop-k3s', 'shop-platform', 'admin'),
 			('lab', 'demo-shop-dev', 'demo-shop-dev', 'admin'),
 			('demo-shop',  'demo-shop-dev', 'demo-shop-dev', 'admin'),
-			('network',   'lab-vm', 'lab-platform', 'admin')`,
+			('network',   'lab-vm', 'shop-platform', 'admin')`,
 	} {
 		if _, err := db.ExecContext(ctx, statement); err != nil {
 			t.Fatal(err)
@@ -99,8 +99,8 @@ func TestWorkspacesSeedKeepAccessAndMirrorGrants(t *testing.T) {
 		}
 	}
 	sort.Strings(slugs)
-	// lab-platform is a project label in two clusters: the second gets cluster-project.
-	if want := []string{"demo-shop-dev", "lab-platform", "lab-vm-lab-platform"}; !wsEqual(slugs, want) {
+	// shop-platform is a project label in two clusters: the second gets cluster-project.
+	if want := []string{"demo-shop-dev", "shop-platform", "lab-vm-shop-platform"}; !wsEqual(slugs, want) {
 		t.Fatalf("slugs = %v", slugs)
 	}
 	if got := scopeRows(t, store); !wsEqual(got, before) {
@@ -170,7 +170,7 @@ func TestWorkspacesSeedKeepAccessAndMirrorGrants(t *testing.T) {
 	if err := store.SetGrant(ctx, "network", Workspace{Cluster: "new-cluster", Project: "new-cluster"}, true, "admin"); err != nil {
 		t.Fatal(err)
 	}
-	if got := allowedKeys(t, store, "network"); !wsEqual(got, []string{"lab-vm/lab-platform", "new-cluster/new-cluster"}) {
+	if got := allowedKeys(t, store, "network"); !wsEqual(got, []string{"lab-vm/shop-platform", "new-cluster/new-cluster"}) {
 		t.Fatalf("network = %v", got)
 	}
 	if err := store.SetGrant(ctx, "network", Workspace{Cluster: "never", Project: "never"}, false, "admin"); err != nil {
@@ -190,7 +190,7 @@ func TestWorkspacesSeedKeepAccessAndMirrorGrants(t *testing.T) {
 	if got := allowedKeys(t, store, "pay"); len(got) != 0 {
 		t.Fatalf("pay after delete = %v", got)
 	}
-	teams, err := store.WorkspaceTeams(ctx, Workspace{Cluster: "lab-k3s", Project: "lab-platform"})
+	teams, err := store.WorkspaceTeams(ctx, Workspace{Cluster: "shop-k3s", Project: "shop-platform"})
 	if err != nil || !wsEqual(teams, []string{"lab"}) {
 		t.Fatalf("notify teams = %v %v", teams, err)
 	}

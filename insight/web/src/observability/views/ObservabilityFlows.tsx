@@ -135,8 +135,8 @@ export function NetworkFlowsView({ api, workspace, range, tick }: TabProps) {
         <Stat label="Outside the cluster" value={rate(external)} />
       </div>
       <FlowMap flows={rows} />
-      {!rows.length ? <p className="muted obs-empty">No flows match.</p> : <div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table">
+      {!rows.length ? <p className="muted obs-empty">No flows match.</p> : <div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table">
           <thead><tr><th>Source</th><th>Destination</th><th className="num">Sent</th><th className="num">Received</th><th className="num">Connections</th><th className="num">Requests/s</th><th className="num">Latency</th><th className="num">Retransmits/s</th><th className="num">Failed connects/s</th></tr></thead>
           <tbody>{rows.map((f) => <tr key={`${f.source.kind}:${f.source.name}→${f.destination.kind}:${f.destination.name}`}>
             <FlowEndCell end={f.source} />

@@ -87,7 +87,7 @@ function Overview({ data, findings, warnings, onTab }: { data: ObsPodDetail; fin
       {warnings > 0 && <p className="muted"><button type="button" className="obs-link" onClick={() => onTab("events")}>{warnings} warning event{warnings > 1 ? "s" : ""}</button> from Kubernetes in this range.</p>}
     </section>
     <section className="obs-section"><h4>Containers ({data.containers.length})</h4>
-      <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+      <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
         <thead><tr><th>Container</th><th>State</th><th className="num">Restarts</th><th className="num">CPU now / request / limit</th><th className="num">Memory now / limit</th><th className="num">Throttled</th></tr></thead>
         <tbody>{data.containers.map((c) => <tr key={c.name}>
           <td><strong>{c.name}</strong><small className="muted obs-block">{c.image_id ? <EntityLink entity={{ kind: "image", name: c.image_id }} code>{c.image || c.image_id.slice(0, 19)}</EntityLink> : c.image || "image not reported"}</small></td>
@@ -165,7 +165,7 @@ function PodTraces({ api, workspace, range, pod }: Props) {
       <small className="muted">Requests this pod served or made. Open one for its spans, logs and the line that failed.</small></div>
     {error ? <LoadError message={error} /> : !data ? <Skeleton lines={6} /> : !data.traces.length
       ? <p className="muted obs-empty">No traces from this pod in this range. Spans come from HTTP, gRPC and database calls the agent sees, or from an OpenTelemetry SDK in the app.</p>
-      : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+      : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
         <thead><tr><th>Request</th><th>Service</th><th>Start</th><th className="num">Duration</th><th className="num">Spans</th><th className="num">Errors</th></tr></thead>
         <tbody>{shown.map((t) => <tr key={t.trace_id} className={t.errors ? "obs-event-row is-bad" : ""}>
           <td><EntityLink entity={{ kind: "trace", id: t.trace_id }}>{t.root_name || t.trace_id.slice(0, 16)}</EntityLink></td>
@@ -202,7 +202,7 @@ function PodNetwork({ api, workspace, range, pod, namespace, data }: Props & { d
     <section className="obs-section"><h4>Who it talks to ({mine.length})</h4>
       {!flows.data ? <Skeleton lines={3} /> : !flows.data.available ? <EmptyState kind="not-collected" what="Connection flows need the flows exporter running next to the agent in this cluster." /> : !mine.length
         ? <p className="muted obs-empty">No connections from or to this pod were recorded in this range.</p>
-        : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+        : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
           <thead><tr><th>Direction</th><th>Peer</th><th className="num">Requests/s</th><th className="num">Latency</th><th className="num">Sent</th><th className="num">Received</th></tr></thead>
           <tbody>{mine.map((f, i) => {
             const out = f.source.endsWith(`/${pod}`) || f.source === pod;
@@ -249,7 +249,7 @@ function PodSecurity({ api, workspace, range, namespace, data }: Props & { data:
       {sec.data.controls.length > 0 && <section className="obs-section"><h4>Configuration</h4><ul className="obs-finding-list">{sec.data.controls.map((c) => <li key={c.key} className={`is-${c.severity === "critical" ? "bad" : c.severity === "high" ? "warn" : "info"}`}>
         <div className="obs-finding-head"><span className="obs-chip">{c.severity}</span><strong>{c.title || c.control}</strong></div>{c.remediation && <p className="muted">{c.remediation}</p>}</li>)}</ul></section>}
       <section className="obs-section"><h4>Vulnerabilities ({sec.data.vulnerabilities.length})</h4>
-        {!sec.data.vulnerabilities.length ? <p className="muted obs-empty">No known vulnerabilities in this workload's images.</p> : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+        {!sec.data.vulnerabilities.length ? <p className="muted obs-empty">No known vulnerabilities in this workload's images.</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
           <thead><tr><th>Severity</th><th>Vulnerability</th><th>Package</th><th>Installed</th><th>Fixed in</th><th>Container</th></tr></thead>
           <tbody>{sec.data.vulnerabilities.map((v) => <tr key={`${v.container}|${v.id}|${v.package}`}><td><span className={`obs-chip is-${v.severity === "critical" ? "bad" : v.severity === "high" ? "warn" : "info"}`}>{v.severity}</span></td>
             <td><EntityLink entity={{ kind: "cve", id: v.id }} code /></td><td><code>{v.package}</code></td><td>{v.version}</td><td>{v.fixed || <span className="muted">no fix yet</span>}</td><td><code>{v.container}</code></td></tr>)}</tbody>

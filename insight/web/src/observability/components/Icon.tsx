@@ -14,7 +14,7 @@ const paths = {
   rocket: <><path d="M14 4c2.6-1.1 4.7-1 6-1-0.1 2.3.1 4.3-1 6l-7.3 7.3-4.2-4.2Z"/><path d="m12 7 5 5M7.5 12.5 4 16l4 1 1 4 3.5-3.5M5 5l3 3"/></>,
   alert: <><path d="M10.3 4.2 2.8 18a2 2 0 0 0 1.8 3h14.8a2 2 0 0 0 1.8-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></>,
   book: <><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5Z"/><path d="M4 5.5v16M8 7h8M8 11h7"/></>,
-  // AIRA is a chat assistant: a speech bubble says what it does.
+  // A speech bubble: a chat or a message.
   chat: <><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M8 10h8M8 13h5"/></>,
   check: <><path d="m5 12.5 4.5 4.5L19 7.5"/></>,
   nodes: <><circle cx="5" cy="12" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="12" cy="19" r="2"/><path d="m6.7 10.8 3.6-4.6m3.4 0 3.6 4.6m0 2.4-3.6 4.6m-3.4 0-3.6-4.6"/></>,
@@ -38,7 +38,7 @@ const paths = {
   bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></>,
   // A switch above two devices, as a topology draws them.
   topology: <><rect x="9" y="3" width="6" height="4" rx="1"/><rect x="3" y="17" width="6" height="4" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/><path d="M12 7v5M6 17v-2.5h12V17M12 12v2.5"/></>,
-  // A console with a prompt: the AIRA Command Center, set apart from AIRA's chat bubble.
+  // A terminal with a prompt: a command or a shell.
   command: <><rect x="3" y="4" width="18" height="14" rx="2"/><path d="m7 9 3 2.5L7 14M12 14h5M9 21h6M12 18v3"/></>,
   search: <><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></>,
   plus: <path d="M12 5v14M5 12h14"/>,

@@ -49,7 +49,7 @@ func TestMobileSummarisesCrashesScreensAndVersionsWithinTheWorkspace(t *testing.
 		t.Fatalf("without a session only failures are listed: %+v", got.Events)
 	}
 	for _, query := range f.logQL {
-		if !strings.Contains(query, `cluster="lab-k3s"`) || !strings.Contains(query, `project="lab-platform"`) || !strings.Contains(query, `source="mobile"`) {
+		if !strings.Contains(query, `cluster="shop-k3s"`) || !strings.Contains(query, `project="shop-platform"`) || !strings.Contains(query, `source="mobile"`) {
 			t.Fatalf("unscoped query: %s", query)
 		}
 	}

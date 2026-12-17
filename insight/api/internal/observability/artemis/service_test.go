@@ -67,7 +67,7 @@ func (f *fakeQuerier) count() int {
 	return len(f.asked)
 }
 
-var demo = Workspace{Cluster: "lab-k3s", Project: "lab-platform"}
+var demo = Workspace{Cluster: "shop-k3s", Project: "shop-platform"}
 
 func svcSample(name string, v float64) Sample {
 	return Sample{Labels: map[string]string{"service_name": name, "k8s_namespace_name": "artemis-demo", "deployment_environment_name": "demo"}, Value: v}
@@ -109,7 +109,7 @@ func TestOverviewTurnsNaNIntoNullAndScopesEveryQuery(t *testing.T) {
 	}
 	for _, expr := range f.asked {
 		apm := strings.Contains(expr, "traces_") || strings.Contains(expr, "unified_slo")
-		scoped := strings.Contains(expr, `artemis_project="lab-platform"`) || strings.Contains(expr, `project="lab-platform"`)
+		scoped := strings.Contains(expr, `artemis_project="shop-platform"`) || strings.Contains(expr, `project="shop-platform"`)
 		if !scoped {
 			t.Errorf("query is not limited to the workspace: %s", expr)
 		}
@@ -164,7 +164,7 @@ func TestLabelValuesAreQuoted(t *testing.T) {
 	if ValidLabel(w.Cluster) {
 		t.Fatal("a value with quotes and braces must not pass ValidLabel")
 	}
-	for _, ok := range []string{"lab-k3s", "GET /orders/<int:order_id>"[:11], "demo_db", "a.b:c"} {
+	for _, ok := range []string{"shop-k3s", "GET /orders/<int:order_id>"[:11], "demo_db", "a.b:c"} {
 		if !ValidLabel(ok) {
 			t.Errorf("ValidLabel(%q) = false", ok)
 		}
@@ -314,13 +314,13 @@ func TestIntegrationPagesStayInTheWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, expr := range f.asked {
-		if !strings.Contains(expr, `project="lab-platform"`) && !strings.Contains(expr, `artemis_project="lab-platform"`) {
+		if !strings.Contains(expr, `project="shop-platform"`) && !strings.Contains(expr, `artemis_project="shop-platform"`) {
 			t.Errorf("query is not limited to the workspace: %s", expr)
 		}
 		if strings.Contains(expr, "traces_service_graph") && strings.Contains(expr, " or ") {
 			// Both halves of an edge union must carry the workspace.
 			for _, half := range strings.Split(expr, " or ") {
-				if !strings.Contains(half, `artemis_project="lab-platform"`) {
+				if !strings.Contains(half, `artemis_project="shop-platform"`) {
 					t.Errorf("edge half is not limited to the workspace: %s", half)
 				}
 			}

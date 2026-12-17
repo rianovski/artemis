@@ -13,7 +13,7 @@ import (
 func TestTargetPolicyKeepsChecksOffTheInternalNetwork(t *testing.T) {
 	p := NewTargetPolicy("", "")
 	for raw, viaProxy := range map[string]bool{
-		"https://console.example.com":              false,
+		"https://insight.example.com":              false,
 		"https://SIT-shop.example.net/api/health":  true,
 		"http://app.example.com:8080/ready?deep=1": false,
 	} {
@@ -94,9 +94,9 @@ func TestImportDraftReadsGatusConditions(t *testing.T) {
 }
 
 const gatusStatuses = `[
- {"name":"Artemis Insight web | https://console.example.com","group":"console-k3s","key":"a","results":[
-   {"status":200,"hostname":"console.example.com","duration":45000000,"conditionResults":[{"condition":"[STATUS] (200) < 400","success":true}],"success":true,"timestamp":"2026-11-16T11:00:00Z"}]},
- {"name":"Core API ready | http://console-api.console:8081/health/ready","group":"console-k3s","key":"b","results":[
+ {"name":"Artemis Insight web | https://insight.example.com","group":"demo-k3s","key":"a","results":[
+   {"status":200,"hostname":"insight.example.com","duration":45000000,"conditionResults":[{"condition":"[STATUS] (200) < 400","success":true}],"success":true,"timestamp":"2026-11-16T11:00:00Z"}]},
+ {"name":"Orders API ready | http://orders-api.shop:8081/health/ready","group":"demo-k3s","key":"b","results":[
    {"status":503,"duration":1000000,"errors":["boom"],"conditionResults":[{"condition":"[STATUS] (503) == 200","success":false},{"condition":"[RESPONSE_TIME] (1) < 2000","success":true}],"success":false,"timestamp":"2026-11-16T11:00:00Z"}]},
  {"name":"Other","group":"elsewhere","key":"c","results":[{"success":false,"conditionResults":[{"condition":"[CONNECTED] == true","success":false}],"timestamp":"2026-11-16T11:00:00Z"}]}
 ]`
@@ -113,15 +113,15 @@ func TestManagedFailuresNameTheConditionPerSite(t *testing.T) {
 	}))
 	defer server.Close()
 	g := NewGatusReader("pdc="+server.URL+",drc=http://127.0.0.1:1", nil)
-	got := g.managedFailures(context.Background(), Workspace{Cluster: "console-k3s"})
-	if len(got) != 1 || len(got["Core API ready"]) != 1 {
+	got := g.managedFailures(context.Background(), Workspace{Cluster: "demo-k3s"})
+	if len(got) != 1 || len(got["Orders API ready"]) != 1 {
 		t.Fatalf("%+v", got)
 	}
-	f := got["Core API ready"][0]
+	f := got["Orders API ready"][0]
 	if f.Location != "pdc" || len(f.Conditions) != 1 || f.Conditions[0] != "[STATUS] (503) == 200" || f.Errors[0] != "boom" {
 		t.Fatalf("%+v", f)
 	}
-	g.managedFailures(context.Background(), Workspace{Cluster: "console-k3s"})
+	g.managedFailures(context.Background(), Workspace{Cluster: "demo-k3s"})
 	if asked.Load() != 1 {
 		t.Errorf("statuses are kept a minute, asked %d times", asked.Load())
 	}
@@ -146,7 +146,7 @@ func TestExternalRowsKeepTheirWorkspaceAndGroups(t *testing.T) {
 	}))
 	defer server.Close()
 	sources := []GatusSource{
-		{Name: "team", URL: server.URL, Cluster: "c1", Groups: []string{"console-k3s"}, token: "t0k"},
+		{Name: "team", URL: server.URL, Cluster: "c1", Groups: []string{"demo-k3s"}, token: "t0k"},
 		{Name: "other", URL: server.URL + "/x", Cluster: "c2"},
 	}
 	g := NewGatusReader("-", func(context.Context) ([]GatusSource, error) { return sources, nil })
@@ -158,7 +158,7 @@ func TestExternalRowsKeepTheirWorkspaceAndGroups(t *testing.T) {
 		t.Fatalf("%v %+v %v", problems, rows, auth.Load())
 	}
 	web, api := rows[0], rows[1]
-	if web.Name != "Artemis Insight web" || web.Target != "https://console.example.com" || !*web.Up || *web.UptimePct != 100 || *web.DurationMs != 45 ||
+	if web.Name != "Artemis Insight web" || web.Target != "https://insight.example.com" || !*web.Up || *web.UptimePct != 100 || *web.DurationMs != 45 ||
 		web.Source != "external" || web.SourceName != "team" || web.Import == nil || len(web.Failing) != 0 {
 		t.Fatalf("%+v", web)
 	}
@@ -188,12 +188,12 @@ func TestSyntheticsShowsSitesCodesAndGatusCertificates(t *testing.T) {
 		{contains: "probe_ssl_cert_expires_in_seconds", samples: []Sample{{Labels: labels(), Value: 30}}},
 	}}
 	r, _ := ParseRange("1h")
-	page, err := NewService(f).Synthetics(context.Background(), Workspace{Cluster: "console-k3s"}, r)
+	page, err := NewService(f).Synthetics(context.Background(), Workspace{Cluster: "demo-k3s"}, r)
 	if err != nil || len(page.Probes) != 1 {
 		t.Fatal(err, page)
 	}
 	row := page.Probes[0]
-	if *row.Up || row.Source != "gatus" || row.Group != "console-k3s" || *row.HTTPStatus != 503 || *row.CertExpiresIn != 30 {
+	if *row.Up || row.Source != "gatus" || row.Group != "demo-k3s" || *row.HTTPStatus != 503 || *row.CertExpiresIn != 30 {
 		t.Fatalf("%+v", row)
 	}
 	if len(row.Locations) != 2 || row.Locations[0].Location != "drc" || !row.Locations[0].Up || *row.Locations[0].DurationMs != 20 || row.Locations[1].Up {

@@ -57,8 +57,8 @@ func observabilitySubs(t *testing.T) []string {
 
 func TestObservabilityEveryHandledPathIsRouted(t *testing.T) {
 	for _, sub := range observabilitySubs(t) {
-		if !slices.Contains(ConsoleObservabilityRoutes, consoleObservabilityPath+"/"+sub) {
-			t.Errorf("the handler serves %q but ConsoleObservabilityRoutes does not list it", sub)
+		if !slices.Contains(ObservabilityRoutes, observabilityPath+"/"+sub) {
+			t.Errorf("the handler serves %q but ObservabilityRoutes does not list it", sub)
 		}
 	}
 }
@@ -75,9 +75,9 @@ func TestObservabilityEveryPathTheWebCallsIsRouted(t *testing.T) {
 		t.Fatalf("found only %d paths: has the client changed shape?", len(found))
 	}
 	for _, match := range found {
-		path := consoleObservabilityPath + "/" + string(match[1])
-		if !slices.Contains(ConsoleObservabilityRoutes, path) {
-			t.Errorf("the web client calls %s but ConsoleObservabilityRoutes does not list it", path)
+		path := observabilityPath + "/" + string(match[1])
+		if !slices.Contains(ObservabilityRoutes, path) {
+			t.Errorf("the web client calls %s but ObservabilityRoutes does not list it", path)
 		}
 	}
 }

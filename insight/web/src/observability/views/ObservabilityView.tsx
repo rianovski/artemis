@@ -32,7 +32,7 @@ import { RumExplorerTab } from "./ObservabilityExperience.tsx";
 import { MobileTab } from "./ObservabilityMobile.tsx";
 import { QueryMetricsTab } from "./ObservabilityDbm.tsx";
 import type { ObservedIncident } from "../domain/observedIncident.ts";
-import type { SessionUser } from "../session/storage.ts";
+import type { SessionUser } from "../session/user.ts";
 import { EndpointPage, NotebooksTab, ScorecardsTab, UniversalServicesTab, investigationSeed, type NotebookSeed } from "./ObservabilityInvestigate.tsx";
 import { urlParams, writeUrl } from "./observabilityUrl.ts";
 import { groupOf, groupWorkspaces, projectLabel, setupViewFor } from "../domain/observabilityWorkspaces.ts";
@@ -374,7 +374,7 @@ export function ObservabilityView({ showToast, isAdmin, teams, api = observabili
     return [...traceId, ...all.filter((item) => item.label.toLowerCase().includes(needle) || (item.detail ?? "").toLowerCase().includes(needle))].slice(0, 40);
   }, [api, workspace, selected, navGroups, openEntity, list, groups]);
 
-  return <ObsCanManage.Provider value={isAdmin}><ObsNavContext.Provider value={nav}><ObsTimeContext.Provider value={timeContext}><ObsLiveContext.Provider value={tracker}><section ref={root} className="panel aira-native observability" aria-labelledby="observability-title">
+  return <ObsCanManage.Provider value={isAdmin}><ObsNavContext.Provider value={nav}><ObsTimeContext.Provider value={timeContext}><ObsLiveContext.Provider value={tracker}><section ref={root} className="panel ui-native observability" aria-labelledby="observability-title">
     <div className="obs-layout">
     <div className="obs-content">
     <header className="obs-topbar" ref={topbar}>
@@ -556,8 +556,8 @@ function ServicesTable({ services, onOpen, onWarm, trends, f, onSort, tracers, l
   // One environment for every row (often the SDK's "default") says nothing per row: it moves to the heading.
   const envs = new Set(services.map((row) => row.environment || ""));
   const oneEnv = envs.size === 1 ? [...envs][0] : null;
-  return <Paged rows={services} reset={JSON.stringify(f)}>{(page, pager) => <><div className="table-wrap aira-analytics-table-shell obs-phone-cards-wrap">
-    <table className="aira-analytics-table obs-table obs-svc-table obs-phone-cards" data-own-filter="">
+  return <Paged rows={services} reset={JSON.stringify(f)}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell obs-phone-cards-wrap">
+    <table className="ui-analytics-table obs-table obs-svc-table obs-phone-cards" data-own-filter="">
       <thead><tr>
         <ServiceSortHead id="name" label={oneEnv === null ? "Service / Environment" : "Service"} title={oneEnv ? `Every service here reports the environment "${oneEnv}"` : undefined} f={f} onSort={onSort} num={false} />
         <ServiceSortHead id="rps" label="Requests/s" f={f} onSort={onSort} />
@@ -702,7 +702,7 @@ function WorkloadsTab({ api, workspace, range, tick }: { api: ObservabilityApi; 
       <TimeChart title="Memory" hint="top 10 pods, working set" series={data.memory} rangeKey={data.range} format={(value) => bytes(value)} />
     </div>
     <div className="obs-section">
-      <div className="aira-analytics-section-heading">
+      <div className="ui-analytics-section-heading">
         <div><h3>Pod</h3><p className="muted">{data.pods.length} pods. CPU from the last 5 minutes; restarts in {rangeText(data.range)}.</p></div>
         <input className="obs-filter" type="search" placeholder="Search namespace, pod or image" aria-label="Search pods" value={state.q ?? ""} onChange={(event) => setState({ ...state, q: event.target.value || undefined })} />
       </div>
@@ -718,8 +718,8 @@ function WorkloadsTab({ api, workspace, range, tick }: { api: ObservabilityApi; 
           <span className={`obs-health-dot is-${r === "OOMKilled" || r === "CrashLoopBackOff" || /Image/.test(r) ? "bad" : "warn"}`} aria-hidden="true" />{r}<span className="obs-state-count">{n}</span>
         </button>)}
       </div>}
-      <Paged rows={pods} reset={JSON.stringify(state)}>{(page, pager) => <><div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table obs-pod-table" data-own-filter="">
+      <Paged rows={pods} reset={JSON.stringify(state)}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table obs-pod-table" data-own-filter="">
           <thead><tr><th title={podPrefix ? `Pod names shown without ${podPrefix}` : undefined}>Pod / Namespace{podPrefix && <span className="obs-th-prefix"> · {podPrefix}…</span>}</th><th>Status</th><th title={imagePrefix ? `Image names shown without ${imagePrefix}` : undefined}>Image{imagePrefix && <span className="obs-th-prefix"> · {imagePrefix}…</span>}</th><th className="num">CPU / limit</th><th className="num">Memory / limit</th><th className="num">Restart</th></tr></thead>
           <tbody>{!pods.length && <tr><td colSpan={6} className="muted obs-empty">No pod matches this filter.</td></tr>}{page.map((pod) => <tr key={`${pod.namespace}/${pod.pod}`}>
             <td className="obs-pod-cell" title={pod.pod}><span className="obs-pod-name"><span className={`obs-health-dot ${phaseState(pod.phase)}`} aria-hidden="true" /><EntityLink entity={{ kind: "pod", namespace: pod.namespace, name: pod.pod }} code>{podPrefix && pod.pod.startsWith(podPrefix) ? pod.pod.slice(podPrefix.length) : pod.pod}</EntityLink></span>
@@ -734,9 +734,9 @@ function WorkloadsTab({ api, workspace, range, tick }: { api: ObservabilityApi; 
       </div>{pager}</>}</Paged>
     </div>
     <div className="obs-section">
-      <div className="aira-analytics-section-heading"><div><h3>Deployment</h3><p className="muted">Deployments in this workspace's namespaces.</p></div></div>
-      {!data.deployments.length ? <p className="muted obs-empty">None.</p> : <Paged rows={data.deployments} reset={null}>{(page, pager) => <><div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table">
+      <div className="ui-analytics-section-heading"><div><h3>Deployment</h3><p className="muted">Deployments in this workspace's namespaces.</p></div></div>
+      {!data.deployments.length ? <p className="muted obs-empty">None.</p> : <Paged rows={data.deployments} reset={null}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table">
           <thead><tr><th>Namespace</th><th>Deployment</th><th className="num">Ready</th><th className="num">Missing</th></tr></thead>
           <tbody>{page.map((d) => <tr key={`${d.namespace}/${d.name}`}>
             <td><EntityLink entity={{ kind: "namespace", name: d.namespace }} /></td>

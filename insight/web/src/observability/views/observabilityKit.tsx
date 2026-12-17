@@ -263,7 +263,7 @@ export function SidePanel({ label, onClose, header, actions, children, wide = tr
           </span>}
           <button type="button" className="btn btn-secondary obs-icon-btn" onClick={onClose} aria-label="Close" title="Close (Esc)"><Icon name="close" /></button></div>
       </header>
-      <div className="obs-sidepanel-body aira-native observability">{children}</div>
+      <div className="obs-sidepanel-body ui-native observability">{children}</div>
     </div>
   </div>, document.body);
 }

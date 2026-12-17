@@ -54,7 +54,7 @@ func windowsLayer(t *testing.T) []byte {
 func TestHostInstallScriptsAndPackage(t *testing.T) {
 	h := NewArtemisHostInstallHandler(fakeHostsTokens{"aet_live": true}, fakeHostPackages{body: windowsLayer(t)})
 	get := func(path, token string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest(http.MethodGet, "https://console.example"+path, nil)
+		r := httptest.NewRequest(http.MethodGet, "https://insight.example"+path, nil)
 		if token != "" {
 			r.Header.Set("Authorization", "Bearer "+token)
 		}
@@ -64,7 +64,7 @@ func TestHostInstallScriptsAndPackage(t *testing.T) {
 	}
 
 	sh := get(HostInstallShPath, "")
-	if sh.Code != http.StatusOK || !strings.Contains(sh.Body.String(), "https://console.example/api/public/artemis/host-package?os=linux") {
+	if sh.Code != http.StatusOK || !strings.Contains(sh.Body.String(), "https://insight.example/api/public/artemis/host-package?os=linux") {
 		t.Fatalf("install.sh: %d %s", sh.Code, sh.Body)
 	}
 	ps := get(HostInstallPs1Path, "").Body.String()
@@ -100,7 +100,7 @@ func TestHostInstallScriptsAndPackage(t *testing.T) {
 func TestPublicBaseRefusesOddHosts(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
 	r.Header.Set("X-Forwarded-Host", "evil.example; rm -rf /")
-	if got := publicBase(r); got != "https://console.example.com" {
+	if got := publicBase(r); got != "https://insight.example.com" {
 		t.Fatalf("publicBase = %q", got)
 	}
 }

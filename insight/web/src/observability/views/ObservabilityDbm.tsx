@@ -57,7 +57,7 @@ function PlanSection({ data }: { data: ObsQueryDetail }) {
   const compared = plans.find((p) => p.signature === older && p !== current);
   const change = current?.cost && compared?.cost ? current.cost / compared.cost : null;
   return <section className="obs-section"><h3>Explain plan{plans.length > 1 ? ` · changed (${plans.length} plans in 7 days)` : ""}</h3>
-    {plans.length > 1 && <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+    {plans.length > 1 && <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
       <thead><tr><th>Plan</th><th>First seen</th><th>Last seen</th><th className="num">Times taken</th><th className="num">Estimated cost</th><th></th></tr></thead>
       <tbody>{plans.map((p, i) => <tr key={p.signature}>
         <td><code>{p.signature}</code>{i === 0 && <span className="obs-chip is-ok">current</span>}</td>
@@ -122,7 +122,7 @@ export function QueryPanel({ api, workspace, range, statement, onClose }: { api:
             <span className="obs-toplist-bar"><span style={{ width: `${(100 * w.count) / Math.max(totalWait, 1)}%` }} /></span><strong>{data.wait_unit === "samples" ? `${Math.round(w.count).toLocaleString("en-GB")}×` : ms(w.count)}</strong></li>)}</ol>}
         </section>
         <section className="obs-section"><h3>Samples ({data.samples.length})</h3>
-          {!data.samples.length ? <p className="muted obs-empty">No samples in this range.</p> : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+          {!data.samples.length ? <p className="muted obs-empty">No samples in this range.</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
             <thead><tr><th>Time</th><th>Database</th><th>User</th><th>State</th><th className="num">Duration</th><th>Waiting on</th>{traced.length > 0 && <th>Trace</th>}</tr></thead>
             <tbody>{data.samples.map((s, i) => <tr key={`${s.time}/${i}`}><td className="obs-nowrap">{clock(s.time)}</td><td>{s.database}</td><td>{s.user}</td>
               <td><span className={`obs-chip${s.state.startsWith("idle in transaction") ? " is-warn" : s.state === "active" ? " is-ok" : ""}`}>{s.state || "-"}</span></td><td className="num">{ms(s.duration_ms)}</td><td>{s.wait_event || "-"}</td>
@@ -213,8 +213,8 @@ export function QueryMetricsTab({ api, workspace, range, tick }: { api: Observab
     <div className="obs-explorer-main">
       <QueryBar value={search} onSubmit={(next) => setState({ ...state, search: next || undefined })} facets={Object.fromEntries(facets.map((f) => [f.key, f.values.map((v) => v.value)]))} placeholder="e.g. database:inventory_db UPDATE" />
       <p className="muted">{rows.length} of {data.queries.length} queries{data.truncated ? " (top 200 by time)" : ""}. Total time = milliseconds per second the database spent on the query.</p>
-      <Paged rows={rows} reset={JSON.stringify(state)}>{(page, pager) => <><div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table obs-query-metrics">
+      <Paged rows={rows} reset={JSON.stringify(state)}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table obs-query-metrics">
           <thead><tr><th>Query</th>{header("time", "Total time")}{header("mean", "Average")}{header("calls", "Calls/s")}{header("rows", "Rows/call")}{header("change", "Change")}<th className="num">Share</th></tr></thead>
           <tbody>{page.map((q) => {
             const shown = splitSqlComment(q.text || "");

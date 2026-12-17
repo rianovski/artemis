@@ -17,7 +17,7 @@ import (
 )
 
 // Phase 17.1: uptime checks run on Gatus. The managed Gatus (one per site,
-// namespace console-synthetics) is scraped by the hub's vmagent into the
+// namespace artemis-synthetics) is scraped by the hub's vmagent into the
 // probe_* series the page already reads; what metrics cannot carry (which
 // condition failed, the error) is read here from its endpoint statuses API.
 // A Gatus another team runs (17.1c) is only read here, never scraped.
@@ -91,8 +91,8 @@ type gatusCached struct {
 }
 
 // DefaultManagedGatus is where the managed Gatus answers inside the hub
-// cluster (chart console-gatus).
-const DefaultManagedGatus = "pdc=http://gatus-pdc.console-synthetics.svc.cluster.local:8080,drc=http://gatus-drc.console-synthetics.svc.cluster.local:8080"
+// cluster (chart artemis-gatus).
+const DefaultManagedGatus = "pdc=http://gatus-pdc.artemis-synthetics.svc.cluster.local:8080,drc=http://gatus-drc.artemis-synthetics.svc.cluster.local:8080"
 
 // NewGatusReader reads the managed Gatus sites from list ("<location>=<url>,…",
 // ARTEMIS_GATUS_URLS; "-" for none) and the teams' Gatus from external.

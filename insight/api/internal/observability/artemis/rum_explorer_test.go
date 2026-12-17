@@ -34,7 +34,7 @@ func TestRumExplorerGroupsPagesAndSessionsWithinTheWorkspace(t *testing.T) {
 		t.Fatalf("page = %+v", page)
 	}
 	for _, query := range f.logQL {
-		if !strings.Contains(query, `cluster="lab-k3s"`) || !strings.Contains(query, `project="lab-platform"`) {
+		if !strings.Contains(query, `cluster="shop-k3s"`) || !strings.Contains(query, `project="shop-platform"`) {
 			t.Fatalf("unscoped query: %s", query)
 		}
 	}

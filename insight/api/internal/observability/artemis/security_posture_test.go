@@ -131,7 +131,7 @@ func TestPostureFailuresStayInTheWorkspace(t *testing.T) {
 		t.Fatalf("failures = %+v", got.Failures)
 	}
 	for _, expr := range f.asked {
-		if !strings.Contains(expr, `artemis_pod_tags{cluster="lab-k3s",project="lab-platform"}`) {
+		if !strings.Contains(expr, `artemis_pod_tags{cluster="shop-k3s",project="shop-platform"}`) {
 			t.Errorf("query not limited to the workspace: %s", expr)
 		}
 		if strings.Contains(expr, "artemis_posture_control_failed") && !strings.Contains(expr, `namespace!=""`) {

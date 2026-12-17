@@ -73,10 +73,10 @@ func healthHandler(metrics *healthMetrics, s obsSession) http.Handler {
 		return Caller{Authenticated: true, Role: s.role, Username: "tester", Observability: s.permission, Teams: teamList(s.teams)}
 	}
 	grants := &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}}
-	return NewConsoleObservabilityHandler(metrics, grants, callers)
+	return NewObservabilityHandler(metrics, grants, callers)
 }
 
-const healthDemo = consoleObservabilityPath + "/health?range=1h&cluster=lab-k3s&project=lab-platform"
+const healthDemo = observabilityPath + "/health?range=1h&cluster=shop-k3s&project=shop-platform"
 
 func healthSources(t *testing.T, body map[string]any) map[string]string {
 	t.Helper()
@@ -118,11 +118,11 @@ func TestObservabilityHealthJoinsThePagesAndNamesWhatItCouldNotRead(t *testing.T
 func TestObservabilityHealthKeepsToTheCallersWorkspaces(t *testing.T) {
 	metrics := &healthMetrics{fakeObservabilityMetrics: discovered()}
 	h := healthHandler(metrics, obsSession{role: "staff", permission: true, teams: "lab"})
-	other := consoleObservabilityPath + "/health?range=1h&cluster=" + obsOther.Cluster + "&project=" + obsOther.Project
+	other := observabilityPath + "/health?range=1h&cluster=" + obsOther.Cluster + "&project=" + obsOther.Project
 	if response, _ := obsGet(t, h, other); response.Code != http.StatusNotFound {
 		t.Fatalf("another team's workspace = %d, want 404", response.Code)
 	}
-	if response, _ := obsGet(t, h, consoleObservabilityPath+"/health?range=nope&cluster=lab-k3s&project=lab-platform"); response.Code != http.StatusBadRequest {
+	if response, _ := obsGet(t, h, observabilityPath+"/health?range=nope&cluster=shop-k3s&project=shop-platform"); response.Code != http.StatusBadRequest {
 		t.Fatalf("unknown range = %d, want 400", response.Code)
 	}
 	denied := healthHandler(metrics, obsSession{role: "staff", permission: false, teams: "lab"})
@@ -143,7 +143,7 @@ func TestObservabilityHealthNeverSaysWhyNothingCouldBeRead(t *testing.T) {
 func TestHomeShowsEachSourceAsItIsRead(t *testing.T) {
 	slow := make(chan struct{})
 	metrics := &healthMetrics{fakeObservabilityMetrics: discovered(), slowDatabases: slow}
-	h := &ConsoleObservabilityHandler{metrics: metrics}
+	h := &ObservabilityHandler{metrics: metrics}
 	var reports []*artemis.Health
 	got := make(chan *artemis.Health, 1)
 	reported := make(chan *artemis.Health, 64)

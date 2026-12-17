@@ -120,7 +120,7 @@ function HubVolumes({ volumes, note }: { volumes: ObsHubVolume[]; note?: string 
     <div className="manage-obs-head"><div><h3>Disks</h3><p>{DISK_INTRO}</p></div></div>
     {note && <div className="notice">{note}</div>}
     {!volumes.length ? <p className="muted obs-empty">No figures yet: disk usage is read from the hub's nodes every minute.</p> :
-    <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+    <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
       <thead><tr><th>Component</th><th className="num">Used</th><th className="num">Size</th><th className="num">Full</th><th>When full</th><th className="num">Deleted, 24h</th><th>Last deleted</th></tr></thead>
       <tbody>{volumes.map((v) => <tr key={v.claim ?? v.role}>
         <td>{v.role}</td>
@@ -295,7 +295,7 @@ function HubDisks({ api, tick, volumes }: { api: ObservabilityApi; tick: number;
     <form onSubmit={save}>
       <fieldset disabled={busy} className="hub-settings">
         {!volumes.length ? <p className="muted obs-empty">No figures yet: disk usage is read from the hub's nodes every minute.</p> :
-        <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table hub-disks">
+        <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table hub-disks">
           <thead><tr><th>Component</th><th className="num">Used</th><th className="num">Size</th><th className="num">Full</th><th>Warn · critical</th><th>When full</th><th className="num">Deleted, 24h</th><th>Last deleted</th><th><span className="hub-sr-only">Edit</span></th></tr></thead>
           <tbody>{volumes.map((v) => {
             const key = v.claim ?? v.role;
@@ -395,7 +395,7 @@ function HubDisks({ api, tick, volumes }: { api: ObservabilityApi; tick: number;
         {claims.size > 0 && <>
         <h4>Retention</h4>
         <p className="muted">How long each kind of data is kept. Older data is deleted: {hubRetentionNote(guardStores)}.{guardStores.length > 0 && " A full disk can still make a guard delete sooner."}{draft.metricDays === null ? " Metrics are kept as the hub's chart sets them; a newer hub controller lets you set that here too." : " Changing metric retention restarts the metric store, one replica at a time."}</p>
-        <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+        <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
           <thead><tr><th>Data</th><th>Keep for</th></tr></thead>
           <tbody>
             {draft.metricDays !== null && <tr>
@@ -438,7 +438,7 @@ export function HubTab({ api, tick }: { api: ObservabilityApi; tick: number }) {
         <div className="manage-obs-figure"><small>Active metric series, last hour</small><strong>{data.series === null ? "-" : <AnimatedText text={count(data.series)} />}</strong></div>
       </div>
       <HubFlow signals={data.signals} />
-      <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table hub-signals">
+      <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table hub-signals">
         <thead><tr><th>Data</th><th className="num">Arriving</th><th className="hub-trend-col">Last {data.window}</th><th className="num">Lost, {data.window}</th><th className="num">Lost, {data.recent_window}</th><th className="num">Dropped</th><th>Where and why</th></tr></thead>
         <tbody>{data.signals.map((s) => {
           const now = s.now_per_second ?? s.per_second;
@@ -469,7 +469,7 @@ export function HubTab({ api, tick }: { api: ObservabilityApi; tick: number }) {
     <section className="agent-install-card">
       <div className="manage-obs-head"><div><h3>Components</h3><p>Memory against each pod's limit, and restarts in the last 24 hours.</p></div></div>
       {!data.components.length ? <p className="muted obs-empty">No figures: they come from the agent on the hub's own cluster, which is not reporting.</p> :
-      <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+      <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
         <thead><tr><th>Component</th><th>Pod</th><th>Node</th><th className="num">Memory</th><th className="num">Of limit</th><th className="num">Restarts</th></tr></thead>
         <tbody>{data.components.map((c) => {
           const share = c.memory_bytes !== null && c.memory_limit_bytes ? c.memory_bytes / c.memory_limit_bytes : null;

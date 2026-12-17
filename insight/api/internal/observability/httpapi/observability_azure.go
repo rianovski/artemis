@@ -32,7 +32,7 @@ type ObservabilityAzureCatalog interface {
 
 // WithAzure adds the checklist and the per-workspace Azure page; catalog nil
 // (no service principal) lists nothing to check.
-func (h *ConsoleObservabilityHandler) WithAzure(selections ObservabilityAzureSelections, catalog ObservabilityAzureCatalog) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithAzure(selections ObservabilityAzureSelections, catalog ObservabilityAzureCatalog) *ObservabilityHandler {
 	h.azureSelect = selections
 	h.azureCatalog = catalog
 	return h
@@ -49,11 +49,11 @@ type azureSelectionRequest struct {
 const azureUnavailable = "Azure is not connected on this install"
 
 // projectOf is the registered workspace and project of the pair (0, 0: none).
-func (h *ConsoleObservabilityHandler) projectOf(r *http.Request, ws artemis.Workspace) (int64, int64, error) {
+func (h *ObservabilityHandler) projectOf(r *http.Request, ws artemis.Workspace) (int64, int64, error) {
 	return h.projectOfContext(r.Context(), ws)
 }
 
-func (h *ConsoleObservabilityHandler) projectOfContext(ctx context.Context, ws artemis.Workspace) (int64, int64, error) {
+func (h *ObservabilityHandler) projectOfContext(ctx context.Context, ws artemis.Workspace) (int64, int64, error) {
 	if h.registry == nil {
 		return 0, 0, nil
 	}
@@ -71,7 +71,7 @@ func (h *ConsoleObservabilityHandler) projectOfContext(ctx context.Context, ws a
 
 // azure serves a workspace's Azure page: the resources it checked, with
 // their latest values, and one resource's charts.
-func (h *ConsoleObservabilityHandler) azure(w http.ResponseWriter, r *http.Request, caller observabilityCaller, sub string) {
+func (h *ObservabilityHandler) azure(w http.ResponseWriter, r *http.Request, caller observabilityCaller, sub string) {
 	if r.Method != http.MethodGet {
 		writeMethodNotAllowed(w, "GET, OPTIONS")
 		return
@@ -149,7 +149,7 @@ func (h *ConsoleObservabilityHandler) azure(w http.ResponseWriter, r *http.Reque
 // azureSetup serves the checklist: the catalog and what an application, or a
 // whole workspace, checked. GET without project_id lists the workspace's
 // checks for any of its applications (the Setup card's count).
-func (h *ConsoleObservabilityHandler) azureSetup(w http.ResponseWriter, r *http.Request, caller observabilityCaller, sub string) {
+func (h *ObservabilityHandler) azureSetup(w http.ResponseWriter, r *http.Request, caller observabilityCaller, sub string) {
 	if !caller.admin {
 		writeJSONError(w, http.StatusForbidden, "Only administrators choose Azure resources")
 		return
@@ -258,7 +258,7 @@ type azureSelectionAnswer struct {
 // workspace checks something, so Setup › Azure is the one place to start
 // (the user, 2026-12-16). Nil when the registry cannot say; the checks are
 // saved either way.
-func (h *ConsoleObservabilityHandler) azureApplication(r *http.Request, workspaceID int64, actor string) *artemis.Project {
+func (h *ObservabilityHandler) azureApplication(r *http.Request, workspaceID int64, actor string) *artemis.Project {
 	if h.registry == nil {
 		return nil
 	}
@@ -300,7 +300,7 @@ type azureAPM interface {
 
 // azurePage answers an Azure application's Performance ("overview") or
 // Discovered Services ("usm") page from its workspace's checked App Services.
-func (h *ConsoleObservabilityHandler) azurePage(w http.ResponseWriter, r *http.Request, want artemis.Workspace, page string, rng artemis.Range) {
+func (h *ObservabilityHandler) azurePage(w http.ResponseWriter, r *http.Request, want artemis.Workspace, page string, rng artemis.Range) {
 	reader, ok := h.metrics.(azureAPM)
 	if !ok || h.azureSelect == nil {
 		writeJSONError(w, http.StatusServiceUnavailable, observabilityUnavailable)
@@ -329,7 +329,7 @@ func (h *ConsoleObservabilityHandler) azurePage(w http.ResponseWriter, r *http.R
 }
 
 // azureItems is what an Azure application shows: its workspace's checks.
-func (h *ConsoleObservabilityHandler) azureItems(r *http.Request, want artemis.Workspace) ([]artemis.AzureCatalogItem, error) {
+func (h *ObservabilityHandler) azureItems(r *http.Request, want artemis.Workspace) ([]artemis.AzureCatalogItem, error) {
 	if h.azureSelect == nil {
 		return nil, nil
 	}
@@ -342,7 +342,7 @@ func (h *ConsoleObservabilityHandler) azureItems(r *http.Request, want artemis.W
 
 // noteAzureScope tells the metric pages (explorer, inventory, dashboards)
 // what an Azure application reads before they run.
-func (h *ConsoleObservabilityHandler) noteAzureScope(r *http.Request, want artemis.Workspace) {
+func (h *ObservabilityHandler) noteAzureScope(r *http.Request, want artemis.Workspace) {
 	if want.Cluster != artemis.ProjectAzure {
 		return
 	}

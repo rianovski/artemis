@@ -58,7 +58,7 @@ func TestLiveStreamSaysHelloAndBeats(t *testing.T) {
 	defer server.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+consoleObservabilityPath+"/live?every=200", nil)
+	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+observabilityPath+"/live?every=200", nil)
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -98,11 +98,11 @@ func TestLiveStreamSaysHelloAndBeats(t *testing.T) {
 
 func TestLiveStreamRefusesAnUnknownBeatAndOtherMethods(t *testing.T) {
 	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"})
-	if response, _ := obsGet(t, h, consoleObservabilityPath+"/live?every=1234"); response.Code != http.StatusBadRequest {
+	if response, _ := obsGet(t, h, observabilityPath+"/live?every=1234"); response.Code != http.StatusBadRequest {
 		t.Fatalf("every=1234: status %d", response.Code)
 	}
 	response := httptest.NewRecorder()
-	h.ServeHTTP(response, httptest.NewRequest(http.MethodPost, consoleObservabilityPath+"/live", nil))
+	h.ServeHTTP(response, httptest.NewRequest(http.MethodPost, observabilityPath+"/live", nil))
 	if response.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("POST: status %d", response.Code)
 	}
@@ -110,7 +110,7 @@ func TestLiveStreamRefusesAnUnknownBeatAndOtherMethods(t *testing.T) {
 
 func TestLiveStreamNeedsTheObservabilityPermission(t *testing.T) {
 	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "staff", permission: false})
-	if response, _ := obsGet(t, h, consoleObservabilityPath+"/live"); response.Code != http.StatusForbidden {
+	if response, _ := obsGet(t, h, observabilityPath+"/live"); response.Code != http.StatusForbidden {
 		t.Fatalf("status %d", response.Code)
 	}
 }

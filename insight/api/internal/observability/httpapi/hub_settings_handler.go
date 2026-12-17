@@ -26,14 +26,14 @@ type ArtemisHubControl interface {
 }
 
 // WithHubSettings adds the hub's settings to Manage Observability.
-func (h *ConsoleObservabilityHandler) WithHubSettings(store ObservabilityHubSettings) *ConsoleObservabilityHandler {
+func (h *ObservabilityHandler) WithHubSettings(store ObservabilityHubSettings) *ObservabilityHandler {
 	h.hubSettings = store
 	return h
 }
 
 // hubSettingsRoute: GET the hub's settings and how far the hub got with them;
 // PUT new ones. Administrators only, like the rest of the Hub tab.
-func (h *ConsoleObservabilityHandler) hubSettingsRoute(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
+func (h *ObservabilityHandler) hubSettingsRoute(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if !caller.admin {
 		writeJSONError(w, http.StatusForbidden, "Only administrators change the hub's settings")
 		return

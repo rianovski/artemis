@@ -24,7 +24,7 @@ func TestErrorsPastADayComeFromTheErrorMetrics(t *testing.T) {
 	if len(got.Issues) != 1 || got.Issues[0].Count != 5 || got.Issues[0].ID != issueID("orders", "GET /orders", "declined", "402") {
 		t.Fatalf("issues = %+v", got.Issues)
 	}
-	if !strings.Contains(f.asked[0], `k8s_cluster_name="lab-k3s",artemis_project="lab-platform"`) {
+	if !strings.Contains(f.asked[0], `k8s_cluster_name="shop-k3s",artemis_project="shop-platform"`) {
 		t.Errorf("query not scoped: %s", f.asked[0])
 	}
 }

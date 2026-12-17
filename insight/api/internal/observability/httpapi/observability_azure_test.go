@@ -64,27 +64,27 @@ func TestObservabilityAzureShowsTheApplicationsCheckedResources(t *testing.T) {
 		{1, 1}: {{ID: "/gone", Kind: "vm", Name: "gone"}},
 		{1, 2}: {{ID: "/mobile-only", Kind: "appservice", Name: "mobile api"}},
 	}}
-	staff := registryHandler(discovered(), demoShopRegistry(), obsSession{role: "staff", permission: true, teams: "demo-shop"}).(*ConsoleObservabilityHandler).WithAzure(selections, fakeAzureCatalog{})
+	staff := registryHandler(discovered(), demoShopRegistry(), obsSession{role: "staff", permission: true, teams: "demo-shop"}).(*ObservabilityHandler).WithAzure(selections, fakeAzureCatalog{})
 	pair := "cluster=" + obsDemo.Cluster + "&project=" + obsDemo.Project
-	response, body := obsGet(t, staff, consoleObservabilityPath+"/azure?"+pair)
+	response, body := obsGet(t, staff, observabilityPath+"/azure?"+pair)
 	if response.Code != http.StatusOK || len(body["resources"].([]any)) != 2 {
 		t.Fatalf("staff GET azure = %d %v", response.Code, body)
 	}
-	if response, _ := obsGet(t, staff, consoleObservabilityPath+"/azure?cluster=demo-prod&project=demo-prod"); response.Code != http.StatusNotFound {
+	if response, _ := obsGet(t, staff, observabilityPath+"/azure?cluster=demo-prod&project=demo-prod"); response.Code != http.StatusNotFound {
 		t.Fatalf("an ungranted workspace answered %d", response.Code)
 	}
-	resource := consoleObservabilityPath + "/azure-resource?range=1h&" + pair + "&id="
+	resource := observabilityPath + "/azure-resource?range=1h&" + pair + "&id="
 	for id, want := range map[string]int{"%2Fsubscriptions%2Fx": http.StatusOK, "%2FSUBSCRIPTIONS%2FX": http.StatusOK, "%2Fgone": http.StatusNotFound, "%2Fnot-checked": http.StatusNotFound, "%2Fmobile-only": http.StatusNotFound} {
 		if response, _ := obsGet(t, staff, resource+id); response.Code != want {
 			t.Errorf("azure-resource %s = %d, want %d", id, response.Code, want)
 		}
 	}
-	if response, _ := obsGet(t, staff, consoleObservabilityPath+"/azure-resource?range=nope&"+pair+"&id=%2Fsubscriptions%2Fx"); response.Code != http.StatusBadRequest {
+	if response, _ := obsGet(t, staff, observabilityPath+"/azure-resource?range=nope&"+pair+"&id=%2Fsubscriptions%2Fx"); response.Code != http.StatusBadRequest {
 		t.Errorf("unknown range = %d", response.Code)
 	}
 	// A workspace that checked nothing answers empty without reading the store.
-	empty := registryHandler(discovered(), demoShopRegistry(), obsSession{role: "admin"}).(*ConsoleObservabilityHandler).WithAzure(&fakeAzureSelections{byScope: map[azureScope][]artemis.AzureCatalogItem{}}, nil)
-	if response, body := obsGet(t, empty, consoleObservabilityPath+"/azure?"+pair); response.Code != http.StatusOK || len(body["resources"].([]any)) != 0 {
+	empty := registryHandler(discovered(), demoShopRegistry(), obsSession{role: "admin"}).(*ObservabilityHandler).WithAzure(&fakeAzureSelections{byScope: map[azureScope][]artemis.AzureCatalogItem{}}, nil)
+	if response, body := obsGet(t, empty, observabilityPath+"/azure?"+pair); response.Code != http.StatusOK || len(body["resources"].([]any)) != 0 {
 		t.Fatalf("nothing checked = %d %v", response.Code, body)
 	}
 }
@@ -94,20 +94,20 @@ func TestObservabilityAzureShowsTheApplicationsCheckedResources(t *testing.T) {
 // another workspace, is refused.
 func TestObservabilityAzureChecklistIsForAdministrators(t *testing.T) {
 	selections := &fakeAzureSelections{byScope: map[azureScope][]artemis.AzureCatalogItem{}}
-	staff := registryHandler(discovered(), demoShopRegistry(), obsSession{role: "leader", permission: true, teams: "demo-shop"}).(*ConsoleObservabilityHandler).WithAzure(selections, fakeAzureCatalog{})
+	staff := registryHandler(discovered(), demoShopRegistry(), obsSession{role: "leader", permission: true, teams: "demo-shop"}).(*ObservabilityHandler).WithAzure(selections, fakeAzureCatalog{})
 	for _, path := range []string{"/azure-catalog", "/azure-selection?workspace_id=1"} {
-		if response, _ := obsGet(t, staff, consoleObservabilityPath+path); response.Code != http.StatusForbidden {
+		if response, _ := obsGet(t, staff, observabilityPath+path); response.Code != http.StatusForbidden {
 			t.Fatalf("leader GET %s = %d", path, response.Code)
 		}
 	}
 	registry := demoShopRegistry()
-	admin := registryHandler(discovered(), registry, obsSession{role: "admin"}).(*ConsoleObservabilityHandler).WithAzure(selections, fakeAzureCatalog{})
-	if response, body := obsGet(t, admin, consoleObservabilityPath+"/azure-catalog"); response.Code != http.StatusOK || len(body["resources"].([]any)) != 2 {
+	admin := registryHandler(discovered(), registry, obsSession{role: "admin"}).(*ObservabilityHandler).WithAzure(selections, fakeAzureCatalog{})
+	if response, body := obsGet(t, admin, observabilityPath+"/azure-catalog"); response.Code != http.StatusOK || len(body["resources"].([]any)) != 2 {
 		t.Fatalf("catalog = %d %v", response.Code, body)
 	}
 	put := func(body string) int {
 		response := httptest.NewRecorder()
-		admin.ServeHTTP(response, httptest.NewRequest(http.MethodPut, consoleObservabilityPath+"/azure-selection", strings.NewReader(body)))
+		admin.ServeHTTP(response, httptest.NewRequest(http.MethodPut, observabilityPath+"/azure-selection", strings.NewReader(body)))
 		return response.Code
 	}
 	if code := put(`{"workspace_id":1,"ids":["/SUBSCRIPTIONS/X"]}`); code != http.StatusOK || len(selections.set) != 1 || selections.set[0].Name != "orders" || selections.setFor != (azureScope{1, 0}) {
@@ -119,7 +119,7 @@ func TestObservabilityAzureChecklistIsForAdministrators(t *testing.T) {
 		t.Fatalf("created = %v", registry.created)
 	}
 	response := httptest.NewRecorder()
-	admin.ServeHTTP(response, httptest.NewRequest(http.MethodPut, consoleObservabilityPath+"/azure-selection", strings.NewReader(`{"workspace_id":1,"ids":["/SUBSCRIPTIONS/X"]}`)))
+	admin.ServeHTTP(response, httptest.NewRequest(http.MethodPut, observabilityPath+"/azure-selection", strings.NewReader(`{"workspace_id":1,"ids":["/SUBSCRIPTIONS/X"]}`)))
 	if !strings.Contains(response.Body.String(), `"cluster":"azure","project":"demo-shop-azure"`) {
 		t.Fatalf("answer = %s", response.Body.String())
 	}
@@ -142,11 +142,11 @@ func TestObservabilityAzureChecklistIsForAdministrators(t *testing.T) {
 	if code := put(`{"ids":[]}`); code != http.StatusBadRequest {
 		t.Fatalf("no workspace = %d", code)
 	}
-	if response, body := obsGet(t, admin, consoleObservabilityPath+"/azure-selection?workspace_id=1&project_id=0"); response.Code != http.StatusOK || len(body["resources"].([]any)) != 1 {
+	if response, body := obsGet(t, admin, observabilityPath+"/azure-selection?workspace_id=1&project_id=0"); response.Code != http.StatusOK || len(body["resources"].([]any)) != 1 {
 		t.Fatalf("get selection = %d %v", response.Code, body)
 	}
-	noPrincipal := registryHandler(discovered(), demoShopRegistry(), obsSession{role: "admin"}).(*ConsoleObservabilityHandler).WithAzure(selections, nil)
-	if response, _ := obsGet(t, noPrincipal, consoleObservabilityPath+"/azure-catalog"); response.Code != http.StatusServiceUnavailable {
+	noPrincipal := registryHandler(discovered(), demoShopRegistry(), obsSession{role: "admin"}).(*ObservabilityHandler).WithAzure(selections, nil)
+	if response, _ := obsGet(t, noPrincipal, observabilityPath+"/azure-catalog"); response.Code != http.StatusServiceUnavailable {
 		t.Fatalf("no principal = %d", response.Code)
 	}
 }
@@ -155,8 +155,8 @@ func TestObservabilityAzureChecklistIsForAdministrators(t *testing.T) {
 // registered with the router, which is what production reaches.
 func TestObservabilityAzureIsRouted(t *testing.T) {
 	for _, path := range []string{"/azure", "/azure-resource", "/azure-catalog", "/azure-selection"} {
-		if !slices.Contains(ConsoleObservabilityRoutes, consoleObservabilityPath+path) {
-			t.Errorf("%s is not in ConsoleObservabilityRoutes", path)
+		if !slices.Contains(ObservabilityRoutes, observabilityPath+path) {
+			t.Errorf("%s is not in ObservabilityRoutes", path)
 		}
 	}
 }
@@ -168,12 +168,12 @@ func (fixedAzureCost) AzureCost(context.Context) (*artemis.AzureCost, error) {
 }
 
 func TestObservabilityAzureCostIsForAdministratorsOnly(t *testing.T) {
-	path := consoleObservabilityPath + "/azure-cost"
-	staff := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "leader", permission: true, teams: "lab"}).(*ConsoleObservabilityHandler).WithAzureCost(fixedAzureCost{})
+	path := observabilityPath + "/azure-cost"
+	staff := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "leader", permission: true, teams: "lab"}).(*ObservabilityHandler).WithAzureCost(fixedAzureCost{})
 	if response, _ := obsGet(t, staff, path); response.Code != http.StatusForbidden {
 		t.Fatalf("leader = %d", response.Code)
 	}
-	admin := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"}).(*ConsoleObservabilityHandler)
+	admin := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"}).(*ObservabilityHandler)
 	if response, body := obsGet(t, admin, path); response.Code != http.StatusOK || body["kinds"] == nil {
 		t.Fatalf("no billing = %d %s", response.Code, body)
 	}
@@ -183,8 +183,8 @@ func TestObservabilityAzureCostIsForAdministratorsOnly(t *testing.T) {
 }
 
 func TestObservabilityHubIsForAdministratorsOnly(t *testing.T) {
-	path := consoleObservabilityPath + "/hub"
-	if !slices.Contains(ConsoleObservabilityRoutes, path) {
+	path := observabilityPath + "/hub"
+	if !slices.Contains(ObservabilityRoutes, path) {
 		t.Fatalf("%s is not routed", path)
 	}
 	staff := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "leader", permission: true, teams: "lab"})
@@ -227,9 +227,9 @@ func TestObservabilityAzureApplicationAPMPages(t *testing.T) {
 	registry.projects = append(registry.projects, artemis.ProjectRef{Workspace: azureApp, ProjectID: 3, ProjectName: "Demo Shop Azure", Kind: artemis.ProjectAzure, WorkspaceID: 1, WorkspaceSlug: "demo-shop", WorkspaceName: "Demo Shop"})
 	metrics := discovered()
 	selections := &fakeAzureSelections{byScope: map[azureScope][]artemis.AzureCatalogItem{{1, 0}: {{ID: "/site", Kind: "appservice"}}}}
-	h := registryHandler(metrics, registry, obsSession{role: "admin"}).(*ConsoleObservabilityHandler).WithAzure(selections, fakeAzureCatalog{})
+	h := registryHandler(metrics, registry, obsSession{role: "admin"}).(*ObservabilityHandler).WithAzure(selections, fakeAzureCatalog{})
 	for _, page := range []string{"overview", "usm"} {
-		if response, _ := obsGet(t, h, consoleObservabilityPath+"/"+page+"?cluster=azure&project=demo-shop-azure&range=1h"); response.Code != http.StatusOK {
+		if response, _ := obsGet(t, h, observabilityPath+"/"+page+"?cluster=azure&project=demo-shop-azure&range=1h"); response.Code != http.StatusOK {
 			t.Fatalf("%s = %d %s", page, response.Code, response.Body.String())
 		}
 	}
@@ -320,8 +320,8 @@ func TestObservabilityAzureApplicationLogsAndTraces(t *testing.T) {
 	site := "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg/providers/microsoft.web/sites/app"
 	selections := &fakeAzureSelections{byScope: map[azureScope][]artemis.AzureCatalogItem{{1, 0}: {{ID: site, Kind: "appservice", Type: "microsoft.web/sites", Name: "app"}}}}
 	logs := &fakeAzureLogs{}
-	h := registryHandler(metrics, registry, obsSession{role: "admin"}).(*ConsoleObservabilityHandler).WithAzure(selections, fakeAzureCatalog{}).WithAzureLogs(logs)
-	base := consoleObservabilityPath + "/%s?cluster=azure&project=demo-shop-azure&range=1h"
+	h := registryHandler(metrics, registry, obsSession{role: "admin"}).(*ObservabilityHandler).WithAzure(selections, fakeAzureCatalog{}).WithAzureLogs(logs)
+	base := observabilityPath + "/%s?cluster=azure&project=demo-shop-azure&range=1h"
 	for _, page := range []string{"logs", "log-facets", "log-patterns", "log-analytics", "traces", "spans", "trace-flow", "trace-facets", "trace-analytics"} {
 		if response, _ := obsGet(t, h, fmt.Sprintf(base, page)); response.Code != http.StatusOK {
 			t.Fatalf("%s = %d %s", page, response.Code, response.Body.String())

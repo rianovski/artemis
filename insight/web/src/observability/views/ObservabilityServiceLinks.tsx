@@ -73,8 +73,8 @@ export function ServiceLinksTab({ service, links, onOpen, onJump, onCatalog }: P
     <section className="obs-linked-section">
       <h3>Databases <small className="muted">{stores.length}</small></h3>
       {!stores.length && !data.operations.length ? <EmptyState kind="no-data" what="No database, cache or queue calls." /> : <>
-        {data.operations.length > 0 && <div className="table-wrap aira-analytics-table-shell">
-          <table className="aira-analytics-table obs-table">
+        {data.operations.length > 0 && <div className="table-wrap ui-analytics-table-shell">
+          <table className="ui-analytics-table obs-table">
             <thead><tr><th>System</th><th>Operation</th><th>Table</th><th className="num" title="Averaged over the range, from sampled traces">Calls/s</th></tr></thead>
             <tbody>{data.operations.map((op) => <tr key={`${op.system}|${op.operation}|${op.table}`}>
               <td>{op.system || "-"}</td><td><code>{op.operation}</code></td><td>{op.table ? <code>{op.table}</code> : "-"}</td><td className="num">{rps(op.calls_per_sec)}</td>
@@ -88,8 +88,8 @@ export function ServiceLinksTab({ service, links, onOpen, onJump, onCatalog }: P
     <section className="obs-linked-section">
       <h3>Workloads and pods <small className="muted">{data.pods.length}</small></h3>
       {!data.workloads.length && !data.pods.length ? <EmptyState kind="not-collected" what="No running pods are tagged with this service." /> : <>
-        {data.workloads.length > 0 && <div className="table-wrap aira-analytics-table-shell">
-          <table className="aira-analytics-table obs-table">
+        {data.workloads.length > 0 && <div className="table-wrap ui-analytics-table-shell">
+          <table className="ui-analytics-table obs-table">
             <thead><tr><th>Workload</th><th>Kind</th><th className="num">Pods running</th><th className="num">Ready</th></tr></thead>
             <tbody>{data.workloads.map((w) => <tr key={`${w.namespace}/${w.kind}/${w.name}`}>
               <td><EntityLink entity={{ kind: "workload", namespace: w.namespace, name: w.name }} /></td><td>{w.kind}</td>
@@ -98,8 +98,8 @@ export function ServiceLinksTab({ service, links, onOpen, onJump, onCatalog }: P
             </tr>)}</tbody>
           </table>
         </div>}
-        {data.pods.length > 0 && <div className="table-wrap aira-analytics-table-shell">
-          <table className="aira-analytics-table obs-table">
+        {data.pods.length > 0 && <div className="table-wrap ui-analytics-table-shell">
+          <table className="ui-analytics-table obs-table">
             <thead><tr><th>Pod</th><th>Node</th><th>Phase</th><th className="num">Restarts</th></tr></thead>
             <tbody>{data.pods.map((p) => <tr key={`${p.namespace}/${p.pod}`}>
               <td><EntityLink entity={{ kind: "pod", namespace: p.namespace, name: p.pod }} /></td>

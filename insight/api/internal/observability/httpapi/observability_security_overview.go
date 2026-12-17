@@ -37,7 +37,7 @@ type observabilitySecurityOverviewTrend interface {
 }
 
 // findingStates is the workspace's decisions, or none when they cannot be read.
-func (h *ConsoleObservabilityHandler) findingStates(ctx context.Context, want artemis.Workspace) map[string]artemis.FindingState {
+func (h *ObservabilityHandler) findingStates(ctx context.Context, want artemis.Workspace) map[string]artemis.FindingState {
 	states := map[string]artemis.FindingState{}
 	if store, ok := h.issues.(ObservabilityFindingStates); ok {
 		if got, err := store.FindingStates(ctx, want); err == nil {
@@ -56,7 +56,7 @@ type securityRanked struct {
 }
 
 // securityRanked ranks the workspace's vulnerabilities (Fix first).
-func (h *ConsoleObservabilityHandler) securityRanked(r *http.Request, want artemis.Workspace, rng artemis.Range, states map[string]artemis.FindingState) (*securityRanked, error) {
+func (h *ObservabilityHandler) securityRanked(r *http.Request, want artemis.Workspace, rng artemis.Range, states map[string]artemis.FindingState) (*securityRanked, error) {
 	reader, ok := h.metrics.(observabilitySecurityInventory)
 	if !ok {
 		return nil, errNotOffered
@@ -99,7 +99,7 @@ func (h *ConsoleObservabilityHandler) securityRanked(r *http.Request, want artem
 
 // securityTrend is the workspace's open and fixed vulnerabilities over rng,
 // with what is past its fix window.
-func (h *ConsoleObservabilityHandler) securityTrend(ctx context.Context, want artemis.Workspace, rng artemis.Range, states map[string]artemis.FindingState) (*artemis.SecurityTrend, error) {
+func (h *ObservabilityHandler) securityTrend(ctx context.Context, want artemis.Workspace, rng artemis.Range, states map[string]artemis.FindingState) (*artemis.SecurityTrend, error) {
 	reader, ok := h.metrics.(observabilitySecurityTrend)
 	store, stored := h.issues.(ObservabilitySecurityHistory)
 	if !ok || !stored {
@@ -137,7 +137,7 @@ func (h *ConsoleObservabilityHandler) securityTrend(ctx context.Context, want ar
 }
 
 // securityOverview reads the overview's parts at once and builds it.
-func (h *ConsoleObservabilityHandler) securityOverview(r *http.Request, caller observabilityCaller, want artemis.Workspace, rng artemis.Range) (*artemis.SecurityOverview, error) {
+func (h *ObservabilityHandler) securityOverview(r *http.Request, caller observabilityCaller, want artemis.Workspace, rng artemis.Range) (*artemis.SecurityOverview, error) {
 	ctx := r.Context()
 	states := h.findingStates(ctx, want)
 	var (

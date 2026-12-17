@@ -459,7 +459,7 @@ func (f *fakeObservabilityGrants) SetGrant(_ context.Context, team string, w art
 }
 
 var (
-	obsDemo  = artemis.Workspace{Cluster: "lab-k3s", Project: "lab-platform"}
+	obsDemo  = artemis.Workspace{Cluster: "shop-k3s", Project: "shop-platform"}
 	obsOther = artemis.Workspace{Cluster: "demo-prod", Project: "demo-prod"}
 )
 
@@ -480,7 +480,7 @@ func observabilityHandler(metrics *fakeObservabilityMetrics, grants *fakeObserva
 	callers := func(*http.Request) Caller {
 		return Caller{Authenticated: true, Role: s.role, Username: username, Observability: s.permission, Teams: teamList(s.teams), Projects: s.projects}
 	}
-	return NewConsoleObservabilityHandler(metrics, grants, callers)
+	return NewObservabilityHandler(metrics, grants, callers)
 }
 
 func obsGet(t *testing.T, h http.Handler, target string) (*httptest.ResponseRecorder, map[string]any) {
@@ -498,7 +498,7 @@ func discovered() *fakeObservabilityMetrics {
 
 func TestObservabilityNeedsTheOptInPermission(t *testing.T) {
 	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "staff", permission: false, teams: "lab"})
-	if response, _ := obsGet(t, h, consoleObservabilityPath+"/workspaces"); response.Code != http.StatusForbidden {
+	if response, _ := obsGet(t, h, observabilityPath+"/workspaces"); response.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want 403", response.Code)
 	}
 }
@@ -507,22 +507,22 @@ func TestObservabilityShowsATeamOnlyItsGrantedWorkspaces(t *testing.T) {
 	metrics := discovered()
 	grants := &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}}
 	h := observabilityHandler(metrics, grants, obsSession{role: "staff", permission: true, teams: "network, lab"})
-	response, body := obsGet(t, h, consoleObservabilityPath+"/workspaces")
+	response, body := obsGet(t, h, observabilityPath+"/workspaces")
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d", response.Code)
 	}
 	list := body["workspaces"].([]any)
-	if len(list) != 1 || list[0].(map[string]any)["project"] != "lab-platform" || body["can_manage"] != false {
+	if len(list) != 1 || list[0].(map[string]any)["project"] != "shop-platform" || body["can_manage"] != false {
 		t.Fatalf("body = %v", body)
 	}
-	if response, _ := obsGet(t, h, consoleObservabilityPath+"/overview?cluster=demo-prod&project=demo-prod"); response.Code != http.StatusNotFound {
+	if response, _ := obsGet(t, h, observabilityPath+"/overview?cluster=demo-prod&project=demo-prod"); response.Code != http.StatusNotFound {
 		t.Fatalf("an ungranted workspace answered %d", response.Code)
 	}
 	for _, page := range []string{"overview", "workloads", "map", "synthetics", "databases", "queues", "logs", "traces", "rum", "mobile", "errors", "hosts", "processes", "profiling", "deployments", "slos", "security", "network", "kubernetes", "events", "watchdog", "metrics-catalog", "log-patterns"} {
-		if response, _ := obsGet(t, h, consoleObservabilityPath+"/"+page+"?cluster=lab-k3s&project=lab-platform&range=6h"); response.Code != http.StatusOK {
+		if response, _ := obsGet(t, h, observabilityPath+"/"+page+"?cluster=shop-k3s&project=shop-platform&range=6h"); response.Code != http.StatusOK {
 			t.Fatalf("%s for a granted workspace answered %d", page, response.Code)
 		}
-		if response, _ := obsGet(t, h, consoleObservabilityPath+"/"+page+"?cluster=demo-prod&project=demo-prod"); response.Code != http.StatusNotFound {
+		if response, _ := obsGet(t, h, observabilityPath+"/"+page+"?cluster=demo-prod&project=demo-prod"); response.Code != http.StatusNotFound {
 			t.Fatalf("%s for an ungranted workspace answered %d", page, response.Code)
 		}
 	}
@@ -536,7 +536,7 @@ func TestObservabilityShowsATeamOnlyItsGrantedWorkspaces(t *testing.T) {
 func TestObservabilityFailsClosedWhenGrantsCannotBeRead(t *testing.T) {
 	grants := &fakeObservabilityGrants{err: errors.New("relation does not exist")}
 	h := observabilityHandler(discovered(), grants, obsSession{role: "leader", permission: true, teams: "lab"})
-	_, body := obsGet(t, h, consoleObservabilityPath+"/workspaces")
+	_, body := obsGet(t, h, observabilityPath+"/workspaces")
 	if list := body["workspaces"].([]any); len(list) != 0 {
 		t.Fatalf("workspaces = %v", list)
 	}
@@ -547,7 +547,7 @@ func TestObservabilityOpensAProjectGrantedDirectly(t *testing.T) {
 	// given to the caller on Manage permissions still opens, and only it.
 	grants := &fakeObservabilityGrants{err: errors.New("relation does not exist")}
 	h := observabilityHandler(discovered(), grants, obsSession{role: "guest", permission: true, projects: []string{obsOther.Key()}})
-	_, body := obsGet(t, h, consoleObservabilityPath+"/workspaces")
+	_, body := obsGet(t, h, observabilityPath+"/workspaces")
 	list := body["workspaces"].([]any)
 	if len(list) != 1 {
 		t.Fatalf("workspaces = %v, want only %s", list, obsOther.Key())
@@ -560,7 +560,7 @@ func TestObservabilityOpensAProjectGrantedDirectly(t *testing.T) {
 
 func TestObservabilityAdministratorSeesEveryWorkspace(t *testing.T) {
 	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"})
-	_, body := obsGet(t, h, consoleObservabilityPath+"/workspaces")
+	_, body := obsGet(t, h, observabilityPath+"/workspaces")
 	if list := body["workspaces"].([]any); len(list) != 2 || body["can_manage"] != true {
 		t.Fatalf("body = %v", body)
 	}
@@ -570,7 +570,7 @@ func TestObservabilityNeverTellsThePageWhyMetricsFailed(t *testing.T) {
 	metrics := discovered()
 	metrics.err = errors.New("Post \"https://platform.example.com/query/prometheus/api/v1/query\": dial tcp 10.0.1.11:443: i/o timeout")
 	h := observabilityHandler(metrics, &fakeObservabilityGrants{}, obsSession{role: "admin"})
-	response, _ := obsGet(t, h, consoleObservabilityPath+"/workspaces")
+	response, _ := obsGet(t, h, observabilityPath+"/workspaces")
 	if response.Code != http.StatusBadGateway {
 		t.Fatalf("status = %d", response.Code)
 	}
@@ -583,7 +583,7 @@ func TestObservabilityNeverTellsThePageWhyMetricsFailed(t *testing.T) {
 
 func TestObservabilityServiceAndRangeValidation(t *testing.T) {
 	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"})
-	base := consoleObservabilityPath + "/service?cluster=lab-k3s&project=lab-platform"
+	base := observabilityPath + "/service?cluster=shop-k3s&project=shop-platform"
 	if response, _ := obsGet(t, h, base+"&service=orders"); response.Code != http.StatusOK {
 		t.Fatalf("known service answered %d", response.Code)
 	}
@@ -600,15 +600,15 @@ func TestObservabilityAccessIsForAdministrators(t *testing.T) {
 	staff := observabilityHandler(discovered(), grants, obsSession{role: "leader", permission: true, teams: "lab"})
 	put := func(h http.Handler, body string) int {
 		response := httptest.NewRecorder()
-		h.ServeHTTP(response, httptest.NewRequest(http.MethodPut, consoleObservabilityPath+"/access", strings.NewReader(body)))
+		h.ServeHTTP(response, httptest.NewRequest(http.MethodPut, observabilityPath+"/access", strings.NewReader(body)))
 		return response.Code
 	}
-	grant := `{"team_id":"network","cluster":"lab-k3s","project":"lab-platform","allowed":true}`
+	grant := `{"team_id":"network","cluster":"shop-k3s","project":"shop-platform","allowed":true}`
 	if code := put(staff, grant); code != http.StatusForbidden {
 		t.Fatalf("leader PUT = %d", code)
 	}
 	admin := observabilityHandler(discovered(), grants, obsSession{role: "admin"})
-	if code := put(admin, grant); code != http.StatusOK || len(grants.set) != 1 || grants.set[0] != "network lab-k3s/lab-platform tester" {
+	if code := put(admin, grant); code != http.StatusOK || len(grants.set) != 1 || grants.set[0] != "network shop-k3s/shop-platform tester" {
 		t.Fatalf("admin PUT = %d, set = %v", code, grants.set)
 	}
 	if code := put(admin, `{"team_id":"","cluster":"","project":""}`); code != http.StatusBadRequest {
@@ -618,8 +618,8 @@ func TestObservabilityAccessIsForAdministrators(t *testing.T) {
 
 func TestObservabilityLogAndTraceFilters(t *testing.T) {
 	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"})
-	base := consoleObservabilityPath
-	ws := "cluster=lab-k3s&project=lab-platform"
+	base := observabilityPath
+	ws := "cluster=shop-k3s&project=shop-platform"
 	for path, want := range map[string]int{
 		"/logs?" + ws + "&level=error&q=timeout":                                  http.StatusOK,
 		"/logs?" + ws + "&level=fatal":                                            http.StatusBadRequest,
@@ -640,7 +640,7 @@ func TestObservabilityLogAndTraceFilters(t *testing.T) {
 
 func TestObservabilityPhase4Parameters(t *testing.T) {
 	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"})
-	ws := "cluster=lab-k3s&project=lab-platform"
+	ws := "cluster=shop-k3s&project=shop-platform"
 	for path, want := range map[string]int{
 		"/error-samples?" + ws + "&service=orders&operation=GET%20%2Forders&message=&status=402": http.StatusOK,
 		"/error-samples?" + ws + "&service=orders&operation=":                                    http.StatusBadRequest,
@@ -648,7 +648,7 @@ func TestObservabilityPhase4Parameters(t *testing.T) {
 		"/profile?" + ws + "&service=orders":                                                     http.StatusOK,
 		"/profile?" + ws + "&service=billing":                                                    http.StatusNotFound,
 	} {
-		if response, _ := obsGet(t, h, consoleObservabilityPath+path); response.Code != want {
+		if response, _ := obsGet(t, h, observabilityPath+path); response.Code != want {
 			t.Errorf("%s: status %d, want %d", path, response.Code, want)
 		}
 	}
@@ -657,19 +657,19 @@ func TestObservabilityPhase4Parameters(t *testing.T) {
 func TestObservabilityServiceCatalog(t *testing.T) {
 	metrics := discovered()
 	catalog := &fakeObservabilityCatalog{entries: map[string]artemis.CatalogEntry{"retired": {Service: "retired", TeamID: "network"}}}
-	ws := "?cluster=lab-k3s&project=lab-platform"
+	ws := "?cluster=shop-k3s&project=shop-platform"
 	staff := observabilityHandler(metrics, &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}},
-		obsSession{role: "staff", permission: true, teams: "lab"}).(*ConsoleObservabilityHandler).WithCatalog(catalog)
+		obsSession{role: "staff", permission: true, teams: "lab"}).(*ObservabilityHandler).WithCatalog(catalog)
 	put := func(h http.Handler, body string) int {
 		response := httptest.NewRecorder()
-		h.ServeHTTP(response, httptest.NewRequest(http.MethodPut, consoleObservabilityPath+"/catalog"+ws, strings.NewReader(body)))
+		h.ServeHTTP(response, httptest.NewRequest(http.MethodPut, observabilityPath+"/catalog"+ws, strings.NewReader(body)))
 		return response.Code
 	}
 	entry := `{"service":"orders","team_id":"lab","tier":"tier-1","repository_url":"https://tfs.example/orders"}`
 	if code := put(staff, entry); code != http.StatusForbidden {
 		t.Fatalf("staff PUT = %d", code)
 	}
-	leader := observabilityHandler(metrics, &fakeObservabilityGrants{}, obsSession{role: "admin"}).(*ConsoleObservabilityHandler).WithCatalog(catalog)
+	leader := observabilityHandler(metrics, &fakeObservabilityGrants{}, obsSession{role: "admin"}).(*ObservabilityHandler).WithCatalog(catalog)
 	if code := put(leader, entry); code != http.StatusOK || len(catalog.saved) != 1 {
 		t.Fatalf("admin PUT = %d, saved %v", code, catalog.saved)
 	}
@@ -678,7 +678,7 @@ func TestObservabilityServiceCatalog(t *testing.T) {
 			t.Errorf("%s: %d", bad, code)
 		}
 	}
-	response, body := obsGet(t, staff, consoleObservabilityPath+"/catalog"+ws)
+	response, body := obsGet(t, staff, observabilityPath+"/catalog"+ws)
 	if response.Code != http.StatusOK || body["can_edit"] != false {
 		t.Fatalf("GET = %d %v", response.Code, body)
 	}
@@ -690,97 +690,97 @@ func TestObservabilityServiceCatalog(t *testing.T) {
 	if orders["service"] != "orders" || orders["tier"] != "tier-1" {
 		t.Fatalf("orders row = %v", orders)
 	}
-	if response, _ := obsGet(t, staff, consoleObservabilityPath+"/catalog?cluster=demo-prod&project=demo-prod"); response.Code != http.StatusNotFound {
+	if response, _ := obsGet(t, staff, observabilityPath+"/catalog?cluster=demo-prod&project=demo-prod"); response.Code != http.StatusNotFound {
 		t.Fatalf("ungranted workspace catalog = %d", response.Code)
 	}
 }
 
 func TestObservabilityServiceLinks(t *testing.T) {
 	catalog := &fakeObservabilityCatalog{entries: map[string]artemis.CatalogEntry{"orders": {Service: "orders", TeamID: "lab", Tier: "tier-1"}}}
-	ws := "?cluster=lab-k3s&project=lab-platform"
-	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"}).(*ConsoleObservabilityHandler).WithCatalog(catalog)
-	response, body := obsGet(t, h, consoleObservabilityPath+"/service-links"+ws+"&service=orders")
+	ws := "?cluster=shop-k3s&project=shop-platform"
+	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"}).(*ObservabilityHandler).WithCatalog(catalog)
+	response, body := obsGet(t, h, observabilityPath+"/service-links"+ws+"&service=orders")
 	if response.Code != http.StatusOK || body["on_call"] != nil || body["catalog"].(map[string]any)["tier"] != "tier-1" {
 		t.Fatalf("GET = %d %v", response.Code, body)
 	}
 	if deps := body["dependencies"].([]any); len(deps) != 1 || deps[0].(map[string]any)["service"] != "PostgreSQL 1" {
 		t.Fatalf("dependencies = %v", body["dependencies"])
 	}
-	if response, _ := obsGet(t, h, consoleObservabilityPath+"/service-links"+ws+"&service=ghost"); response.Code != http.StatusNotFound {
+	if response, _ := obsGet(t, h, observabilityPath+"/service-links"+ws+"&service=ghost"); response.Code != http.StatusNotFound {
 		t.Fatalf("unknown service = %d", response.Code)
 	}
 	staff := observabilityHandler(discovered(), &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}},
 		obsSession{role: "staff", permission: true, teams: "lab"})
-	if response, _ := obsGet(t, staff, consoleObservabilityPath+"/service-links?cluster=demo-prod&project=demo-prod&service=orders"); response.Code != http.StatusNotFound {
+	if response, _ := obsGet(t, staff, observabilityPath+"/service-links?cluster=demo-prod&project=demo-prod&service=orders"); response.Code != http.StatusNotFound {
 		t.Fatalf("ungranted workspace = %d", response.Code)
 	}
 }
 
 func TestObservabilityEndpointBreakdown(t *testing.T) {
-	ws := "?cluster=lab-k3s&project=lab-platform"
+	ws := "?cluster=shop-k3s&project=shop-platform"
 	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"})
-	response, body := obsGet(t, h, consoleObservabilityPath+"/endpoint-breakdown"+ws+"&service=orders&endpoint=GET%20%2Fa")
+	response, body := obsGet(t, h, observabilityPath+"/endpoint-breakdown"+ws+"&service=orders&endpoint=GET%20%2Fa")
 	if response.Code != http.StatusOK || body["joined"] != float64(2) || len(body["calls"].([]any)) != 1 {
 		t.Fatalf("GET = %d %v", response.Code, body)
 	}
-	if response, _ := obsGet(t, h, consoleObservabilityPath+"/endpoint-breakdown"+ws+"&service=ghost&endpoint=x"); response.Code != http.StatusNotFound {
+	if response, _ := obsGet(t, h, observabilityPath+"/endpoint-breakdown"+ws+"&service=ghost&endpoint=x"); response.Code != http.StatusNotFound {
 		t.Fatalf("unknown endpoint = %d", response.Code)
 	}
 	staff := observabilityHandler(discovered(), &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}},
 		obsSession{role: "staff", permission: true, teams: "lab"})
-	if response, _ := obsGet(t, staff, consoleObservabilityPath+"/endpoint-breakdown?cluster=demo-prod&project=demo-prod&service=orders&endpoint=x"); response.Code != http.StatusNotFound {
+	if response, _ := obsGet(t, staff, observabilityPath+"/endpoint-breakdown?cluster=demo-prod&project=demo-prod&service=orders&endpoint=x"); response.Code != http.StatusNotFound {
 		t.Fatalf("ungranted workspace = %d", response.Code)
 	}
 }
 
 func TestObservabilityServiceCalls(t *testing.T) {
-	ws := "?cluster=lab-k3s&project=lab-platform"
+	ws := "?cluster=shop-k3s&project=shop-platform"
 	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"})
-	response, body := obsGet(t, h, consoleObservabilityPath+"/service-calls"+ws+"&service=orders")
+	response, body := obsGet(t, h, observabilityPath+"/service-calls"+ws+"&service=orders")
 	if response.Code != http.StatusOK || len(body["calls"].([]any)) != 1 {
 		t.Fatalf("GET = %d %v", response.Code, body)
 	}
-	if response, _ := obsGet(t, h, consoleObservabilityPath+"/service-calls"+ws+"&service=ghost"); response.Code != http.StatusNotFound {
+	if response, _ := obsGet(t, h, observabilityPath+"/service-calls"+ws+"&service=ghost"); response.Code != http.StatusNotFound {
 		t.Fatalf("unknown service = %d", response.Code)
 	}
 }
 
 func TestObservabilityServiceInsights(t *testing.T) {
-	ws := "?cluster=lab-k3s&project=lab-platform"
+	ws := "?cluster=shop-k3s&project=shop-platform"
 	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"})
-	response, body := obsGet(t, h, consoleObservabilityPath+"/service-insights"+ws+"&service=orders")
+	response, body := obsGet(t, h, observabilityPath+"/service-insights"+ws+"&service=orders")
 	if response.Code != http.StatusOK || len(body["findings"].([]any)) != 3 {
 		t.Fatalf("GET = %d %v", response.Code, body)
 	}
-	if response, _ := obsGet(t, h, consoleObservabilityPath+"/service-insights"+ws+"&service=ghost"); response.Code != http.StatusNotFound {
+	if response, _ := obsGet(t, h, observabilityPath+"/service-insights"+ws+"&service=ghost"); response.Code != http.StatusNotFound {
 		t.Fatalf("unknown service = %d", response.Code)
 	}
-	if response, _ := obsGet(t, h, consoleObservabilityPath+"/service-insights"+ws+"&service=orders&env=a%22b"); response.Code != http.StatusBadRequest {
+	if response, _ := obsGet(t, h, observabilityPath+"/service-insights"+ws+"&service=orders&env=a%22b"); response.Code != http.StatusBadRequest {
 		t.Fatalf("invalid filter = %d", response.Code)
 	}
-	withStates := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"}).(*ConsoleObservabilityHandler).
+	withStates := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"}).(*ObservabilityHandler).
 		WithIssueStates(&fakeIssueStates{states: map[string]artemis.IssueState{"abc123abc123": {Status: "resolved"}, "def456def456": {Status: "open"}}})
-	if _, body := obsGet(t, withStates, consoleObservabilityPath+"/service-insights"+ws+"&service=orders"); len(body["findings"].([]any)) != 2 {
+	if _, body := obsGet(t, withStates, observabilityPath+"/service-insights"+ws+"&service=orders"); len(body["findings"].([]any)) != 2 {
 		t.Fatalf("a resolved error issue stays in findings: %v", body["findings"])
 	}
 	staff := observabilityHandler(discovered(), &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}},
 		obsSession{role: "staff", permission: true, teams: "lab"})
-	if response, _ := obsGet(t, staff, consoleObservabilityPath+"/service-insights?cluster=demo-prod&project=demo-prod&service=orders"); response.Code != http.StatusNotFound {
+	if response, _ := obsGet(t, staff, observabilityPath+"/service-insights?cluster=demo-prod&project=demo-prod&service=orders"); response.Code != http.StatusNotFound {
 		t.Fatalf("ungranted workspace = %d", response.Code)
 	}
 }
 
 func TestObservabilityDashboardsAndExplorer(t *testing.T) {
 	store := &fakeObservabilityDashboards{saved: map[int64]artemis.Dashboard{}}
-	ws := "?cluster=lab-k3s&project=lab-platform"
+	ws := "?cluster=shop-k3s&project=shop-platform"
 	grants := &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}}
 	as := func(role string) http.Handler {
-		h := observabilityHandler(discovered(), grants, obsSession{role: role, permission: true, teams: "lab"}).(*ConsoleObservabilityHandler)
+		h := observabilityHandler(discovered(), grants, obsSession{role: role, permission: true, teams: "lab"}).(*ObservabilityHandler)
 		return h.WithDashboards(store)
 	}
 	call := func(h http.Handler, method, path, body string) int {
 		response := httptest.NewRecorder()
-		h.ServeHTTP(response, httptest.NewRequest(method, consoleObservabilityPath+path, strings.NewReader(body)))
+		h.ServeHTTP(response, httptest.NewRequest(method, observabilityPath+path, strings.NewReader(body)))
 		return response.Code
 	}
 	board := `{"name":"Orders","widgets":[{"title":"RPS","type":"line","query":{"metric":"x_total","aggregation":"sum","function":"auto"}}]}`
@@ -795,7 +795,7 @@ func TestObservabilityDashboardsAndExplorer(t *testing.T) {
 	store.saved[1] = other
 	for _, role := range []string{"guest", "staff", "leader", "admin"} {
 		response := httptest.NewRecorder()
-		as(role).ServeHTTP(response, httptest.NewRequest(http.MethodGet, consoleObservabilityPath+"/dashboards"+ws, nil))
+		as(role).ServeHTTP(response, httptest.NewRequest(http.MethodGet, observabilityPath+"/dashboards"+ws, nil))
 		var list struct {
 			Dashboards []struct {
 				CanEdit bool `json:"can_edit"`
@@ -851,12 +851,12 @@ func TestObservabilityRumExplorerChecksWorkspaceAndFilters(t *testing.T) {
 		query  string
 		status int
 	}{
-		{"?cluster=lab-k3s&project=lab-platform&range=7d", http.StatusOK},
-		{"?cluster=lab-k3s&project=lab-platform&session_id=x%22or%20true", http.StatusBadRequest},
+		{"?cluster=shop-k3s&project=shop-platform&range=7d", http.StatusOK},
+		{"?cluster=shop-k3s&project=shop-platform&session_id=x%22or%20true", http.StatusBadRequest},
 		{"?cluster=demo-prod&project=demo-prod", http.StatusNotFound},
 	} {
 		response := httptest.NewRecorder()
-		h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, consoleObservabilityPath+"/rum-explorer"+tc.query, nil))
+		h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, observabilityPath+"/rum-explorer"+tc.query, nil))
 		if response.Code != tc.status {
 			t.Errorf("%s = %d, want %d", tc.query, response.Code, tc.status)
 		}
@@ -866,7 +866,7 @@ func TestObservabilityRumExplorerChecksWorkspaceAndFilters(t *testing.T) {
 func TestObservabilityProcessesRefusesABadHost(t *testing.T) {
 	grants := &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}}
 	h := observabilityHandler(discovered(), grants, obsSession{role: "staff", permission: true, teams: "lab"})
-	if response, _ := obsGet(t, h, consoleObservabilityPath+"/processes?cluster=lab-k3s&project=lab-platform&node=bad+node"); response.Code != http.StatusBadRequest {
+	if response, _ := obsGet(t, h, observabilityPath+"/processes?cluster=shop-k3s&project=shop-platform&node=bad+node"); response.Code != http.StatusBadRequest {
 		t.Fatalf("bad host answered %d", response.Code)
 	}
 }
@@ -879,12 +879,12 @@ func (f *fakeObservabilityMetrics) SecurityWorkloadOf(_ context.Context, w artem
 // The page reads every list's length: an empty one is [], never null.
 func TestObservabilitySecurityListsAreNeverNull(t *testing.T) {
 	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"})
-	ws := "?cluster=lab-k3s&project=lab-platform&range=1h"
-	response, body := obsGet(t, h, consoleObservabilityPath+"/security-workload"+ws+"&namespace=apps&workload=orders&kind=Deployment")
+	ws := "?cluster=shop-k3s&project=shop-platform&range=1h"
+	response, body := obsGet(t, h, observabilityPath+"/security-workload"+ws+"&namespace=apps&workload=orders&kind=Deployment")
 	if response.Code != http.StatusOK || body["controls"] == nil || body["vulnerabilities"] == nil {
 		t.Fatalf("security-workload = %d %s", response.Code, response.Body.String())
 	}
-	if response, body := obsGet(t, h, consoleObservabilityPath+"/security"+ws); response.Code != http.StatusOK || body["signals"] == nil {
+	if response, body := obsGet(t, h, observabilityPath+"/security"+ws); response.Code != http.StatusOK || body["signals"] == nil {
 		t.Fatalf("security = %d %s", response.Code, response.Body.String())
 	}
 }
@@ -905,14 +905,14 @@ func (f *fakeObservabilityMetrics) ImageOf(_ context.Context, w artemis.Workspac
 // A vulnerability or image panel answers for the caller's workspace, and 404 when it does not run there.
 func TestObservabilityEntityPanels(t *testing.T) {
 	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"})
-	ws := "?cluster=lab-k3s&project=lab-platform&range=1h"
-	if response, body := obsGet(t, h, consoleObservabilityPath+"/vulnerability"+ws+"&id=CVE-2024-1"); response.Code != http.StatusOK || body["affected"] == nil {
+	ws := "?cluster=shop-k3s&project=shop-platform&range=1h"
+	if response, body := obsGet(t, h, observabilityPath+"/vulnerability"+ws+"&id=CVE-2024-1"); response.Code != http.StatusOK || body["affected"] == nil {
 		t.Fatalf("vulnerability = %d %s", response.Code, response.Body.String())
 	}
-	if response, _ := obsGet(t, h, consoleObservabilityPath+"/vulnerability"+ws+"&id=CVE-0000-0"); response.Code != http.StatusNotFound {
+	if response, _ := obsGet(t, h, observabilityPath+"/vulnerability"+ws+"&id=CVE-0000-0"); response.Code != http.StatusNotFound {
 		t.Fatalf("unknown vulnerability = %d", response.Code)
 	}
-	if response, body := obsGet(t, h, consoleObservabilityPath+"/image"+ws+"&image=sha256:abc"); response.Code != http.StatusOK || body["placements"] == nil {
+	if response, body := obsGet(t, h, observabilityPath+"/image"+ws+"&image=sha256:abc"); response.Code != http.StatusOK || body["placements"] == nil {
 		t.Fatalf("image = %d %s", response.Code, response.Body.String())
 	}
 }
@@ -920,7 +920,7 @@ func TestObservabilityEntityPanels(t *testing.T) {
 func TestObservabilityMobileSummaryAndVital(t *testing.T) {
 	grants := &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}}
 	h := observabilityHandler(discovered(), grants, obsSession{role: "staff", permission: true, teams: "lab"})
-	ws := "?cluster=lab-k3s&project=lab-platform&range=7d"
+	ws := "?cluster=shop-k3s&project=shop-platform&range=7d"
 	for _, tc := range []struct {
 		path   string
 		status int
@@ -934,7 +934,7 @@ func TestObservabilityMobileSummaryAndVital(t *testing.T) {
 		{"/mobile-vital?cluster=demo-prod&project=demo-prod&vital=ttid_cold", http.StatusNotFound},
 	} {
 		response := httptest.NewRecorder()
-		h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, consoleObservabilityPath+tc.path, nil))
+		h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, observabilityPath+tc.path, nil))
 		if response.Code != tc.status {
 			t.Errorf("%s = %d, want %d (%s)", tc.path, response.Code, tc.status, response.Body.String())
 		}
@@ -944,7 +944,7 @@ func TestObservabilityMobileSummaryAndVital(t *testing.T) {
 func TestObservabilityWebReplayChecksWorkspaceAndSession(t *testing.T) {
 	grants := &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}}
 	h := observabilityHandler(discovered(), grants, obsSession{role: "staff", permission: true, teams: "lab"})
-	ws := "?cluster=lab-k3s&project=lab-platform&range=1h"
+	ws := "?cluster=shop-k3s&project=shop-platform&range=1h"
 	for _, tc := range []struct {
 		path   string
 		status int
@@ -957,7 +957,7 @@ func TestObservabilityWebReplayChecksWorkspaceAndSession(t *testing.T) {
 		{"/web-replay?cluster=demo-prod&project=demo-prod&session_id=s1", http.StatusNotFound},
 	} {
 		response := httptest.NewRecorder()
-		h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, consoleObservabilityPath+tc.path, nil))
+		h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, observabilityPath+tc.path, nil))
 		if response.Code != tc.status {
 			t.Errorf("%s = %d, want %d", tc.path, response.Code, tc.status)
 		}

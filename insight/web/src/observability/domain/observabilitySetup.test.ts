@@ -83,7 +83,7 @@ assert.ok(keyRequest("web", "x", ws).includes("<https://your-site.example.com>")
 assert.equal(environmentOf({ cluster: "demo-shop-dev", project: "demo-shop-dev" }), "dev", "a dev workspace reports dev, not prod");
 assert.equal(environmentOf({ cluster: "aks-prod", project: "orders-uat" }), "uat", "the project's name wins over the cluster's");
 assert.equal(environmentOf({ cluster: "aks-orders", project: "orders" }), "prod", "a name that says nothing stays prod");
-assert.equal(environmentOf({ cluster: "x", project: "lab-platform" }), "prod", "dev inside another word is not an environment");
+assert.equal(environmentOf({ cluster: "x", project: "shop-platform" }), "prod", "dev inside another word is not an environment");
 assert.ok(webSteps("demo-shop-dev-web", { cluster: "demo-shop-dev", project: "demo-shop-dev" }, [], "npm").some((s) => s.code?.includes('environment: "dev"')), "the web snippet carries it");
 
 const devWs = { cluster: "demo-shop-dev", project: "demo-shop-dev" };

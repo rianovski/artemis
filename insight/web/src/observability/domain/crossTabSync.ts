@@ -6,7 +6,7 @@
  * page the next time the user looks at them (see App's data epoch).
  */
 
-export const DATA_CHANNEL_NAME = "console-data";
+export const DATA_CHANNEL_NAME = "artemis-data";
 
 export type DataChangeMessage = { type: "data-changed"; method: string; path: string; at: number };
 
@@ -39,7 +39,7 @@ const browserChannel: ChannelFactory = (name) => typeof BroadcastChannel === "un
 let sender: ChannelLike | null | undefined;
 
 /** Fired on this window when this tab itself saved a change. */
-export const LOCAL_WRITE_EVENT = "console:local-write";
+export const LOCAL_WRITE_EVENT = "artemis:local-write";
 
 /** Tells the other tabs that a write succeeded. Never throws. */
 export function announceDataChange(method: string | undefined, url: string, factory: ChannelFactory = browserChannel): void {

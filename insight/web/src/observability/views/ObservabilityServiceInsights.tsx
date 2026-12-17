@@ -104,7 +104,7 @@ export function StatusCodesSection({ insights, rangeKey, onEndpoint }: { insight
         </>}
       </article>
       <div>
-        {!insights.top_status_endpoints.length ? <p className="muted obs-empty">No operation answered 4xx or 5xx.</p> : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+        {!insights.top_status_endpoints.length ? <p className="muted obs-empty">No operation answered 4xx or 5xx.</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
           <thead><tr><th>Resource</th><th>Status</th><th className="num">Requests/s</th></tr></thead>
           <tbody>{insights.top_status_endpoints.map((e) => <tr key={`${e.endpoint}|${e.code}`}>
             <td><button type="button" className="obs-link" onClick={() => onEndpoint(e.endpoint)}><code title={isUnnamedOperation(e.endpoint, e.display_name) ? UNNAMED_OPERATION_HINT : undefined}>{operationLabel(e.endpoint, e.display_name)}</code></button></td>

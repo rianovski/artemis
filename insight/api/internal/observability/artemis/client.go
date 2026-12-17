@@ -5,7 +5,7 @@
 //
 // The route is https://platform.example.com/query/prometheus/: the edge
 // requires a client certificate from the Artemis CA, and artemis-hub/artemis-query-proxy
-// forwards only the Prometheus query API, only for CN=console-query.
+// forwards only the Prometheus query API, only for the query client certificate.
 // Nothing outside this package builds PromQL: callers name a query and pass
 // labels that were checked against what discovery returned.
 package artemis

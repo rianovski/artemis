@@ -165,7 +165,7 @@ func TestSearchSyntaxBecomesSafeLogQL(t *testing.T) {
 		t.Fatalf("pipeline = %s", pipeline)
 	}
 	selector := logSelector(demo, LogFilter{Query: "service:orders timeout"})
-	if !strings.HasPrefix(selector, `{cluster="lab-k3s", project="lab-platform", `) || !strings.Contains(selector, `service_name=~"orders"}`) {
+	if !strings.HasPrefix(selector, `{cluster="shop-k3s", project="shop-platform", `) || !strings.Contains(selector, `service_name=~"orders"}`) {
 		t.Fatalf("selector = %s", selector)
 	}
 	if (LogFilter{Query: "trace_id:nope"}).Validate() == nil {
@@ -221,7 +221,7 @@ func TestQueryDetailReadsSamplesWaitsAndPlanWithoutClients(t *testing.T) {
 		t.Fatalf("waits %+v plan %s", got.Waits, got.Plan)
 	}
 	for _, q := range f.logQL {
-		if !strings.HasPrefix(q, `{cluster="lab-k3s", project="lab-platform", source="dbo"}`) {
+		if !strings.HasPrefix(q, `{cluster="shop-k3s", project="shop-platform", source="dbo"}`) {
 			t.Fatalf("unscoped LogQL: %s", q)
 		}
 	}
@@ -344,8 +344,8 @@ func TestNetworkFlowsAreScopedAndOriented(t *testing.T) {
 	f := &fakeQuerier{instant: []rule{
 		{contains: "max(unified_pixie_flows_query_success", samples: []Sample{{Value: 1}}},
 		// orders (workspace) calls inventory's service; inventory serves orders.
-		{contains: `unified_pixie_conn_bytes_sent_30s{cluster="lab-k3s"}[5m]), "namespace", "$1", "src_namespace"`, samples: []Sample{sample("shop/orders-1", "", "shop/inventory", "client", 300), sample("shop/inventory-1", "shop/orders-1", "shop/orders", "server", 60), sample("shop/orders-1", "", "external", "client", 30)}},
-		{contains: `unified_pixie_conn_bytes_sent_30s{cluster="lab-k3s"}[5m]), "namespace", "$1", "remote_namespace"`, samples: []Sample{sample("shop/inventory-1", "shop/orders-1", "shop/orders", "server", 60)}},
+		{contains: `unified_pixie_conn_bytes_sent_30s{cluster="shop-k3s"}[5m]), "namespace", "$1", "src_namespace"`, samples: []Sample{sample("shop/orders-1", "", "shop/inventory", "client", 300), sample("shop/inventory-1", "shop/orders-1", "shop/orders", "server", 60), sample("shop/orders-1", "", "external", "client", 30)}},
+		{contains: `unified_pixie_conn_bytes_sent_30s{cluster="shop-k3s"}[5m]), "namespace", "$1", "remote_namespace"`, samples: []Sample{sample("shop/inventory-1", "shop/orders-1", "shop/orders", "server", 60)}},
 	}}
 	r, _ := ParseRange("1h")
 	got, err := NewService(f).NetworkFlowsOf(context.Background(), demo, r)
@@ -366,7 +366,7 @@ func TestNetworkFlowsAreScopedAndOriented(t *testing.T) {
 		t.Fatalf("server-side flow = %+v", served)
 	}
 	for _, q := range f.asked {
-		if strings.Contains(q, "unified_pixie_conn") && !strings.Contains(q, `artemis_pod_tags{cluster="lab-k3s",project="lab-platform"}`) {
+		if strings.Contains(q, "unified_pixie_conn") && !strings.Contains(q, `artemis_pod_tags{cluster="shop-k3s",project="shop-platform"}`) {
 			t.Errorf("flow query without the workspace: %s", q)
 		}
 	}

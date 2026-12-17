@@ -21,7 +21,7 @@ func TestProcessesStayOnTheWorkspacesHostsAndSortByCPU(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, expr := range f.asked {
-		if !strings.Contains(expr, `artemis_pod_tags{cluster="lab-k3s",project="lab-platform"}`) {
+		if !strings.Contains(expr, `artemis_pod_tags{cluster="shop-k3s",project="shop-platform"}`) {
 			t.Errorf("process query not joined to the workspace's hosts: %s", expr)
 		}
 	}

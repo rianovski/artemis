@@ -92,8 +92,8 @@ export function LogTable({ lines, onTrace, showService = true, footer }: { lines
   const [open, setOpen] = useState<string | null>(null);
   const { page, pager } = usePaged(lines);
   return <>
-    <div className="table-wrap aira-analytics-table-shell">
-      <table className="aira-analytics-table obs-table obs-log-table">
+    <div className="table-wrap ui-analytics-table-shell">
+      <table className="ui-analytics-table obs-table obs-log-table">
         <thead><tr><th>Time</th>{showService && <th>Service</th>}<th>Level</th><th>Message</th><th>Trace</th></tr></thead>
         <tbody>{page.map((line, index) => { const v = readLogLine(line.level, line.message); const id = `${line.time}|${line.pod}|${index}`; return <tr key={id} className={`obs-log-row is-${levelKey(v.level)}${open === id ? " is-open" : ""}`}>
           <td className="obs-nowrap">{clock(line.time)}</td>
@@ -145,9 +145,9 @@ function VitalMeter({ vital }: { vital: ObsVital }) {
 function RumTable({ title, hint, rows, total, onTrace }: { title: string; hint: string; rows: ObsRumEvent[]; total?: number; onTrace: (id: string) => void }) {
   const cut = total !== undefined && total > rows.length;
   return <div className="obs-section">
-    <div className="aira-analytics-section-heading"><div><h3>{title}{cut && <small className="muted"> · latest {rows.length} of {Math.round(total).toLocaleString("en-GB")}</small>}</h3><p className="muted">{hint}</p></div></div>
-    {!rows.length ? <p className="muted obs-empty">None in this range.</p> : <div className="table-wrap aira-analytics-table-shell">
-      <table className="aira-analytics-table obs-table obs-rum-events">
+    <div className="ui-analytics-section-heading"><div><h3>{title}{cut && <small className="muted"> · latest {rows.length} of {Math.round(total).toLocaleString("en-GB")}</small>}</h3><p className="muted">{hint}</p></div></div>
+    {!rows.length ? <p className="muted obs-empty">None in this range.</p> : <div className="table-wrap ui-analytics-table-shell">
+      <table className="ui-analytics-table obs-table obs-rum-events">
         <thead><tr><th>Time</th><th>Application</th><th>Event</th><th>Page</th><th>Session</th><th>Trace</th></tr></thead>
         <tbody>{rows.map((row, index) => <tr key={`${row.time}-${index}`}>
           <td className="obs-nowrap">{clock(row.time)}</td>

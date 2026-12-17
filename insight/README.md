@@ -19,7 +19,6 @@ what.
 | --- | --- |
 | `api/` | Go server (`cmd/artemis-insight`): sign-in, users and teams (`internal/auth`), the observability API (`internal/observability`), and it serves the built web |
 | `web/` | React + Vite app: the shell, sign-in and admin pages (`src/app`) and the observability views (`src/observability`) |
-| `docs/history/` | Design and validation notes from the module's earlier phases |
 
 ## Run it
 

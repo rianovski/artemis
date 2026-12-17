@@ -87,8 +87,8 @@ export function SignalsTab({ api, workspace, range, tick, canTriage }: TabProps 
       <div className="obs-explorer-main">
         <QueryBar value={search} onSubmit={setSearch} facets={Object.fromEntries(facets.map((f) => [f.key, f.values.map((v) => v.value)]))} placeholder="e.g. -status:closed severity:high yarn" />
         {data.trend.length > 0 && <TimeChart title="Detections" hint="per severity" series={data.trend} rangeKey={data.range} format={count} integer />}
-        {!shown.length ? <p className="muted obs-empty">No signals match the search.</p> : <Paged rows={shown} reset={search}>{(page, pager) => <><div className="table-wrap aira-analytics-table-shell">
-          <table className="aira-analytics-table obs-table">
+        {!shown.length ? <p className="muted obs-empty">No signals match the search.</p> : <Paged rows={shown} reset={search}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell">
+          <table className="ui-analytics-table obs-table">
             <thead><tr><th>Signal</th><th>Affected</th><th>Status</th><th className="num">Detections</th></tr></thead>
             <tbody>{page.map((s) => <tr key={s.id} className={`obs-row-open obs-event-row is-${s.status === "closed" ? "ok" : severityTone(s.severity) === "info" ? "ok" : severityTone(s.severity)}`} onClick={() => open(s.id)}>
               <td className="wrap-cell obs-siem-title"><SeverityChip severity={s.severity} /> <strong>{s.title}</strong><small className="muted obs-block">{s.rule} · {signalSource(s.rule)}{s.tactic ? ` · ${s.tactic}` : ""}{s.technique_id ? ` · ${s.technique_id}` : ""}</small></td>

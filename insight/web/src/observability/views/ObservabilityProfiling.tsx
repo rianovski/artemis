@@ -112,7 +112,7 @@ function CallPanel({ view, name, onClear, unit, perMinute }: { view: FlameData; 
 
 function FunctionTable({ data, perMinute, unit, onSelect }: { data: FlameData; perMinute: number; unit: string; onSelect: (name: string) => void }) {
   const rows = useMemo(() => functionShares(data).slice(0, 200), [data]);
-  return <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+  return <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
     <thead><tr><th>Function</th><th>Library</th><th className="num">Self per minute</th><th className="num">Self</th><th className="num">Total</th></tr></thead>
     <tbody>{rows.map((fn) => <tr key={fn.name} className="obs-row-open" onClick={() => onSelect(fn.name)}><td><code className="obs-break">{fn.name}</code></td><td>{fn.library}</td>
       <td className="num">{profileValue(fn.self * perMinute, unit)}</td><td className="num">{((100 * fn.self) / (data.total || 1)).toFixed(1)}%</td><td className="num">{((100 * fn.total) / (data.total || 1)).toFixed(1)}%</td></tr>)}</tbody>
@@ -245,7 +245,7 @@ function Comparison({ api, workspace, range, base, facets, types, state, set, ge
     {mode === "flame" ? <div className="obs-compare">
       <CompareSide side="a" title={PERIODS[period].label} query={aq} onQuery={(next) => set({ ...state, aq: next })} facets={facets} profile={a.data} error={a.error} data={dataA && (grouped ? collapseGroups(dataA, new Set()) : dataA)} color={colorFor("a")} unit={unit} perMinute={a.data ? perMinuteOf(a.data) : 1} needle={state.find ?? ""} note={note} />
       <CompareSide side="b" title="The selected range" query={bq} onQuery={(next) => set({ ...state, bq: next })} facets={facets} profile={b.data} error={b.error} data={dataB && (grouped ? collapseGroups(dataB, new Set()) : dataB)} color={colorFor("b")} unit={unit} perMinute={b.data ? perMinuteOf(b.data) : 1} needle={state.find ?? ""} note={note} />
-    </div> : <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+    </div> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
       <thead><tr><th>Function</th><th className="num">A per minute</th><th className="num">B per minute</th><th className="num">Change</th></tr></thead>
       <tbody>{rows.slice(0, 200).map((row) => <tr key={row.name}><td><code className="obs-break">{row.name}</code></td><td className="num">{profileValue(row.a, unit)}</td><td className="num">{profileValue(row.b, unit)}</td>
         <td className={`num ${row.change > 0 ? "is-bad" : "is-good"}`}>{row.change > 0 ? "+" : "−"}{profileValue(Math.abs(row.change), unit)}</td></tr>)}</tbody>
@@ -305,7 +305,7 @@ function Overview({ services, namespaces, kinds, cpu, rangeKey, onOpen }: { serv
       <Stat label="Top 5 share" value={leadTotal ? `${Math.round((topFive / leadTotal) * 100)}%` : "-"} note={`of ${scope === "applications" ? "application" : "all profiled"} CPU`} />
     </div>
     <TimeChart title={scope === "applications" ? "CPU by application" : "CPU by service"} hint="the 8 busiest" series={lines.filter((line) => top.has(line.name))} rangeKey={rangeKey} format={coresText} />
-    <div className="table-wrap aira-analytics-table-shell obs-phone-cards-wrap"><table className="aira-analytics-table obs-table obs-phone-cards">
+    <div className="table-wrap ui-analytics-table-shell obs-phone-cards-wrap"><table className="ui-analytics-table obs-table obs-phone-cards">
     <thead><tr><th>Service</th><th>Namespace</th><th className="num">Average CPU</th><th aria-hidden="true" /></tr></thead>
     <tbody>{rows.map((row) => <tr key={row.name} className="obs-row-open" onClick={() => onOpen(row.open)} title={row.members.length > 1 ? `${row.members.length} runs in this range; opens the latest, ${row.open}` : undefined}>
       <td><button type="button" className="obs-link">{row.name}</button>{isPlatform(row) && <span className="obs-chip">platform</span>}{row.kind === "job" && <span className="obs-chip">{row.members.length > 1 ? `job · ${row.members.length} runs` : "job"}</span>}</td>

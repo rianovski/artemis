@@ -81,8 +81,8 @@ export function DetectionRulesTab({ api, workspace, tick }: Props) {
         {data.can_edit && <div className="obs-toolbar-end"><button type="button" className="button primary" onClick={() => edit("new")}>New rule</button></div>}
         <QueryBar value={search} onSubmit={(next) => setUi({ ...ui, search: next || undefined })} facets={Object.fromEntries(facets.map((f) => [f.key, f.values.map((v) => v.value)]))} placeholder="e.g. state:on source:Hosts ssh" />
         {problem && <small className="notice error">{problem}</small>}
-        {!shown.length ? <p className="muted obs-empty">No rules match the search.</p> : <Paged rows={shown} reset={search}>{(page, pager) => <><div className="table-wrap aira-analytics-table-shell">
-          <table className="aira-analytics-table obs-table">
+        {!shown.length ? <p className="muted obs-empty">No rules match the search.</p> : <Paged rows={shown} reset={search}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell">
+          <table className="ui-analytics-table obs-table">
             <thead><tr><th>Rule</th><th>Fires when</th><th className="num">Last 24 h</th><th>Status</th><th>On</th></tr></thead>
             <tbody>{page.map((r) => {
               const health = ruleHealth(r);

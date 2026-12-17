@@ -83,9 +83,9 @@ export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
     </div>
 
     {problems.length > 0 && <div className="obs-section">
-      <div className="aira-analytics-section-heading"><div><h3>Containers with problems</h3><p className="muted">Waiting (e.g. CrashLoopBackOff) or last terminated for a reason other than completion, in {rangeText(data.range)}. One row per container.</p></div></div>
-      <div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table obs-problem-table">
+      <div className="ui-analytics-section-heading"><div><h3>Containers with problems</h3><p className="muted">Waiting (e.g. CrashLoopBackOff) or last terminated for a reason other than completion, in {rangeText(data.range)}. One row per container.</p></div></div>
+      <div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table obs-problem-table">
           <thead><tr><th>Pod / Namespace</th><th>Container</th><th>Status</th><th>Last exit</th></tr></thead>
           <tbody>{problems.map((p) => <tr key={`${p.namespace}/${p.pod}/${p.container}`}>
             <td className="obs-pod-cell"><span className="obs-pod-name"><span className={`obs-health-dot is-${p.reason === "OOMKilled" || p.reason === "CrashLoopBackOff" ? "bad" : "warn"}`} aria-hidden="true" /><EntityLink entity={{ kind: "pod", namespace: p.namespace, name: p.pod }} code /></span>
@@ -100,9 +100,9 @@ export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
     </div>}
 
     <div className="obs-section">
-      <div className="aira-analytics-section-heading"><div><h3>Node</h3><p className="muted">Nodes this workspace's pods run on; "requested" = the CPU/memory requests of the workspace's pods on that node.</p></div></div>
-      <div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table">
+      <div className="ui-analytics-section-heading"><div><h3>Node</h3><p className="muted">Nodes this workspace's pods run on; "requested" = the CPU/memory requests of the workspace's pods on that node.</p></div></div>
+      <div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table">
           <thead><tr><th>Node</th><th>Status</th><th>Role</th><th>Version</th><th className="num">CPU requested</th><th className="num">Memory requested</th><th className="num">Pod</th></tr></thead>
           <tbody>{data.nodes.map((n) => <tr key={n.node}>
             <td><EntityLink entity={{ kind: "node", name: n.node }} /><small className="muted obs-block">{n.os}</small></td>
@@ -120,9 +120,9 @@ export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
     </div>
 
       <div className="obs-section">
-        <div className="aira-analytics-section-heading"><div><h3>StatefulSet & DaemonSet</h3><p className="muted">Those short of replicas first.</p></div></div>
-        {!data.controllers.length ? <p className="muted obs-empty">None.</p> : <><div className="table-wrap aira-analytics-table-shell">
-          <table className="aira-analytics-table obs-table">
+        <div className="ui-analytics-section-heading"><div><h3>StatefulSet & DaemonSet</h3><p className="muted">Those short of replicas first.</p></div></div>
+        {!data.controllers.length ? <p className="muted obs-empty">None.</p> : <><div className="table-wrap ui-analytics-table-shell">
+          <table className="ui-analytics-table obs-table">
             <thead><tr><th>Type</th><th>Namespace</th><th>Name</th><th className="num">Ready</th></tr></thead>
             <tbody>{clippedControllers.shown.map((c) => <tr key={`${c.kind}/${c.namespace}/${c.name}`}>
               <td>{c.kind}</td><td><EntityLink entity={{ kind: "namespace", name: c.namespace }} /></td><td><EntityLink entity={{ kind: "workload", namespace: c.namespace, name: c.name }} /></td>
@@ -132,9 +132,9 @@ export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
         </div>{clippedControllers.toggle}</>}
       </div>
       <div className="obs-section">
-        <div className="aira-analytics-section-heading"><div><h3>PersistentVolumeClaim</h3><p className="muted">Requested size; the agent does not send disk usage yet.</p></div></div>
-        {!data.pvcs.length ? <p className="muted obs-empty">None.</p> : <><div className="table-wrap aira-analytics-table-shell">
-          <table className="aira-analytics-table obs-table">
+        <div className="ui-analytics-section-heading"><div><h3>PersistentVolumeClaim</h3><p className="muted">Requested size; the agent does not send disk usage yet.</p></div></div>
+        {!data.pvcs.length ? <p className="muted obs-empty">None.</p> : <><div className="table-wrap ui-analytics-table-shell">
+          <table className="ui-analytics-table obs-table">
             <thead><tr><th>Namespace</th><th>Name</th><th>Storage class</th><th>Phase</th><th className="num">Size</th></tr></thead>
             <tbody>{clippedPvcs.shown.map((p) => <tr key={`${p.namespace}/${p.name}`}>
               <td><EntityLink entity={{ kind: "namespace", name: p.namespace }} /></td><td className="obs-break">{p.name}</td><td>{p.storage_class || "-"}</td>
@@ -147,9 +147,9 @@ export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
 
     <div className="obs-columns">
       <div className="obs-section">
-        <div className="aira-analytics-section-heading"><div><h3>CronJob</h3></div></div>
-        {!data.cronjobs.length ? <p className="muted obs-empty">None.</p> : <div className="table-wrap aira-analytics-table-shell">
-          <table className="aira-analytics-table obs-table">
+        <div className="ui-analytics-section-heading"><div><h3>CronJob</h3></div></div>
+        {!data.cronjobs.length ? <p className="muted obs-empty">None.</p> : <div className="table-wrap ui-analytics-table-shell">
+          <table className="ui-analytics-table obs-table">
             <thead><tr><th>Name</th><th>Schedule</th><th>Last success</th><th>Next</th></tr></thead>
             <tbody>{data.cronjobs.map((c) => <tr key={`${c.namespace}/${c.name}`}>
               <td><EntityLink entity={{ kind: "workload", namespace: c.namespace, name: c.name }} /><small className="muted obs-block"><EntityLink entity={{ kind: "namespace", name: c.namespace }} />{c.suspended ? " · suspended" : ""}</small></td>
@@ -161,9 +161,9 @@ export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
         </div>}
       </div>
       <div className="obs-section">
-        <div className="aira-analytics-section-heading"><div><h3>Job</h3></div></div>
-        {!data.jobs.length ? <p className="muted obs-empty">None.</p> : <div className="table-wrap aira-analytics-table-shell">
-          <table className="aira-analytics-table obs-table">
+        <div className="ui-analytics-section-heading"><div><h3>Job</h3></div></div>
+        {!data.jobs.length ? <p className="muted obs-empty">None.</p> : <div className="table-wrap ui-analytics-table-shell">
+          <table className="ui-analytics-table obs-table">
             <thead><tr><th>Name</th><th>Started</th><th>Finished</th><th>Result</th></tr></thead>
             <tbody>{data.jobs.map((j) => <tr key={`${j.namespace}/${j.name}`}>
               <td className="obs-break">{j.name}<small className="muted obs-block"><EntityLink entity={{ kind: "namespace", name: j.namespace }} />{j.owner ? <> · <EntityLink entity={{ kind: "workload", namespace: j.namespace, name: j.owner }} /></> : ""}</small></td>
@@ -177,12 +177,12 @@ export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
     </div>
 
     <div className="obs-section">
-      <div className="aira-analytics-section-heading">
+      <div className="ui-analytics-section-heading">
         <div><h3>Rightsizing</h3><p className="muted">Request/limit against peak usage in {rangeText(data.range)}. Suggestion = peak + 20%.</p></div>
         <label className="obs-check"><input type="checkbox" checked={onlyAdvice} onChange={(e) => setOnlyAdvice(e.target.checked)} /> Only those to change</label>
       </div>
-      <div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table">
+      <div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table">
           <thead><tr><th>Container</th><th className="num">CPU request / limit</th><th className="num">Peak CPU</th><th>CPU</th><th className="num">Suggestion</th><th className="num">Memory request / limit</th><th className="num">Peak memory</th><th>Memory</th><th className="num">Suggestion</th></tr></thead>
           <tbody>{clippedSizing.shown.map((r) => <tr key={`${r.namespace}/${r.pod}/${r.container}`}>
             <td><code>{r.container}</code><small className="muted obs-block"><EntityLink entity={{ kind: "namespace", name: r.namespace }} /> / <EntityLink entity={{ kind: "pod", namespace: r.namespace, name: r.pod }} code /></small></td>
@@ -291,8 +291,8 @@ export function EventsTab({ api, workspace, range, tick, onOpen }: TabProps & { 
     <div className="obs-explorer-main">
       <QueryBar value={search} onSubmit={setSearch} facets={Object.fromEntries(facets.map((f) => [f.key, f.values.map((v) => v.value)]))} placeholder="e.g. kind:k8s -namespace:kube-system BackOff" />
       <EventBars series={eventSeries(shown, data.range)} range={data.range} hint={`${shown.length} of ${data.events.length} events`} />
-      {!shown.length ? <p className="muted obs-empty">{data.events.length ? "No events match the search." : "No events in this range."}</p> : <Paged rows={shown} reset={search}>{(page, pager) => <><div className="table-wrap aira-analytics-table-shell">
-        <table className="aira-analytics-table obs-table obs-events">
+      {!shown.length ? <p className="muted obs-empty">{data.events.length ? "No events match the search." : "No events in this range."}</p> : <Paged rows={shown} reset={search}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell">
+        <table className="ui-analytics-table obs-table obs-events">
           <thead><tr><th>Time</th><th>Type</th><th>Event</th><th>Namespace / service</th></tr></thead>
           <tbody>{page.map((e, index) => <tr key={index} className={`obs-row-open obs-event-row is-${e.severity}`} onClick={() => setOpen(e)}>
             <td className="obs-nowrap">{clock(e.time)}</td>
@@ -359,8 +359,8 @@ export function WatchdogTab({ api, workspace, tick, onInvestigate }: TabProps & 
         state={furthest && Math.abs(furthest.z) >= 3 ? "warn" : undefined} />
     </div>
     {!data.anomalies.length ? <div className="card obs-all-clear"><span className="obs-all-clear-mark" aria-hidden="true"><Icon name="check" /></span>
-      <div><strong>Nothing unusual right now</strong><small className="muted obs-block">{data.checked} signals sit within their usual 24-hour pattern.</small></div></div> : <div className="table-wrap aira-analytics-table-shell">
-      <table className="aira-analytics-table obs-table">
+      <div><strong>Nothing unusual right now</strong><small className="muted obs-block">{data.checked} signals sit within their usual 24-hour pattern.</small></div></div> : <div className="table-wrap ui-analytics-table-shell">
+      <table className="ui-analytics-table obs-table">
         <thead><tr><th>Service</th><th>Signal</th><th className="num">Now</th><th className="num">Usual (24h)</th><th className="num">Last week</th><th className="num">Change</th><th className="num">Score</th>{onInvestigate && <th>Actions</th>}</tr></thead>
         <tbody>{data.anomalies.map((a) => <Fragment key={`${a.service}/${a.signal}`}><tr className={`obs-event-row is-${a.z >= 5 ? "bad" : "warn"}`}>
           <td><EntityLink entity={{ kind: "service", name: a.service }} className="obs-service-tag" /></td>
@@ -378,8 +378,8 @@ export function WatchdogTab({ api, workspace, tick, onInvestigate }: TabProps & 
       </table>
     </div>}
     {watch.length > 0 && <section className="obs-section">
-      <div className="aira-analytics-section-heading"><div><h3>Close to flagging</h3><p className="muted">Furthest from their usual pattern without crossing 3σ and a 20% change. The bar fills toward the 3σ line.</p></div></div>
-      <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+      <div className="ui-analytics-section-heading"><div><h3>Close to flagging</h3><p className="muted">Furthest from their usual pattern without crossing 3σ and a 20% change. The bar fills toward the 3σ line.</p></div></div>
+      <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
         <thead><tr><th>Service</th><th>Signal</th><th className="num">Now</th><th className="num">Usual (24h)</th><th className="num">Change</th><th className="num">Score</th><th aria-hidden="true" /></tr></thead>
         <tbody>{watch.map((a) => <tr key={`${a.service}/${a.signal}`}>
           <td><EntityLink entity={{ kind: "service", name: a.service }} className="obs-service-tag" /></td>
@@ -457,8 +457,8 @@ export function CatalogTab({ api, workspace, tick, teams, showToast, onOpen }: T
     </div>
     {editing && <CatalogForm api={api} workspace={workspace} entry={editing} tiers={catalog.tiers} teams={teams} showToast={showToast}
       onSaved={(next) => { setSaved(next); setEditing(null); }} onCancel={() => setEditing(null)} />}
-    <div className="table-wrap aira-analytics-table-shell">
-      <table className="aira-analytics-table obs-table">
+    <div className="table-wrap ui-analytics-table-shell">
+      <table className="ui-analytics-table obs-table">
         <thead><tr><th>Service</th><th>Tier</th><th>Owner</th><th>Link</th><th className="num">Req/s</th><th className="num">Error</th><th className="num">p95</th>{catalog.can_edit && <th />}</tr></thead>
         <tbody>{catalog.services.map((s) => <tr key={s.service}>
           <td><button type="button" className="obs-link" onClick={() => onOpen(s.service)}>{s.service}</button>{s.description && <small className="muted obs-block">{s.description}</small>}</td>

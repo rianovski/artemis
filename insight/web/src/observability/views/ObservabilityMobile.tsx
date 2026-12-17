@@ -90,7 +90,7 @@ function MobileDelta({ delta, range }: { delta: Delta | null; range: string }) {
 }
 
 function Breakdown({ title, rows, name = (n) => n, facet, pick, search }: { title: string; rows: ObsMobileBreakdown[]; name?: (value: string) => string; facet?: string; pick?: Pick; search?: string }) {
-  return <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+  return <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
     <thead><tr><th>{title}</th><th className="num">Sessions</th><th className="num">Crashes</th><th className="num">Crash-free</th></tr></thead>
     <tbody>{rows.map((row) => <tr key={row.name} className={`obs-event-row is-${crashState(row.crash_free) ?? "ok"}`}>
       <td className="obs-break">{facet ? <Pickable k={facet} v={row.name} pick={pick} search={search}>{name(row.name)}</Pickable> : name(row.name)}</td><td className="num">{count(row.sessions)}</td><td className="num">{count(row.crashes)}</td><td className="num">{percent(row.crash_free)}</td>
@@ -122,7 +122,7 @@ function Stack({ stack, state }: { stack?: string; state?: string }) {
 }
 
 function EventRows({ events, onTrace, onSession }: { events: ObsMobileEvent[]; onTrace: (id: string) => void; onSession?: (id: string, app: string) => void }) {
-  return <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table">
+  return <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
     <thead><tr><th>Time</th><th>Event</th><th>Screen</th><th className="num">Status</th><th className="num">Duration</th>{onSession && <th>Session</th>}<th>Trace</th></tr></thead>
     <tbody>{events.map((e, index) => <tr key={`${e.time}/${index}`} className={`obs-event-row is-${e.kind === "crash" || e.kind === "anr" || (e.status ?? 0) >= 500 ? "bad" : e.kind === "error" || (e.status ?? 0) >= 400 || e.fields?.graphql_outcome === "error" ? "warn" : "ok"}`}>
       <td className="obs-nowrap">{clock(e.time)}</td>
@@ -263,11 +263,11 @@ function Insights({ insights, onGo }: { insights: ObsMobileInsight[]; onGo: (tab
 }
 
 function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
-  return <div className="obs-section"><div className="aira-analytics-section-heading"><div><h3>{title}</h3>{note && <p className="muted">{note}</p>}</div></div>{children}</div>;
+  return <div className="obs-section"><div className="ui-analytics-section-heading"><div><h3>{title}</h3>{note && <p className="muted">{note}</p>}</div></div>{children}</div>;
 }
 
 function Table({ head, children }: { head: React.ReactNode; children: React.ReactNode }) {
-  return <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table"><thead><tr>{head}</tr></thead><tbody>{children}</tbody></table></div>;
+  return <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table"><thead><tr>{head}</tr></thead><tbody>{children}</tbody></table></div>;
 }
 
 const ISSUE_STATUS_LABELS: Record<ObsIssueStatus, string> = { open: "Open", ignored: "Ignored", resolved: "Resolved" };
@@ -297,7 +297,7 @@ function MobileIssueList({ data, error, status, onStatus, onOpen, selected }: { 
         <InfoTip label="How issues are grouped" text="Crashes, ANRs and handled errors with one cause: the same type, the message without its numbers and ids, and the innermost frame of the app's own code. People are counted from the user each session names." /></span>
     </div>
     {!shown.length ? <p className="muted obs-empty">{data.issues.length ? "No issues with this status." : "No crashes, ANRs or errors in this range."}</p>
-      : <Paged rows={shown} reset={status}>{(page, pager) => <><div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table obs-issues obs-mobile-issues" data-own-filter="">
+      : <Paged rows={shown} reset={status}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table obs-issues obs-mobile-issues" data-own-filter="">
         <thead><tr><th>Issue</th><th className="num">Count</th>
           <th className="num">People{anonymous && <InfoTip label="Why People can be empty" text="People is blank when the app does not say who is signed in (the SDK's setUser)." />}</th><th className="obs-wide-col">Last seen</th></tr></thead>
         <tbody>{page.map((i) => <tr key={i.id} aria-selected={i.id === selected} className={`obs-row-open obs-issue is-${i.status}`} onClick={() => onOpen(i.id)}>

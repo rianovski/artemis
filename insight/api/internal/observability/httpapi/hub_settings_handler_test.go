@@ -37,9 +37,9 @@ func (f *fakeHubSettings) HubCheckIn(_ context.Context, r artemis.HubControlRepo
 func TestHubSettingsAreForAdministratorsAndValidated(t *testing.T) {
 	store := &fakeHubSettings{}
 	call := func(role, method, body string) *httptest.ResponseRecorder {
-		h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: role, permission: true, teams: "lab"}).(*ConsoleObservabilityHandler).WithHubSettings(store)
+		h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: role, permission: true, teams: "lab"}).(*ObservabilityHandler).WithHubSettings(store)
 		response := httptest.NewRecorder()
-		h.ServeHTTP(response, httptest.NewRequest(method, consoleObservabilityPath+"/hub-settings", strings.NewReader(body)))
+		h.ServeHTTP(response, httptest.NewRequest(method, observabilityPath+"/hub-settings", strings.NewReader(body)))
 		return response
 	}
 	if got := call("leader", http.MethodGet, ""); got.Code != http.StatusForbidden {
@@ -69,8 +69,8 @@ func TestHubControlNeedsItsOwnKey(t *testing.T) {
 		return response
 	}
 	store := &fakeHubSettings{}
-	h := NewArtemisEnrollHandler(&fakeEnrollment{}).WithHubControl(store, "hub-key", "aira-key")
-	for _, key := range []string{"", "wrong", "aira-key"} {
+	h := NewArtemisEnrollHandler(&fakeEnrollment{}).WithHubControl(store, "hub-key", "web-key")
+	for _, key := range []string{"", "wrong", "web-key"} {
 		if got := post(h, key); got.Code != http.StatusForbidden || store.checked {
 			t.Fatalf("key %q = %d", key, got.Code)
 		}
@@ -78,8 +78,8 @@ func TestHubControlNeedsItsOwnKey(t *testing.T) {
 	if got := post(h, "hub-key"); got.Code != http.StatusOK || !strings.Contains(got.Body.String(), `"revision":4`) || store.report.AppliedRevision != 3 {
 		t.Fatalf("hub key = %d %s", got.Code, got.Body)
 	}
-	shared := NewArtemisEnrollHandler(&fakeEnrollment{}).WithHubControl(store, "aira-key", "aira-key")
-	if got := post(shared, "aira-key"); got.Code != http.StatusForbidden {
+	shared := NewArtemisEnrollHandler(&fakeEnrollment{}).WithHubControl(store, "web-key", "web-key")
+	if got := post(shared, "web-key"); got.Code != http.StatusForbidden {
 		t.Fatalf("a key another integration holds = %d", got.Code)
 	}
 	if got := post(NewArtemisEnrollHandler(&fakeEnrollment{}), "hub-key"); got.Code != http.StatusForbidden {
@@ -137,9 +137,9 @@ func (f *fakeAgentControl) SetAgentNamespaces(_ context.Context, cluster, mode s
 func TestAgentNamespacesAreSetByAdministratorsOnly(t *testing.T) {
 	put := func(role, body string) (*httptest.ResponseRecorder, *fakeAgentControl) {
 		control := &fakeAgentControl{}
-		h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: role}).(*ConsoleObservabilityHandler).WithAgentControl(control, nil)
+		h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: role}).(*ObservabilityHandler).WithAgentControl(control, nil)
 		response := httptest.NewRecorder()
-		h.ServeHTTP(response, httptest.NewRequest(http.MethodPut, consoleObservabilityPath+"/agent-clusters", strings.NewReader(body)))
+		h.ServeHTTP(response, httptest.NewRequest(http.MethodPut, observabilityPath+"/agent-clusters", strings.NewReader(body)))
 		return response, control
 	}
 	response, control := put("admin", `{"cluster":"shop-prod","mode":"include","namespaces":["shop","api"]}`)
@@ -156,13 +156,13 @@ func TestAgentNamespacesAreSetByAdministratorsOnly(t *testing.T) {
 
 func TestRemovedClustersStayOffEveryPage(t *testing.T) {
 	control := &fakeAgentControl{clusters: []artemis.AgentCluster{{Cluster: obsOther.Cluster, DesiredState: artemis.AgentRemoved}, {Cluster: obsDemo.Cluster, DesiredState: artemis.AgentRun}}}
-	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"}).(*ConsoleObservabilityHandler).WithAgentControl(control, nil)
-	response, _ := obsGet(t, h, consoleObservabilityPath+"/workspaces")
+	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"}).(*ObservabilityHandler).WithAgentControl(control, nil)
+	response, _ := obsGet(t, h, observabilityPath+"/workspaces")
 	body := response.Body.String()
 	if response.Code != http.StatusOK || strings.Contains(body, `"`+obsOther.Cluster+`"`) || !strings.Contains(body, `"`+obsDemo.Cluster+`"`) {
 		t.Fatalf("workspaces = %d %s", response.Code, body)
 	}
-	other := consoleObservabilityPath + "/overview?range=1h&cluster=" + obsOther.Cluster + "&project=" + obsOther.Project
+	other := observabilityPath + "/overview?range=1h&cluster=" + obsOther.Cluster + "&project=" + obsOther.Project
 	if response, _ := obsGet(t, h, other); response.Code != http.StatusNotFound {
 		t.Fatalf("a removed cluster's page = %d", response.Code)
 	}
@@ -172,9 +172,9 @@ func TestAgentApmIsSetByAdministratorsOnly(t *testing.T) {
 	call := func(role, method, path, body string) (*httptest.ResponseRecorder, *fakeAgentControl) {
 		control := &fakeAgentControl{clusters: []artemis.AgentCluster{{Cluster: "shop-prod", DesiredState: artemis.AgentRun,
 			ApmPolicy: artemis.ApmPolicy{Revision: 2, Namespaces: []string{"shop"}, Overrides: map[string]string{"shop/Deployment/web": "nodejs"}}}}}
-		h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: role}).(*ConsoleObservabilityHandler).WithAgentControl(control, nil)
+		h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: role}).(*ObservabilityHandler).WithAgentControl(control, nil)
 		response := httptest.NewRecorder()
-		h.ServeHTTP(response, httptest.NewRequest(method, consoleObservabilityPath+path, strings.NewReader(body)))
+		h.ServeHTTP(response, httptest.NewRequest(method, observabilityPath+path, strings.NewReader(body)))
 		return response, control
 	}
 	response, control := call("admin", http.MethodPut, "/agent-apm", `{"cluster":"shop-prod","namespaces":["shop","api","shop"],"overrides":{"shop/Deployment/orders":"java","shop/Deployment/redis":"off","shop/Deployment/web":"auto"}}`)

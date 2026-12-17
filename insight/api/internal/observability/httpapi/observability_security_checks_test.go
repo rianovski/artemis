@@ -22,17 +22,17 @@ func (f *fakeObservabilityMetrics) PostureFailuresOf(_ context.Context, w artemi
 
 func TestObservabilitySecurityChecks(t *testing.T) {
 	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"})
-	ws := "?cluster=lab-k3s&project=lab-platform&range=1h"
-	response, body := obsGet(t, h, consoleObservabilityPath+"/security-checks"+ws)
+	ws := "?cluster=shop-k3s&project=shop-platform&range=1h"
+	response, body := obsGet(t, h, observabilityPath+"/security-checks"+ws)
 	checks, _ := body["checks"].([]any)
 	if response.Code != http.StatusOK || len(checks) != 1 || body["findings"] != float64(2) {
 		t.Fatalf("security-checks = %d %s", response.Code, response.Body.String())
 	}
-	response, body = obsGet(t, h, consoleObservabilityPath+"/security-check"+ws+"&control=AE-017")
+	response, body = obsGet(t, h, observabilityPath+"/security-check"+ws+"&control=AE-017")
 	if workloads, _ := body["workloads"].([]any); response.Code != http.StatusOK || len(workloads) != 2 {
 		t.Fatalf("security-check = %d %s", response.Code, response.Body.String())
 	}
-	if response, _ := obsGet(t, h, consoleObservabilityPath+"/security-check"+ws+"&control=AE-001"); response.Code != http.StatusNotFound {
+	if response, _ := obsGet(t, h, observabilityPath+"/security-check"+ws+"&control=AE-001"); response.Code != http.StatusNotFound {
 		t.Fatalf("a check no workload fails = %d", response.Code)
 	}
 }
@@ -41,7 +41,7 @@ func TestObservabilitySecurityChecks(t *testing.T) {
 func TestObservabilitySecurityChecksStayInTheCallersWorkspaces(t *testing.T) {
 	grants := &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}}
 	h := observabilityHandler(discovered(), grants, obsSession{role: "staff", permission: true, teams: "lab"})
-	if response, _ := obsGet(t, h, consoleObservabilityPath+"/security-checks?cluster=demo-prod&project=demo-prod&range=1h"); response.Code != http.StatusNotFound {
+	if response, _ := obsGet(t, h, observabilityPath+"/security-checks?cluster=demo-prod&project=demo-prod&range=1h"); response.Code != http.StatusNotFound {
 		t.Fatalf("another workspace = %d", response.Code)
 	}
 }

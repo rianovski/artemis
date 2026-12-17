@@ -293,7 +293,7 @@ func TestServiceInsightsReadsEverythingAndSurvivesAFailure(t *testing.T) {
 	}
 	for _, q := range append(append([]string{}, lt.traceQL...), lt.asked...) {
 		if strings.Contains(q, "traces_span_metrics") || strings.Contains(q, "status_code") {
-			if !strings.Contains(q, "lab-k3s") {
+			if !strings.Contains(q, "shop-k3s") {
 				t.Errorf("unscoped: %s", q)
 			}
 		}

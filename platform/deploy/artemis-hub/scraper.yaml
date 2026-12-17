@@ -155,16 +155,16 @@ data:
     }
 
     prometheus.scrape "gatus" {
-      job_name = "console-gatus"
+      job_name = "artemis-gatus"
       targets = [
-        {"__address__" = "gatus-pdc.console-synthetics.svc.cluster.local:8080", "component" = "synthetics", "location" = "pdc", "source" = "gatus"},
-        {"__address__" = "gatus-drc.console-synthetics.svc.cluster.local:8080", "component" = "synthetics", "location" = "drc", "source" = "gatus"},
+        {"__address__" = "gatus-pdc.artemis-synthetics.svc.cluster.local:8080", "component" = "synthetics", "location" = "pdc", "source" = "gatus"},
+        {"__address__" = "gatus-drc.artemis-synthetics.svc.cluster.local:8080", "component" = "synthetics", "location" = "drc", "source" = "gatus"},
       ]
       scrape_interval = "30s"
       forward_to = [prometheus.relabel.gatus.receiver]
     }
     // The platform vmagent job's metric_relabel_configs (artemis-sensor
-    // deploy/console-gatus-0.1.2/hub-values.yaml): Gatus results become
+    // deploy/artemis-gatus-0.1.2/hub-values.yaml): Gatus results become
     // probe_* with cluster/project/probe labels, which Artemis Insight' Uptime
     // pages read. 27f3a55 copied only the keep and the labeldrop, so every
     // check of a site collapsed into one series and probe_* stopped

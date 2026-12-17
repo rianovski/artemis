@@ -1,6 +1,6 @@
 # Hub chart (>= 1.6.21) values for the managed Gatus:
 #  - hub-control (agent >= 0.17.7) writes the checks added from Artemis Insight
-#    to console-synthetics/gatus-user-checks (this chart grants it that one);
+#    to artemis-synthetics/gatus-user-checks (this chart grants it that one);
 #  - vmagent scrapes both Gatus instances and maps their results onto the
 #    probe_* series Artemis Insight reads.
 #   group "<cluster>/<project>" or "<cluster>"  -> cluster, project
@@ -9,15 +9,15 @@
 #   scrape target                               -> location (pdc, drc)
 hub:
   control:
-    synthetics: {configMap: console-synthetics/gatus-user-checks, proxyUrl: "http://proxy.example.com:8080"}
+    synthetics: {configMap: artemis-synthetics/gatus-user-checks, proxyUrl: "http://proxy.example.com:8080"}
 prometheus:
   extraScrapeConfigs:
-  - job_name: console-gatus
+  - job_name: artemis-gatus
     scrape_interval: 30s
     static_configs:
-    - targets: [gatus-pdc.console-synthetics.svc.cluster.local:8080]
+    - targets: [gatus-pdc.artemis-synthetics.svc.cluster.local:8080]
       labels: {location: pdc, component: synthetics, source: gatus}
-    - targets: [gatus-drc.console-synthetics.svc.cluster.local:8080]
+    - targets: [gatus-drc.artemis-synthetics.svc.cluster.local:8080]
       labels: {location: drc, component: synthetics, source: gatus}
     metric_relabel_configs:
     - {source_labels: [__name__], regex: "gatus_results_(endpoint_success|duration_seconds|certificate_expiration_seconds|code_total)", action: keep}

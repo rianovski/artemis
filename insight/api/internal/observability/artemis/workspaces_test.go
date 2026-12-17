@@ -53,7 +53,7 @@ func TestResolveProject(t *testing.T) {
 }
 
 func TestWithRegistryKeepsBothSides(t *testing.T) {
-	demo := Workspace{Cluster: "lab-k3s", Project: "lab-platform"}
+	demo := Workspace{Cluster: "shop-k3s", Project: "shop-platform"}
 	app := Workspace{Cluster: "mobile", Project: "orders-android"}
 	stray := Workspace{Cluster: "demo-prod", Project: "demo-prod"}
 	out := WithRegistry(

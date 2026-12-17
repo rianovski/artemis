@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Moh. Ferian Fakhrul Zain. See LICENSE.
 
-// Package observability is the Observability module moved from
-// Artemis Insight (docs/OBSERVABILITY.md): Artemis's metrics, logs,
+// Package observability is Artemis Insight's Observability module: Artemis's metrics, logs,
 // traces and profiles read through the hub's mTLS query route, workspaces
 // granted per team, monitors and security signals. The query and analysis
 // code lives in ./artemis unchanged; ./httpapi serves it under
@@ -73,8 +72,6 @@ const (
 	monitorLease  = 74210102
 	siemLease     = 74210103
 	historyLease  = 74210104
-	// Keys from 74210301 on: 74210101-74210103 are also the Artemis Insight
-	// scheduler's (internal/console/scheduler.go).
 	siemRuleLease = 74210301
 	azureLease    = 74210401
 )
@@ -88,7 +85,7 @@ func Enabled(env func(string) string) bool {
 type Module struct {
 	db      *sql.DB
 	store   *artemis.SQLAdapter
-	handler *httpapi.ConsoleObservabilityHandler
+	handler *httpapi.ObservabilityHandler
 	env     func(string) string
 	// public answers agents and the hub; nil unless this is the control plane.
 	public      *httpapi.ArtemisEnrollHandler
@@ -119,7 +116,7 @@ func New(db *sql.DB, callers httpapi.CallerResolver) *Module {
 	}
 	// The hub's controller grows a volume set to grow once it passes its mark.
 	store.WithHubUsage(metrics.HubVolumeUsage)
-	handler := httpapi.NewConsoleObservabilityHandler(metrics, store, callers).
+	handler := httpapi.NewObservabilityHandler(metrics, store, callers).
 		WithCatalog(store).
 		WithDashboards(store).WithSavedViews(store).WithMonitors(store).
 		WithNotebooks(store).WithIssueStates(store)
@@ -273,9 +270,13 @@ func (m *Module) Run(ctx context.Context) {
 	if m.azure.Writes() {
 		go RunWithLease(ctx, m.db, azureLease, "observability azure collector", func(ctx context.Context) { m.azure.RunCollector(ctx, m.store) })
 	}
-	if importer := NewImporter(m.db, m.env); importer != nil {
-		go RunWithLease(ctx, m.db, importLease, "observability import from Artemis Insight", importer.Run)
-	}
+}
+
+// ControlPlane reports whether this instance serves agents and the hub.
+// On unless ARTEMIS_OBSERVABILITY_CONTROL_PLANE is exactly "false": a second
+// instance that only reads (a replica of another's data) switches it off.
+func ControlPlane(env func(string) string) bool {
+	return strings.TrimSpace(env("ARTEMIS_OBSERVABILITY_CONTROL_PLANE")) != "false"
 }
 
 // leaseRetry is how long a replica without the lease waits before asking

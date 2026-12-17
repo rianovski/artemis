@@ -58,7 +58,7 @@ func TestSecurityWorkloadDetail(t *testing.T) {
 		t.Fatalf("vulns = %+v counts %+v", got.Vulnerabilities, got.Counts)
 	}
 	for _, expr := range f.asked {
-		if !strings.Contains(expr, `project="lab-platform"`) {
+		if !strings.Contains(expr, `project="shop-platform"`) {
 			t.Errorf("query is not limited to the workspace: %s", expr)
 		}
 		if strings.Contains(expr, "artemis_container_image_info") && !strings.Contains(expr, "artemis_pod_tags") {

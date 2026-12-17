@@ -48,7 +48,7 @@ func healthKey(ws artemis.Workspace, rng artemis.Range, siem bool) string {
 
 // recordView notes that ws was opened over rng, at most once per
 // prewarmEvery per view. Detached: Home never waits for it.
-func (h *ConsoleObservabilityHandler) recordView(parent context.Context, ws artemis.Workspace, rng artemis.Range, siem bool) {
+func (h *ObservabilityHandler) recordView(parent context.Context, ws artemis.Workspace, rng artemis.Range, siem bool) {
 	store, ok := h.issues.(ObservabilityRecentViews)
 	if !ok || !h.prewarm.on || rng.Key == artemis.Live.Key || !rng.End.IsZero() {
 		return
@@ -69,10 +69,10 @@ func (h *ConsoleObservabilityHandler) recordView(parent context.Context, ws arte
 const recallTimeout = 10 * time.Second
 
 // recallAnswers reads back the answers the last API kept, before this one
-// serves at all: a lone API is ready at once (console readiness.go), and a
+// serves at all: a lone API is ready at once (readiness), and a
 // tab opened then shows its last answer, with its age, while a newer one is
 // read (artemis kept_answers.go).
-func (h *ConsoleObservabilityHandler) recallAnswers(parent context.Context) {
+func (h *ObservabilityHandler) recallAnswers(parent context.Context) {
 	recall, ok := h.metrics.(observabilityRecall)
 	if !ok {
 		return
@@ -98,11 +98,11 @@ type observabilityRecall interface {
 // background and returns whether the API may say it is ready: once they are
 // read, or after warmUpReadyAfter, whichever comes first. Without a store of
 // views (or with the prewarm off) it is ready at once.
-func (h *ConsoleObservabilityHandler) StartWarmUp(parent context.Context) func() bool {
+func (h *ObservabilityHandler) StartWarmUp(parent context.Context) func() bool {
 	return h.startWarmUp(parent, warmUpReadyAfter)
 }
 
-func (h *ConsoleObservabilityHandler) startWarmUp(parent context.Context, readyAfter time.Duration) func() bool {
+func (h *ObservabilityHandler) startWarmUp(parent context.Context, readyAfter time.Duration) func() bool {
 	h.recallAnswers(parent)
 	ready := &atomic.Bool{}
 	store, ok := h.issues.(ObservabilityRecentViews)
@@ -126,7 +126,7 @@ func (h *ConsoleObservabilityHandler) startWarmUp(parent context.Context, readyA
 // warmUp reads the Home of every one of the latest views, then, one view
 // after another and one read at a time, the tabs' first answers
 // (prewarmReads). Its hub queries are background ones (artemis limit.go).
-func (h *ConsoleObservabilityHandler) warmUp(ctx context.Context, store ObservabilityRecentViews) {
+func (h *ObservabilityHandler) warmUp(ctx context.Context, store ObservabilityRecentViews) {
 	start := time.Now()
 	views, err := store.RecentViews(ctx, start.Add(-warmUpLookback), warmUpViews)
 	if err != nil {

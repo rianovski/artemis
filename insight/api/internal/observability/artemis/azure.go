@@ -16,7 +16,7 @@ import (
 // AzureColumn is one metric of a resource kind. azure and agg are how Azure
 // Monitor names it; metric is the series it is stored as, which keeps the
 // name the hub's exporter gave it (azure_{type}_{metric}_{agg}_{unit}) so
-// history reads on across the move to Artemis Insight's collector.
+// history reads on across the move to this app's collector.
 type AzureColumn struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`

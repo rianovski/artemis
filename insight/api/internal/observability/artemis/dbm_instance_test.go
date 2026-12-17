@@ -76,7 +76,7 @@ func TestDatabaseInstanceScopesEveryQuery(t *testing.T) {
 		t.Fatalf("got %+v err %v", got, err)
 	}
 	for _, q := range f.asked {
-		if !containsAll(q, `cluster="lab-k3s"`, `db_instance="lab"`) {
+		if !containsAll(q, `cluster="shop-k3s"`, `db_instance="lab"`) {
 			t.Fatalf("unscoped: %s", q)
 		}
 	}
@@ -137,7 +137,7 @@ func TestDatabaseInstanceSetupAndBlocking(t *testing.T) {
 		t.Fatalf("blocking %+v", got.Blocking)
 	}
 	for _, q := range f.logQL {
-		if !containsAll(q, `cluster="lab-k3s"`, `project="lab-platform"`) || (strings.Contains(q, "activity") || strings.Contains(q, "health_status")) && !strings.Contains(q, `server_id="abc"`) {
+		if !containsAll(q, `cluster="shop-k3s"`, `project="shop-platform"`) || (strings.Contains(q, "activity") || strings.Contains(q, "health_status")) && !strings.Contains(q, `server_id="abc"`) {
 			t.Fatalf("unscoped LogQL: %s", q)
 		}
 	}

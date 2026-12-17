@@ -28,11 +28,11 @@ export const SUMMARY_SECTIONS = [
 ] as const;
 
 function Section({ id, title, note, children }: { id?: string; title: string; note?: string; children: ReactNode }) {
-  return <div className="obs-section" id={id}><div className="aira-analytics-section-heading"><div><h3>{title}</h3>{note && <p className="muted">{note}</p>}</div></div>{children}</div>;
+  return <div className="obs-section" id={id}><div className="ui-analytics-section-heading"><div><h3>{title}</h3>{note && <p className="muted">{note}</p>}</div></div>{children}</div>;
 }
 
 function Table({ head, children }: { head: ReactNode; children: ReactNode }) {
-  return <div className="table-wrap aira-analytics-table-shell"><table className="aira-analytics-table obs-table"><thead><tr>{head}</tr></thead><tbody>{children}</tbody></table></div>;
+  return <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table"><thead><tr>{head}</tr></thead><tbody>{children}</tbody></table></div>;
 }
 
 function DeltaChip({ delta }: { delta: Delta | null }) {

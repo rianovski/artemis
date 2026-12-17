@@ -74,7 +74,7 @@ func nextLiveBeat(now time.Time, every time.Duration) time.Time {
 	return now.Add(-liveLag).Truncate(every).Add(every + liveLag)
 }
 
-func (h *ConsoleObservabilityHandler) live(w http.ResponseWriter, r *http.Request, _ observabilityCaller) {
+func (h *ObservabilityHandler) live(w http.ResponseWriter, r *http.Request, _ observabilityCaller) {
 	if r.Method != http.MethodGet {
 		writeMethodNotAllowed(w, "GET, OPTIONS")
 		return

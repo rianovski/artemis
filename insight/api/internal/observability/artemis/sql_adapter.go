@@ -17,8 +17,7 @@ import (
 // reached. Deny by default: a team sees a workspace only with a row here.
 var Schema = []string{
 	`CREATE SCHEMA IF NOT EXISTS observability;`,
-	// Artemis Insight kept every module's audit trail in public.audit_events;
-	// in Artemis Insight the module keeps its own, with the same columns.
+	// The module keeps its own audit trail.
 	`CREATE TABLE IF NOT EXISTS observability.audit_events (
 		audit_event_id SERIAL PRIMARY KEY,
 		domain VARCHAR(80) NOT NULL,

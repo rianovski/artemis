@@ -21,7 +21,7 @@ func apmTemplate(t *testing.T, key string) MonitorTemplate {
 func TestEndpointMonitorsLeaveOutLongPollsAndProbes(t *testing.T) {
 	for _, key := range []string{"endpoint_error_rate", "http_5xx_new", "service_apdex"} {
 		expr := apmTemplate(t, key).expr(demo, Monitor{})
-		for _, want := range []string{`span_name!~"` + longPollSpanRegex + `"`, `span_name!~"` + probeSpanRegex + `"`, `"lab-k3s"`, `"lab-platform"`} {
+		for _, want := range []string{`span_name!~"` + longPollSpanRegex + `"`, `span_name!~"` + probeSpanRegex + `"`, `"shop-k3s"`, `"shop-platform"`} {
 			if !strings.Contains(expr, want) {
 				t.Errorf("%s misses %s: %s", key, want, expr)
 			}
@@ -74,7 +74,7 @@ func TestApdexShortfallUsesTheLatencyBucketEdges(t *testing.T) {
 func TestDependencyFailingGroupsByTheCallerOnly(t *testing.T) {
 	tpl := apmTemplate(t, "dependency_failing")
 	expr := tpl.expr(demo, Monitor{Service: "orders"})
-	for _, want := range []string{"max by (client)", `client_k8s_cluster_name="lab-k3s"`, `client_artemis_project="lab-platform"`, `client="orders"`, `failed="true"`, ">= 0.05"} {
+	for _, want := range []string{"max by (client)", `client_k8s_cluster_name="shop-k3s"`, `client_artemis_project="shop-platform"`, `client="orders"`, `failed="true"`, ">= 0.05"} {
 		if !strings.Contains(expr, want) {
 			t.Errorf("misses %s: %s", want, expr)
 		}

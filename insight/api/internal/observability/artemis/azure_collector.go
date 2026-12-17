@@ -596,7 +596,7 @@ func (m *AzureMonitor) write(ctx context.Context, samples []azureWriteSample, at
 	req.Header.Set("Content-Type", "application/x-protobuf")
 	req.Header.Set("Content-Encoding", "snappy")
 	req.Header.Set("X-Prometheus-Remote-Write-Version", "0.1.0")
-	req.Header.Set("User-Agent", "console-azure-collector")
+	req.Header.Set("User-Agent", "artemis-azure-collector")
 	if m.writeToken != "" {
 		req.Header.Set("Authorization", "Bearer "+m.writeToken)
 	}
