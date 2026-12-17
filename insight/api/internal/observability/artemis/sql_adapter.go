@@ -320,6 +320,9 @@ func (a *SQLAdapter) ensureSchema(ctx context.Context) {
 		for _, statement := range keptAnswersSchema {
 			r.Exec(statement)
 		}
+		for _, statement := range incidentSchema {
+			r.Exec(statement)
+		}
 	})
 }
 
@@ -435,5 +438,6 @@ func AllSchema() []string {
 	all = append(all, recentViewsSchema...)
 	all = append(all, keptAnswersSchema...)
 	all = append(all, azureSelectSchema...)
+	all = append(all, incidentSchema...)
 	return append(all, siemSchema...)
 }

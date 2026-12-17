@@ -36,7 +36,7 @@ export function startView(visible: ReadonlySet<string> | undefined): Tab {
  * a VM. A Kubernetes cluster shows everything.
  */
 const HOST_VIEWS: ReadonlyArray<Tab> = [
-  "home", "overview", "map", "traces", "errors", "deployments", "slos", "instrument", "hosts", "monitors", "events", "logs",
+  "home", "overview", "map", "traces", "errors", "deployments", "slos", "instrument", "hosts", "monitors", "incidents", "events", "logs",
   "explorer", "metrics-summary", "dashboards", "notebooks", "synthetics",
 ];
 const LINUX_ONLY: ReadonlyArray<Tab> = ["profiling", "processes", "workloads", "security", "siem", "siem-rules", "databases", "queues"];
@@ -46,7 +46,7 @@ const ONLY_VIEWS_FOR_KIND: Partial<Record<string, ReadonlyArray<Tab>>> = {
   // App Services are its services: APM Performance and Discovered Services read them.
   // Their metrics (and every checked resource's) graph in Metrics and on dashboards.
   // Their logs and Application Insights traces are read from Log Analytics.
-  azure: ["home", "overview", "traces", "logs", "explorer", "metrics-summary", "dashboards", "monitors", "azure"],
+  azure: ["home", "overview", "traces", "logs", "explorer", "metrics-summary", "dashboards", "monitors", "incidents", "azure"],
   windows: HOST_VIEWS,
   linux: [...HOST_VIEWS, ...LINUX_ONLY],
   // A group of both, or one no host has joined yet: whatever a host can send.

@@ -119,7 +119,7 @@ func New(db *sql.DB, callers httpapi.CallerResolver) *Module {
 	handler := httpapi.NewObservabilityHandler(metrics, store, callers).
 		WithCatalog(store).
 		WithDashboards(store).WithSavedViews(store).WithMonitors(store).
-		WithNotebooks(store).WithIssueStates(store)
+		WithNotebooks(store).WithIncidents(store).WithIssueStates(store)
 	m := &Module{db: db, store: store, handler: handler, env: env, runtimes: metrics, labels: metrics}
 	// Line of code (phase 17.0): links to git at the span's commit; with a
 	// read-only token (ARTEMIS_SOURCE_TOKEN or _FILE) the code is shown too.

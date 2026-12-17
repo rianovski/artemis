@@ -33,6 +33,7 @@ import { MobileTab } from "./ObservabilityMobile.tsx";
 import { QueryMetricsTab } from "./ObservabilityDbm.tsx";
 import type { ObservedIncident } from "../domain/observedIncident.ts";
 import type { SessionUser } from "../session/user.ts";
+import { IncidentsTab } from "./ObservabilityIncidents.tsx";
 import { EndpointPage, NotebooksTab, ScorecardsTab, UniversalServicesTab, investigationSeed, type NotebookSeed } from "./ObservabilityInvestigate.tsx";
 import { urlParams, writeUrl } from "./observabilityUrl.ts";
 import { groupOf, groupWorkspaces, projectLabel, setupViewFor } from "../domain/observabilityWorkspaces.ts";
@@ -474,6 +475,7 @@ export function ObservabilityView({ showToast, isAdmin, teams, api = observabili
             {tab === "metrics-summary" && <MetricsSummaryTab api={api} workspace={workspace} tick={tick} onExplore={(metric) => { setMetricSeed(metric); selectTab("explorer"); }} />}
             {tab === "dashboards" && <DashboardsTab api={api} workspace={workspace} range={range} tick={tick} showToast={showToast} onTrace={setTrace} />}
             {tab === "monitors" && <MonitorsTab api={api} workspace={workspace} tick={tick} showToast={showToast} isAdmin={isAdmin} />}
+            {tab === "incidents" && <IncidentsTab api={api} workspace={workspace} tick={tick} showToast={showToast} />}
             {tab === "events" && <EventsTab api={api} workspace={workspace} range={range} tick={tick} onOpen={openService} />}
             {tab === "watchdog" && <WatchdogTab api={api} workspace={workspace} range={range} tick={tick} onInvestigate={canInvestigate ? investigate : undefined} />}
             {tab === "catalog" && <CatalogTab api={api} workspace={workspace} range={range} tick={tick} teams={teams} showToast={showToast} onOpen={openService} />}

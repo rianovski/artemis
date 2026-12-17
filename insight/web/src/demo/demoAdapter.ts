@@ -3,6 +3,7 @@ import * as admin from "./admin";
 import * as apm from "./apm";
 import * as core from "./core";
 import * as explore from "./explore";
+import * as incidents from "./incidents";
 import * as infra from "./infra";
 import * as sec from "./security";
 
@@ -71,6 +72,12 @@ function route(method: string, path: string, params: Params, body: unknown): Ans
   }
 
   const obs = path.startsWith("/v1/observability/") ? path.slice("/v1/observability/".length) : "";
+  // Incidents can be opened and worked in the demo; the rest is read-only.
+  if (obs === "incidents") return ok(incidents.incidents());
+  if (obs === "incident") {
+    const answer = method === "POST" ? incidents.openIncident(body as never) : method === "PATCH" ? incidents.changeIncident(params, body as never) : incidents.incident(params);
+    return answer ? ok(answer) : { status: 404, data: { error: "incident not found" } };
+  }
   if (method === "POST" && POST_READS[obs]) return ok(POST_READS[obs](params, body));
   if (method !== "GET") return { status: 403, data: { error: "Changes are turned off in the demo" } };
   if (OBSERVABILITY[obs]) return ok(OBSERVABILITY[obs](params));
