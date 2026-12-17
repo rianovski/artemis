@@ -657,10 +657,9 @@ func TestObservabilityPhase4Parameters(t *testing.T) {
 func TestObservabilityServiceCatalog(t *testing.T) {
 	metrics := discovered()
 	catalog := &fakeObservabilityCatalog{entries: map[string]artemis.CatalogEntry{"retired": {Service: "retired", TeamID: "network"}}}
-	onCall := func(context.Context) (map[string]string, error) { return map[string]string{"lab": "Budi"}, nil }
 	ws := "?cluster=lab-k3s&project=lab-platform"
 	staff := observabilityHandler(metrics, &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}},
-		obsSession{role: "staff", permission: true, teams: "lab"}).(*ConsoleObservabilityHandler).WithCatalog(catalog, onCall)
+		obsSession{role: "staff", permission: true, teams: "lab"}).(*ConsoleObservabilityHandler).WithCatalog(catalog)
 	put := func(h http.Handler, body string) int {
 		response := httptest.NewRecorder()
 		h.ServeHTTP(response, httptest.NewRequest(http.MethodPut, consoleObservabilityPath+"/catalog"+ws, strings.NewReader(body)))
@@ -670,7 +669,7 @@ func TestObservabilityServiceCatalog(t *testing.T) {
 	if code := put(staff, entry); code != http.StatusForbidden {
 		t.Fatalf("staff PUT = %d", code)
 	}
-	leader := observabilityHandler(metrics, &fakeObservabilityGrants{}, obsSession{role: "admin"}).(*ConsoleObservabilityHandler).WithCatalog(catalog, onCall)
+	leader := observabilityHandler(metrics, &fakeObservabilityGrants{}, obsSession{role: "admin"}).(*ConsoleObservabilityHandler).WithCatalog(catalog)
 	if code := put(leader, entry); code != http.StatusOK || len(catalog.saved) != 1 {
 		t.Fatalf("admin PUT = %d, saved %v", code, catalog.saved)
 	}
@@ -688,7 +687,7 @@ func TestObservabilityServiceCatalog(t *testing.T) {
 		t.Fatalf("rows = %v", rows)
 	}
 	orders := rows[0].(map[string]any)
-	if orders["service"] != "orders" || orders["on_call"] != "Budi" || orders["tier"] != "tier-1" {
+	if orders["service"] != "orders" || orders["tier"] != "tier-1" {
 		t.Fatalf("orders row = %v", orders)
 	}
 	if response, _ := obsGet(t, staff, consoleObservabilityPath+"/catalog?cluster=demo-prod&project=demo-prod"); response.Code != http.StatusNotFound {
@@ -698,11 +697,10 @@ func TestObservabilityServiceCatalog(t *testing.T) {
 
 func TestObservabilityServiceLinks(t *testing.T) {
 	catalog := &fakeObservabilityCatalog{entries: map[string]artemis.CatalogEntry{"orders": {Service: "orders", TeamID: "lab", Tier: "tier-1"}}}
-	onCall := func(context.Context) (map[string]string, error) { return map[string]string{"lab": "Budi"}, nil }
 	ws := "?cluster=lab-k3s&project=lab-platform"
-	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"}).(*ConsoleObservabilityHandler).WithCatalog(catalog, onCall)
+	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"}).(*ConsoleObservabilityHandler).WithCatalog(catalog)
 	response, body := obsGet(t, h, consoleObservabilityPath+"/service-links"+ws+"&service=orders")
-	if response.Code != http.StatusOK || body["on_call"] != "Budi" || body["catalog"].(map[string]any)["tier"] != "tier-1" {
+	if response.Code != http.StatusOK || body["on_call"] != nil || body["catalog"].(map[string]any)["tier"] != "tier-1" {
 		t.Fatalf("GET = %d %v", response.Code, body)
 	}
 	if deps := body["dependencies"].([]any); len(deps) != 1 || deps[0].(map[string]any)["service"] != "PostgreSQL 1" {

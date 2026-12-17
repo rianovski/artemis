@@ -101,7 +101,7 @@ func TestNotificationRoutesValidateAndRemove(t *testing.T) {
 	if r := monitorRequest(h, http.MethodPut, "/notify-routes", `{"team_id":"lab","chat_id":"19:a b"}`); r.Code != http.StatusBadRequest {
 		t.Fatalf("a chat id with a space = %d", r.Code)
 	}
-	if r := monitorRequest(h, http.MethodPut, "/notify-routes", `{"team_id":"lab","chat_id":"19:abc@thread.v2","dm_critical":true}`); r.Code != http.StatusOK || len(store.routes) != 1 {
+	if r := monitorRequest(h, http.MethodPut, "/notify-routes", `{"team_id":"lab","chat_id":"19:abc@thread.v2"}`); r.Code != http.StatusOK || len(store.routes) != 1 {
 		t.Fatalf("save = %d", r.Code)
 	}
 	if r := monitorRequest(h, http.MethodPut, "/notify-routes", `{"team_id":"lab","chat_id":""}`); r.Code != http.StatusOK || len(store.deleted) != 1 {

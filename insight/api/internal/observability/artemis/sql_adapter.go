@@ -41,8 +41,6 @@ var Schema = []string{
 		project VARCHAR(253) NOT NULL,
 		service VARCHAR(253) NOT NULL,
 		team_id VARCHAR(64) NOT NULL DEFAULT '',
-		dependency_project_id VARCHAR(64) NOT NULL DEFAULT '',
-		dependency_project_name VARCHAR(255) NOT NULL DEFAULT '',
 		tier VARCHAR(16) NOT NULL DEFAULT '',
 		repository_url TEXT NOT NULL DEFAULT '',
 		runbook_url TEXT NOT NULL DEFAULT '',

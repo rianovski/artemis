@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { ObsSiemRuleRow, ObsSiemSignal } from "../api/observability.ts";
-import { EMPTY_RULE, ago, noisiestSignals, ruleDraftProblem, ruleFields, ruleHealth, siemFacets, siemSummary, signalFields, signalIncident, signalSource, signalTarget, sortRules, sortSignals, statusText } from "./observabilitySiem.ts";
+import { EMPTY_RULE, ago, noisiestSignals, ruleDraftProblem, ruleFields, ruleHealth, siemFacets, siemSummary, signalFields, signalSource, signalTarget, sortRules, sortSignals, statusText } from "./observabilitySiem.ts";
 import { matchesQuery, parseQuery } from "./observabilityQuery.ts";
 
 const base: ObsSiemSignal = {
@@ -42,11 +42,6 @@ assert.equal(statusText(signals[1]), "Under review");
 assert.equal(ago("2026-11-10T05:00:00Z", Date.parse("2026-11-10T05:30:00Z")), "30 min");
 assert.equal(ago("2026-11-07T05:00:00Z", Date.parse("2026-11-10T05:00:00Z")), "3 d");
 
-const incident = signalIncident(base);
-assert.equal(incident.service, "api");
-assert.match(incident.title, /#1: Program run from a temporary directory on api/);
-assert.match(incident.detail, /T1105 Ingress Tool Transfer/);
-assert.match(incident.detail, /\/tmp\/yarn--1\/node/);
 
 // Detection-rule signals (S1): source facet, hosts and cluster objects, users and addresses in the search.
 {
@@ -66,7 +61,6 @@ assert.match(incident.detail, /\/tmp\/yarn--1\/node/);
   assert.deepEqual(find("203.0.113.9"), [20], "free text reads addresses");
   assert.deepEqual(find("source:Hosts"), [20]);
   assert.deepEqual(find("namespace:none"), [20, 21]);
-  assert.match(signalIncident(host).detail, /Host: vm-db1 in c/);
 }
 {
   const now = Date.parse("2026-12-15T10:00:00Z");

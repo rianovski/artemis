@@ -131,14 +131,12 @@ func newTestNotifier(store *fakeNotifyStore, env string, client *http.Client) *N
 		Env:     func(name string) string { return map[string]string{NotifyEnv: env}[name] },
 		Webhook: func() string { return "https://n8n.example.test/webhook/observability-alerts" },
 		Secret:  func() string { return "secret" },
-		OnCall:  func(context.Context, string) (string, bool, error) { return "M-1", true, nil },
-		Contact: func(context.Context, string) (string, error) { return "oncall@example.test", nil },
 		Client:  client,
 	}
 }
 
 func routedStore() *fakeNotifyStore {
-	return &fakeNotifyStore{teams: []string{"lab"}, routes: []NotifyRoute{{TeamID: "lab", ChatID: "19:chat@thread.v2", DMCritical: true}}}
+	return &fakeNotifyStore{teams: []string{"lab"}, routes: []NotifyRoute{{TeamID: "lab", ChatID: "19:chat@thread.v2"}}}
 }
 
 type switchState struct {
@@ -160,7 +158,7 @@ func TestNothingIsSentUnlessBothLocksAreOpen(t *testing.T) {
 			store.enabled, store.unreadable = sw.enabled, sw.unreadable
 			store.rows = []NotifyOutboxRow{
 				{ID: 1, EventID: "e", Cluster: "k3s", Project: "platform", Team: "lab", Channel: NotifyGroup, Recipient: "19:chat@thread.v2", Severity: MonitorCritical, Title: "t", Body: "b", Status: NotifyPending},
-				{ID: 2, EventID: "e", Cluster: "k3s", Project: "platform", Team: "lab", Channel: NotifyDM, Recipient: "M-1", Severity: MonitorCritical, Title: "t", Body: "b", Status: NotifyPending},
+				{ID: 2, EventID: "f", Cluster: "k3s", Project: "platform", Team: "lab", Channel: NotifyGroup, Recipient: "19:chat@thread.v2", Severity: MonitorWarn, Title: "t", Body: "b", Status: NotifyPending},
 			}
 			counter := &countingTransport{}
 			client := &http.Client{Transport: counter}
@@ -187,11 +185,11 @@ func TestNothingIsSentUnlessBothLocksAreOpen(t *testing.T) {
 			n.OnEvents(context.Background(), notifyTestMonitor(), []MonitorEvent{notifyTestEvent(MonitorCritical)})
 			n.Drain(context.Background())
 			got := store.statuses()
-			if open && (counter.requests != 2 || got[NotifySent] != 2) {
+			if open && (counter.requests != 1 || got[NotifySent] != 1) {
 				t.Errorf("%s: requests %d, statuses %v", name, counter.requests, got)
 			}
-			if !open && (got[NotifyHeld] != 2 || got[NotifyPending] != 0 || got[NotifySent] != 0) {
-				t.Errorf("%s: statuses %v, want two held rows", name, got)
+			if !open && (got[NotifyHeld] != 1 || got[NotifyPending] != 0 || got[NotifySent] != 0) {
+				t.Errorf("%s: statuses %v, want one held row", name, got)
 			}
 		}
 	}
@@ -202,7 +200,7 @@ func TestEventsWhileOffAreHeldAndNeverSentLater(t *testing.T) {
 	counter := &countingTransport{}
 	n := newTestNotifier(store, "true", &http.Client{Transport: counter})
 	n.OnEvents(context.Background(), notifyTestMonitor(), []MonitorEvent{notifyTestEvent(MonitorCritical)})
-	if got := store.statuses(); got[NotifyHeld] != 2 || len(store.rows) != 2 {
+	if got := store.statuses(); got[NotifyHeld] != 1 || len(store.rows) != 1 {
 		t.Fatalf("with the switch off: %v", got)
 	}
 
@@ -212,7 +210,7 @@ func TestEventsWhileOffAreHeldAndNeverSentLater(t *testing.T) {
 	if counter.requests != 0 {
 		t.Fatalf("turning the switch on sent %d held messages", counter.requests)
 	}
-	if got := store.statuses(); got[NotifyHeld] != 2 || got[NotifySent] != 0 {
+	if got := store.statuses(); got[NotifyHeld] != 1 || got[NotifySent] != 0 {
 		t.Fatalf("held rows changed: %v", got)
 	}
 
@@ -220,7 +218,7 @@ func TestEventsWhileOffAreHeldAndNeverSentLater(t *testing.T) {
 	later.Group = "billing"
 	n.OnEvents(context.Background(), notifyTestMonitor(), []MonitorEvent{later})
 	n.Drain(context.Background())
-	if counter.requests != 1 || store.statuses()[NotifySent] != 1 || store.statuses()[NotifyHeld] != 2 {
+	if counter.requests != 1 || store.statuses()[NotifySent] != 1 || store.statuses()[NotifyHeld] != 1 {
 		t.Fatalf("a new event: requests %d, %v", counter.requests, store.statuses())
 	}
 }
@@ -258,7 +256,7 @@ func TestAMessageNamesTheWorkspaceMonitorGroupValueAndThreshold(t *testing.T) {
 	tpl, _ := monitorTemplate(m.Template)
 	title, body := BuildNotification(m, tpl, notifyTestEvent(MonitorCritical), MonitorCritical)
 	for _, want := range []string{"k3s/platform", "Orders errors", "Service error rate", "orders", "12.5%", "critical at 10.0%",
-		"https://console.example.com/console?menu=observability&ws=k3s%2Fplatform&view=monitors"} {
+		"/observability?ws=k3s%2Fplatform&view=monitors"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body lacks %q:\n%s", want, body)
 		}
@@ -293,21 +291,13 @@ func TestRoutesNeedAChatIdWithoutSpaces(t *testing.T) {
 	}
 }
 
-func TestNoDirectMessageWithoutAnOnCallMemberOrForWarnings(t *testing.T) {
+func TestACriticalAlertGoesOnlyToTheTeamsGroupChat(t *testing.T) {
 	store := routedStore()
 	store.enabled = true
 	n := newTestNotifier(store, "true", &http.Client{Transport: &countingTransport{}})
-	n.OnCall = func(context.Context, string) (string, bool, error) { return "", false, nil }
 	n.OnEvents(context.Background(), notifyTestMonitor(), []MonitorEvent{notifyTestEvent(MonitorCritical)})
-	if len(store.rows) != 1 || store.rows[0].Channel != NotifyGroup {
+	if len(store.rows) != 1 || store.rows[0].Channel != NotifyGroup || store.rows[0].Recipient != "19:chat@thread.v2" {
 		t.Fatalf("rows = %+v", store.rows)
-	}
-	store = routedStore()
-	n.Store = store
-	n.OnCall = func(context.Context, string) (string, bool, error) { return "M-1", true, nil }
-	n.OnEvents(context.Background(), notifyTestMonitor(), []MonitorEvent{notifyTestEvent(MonitorWarn)})
-	if len(store.rows) != 1 {
-		t.Fatalf("a warning was sent to the on-call: %+v", store.rows)
 	}
 }
 

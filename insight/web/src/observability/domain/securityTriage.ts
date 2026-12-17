@@ -88,23 +88,6 @@ export function imagesCsv(images: ObsImageRisk[]): string {
   ]);
 }
 
-/** What a new incident carries for one vulnerability. */
-export function vulnIncident(v: ObsPriorityVuln, owners: string[]): { service: string; title: string; detail: string; issueType: string } {
-  const workloads = where(v.workloads);
-  return {
-    service: v.workloads[0]?.workload ?? v.package,
-    title: `${v.id} (${v.severity}) in ${v.package} ${v.version}`,
-    detail: [
-      `Vulnerability: ${v.id}, ${v.severity}${v.kev ? ", known exploited (CISA KEV)" : ""}${v.epss ? `, EPSS ${(v.epss.probability * 100).toFixed(1)}%` : ""}`,
-      `Package: ${v.package} ${v.version}${v.fixed ? `, fixed in ${v.fixed}` : ", no fix yet"}`,
-      v.exposed ? `Exposure: ${v.exposed === "internet" ? "reachable from the internet" : "behind an ingress"}` : "",
-      `Runs in: ${workloads}`,
-      owners.length ? `Owner: ${owners.join(", ")}` : "",
-      `Why now: ${v.reasons.join("; ")}`,
-    ].filter(Boolean).join("\n"),
-    issueType: "Security",
-  };
-}
 
 /** Saves text as a file in the browser. */
 export function download(name: string, text: string, type = "text/csv;charset=utf-8") {

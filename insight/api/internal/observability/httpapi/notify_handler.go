@@ -130,7 +130,7 @@ func (h *ConsoleObservabilityHandler) notifySettings(w http.ResponseWriter, r *h
 	}
 }
 
-// notifyRoutes: PUT {team_id, chat_id, dm_critical} saves a team's route; an
+// notifyRoutes: PUT {team_id, chat_id} saves a team's route; an
 // empty chat_id removes it.
 func (h *ConsoleObservabilityHandler) notifyRoutes(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if !h.notifyAdmin(w, caller) {

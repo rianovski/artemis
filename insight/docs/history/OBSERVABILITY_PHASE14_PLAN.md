@@ -93,7 +93,7 @@ is left out: it needs a new kernel probe. A `vX.Y.Z` release restarts every auto
 ### 14.4 Notifications
 
 Phase 2 of the alerting plan approved on 2026-11-02: Teams through n8n, warn to
-the team's group, critical to the group and a DM to whoever is on standby.
+the team's group, critical to the group as well.
 
 Built 2026-11-10 **switched off**, at the product owner's request ("jangan
 dikirim dulu, ada tambahan alert switch"): an admin switch and a server lock,

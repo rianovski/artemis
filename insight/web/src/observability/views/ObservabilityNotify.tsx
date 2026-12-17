@@ -13,25 +13,22 @@ const STATUS_LABEL: Record<ObsNotifyStatus, string> = { held: "Held", pending: "
 const STATUS_CLASS: Record<ObsNotifyStatus, string> = { held: "", pending: "is-warn", sent: "is-ok", failed: "is-bad" };
 const SEVERITY_LABEL = { warn: "Warning", critical: "Critical", resolved: "Resolved" } as const;
 const SEVERITY_CLASS = { warn: "is-warn", critical: "is-bad", resolved: "is-ok" } as const;
-const CHANNEL_LABEL = { group: "Group chat", dm: "Direct message" } as const;
 const clock = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
-function RouteRow({ team, route, onSave }: { team: string; route: ObsNotifyRoute | undefined; onSave: (route: { team_id: string; chat_id: string; dm_critical: boolean }) => Promise<void> }) {
+function RouteRow({ team, route, onSave }: { team: string; route: ObsNotifyRoute | undefined; onSave: (route: { team_id: string; chat_id: string }) => Promise<void> }) {
   const [chat, setChat] = useState(route?.chat_id ?? "");
-  const [dm, setDm] = useState(route?.dm_critical ?? true);
   const [busy, setBusy] = useState(false);
   const trimmed = chat.trim();
   const problem = notifyChatProblem(trimmed);
-  const changed = trimmed !== (route?.chat_id ?? "") || dm !== (route?.dm_critical ?? true);
+  const changed = trimmed !== (route?.chat_id ?? "");
   async function save() {
     setBusy(true);
-    try { await onSave({ team_id: team, chat_id: trimmed, dm_critical: dm }); } finally { setBusy(false); }
+    try { await onSave({ team_id: team, chat_id: trimmed }); } finally { setBusy(false); }
   }
   return <tr>
     <td>{team}</td>
     <td><input aria-label={`${team}: Teams group chat id`} className="obs-notify-chat" maxLength={512} placeholder="No chat: nothing is sent for this team" value={chat} aria-invalid={problem !== ""} onChange={(e) => setChat(e.target.value)} />
       {problem && <small className="muted obs-block">{problem}</small>}</td>
-    <td><label className="agent-clusters-auto"><input type="checkbox" checked={dm} onChange={(e) => setDm(e.target.checked)} /><span>{dm ? "Yes" : "No"}</span></label></td>
     <td><button type="button" className="btn btn-secondary" disabled={busy || !changed || problem !== ""} onClick={() => void save()}>{trimmed ? "Save" : route ? "Remove" : "Save"}</button></td>
   </tr>;
 }
@@ -40,13 +37,12 @@ function Outbox({ messages }: { messages: ObsNotifyMessage[] }) {
   if (!messages.length) return <p className="muted obs-empty">No messages yet. A message is recorded each time a monitor turns warning, critical or back to normal for a team with a chat.</p>;
   return <div className="table-wrap aira-analytics-table-shell">
     <table className="aira-analytics-table obs-table">
-      <thead><tr><th>When</th><th>Severity</th><th>Monitor</th><th>Team</th><th>Channel</th><th>Status</th><th>Message</th></tr></thead>
+      <thead><tr><th>When</th><th>Severity</th><th>Monitor</th><th>Team</th><th>Status</th><th>Message</th></tr></thead>
       <tbody>{messages.map((m) => <tr key={m.id}>
         <td>{clock(m.created_at)}</td>
         <td><span className={`obs-chip ${SEVERITY_CLASS[m.severity] ?? ""}`}>{SEVERITY_LABEL[m.severity] ?? m.severity}</span></td>
         <td>{m.monitor}<small className="muted obs-block">{m.group}</small></td>
         <td>{m.team}</td>
-        <td>{CHANNEL_LABEL[m.channel] ?? m.channel}</td>
         <td><span className={`obs-chip ${STATUS_CLASS[m.status] ?? ""}`}>{STATUS_LABEL[m.status] ?? m.status}</span>{m.last_error && <small className="muted obs-block">{m.last_error}</small>}</td>
         <td className="obs-notify-message">{m.body}</td>
       </tr>)}</tbody>
@@ -81,7 +77,7 @@ export function NotifySection({ api, showToast }: { api: ObservabilityApi; showT
     } catch (err) { showToast((err as Error).message); }
     finally { setBusy(false); }
   }
-  async function saveRoute(route: { team_id: string; chat_id: string; dm_critical: boolean }) {
+  async function saveRoute(route: { team_id: string; chat_id: string }) {
     try {
       await api.saveNotifyRoute(route);
       setReload((v) => v + 1);
@@ -102,12 +98,12 @@ export function NotifySection({ api, showToast }: { api: ObservabilityApi; showT
     {!server_enabled && <div className="notice" role="status">Sending is also disabled on the server. Nothing is sent, even with the switch on.</div>}
 
     <h4>Where alerts go</h4>
-    <p className="muted">A workspace's alerts go to the teams it is open to. Warnings and critical alerts go to the team's group chat; critical ones also message whoever is on standby today when the box is ticked. A team without a chat gets nothing.</p>
+    <p className="muted">A workspace's alerts go to the teams it is open to. Warnings and critical alerts go to the team's group chat. A team without a chat gets nothing.</p>
     {!allTeams.length ? <p className="muted obs-empty">No team has a workspace yet.</p> :
       <div className="table-wrap aira-analytics-table-shell">
         <table className="aira-analytics-table obs-table">
-          <thead><tr><th>Team</th><th>Teams group chat id</th><th>Critical also messages on-call</th><th><span className="obs-sr-only">Action</span></th></tr></thead>
-          <tbody>{allTeams.map((team) => <RouteRow key={`${team}:${routeOf(team)?.chat_id ?? ""}:${routeOf(team)?.dm_critical ?? ""}`} team={team} route={routeOf(team)} onSave={saveRoute} />)}</tbody>
+          <thead><tr><th>Team</th><th>Teams group chat id</th><th><span className="obs-sr-only">Action</span></th></tr></thead>
+          <tbody>{allTeams.map((team) => <RouteRow key={`${team}:${routeOf(team)?.chat_id ?? ""}`} team={team} route={routeOf(team)} onSave={saveRoute} />)}</tbody>
         </table>
       </div>}
 
@@ -117,7 +113,7 @@ export function NotifySection({ api, showToast }: { api: ObservabilityApi; showT
 
     {confirming && <Dialog label="Turn on notifications" className="obs-incident-dialog" onClose={() => { if (!busy) setConfirming(false); }}>
       <h3>Turn on notifications</h3>
-      <p>Monitor alerts will be sent to Teams: to each team's group chat, and critical ones to whoever is on standby today.</p>
+      <p>Monitor alerts will be sent to each team's Teams group chat.</p>
       <p className="muted">Messages recorded while this was off stay held and are not sent. Sending also needs the server setting.</p>
       <div className="button-row">
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void setSwitch(true)}>Yes, send alerts to Teams</button>

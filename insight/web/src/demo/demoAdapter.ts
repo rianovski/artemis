@@ -77,7 +77,6 @@ function route(method: string, path: string, params: Params, body: unknown): Ans
   if (path === "/teams") return ok(admin.TEAMS);
   if (path === "/admin/users") return ok(admin.USERS);
   if (path.startsWith("/project-access")) return ok(admin.projectAccess(path));
-  if (path === "/console/projects-inventory") return ok(admin.inventoryProjects());
 
   console.info(`[demo] not covered: ${method} ${path}`);
   return { status: 503, data: { error: "Not available in the demo" } };

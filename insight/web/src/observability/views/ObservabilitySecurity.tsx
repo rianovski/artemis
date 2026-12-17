@@ -8,14 +8,13 @@ import { SidePanel, Tabs } from "./observabilityKit.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
 import { NetworkFlowsView } from "./ObservabilityFlows.tsx";
 import { EntityLink, useObsNav } from "./observabilityEntity.tsx";
-import type { ObservedIncident } from "./ObservabilityIncident.tsx";
 import { GO_LABELS, actionGo, missingNote, overviewSummary, securityTabOf, sourceNotices, type ActionGo, type SecuritySubTab } from "../domain/securityOverview.ts";
-import { download, expiringSoon, feedWarning, fixFirstCsv, imagesCsv, keyParts, matcherStopped, ownersOf, vulnIncident, vulnKeys } from "../domain/securityTriage.ts";
+import { download, expiringSoon, feedWarning, fixFirstCsv, imagesCsv, keyParts, matcherStopped, ownersOf, vulnKeys } from "../domain/securityTriage.ts";
 
 // Observability phase 5: security posture and runtime, and network.
 
 interface TabProps { api: ObservabilityApi; workspace: ObsWorkspace; range: string; tick: number }
-interface SecurityProps extends TabProps { onIncident?: (seed: ObservedIncident) => void; teams?: Map<string, string> }
+interface SecurityProps extends TabProps { teams?: Map<string, string> }
 
 const count = (value: number) => Math.round(value).toLocaleString("en-GB");
 
@@ -193,9 +192,9 @@ function ExposureChip({ exposed }: { exposed?: ObsExposure }) {
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** The vulnerabilities to fix first: exploited, likely exploited, critical, fixable, widespread. */
-function FixFirst({ data, scanned, api, workspace, canTriage, owners, onIncident, onSaved }: {
+function FixFirst({ data, scanned, api, workspace, canTriage, owners, onSaved }: {
   data: ObsSecurityPriorities; scanned: boolean; api: ObservabilityApi; workspace: ObsWorkspace; canTriage: boolean;
-  owners: (v: ObsPriorityVuln) => string[]; onIncident?: (seed: ObservedIncident) => void; onSaved: () => void;
+  owners: (v: ObsPriorityVuln) => string[]; onSaved: () => void;
 }) {
   const note = feedNote(data.sources);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
@@ -220,7 +219,7 @@ function FixFirst({ data, scanned, api, workspace, canTriage, owners, onIncident
         <table className="aira-analytics-table obs-table obs-fix-first">
           <thead><tr>
             {canTriage && <th className="obs-check"><input type="checkbox" aria-label="Select all" checked={all} onChange={() => setChosen(all ? new Set() : new Set(data.fix_first.map((v) => v.id)))} /></th>}
-            <th className="num">#</th><th>Vulnerability</th><th>Package</th><th>Why it ranks here</th><th>Runs in</th><th>Owner</th>{onIncident && <th aria-label="Actions" />}
+            <th className="num">#</th><th>Vulnerability</th><th>Package</th><th>Why it ranks here</th><th>Runs in</th><th>Owner</th>
           </tr></thead>
           <tbody>{data.fix_first.map((v, i) => {
             const who = owners(v);
@@ -232,7 +231,6 @@ function FixFirst({ data, scanned, api, workspace, canTriage, owners, onIncident
               <td><span className="obs-reasons">{v.reasons.map((r) => <span key={r} className={`obs-chip${reasonTone(r)}`}>{r}</span>)}</span></td>
               <td><RunsIn workloads={v.workloads} />{v.images > 1 && <small className="muted obs-block">in {v.images} images</small>}</td>
               <td>{who.length ? who.join(", ") : <span className="muted" title="No catalog entry names a team for these workloads">Unassigned</span>}</td>
-              {onIncident && <td><button type="button" className="button-link" onClick={() => onIncident(vulnIncident(v, who))}>Create incident</button></td>}
             </tr>;
           })}</tbody>
         </table>
@@ -534,7 +532,7 @@ function SecurityOverviewView({ api, workspace, range, tick, version, onGo, onWo
   </>;
 }
 
-export function SecurityTab({ api, workspace, range, tick, onIncident, teams }: SecurityProps) {
+export function SecurityTab({ api, workspace, range, tick, teams }: SecurityProps) {
   const [version, setVersion] = useState(0);
   const { data, error } = usePageData<ObsSecurity>(() => api.security(workspace.cluster, workspace.project, range), [api, workspace.cluster, workspace.project, range, tick, version]);
   // What is shown lives in the address, so a link opens the same view (and check).
@@ -622,7 +620,7 @@ export function SecurityTab({ api, workspace, range, tick, onIncident, teams }: 
     <Tabs value={tab} onChange={setTab} label="Security views" tabs={[["overview", "Overview"], ["vulnerabilities", "Vulnerabilities"], ["misconfigurations", "Misconfigurations"], ["threats", "Threats", openSignals.length || undefined], ["decisions", "Decisions"]]} />
     {tab === "overview" && <SecurityOverviewView api={api} workspace={workspace} range={range} tick={tick} version={version} onGo={go} onWorkload={(w) => setSelected(panelTarget(w.namespace, w.workload, w.kind))} />}
     {tab === "vulnerabilities" && <>
-      {priorities.error ? <LoadError message={priorities.error} /> : priorities.data ? <FixFirst data={priorities.data} scanned={Boolean(data.scanners?.vulndb_at || data.scanners?.images)} api={api} workspace={workspace} canTriage={data.can_triage} owners={owners} onIncident={onIncident} onSaved={saved} /> : <Skeleton lines={4} />}
+      {priorities.error ? <LoadError message={priorities.error} /> : priorities.data ? <FixFirst data={priorities.data} scanned={Boolean(data.scanners?.vulndb_at || data.scanners?.images)} api={api} workspace={workspace} canTriage={data.can_triage} owners={owners} onSaved={saved} /> : <Skeleton lines={4} />}
       <TrendSla api={api} workspace={workspace} tick={tick} version={version} />
       {posture}
     </>}

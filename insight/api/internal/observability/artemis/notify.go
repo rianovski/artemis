@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 	"unicode"
@@ -31,14 +32,13 @@ import (
 // NotifyEnv names the server-side lock.
 const NotifyEnv = "OBSERVABILITY_NOTIFY_ENABLED"
 
-// NotifyWebhookEnv overrides DefaultNotifyWebhook; "off" sends nothing.
+// NotifyWebhookEnv names the webhook alerts are posted to; unset or "off"
+// sends nothing.
 const NotifyWebhookEnv = "OBSERVABILITY_NOTIFY_WEBHOOK_URL"
 
-// DefaultNotifyWebhook is the n8n workflow "[Observability] Alerts".
-const DefaultNotifyWebhook = "https://intake.example.com/smart-api/webhook/observability-alerts"
-
-// NotifyPageBase is the Monitors page the message links to.
-const NotifyPageBase = "https://console.example.com/console?menu=observability"
+// NotifyPublicURLEnv is where this app is served (e.g. https://insight.example.com);
+// a message links to the workspace's Monitors page there.
+const NotifyPublicURLEnv = "ARTEMIS_PUBLIC_URL"
 
 // Outbox statuses.
 const (
@@ -48,11 +48,8 @@ const (
 	NotifyFailed  = "failed"
 )
 
-// Channels of a notification.
-const (
-	NotifyGroup = "group"
-	NotifyDM    = "dm"
-)
+// NotifyGroup is the channel of a notification: the team's group chat.
+const NotifyGroup = "group"
 
 const (
 	notifyMaxAttempts  = 3
@@ -74,10 +71,7 @@ func NotifyServerEnabled(read func(name string) string) bool {
 // NotifyWebhook resolves OBSERVABILITY_NOTIFY_WEBHOOK_URL to the URL to post to, "" for none.
 func NotifyWebhook(configured string) string {
 	configured = strings.TrimSpace(configured)
-	switch {
-	case configured == "":
-		return DefaultNotifyWebhook
-	case strings.EqualFold(configured, "off"):
+	if strings.EqualFold(configured, "off") {
 		return ""
 	}
 	return configured
@@ -93,11 +87,10 @@ type NotifySettings struct {
 
 // NotifyRoute is where one web team's alerts go.
 type NotifyRoute struct {
-	TeamID     string     `json:"team_id"`
-	ChatID     string     `json:"chat_id"`
-	DMCritical bool       `json:"dm_critical"`
-	UpdatedBy  string     `json:"updated_by"`
-	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
+	TeamID    string     `json:"team_id"`
+	ChatID    string     `json:"chat_id"`
+	UpdatedBy string     `json:"updated_by"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
 
 // ErrInvalidNotifyRoute carries the reason in its message.
@@ -142,8 +135,8 @@ type NotifyOutboxRow struct {
 	CreatedAt time.Time  `json:"created_at"`
 	SentAt    *time.Time `json:"sent_at"`
 
-	// Recipient is a Teams chat id (group) or a member id (dm); it is not
-	// listed on the page and never logged.
+	// Recipient is the team's Teams chat id; it is not listed on the page and
+	// never logged.
 	Recipient string `json:"-"`
 	DedupeKey string `json:"-"`
 }
@@ -160,13 +153,6 @@ type NotifyStore interface {
 	PruneNotifications(ctx context.Context, before time.Time) error
 }
 
-// NotifyOnCall names who is on standby today for a web team, as a member id.
-type NotifyOnCall func(ctx context.Context, teamID string) (memberID string, ok bool, err error)
-
-// NotifyContact returns the address a direct message goes to. It is read at
-// send time only and is neither stored nor logged.
-type NotifyContact func(ctx context.Context, memberID string) (string, error)
-
 // Notifier turns monitor changes into outbox rows and sends the pending ones.
 type Notifier struct {
 	Store NotifyStore
@@ -174,8 +160,6 @@ type Notifier struct {
 	Env     func(name string) string
 	Webhook func() string
 	Secret  func() string
-	OnCall  NotifyOnCall
-	Contact NotifyContact
 	Client  *http.Client
 	Every   time.Duration
 	Log     func(ctx context.Context, message string, err error)
@@ -253,9 +237,11 @@ func notifyValueText(unit string, v float64) string {
 	return text
 }
 
-// NotifyLink is the Monitors page of a workspace.
+// NotifyLink is the Monitors page of a workspace, under ARTEMIS_PUBLIC_URL
+// when it is set.
 func NotifyLink(w Workspace) string {
-	return NotifyPageBase + "&ws=" + url.QueryEscape(w.Key()) + "&view=monitors"
+	base := strings.TrimRight(strings.TrimSpace(os.Getenv(NotifyPublicURLEnv)), "/")
+	return base + "/observability?ws=" + url.QueryEscape(w.Key()) + "&view=monitors"
 }
 
 // BuildNotification writes the message for a change: plain English naming the
@@ -335,7 +321,6 @@ func (n *Notifier) OnEvents(ctx context.Context, m Monitor, events []MonitorEven
 	for _, r := range routeList {
 		routes[r.TeamID] = r
 	}
-	onCall := map[string]string{}
 	status := NotifyHeld
 	if n.unlocked(ctx) {
 		status = NotifyPending
@@ -357,23 +342,6 @@ func (n *Notifier) OnEvents(ctx context.Context, m Monitor, events []MonitorEven
 				continue
 			}
 			rows = append(rows, row(team, NotifyGroup, route.ChatID))
-			if severity != MonitorCritical || !route.DMCritical || n.OnCall == nil {
-				continue
-			}
-			member, seen := onCall[team]
-			if !seen {
-				id, found, err := n.OnCall(ctx, team)
-				if err != nil {
-					n.logf(ctx, "observability notify: on call", err)
-				}
-				if found && err == nil {
-					member = id
-				}
-				onCall[team] = member
-			}
-			if member != "" {
-				rows = append(rows, row(team, NotifyDM, member))
-			}
 		}
 	}
 	if len(rows) == 0 {
@@ -455,23 +423,17 @@ func (n *Notifier) Drain(ctx context.Context) {
 }
 
 type notifyPayload struct {
-	EventID   string           `json:"event_id"`
-	Channel   string           `json:"channel"`
-	ChatID    string           `json:"chat_id,omitempty"`
-	Recipient *notifyRecipient `json:"recipient,omitempty"`
-	Severity  string           `json:"severity"`
-	Title     string           `json:"title"`
-	Text      string           `json:"text"`
-	URL       string           `json:"url"`
-	Workspace string           `json:"workspace"`
-	Monitor   string           `json:"monitor"`
-	Group     string           `json:"group"`
-	Team      string           `json:"team"`
-}
-
-type notifyRecipient struct {
-	MemberID string `json:"member_id"`
-	Email    string `json:"email"`
+	EventID   string `json:"event_id"`
+	Channel   string `json:"channel"`
+	ChatID    string `json:"chat_id,omitempty"`
+	Severity  string `json:"severity"`
+	Title     string `json:"title"`
+	Text      string `json:"text"`
+	URL       string `json:"url"`
+	Workspace string `json:"workspace"`
+	Monitor   string `json:"monitor"`
+	Group     string `json:"group"`
+	Team      string `json:"team"`
 }
 
 func (n *Notifier) deliver(ctx context.Context, row NotifyOutboxRow, target, secret string) error {
@@ -481,21 +443,10 @@ func (n *Notifier) deliver(ctx context.Context, row NotifyOutboxRow, target, sec
 	w := Workspace{Cluster: row.Cluster, Project: row.Project}
 	payload := notifyPayload{EventID: row.EventID, Channel: row.Channel, Severity: row.Severity, Title: row.Title, Text: row.Body,
 		URL: NotifyLink(w), Workspace: w.Key(), Monitor: row.Monitor, Group: row.Group, Team: row.Team}
-	switch row.Channel {
-	case NotifyGroup:
-		payload.ChatID = row.Recipient
-	case NotifyDM:
-		if n.Contact == nil {
-			return errors.New("artemis: no way to find the on-call address")
-		}
-		email, err := n.Contact(ctx, row.Recipient)
-		if err != nil || strings.TrimSpace(email) == "" {
-			return errors.New("artemis: the on-call member has no address")
-		}
-		payload.Recipient = &notifyRecipient{MemberID: row.Recipient, Email: email}
-	default:
+	if row.Channel != NotifyGroup {
 		return errors.New("artemis: unknown channel")
 	}
+	payload.ChatID = row.Recipient
 	return n.post(ctx, target, secret, payload)
 }
 

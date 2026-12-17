@@ -120,12 +120,11 @@ export function ServiceLinksTab({ service, links, onOpen, onJump, onCatalog }: P
     </section>
 
     <section className="obs-linked-section">
-      <h3>Ownership and on-call</h3>
+      <h3>Ownership</h3>
       {!catalog ? <EmptyState kind="not-collected" what="No owner is recorded for this service."><p><button type="button" className="obs-link" onClick={onCatalog}>Open ownership</button></p></EmptyState> : <>
         <dl className="obs-linked-owner">
           <div><dt>Team</dt><dd>{catalog.team_id || "-"}</dd></div>
           <div><dt>Tier</dt><dd>{catalog.tier || "-"}</dd></div>
-          <div><dt>On call today</dt><dd>{data.on_call || "-"}</dd></div>
           <div><dt>Repository</dt><dd>{catalog.repository_url ? <a href={catalog.repository_url} target="_blank" rel="noopener noreferrer">Open repository</a> : "-"}</dd></div>
           <div><dt>Runbook</dt><dd>{catalog.runbook_url ? <a href={catalog.runbook_url} target="_blank" rel="noopener noreferrer">Open runbook</a> : "-"}</dd></div>
         </dl>
