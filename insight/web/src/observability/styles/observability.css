@@ -1071,6 +1071,11 @@ button.obs-map-open:hover strong { text-decoration: underline; }
 .observability .obs-chart-heading h3 { font-size: var(--text-sm); font-weight: 600; }
 .observability .obs-tabs { margin-top: 12px; }
 .observability .obs-page { gap: 16px; margin-top: 16px; }
+/* A view that is only a state card (could not load, empty, loading) gets the
+   same gap under the toolbar as a normal page, instead of touching it. */
+.observability .obs-tab-panel > :is(.obs-all-clear, .obs-empty-kind, .skeleton-block, .notice),
+.observability .obs-content > :is(.obs-all-clear, .notice) { margin-top: 16px; }
+.observability .obs-tab-panel > .obs-all-clear + .obs-all-clear { margin-top: 12px; }
 
 @media (max-width: 1279px) {
   .obs-topbar { margin-inline: 0; padding-inline: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; position: static; }
