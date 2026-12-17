@@ -1,0 +1,347 @@
+// Demo answers for APM pages beyond the basics: catalog, readiness, discovered
+// services, profiling, endpoints, issues, dependencies, databases and queues.
+import { ENDPOINTS, ISSUES, SERVICES, WORKSPACE, EDGES, hexId, incident, iso, now, rangeOf, round, series, spike, traces } from "./core";
+
+const TEAMS: Record<string, string> = { storefront: "web", orders: "payments-team", catalog: "catalog-team", identity: "platform", messaging: "platform" };
+const TIERS: Record<string, string> = { payments: "tier-1", checkout: "tier-1", "api-gateway": "tier-1", "orders-api": "tier-1", "web-frontend": "tier-1" };
+
+export function catalog() {
+  return {
+    services: SERVICES.map((s) => ({
+      service: s.name, team_id: TEAMS[s.namespace] ?? "platform", dependency_project_id: "", dependency_project_name: "", tier: TIERS[s.name] ?? "tier-2",
+      repository_url: `https://github.com/example/${s.name}`, runbook_url: `https://runbooks.example.com/${s.name}`,
+      description: `${s.name.replace("-", " ")} service of the demo shop`, updated_by: "demo", updated_at: iso(now() - 86400 * 9),
+      namespace: s.namespace, environment: "production", rps: s.rps, error_pct: s.err, p95_ms: s.p95, on_call: s.namespace === "orders" ? "Dewi (payments-team)" : "Bima (platform)",
+    })),
+    tiers: ["tier-1", "tier-2", "tier-3"], can_edit: false,
+  };
+}
+
+const RULES: Array<[string, string]> = [["owner", "ownership"], ["runbook", "ownership"], ["repository", "ownership"], ["slo", "reliability"], ["traces", "observability"], ["logs", "observability"], ["profiles", "observability"], ["limits", "production"], ["replicas", "production"], ["probes", "production"]];
+export function scorecards() {
+  return {
+    generated_at: iso(now()), rules: RULES.map(([id, group]) => ({ id, group })),
+    services: SERVICES.map((s, i) => {
+      const checks = RULES.map(([id, group], j) => {
+        const pass = (i + j * 3) % 7 !== 0 && !(s.name === "notifications" && id === "slo");
+        return { id, group, pass: id === "profiles" && i % 3 === 2 ? null : pass, detail: pass ? "Passes" : id === "slo" ? "No custom SLO target" : id === "limits" ? "1 container has no memory limit" : "Missing" };
+      });
+      return { service: s.name, passed: checks.filter((c) => c.pass).length, known: checks.filter((c) => c.pass !== null).length, checks };
+    }),
+  };
+}
+
+export function usm(params: URLSearchParams) {
+  const r = rangeOf(params);
+  const extra = [
+    { namespace: "kube-system", workload: "coredns", kind: "Deployment", pods: 2, rps: 140, error_pct: 0.4, mean_ms: 1.2, traced: false },
+    { namespace: "ingress", workload: "ingress-nginx", kind: "DaemonSet", pods: 4, rps: 410, error_pct: 0.6, mean_ms: 18, traced: false },
+    { namespace: "data", workload: "postgres", kind: "StatefulSet", pods: 1, rps: 210, error_pct: 0.1, mean_ms: 4, traced: false },
+    { namespace: "data", workload: "redis", kind: "StatefulSet", pods: 1, rps: 420, error_pct: 0, mean_ms: 0.6, traced: false },
+  ];
+  const services = [...SERVICES.map((s) => ({ namespace: s.namespace, workload: s.name, kind: "Deployment", pods: 3, rps: s.rps, error_pct: s.err, mean_ms: Math.round(s.p95 / 2.4), traced: true })), ...extra];
+  return { range: r.key, generated_at: iso(now()), services, untraced: extra.length, requests: services.slice(0, 6).map((s) => series(s.workload, s.rps, r)) };
+}
+
+const FRAMES: Record<string, string[]> = {
+  go: ["runtime.main", "main.main", "net/http.(*Server).Serve", "net/http.(*conn).serve", "app/handlers.(*Charge).ServeHTTP", "app/stripe.(*Client).CreateCharge", "net/http.(*Client).Do", "crypto/tls.(*Conn).Handshake", "encoding/json.Marshal", "app/db.(*Store).SavePayment", "database/sql.(*DB).ExecContext", "runtime.mallocgc", "runtime.gcBgMarkWorker"],
+  java: ["java.lang.Thread.run", "org.springframework.web.servlet.DispatcherServlet.doDispatch", "shop.checkout.CheckoutController.confirm", "shop.checkout.PaymentClient.charge", "okhttp3.RealCall.execute", "com.fasterxml.jackson.databind.ObjectMapper.writeValueAsString", "shop.checkout.InventoryClient.reserve", "org.hibernate.internal.SessionImpl.flush", "java.util.HashMap.resize", "jdk.internal.misc.Unsafe.park", "java.lang.String.format", "sun.nio.ch.SocketDispatcher.read", "G1 Young Generation"],
+  python: ["<module>", "uvicorn.main.run", "starlette.routing.Router.__call__", "orders.api.create_order", "orders.db.save", "psycopg.Cursor.execute", "pydantic.main.BaseModel.model_validate", "json.dumps", "orders.events.publish", "kafka.producer.send", "orders.api.list_orders", "sqlalchemy.orm.Query.all", "gc.collect"],
+  nodejs: ["(root)", "processTicksAndRejections", "express.Router.handle", "catalog.routes.getProducts", "catalog.cache.get", "ioredis.Redis.sendCommand", "JSON.stringify", "catalog.render.productCard", "react-dom/server.renderToString", "zlib.gzipSync", "v8.gc", "catalog.search.query", "undici.fetch"],
+  dotnet: ["System.Threading.ThreadPool.Worker", "Microsoft.AspNetCore.Server.Kestrel.HttpProtocol.Process", "Users.Api.MeController.Get", "Users.Data.UserStore.Find", "Npgsql.NpgsqlCommand.ExecuteReader", "System.Text.Json.JsonSerializer.Serialize", "Users.Auth.TokenService.Refresh", "System.Security.Cryptography.RSA.SignData", "System.GC.Collect", "Users.Api.LoginController.Post", "BCrypt.Net.BCrypt.Verify", "System.String.Concat", "System.Linq.Enumerable.ToList"],
+};
+
+export function profiling(params: URLSearchParams) {
+  const r = rangeOf(params);
+  return {
+    workspace: WORKSPACE, range: r.key, generated_at: iso(now()), services: SERVICES.map((s) => s.name),
+    cpu: SERVICES.map((s) => incident(s.name, 0.1 + s.rps / 300, r, s.name === "payments" ? 1.6 : 1)),
+    types: [{ key: "cpu", label: "CPU", unit: "nanoseconds" }, { key: "alloc_space", label: "Allocated memory", unit: "bytes" }, { key: "inuse_space", label: "Memory in use", unit: "bytes" }, { key: "wall", label: "Wall time", unit: "nanoseconds" }],
+    namespaces: Object.fromEntries(SERVICES.map((s) => [s.name, s.namespace])), kinds: Object.fromEntries(SERVICES.map((s) => [s.name, "application"])),
+  };
+}
+
+export function profile(params: URLSearchParams) {
+  const r = rangeOf(params);
+  const s = SERVICES.find((x) => x.name === params.get("service")) ?? SERVICES[3];
+  const names = FRAMES[s.language] ?? FRAMES.go;
+  // A small flame graph: root, then three branches with their own children.
+  const total = 10000;
+  const nodes = [
+    { level: 0, start: 0, total, self: 0, name: 0 },
+    { level: 1, start: 0, total: 9400, self: 100, name: 1 },
+    { level: 2, start: 0, total: 9200, self: 200, name: 2 },
+    { level: 3, start: 0, total: 8800, self: 300, name: 3 },
+    { level: 4, start: 0, total: 5200, self: 400, name: 4 },
+    { level: 5, start: 0, total: 3100, self: 600, name: 5 },
+    { level: 6, start: 0, total: 1800, self: 900, name: 6 },
+    { level: 7, start: 0, total: 900, self: 900, name: 7 },
+    { level: 6, start: 1800, total: 700, self: 700, name: 8 },
+    { level: 5, start: 3100, total: 1700, self: 400, name: 9 },
+    { level: 6, start: 3100, total: 1300, self: 1300, name: 10 },
+    { level: 4, start: 5200, total: 2400, self: 1500, name: 8 },
+    { level: 5, start: 6700, total: 900, self: 900, name: 11 },
+    { level: 4, start: 7600, total: 1200, self: 1200, name: 12 },
+    { level: 1, start: 9400, total: 600, self: 600, name: 12 },
+  ];
+  const self = new Map<number, number>();
+  const tot = new Map<number, number>();
+  for (const n of nodes) { self.set(n.name, (self.get(n.name) ?? 0) + n.self); tot.set(n.name, Math.max(tot.get(n.name) ?? 0, n.total)); }
+  const functions = [...self.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([i, v]) => ({
+    name: names[i], self_pct: round(v / total * 100, 1), total_pct: round((tot.get(i) ?? v) / total * 100, 1), baseline_self_pct: round(v / total * 100 * (i === 7 ? 0.4 : 0.95), 1), self_cores: round(v / total * 0.8, 3),
+  }));
+  return {
+    workspace: WORKSPACE, range: r.key, generated_at: iso(now()), service: s.name, names, nodes, total, functions,
+    cpu: [incident(s.name, 0.1 + s.rps / 300, r, s.name === "payments" ? 1.6 : 1)],
+    type: { key: params.get("type") || "cpu", label: "CPU", unit: "nanoseconds" }, pods: [0, 1, 2].map((n) => `${s.name}-${hexId(n + 1, 5)}`), hosts: ["node-1", "node-2", "node-3"], seconds: 60, throttle_pct: s.name === "payments" ? 7.5 : 0.4,
+  };
+}
+
+const callKind = (target: string) => (target === "postgres" ? "database" : target === "kafka" || target === "redis" ? (target === "kafka" ? "queue" : "database") : target.includes(".") ? "http" : "service");
+const callSystem = (target: string) => (target === "postgres" ? "postgresql" : target === "redis" ? "redis" : target === "kafka" ? "kafka" : "http");
+
+export function serviceCalls(params: URLSearchParams) {
+  const name = params.get("service") ?? "payments";
+  const eps = ENDPOINTS[name] ?? ["GET /"];
+  const calls = EDGES.filter(([src]) => src === name).map(([, target]) => ({
+    kind: callKind(target), system: callSystem(target), peer_id: target, peer: target,
+    endpoints: eps.slice(0, 2).map((endpoint, i) => ({
+      endpoint, operation: target === "postgres" ? "INSERT payments" : target === "redis" ? "GET" : `POST /${target}`, requests: 1200 - i * 300, joined: 1100 - i * 300,
+      calls_per_request: target === "postgres" ? 3 : 1, median_ms: target === "api.stripe.com" ? 980 : target === "postgres" ? 4 : 35, time_per_request_ms: target === "api.stripe.com" ? 1010 : 40, share_pct: target === "api.stripe.com" ? 82 : 9, example: hexId(i + 77, 32),
+    })),
+  }));
+  return { service: name, generated_at: iso(now()), endpoints: eps.length, pending: 0, unjoined: [], calls };
+}
+
+export function endpoint(params: URLSearchParams) {
+  const r = rangeOf(params);
+  const s = SERVICES.find((x) => x.name === params.get("service")) ?? SERVICES[3];
+  const name = params.get("endpoint") ?? (ENDPOINTS[s.name] ?? ["GET /"])[0];
+  const t = traces(new URLSearchParams(`service=${s.name}`)).traces;
+  const calls = EDGES.filter(([src]) => src === s.name).map(([, target]) => ({ name: target === "postgres" ? "INSERT payments" : `POST ${target}`, kind: callKind(target), system: callSystem(target), calls_per_request: target === "postgres" ? 3 : 1, median_ms: target === "api.stripe.com" ? 980 : 12, time_per_request_ms: target === "api.stripe.com" ? 1010 : 30 }));
+  return {
+    range: r.key, generated_at: iso(now()), service: s.name, endpoint: name, rps: round(s.rps / 1.5, 1), error_pct: round(s.err * 1.6, 2), p50_ms: Math.round(s.p95 * 0.4), p95_ms: s.p95, p99_ms: Math.round(s.p95 * 1.7),
+    requests: [series("requests", s.rps / 1.5, r)], error_pct_series: [incident("errors", s.err * 1.6, r, spike(s), 0.4)],
+    latency: [incident("p50", s.p95 * 0.4, r, spike(s)), incident("p95", s.p95, r, spike(s)), incident("p99", s.p95 * 1.7, r, spike(s))],
+    calls, calls_capped: false, traces: t.slice(0, 10), error_traces: t.filter((x) => x.errors).slice(0, 10),
+    latency_buckets: [25, 50, 100, 250, 500, 1000, 2500, null].map((upper_ms, i) => ({ upper_ms, count: Math.round(3000 * Math.exp(-((i - (s.p95 > 1000 ? 5 : 3)) ** 2) / 3)) })),
+    recent_from: iso(now() - 3600), recent_to: iso(now()), slow_traces: t.slice(0, 5), failing_traces: t.filter((x) => x.errors).slice(0, 5),
+    status_codes: { series: [series("200", s.rps / 1.5, r), incident("504", s.rps * s.err / 150, r, spike(s), 0.4)], codes: [{ code: "200", class: "2xx", rps: round(s.rps / 1.5, 1), requests: 90000 }, { code: "504", class: "5xx", rps: round(s.rps * s.err / 150, 2), requests: 1842 }] },
+  };
+}
+
+export function endpointBreakdown(params: URLSearchParams) {
+  const name = params.get("service") ?? "payments";
+  const calls = EDGES.filter(([src]) => src === name).map(([, target]) => {
+    const slow = target === "api.stripe.com";
+    return { name: target === "postgres" ? "SELECT payments WHERE order_id = ?" : `POST ${target}`, kind: callKind(target), system: callSystem(target), requests: 1100, calls_per_request: target === "postgres" ? 3 : 1, median_ms: slow ? 980 : 4, time_per_request_ms: slow ? 1010 : 14, share_pct: slow ? 78 : 6, max_per_request: target === "postgres" ? 7 : 1, example: hexId(31, 32), peer_id: target, peer: target };
+  });
+  return {
+    service: name, endpoint: params.get("endpoint") ?? "", generated_at: iso(now()), from: iso(now() - 3600), to: iso(now()), sampled: 1200, joined: 1100, partial: false,
+    request_ms: 1290, self_ms: 120, calls,
+    repeated: name === "orders-api" || name === "payments" ? [{ name: "SELECT order_items WHERE order_id = ?", kind: "database", system: "postgresql", requests: 240, max_calls: 18, max_total_ms: 96, example: hexId(44, 32) }] : [],
+  };
+}
+
+export function issue(params: URLSearchParams) {
+  const r = rangeOf(params);
+  const base = ISSUES.find((i) => i.message === params.get("message")) ?? ISSUES[0];
+  const n = ISSUES.indexOf(base);
+  const t = traces(new URLSearchParams(`service=${base.service}&errors=1`)).traces;
+  const stack = base.service === "payments"
+    ? "goroutine 412 [running]:\napp/stripe.(*Client).CreateCharge(0xc0001a2000, {0x1b2e0c0, 0xc000412000})\n\t/src/app/stripe/client.go:88 +0x1f4\napp/handlers.(*Charge).ServeHTTP(0xc00012e000, {0x1b31e40, 0xc0003f0000}, 0xc000418000)\n\t/src/app/handlers/charge.go:57 +0x3a1\nnet/http.serverHandler.ServeHTTP(...)\n\t/usr/local/go/src/net/http/server.go:3137"
+    : "Traceback (most recent call last):\n  File \"/app/orders/api.py\", line 142, in create_order\n    db.save(order)\n  File \"/app/orders/db.py\", line 61, in save\n    cur.execute(UPDATE_STATUS, (order.status, order.id))\npsycopg.errors.LockNotAvailable: could not obtain lock on row in relation \"orders\"";
+  return {
+    range: r.key, generated_at: iso(now()), capped: false,
+    issue: { id: `iss-${n + 1}`, service: base.service, operation: base.operation, message: base.message, http_status: base.http_status, count: base.count, first_seen: iso(now() - base.age), last_seen: iso(now() - 20), points: series(base.message, base.count / 60, r, { spread: 0.5, spike: base.spike }).points },
+    breakdowns: [
+      { key: "version", values: [{ name: base.service === "payments" ? "v2.14.0" : "v1.8.3", count: Math.round(base.count * 0.97) }, { name: "v2.13.2", count: Math.round(base.count * 0.03) }] },
+      { key: "pod", values: [0, 1, 2].map((k) => ({ name: `${base.service}-${hexId(k + 1, 5)}`, count: Math.round(base.count / 3) })) },
+      { key: "endpoint", values: [{ name: base.operation, count: base.count }] },
+    ],
+    samples: t.slice(0, 8), exception_type: base.service === "payments" ? "*url.Error" : "LockNotAvailable", exception_message: base.message, stacktrace: stack, sample_trace_id: t[0]?.trace_id ?? hexId(1, 32),
+    source: { repository: `https://github.com/example/${base.service}`, commit: hexId(n + 9, 40) },
+  };
+}
+
+export function databases(params: URLSearchParams) {
+  const r = rangeOf(params);
+  return {
+    workspace: WORKSPACE, range: r.key, generated_at: iso(now()),
+    postgres: [
+      { instance: "postgres-orders", namespace: "data", system: "postgresql", up: true, connections: 142, max_connections: 200, tps: 610, cache_hit_pct: 98.7, locks: 38, deadlocks: 2, longest_tx_seconds: 41, blocked: 4, queries_per_sec: 1850, avg_latency_ms: 3.8 },
+      { instance: "postgres-users", namespace: "data", system: "postgresql", up: true, connections: 48, max_connections: 200, tps: 120, cache_hit_pct: 99.6, locks: 3, deadlocks: 0, longest_tx_seconds: 2, blocked: 0, queries_per_sec: 340, avg_latency_ms: 1.2 },
+    ],
+    pg_databases: [
+      { instance: "postgres-orders", name: "orders", size_bytes: 48e9, tps: 420, rollback_pct: 1.8 },
+      { instance: "postgres-orders", name: "payments", size_bytes: 21e9, tps: 190, rollback_pct: 3.1 },
+      { instance: "postgres-users", name: "users", size_bytes: 6e9, tps: 120, rollback_pct: 0.2 },
+    ],
+    statements: STATEMENTS.map(({ time_ms_per_sec: _t, ...s }) => s),
+    redis: [{ instance: "redis-cache", namespace: "data", up: true, ops_per_sec: 4200, hit_pct: 94.2, memory_bytes: 1.6e9, max_memory_bytes: 2e9, clients: 180, evicted_per_sec: 3.5 }],
+    pg_tps: [incident("postgres-orders", 610, r, 1.2), series("postgres-users", 120, r)], redis_ops: [series("redis-cache", 4200, r)],
+    mysql: [{ instance: "mysql-legacy", namespace: "data", system: "mysql", up: true, connections: 22, max_connections: 151, tps: null, cache_hit_pct: 97.1, locks: 0, deadlocks: null, longest_tx_seconds: 1, blocked: 0, queries_per_sec: 96, avg_latency_ms: 2.4 }],
+    mysql_qps: [series("mysql-legacy", 96, r)],
+  };
+}
+
+const STATEMENTS = [
+  { instance: "postgres-orders", database: "orders", query_id: "q-8812", text: "UPDATE orders SET status = $1, updated_at = now() WHERE id = $2", calls_per_sec: 64, mean_ms: 18.4, time_share_pct: 38, rows_per_call: 1, time_ms_per_sec: 1178 },
+  { instance: "postgres-orders", database: "orders", query_id: "q-1204", text: "SELECT * FROM order_items WHERE order_id = $1", calls_per_sec: 410, mean_ms: 1.1, time_share_pct: 15, rows_per_call: 4.2, time_ms_per_sec: 451 },
+  { instance: "postgres-orders", database: "payments", query_id: "q-5531", text: "INSERT INTO payments (order_id, amount, currency, provider_ref) VALUES ($1, $2, $3, $4)", calls_per_sec: 31, mean_ms: 6.2, time_share_pct: 7, rows_per_call: 1, time_ms_per_sec: 192 },
+  { instance: "postgres-orders", database: "orders", query_id: "q-7720", text: "SELECT id, status, total FROM orders WHERE customer_id = $1 ORDER BY created_at DESC LIMIT $2", calls_per_sec: 88, mean_ms: 9.7, time_share_pct: 14, rows_per_call: 20, time_ms_per_sec: 854 },
+  { instance: "postgres-users", database: "users", query_id: "q-3390", text: "SELECT * FROM users WHERE id = $1", calls_per_sec: 290, mean_ms: 0.6, time_share_pct: 9, rows_per_call: 1, time_ms_per_sec: 174 },
+  { instance: "postgres-orders", database: "payments", query_id: "q-6045", text: "SELECT * FROM payments WHERE order_id = $1 FOR UPDATE", calls_per_sec: 31, mean_ms: 22.8, time_share_pct: 12, rows_per_call: 1, time_ms_per_sec: 707 },
+];
+
+export function dbQueries(params: URLSearchParams) {
+  const r = rangeOf(params);
+  return { workspace: WORKSPACE, range: r.key, generated_at: iso(now()), truncated: false, queries: STATEMENTS.map((q) => ({ ...q, trend: series(q.query_id, q.time_ms_per_sec, r).points })) };
+}
+
+export function dbQuery(params: URLSearchParams) {
+  const r = rangeOf(params);
+  const q = STATEMENTS.find((x) => x.query_id === params.get("query_id")) ?? STATEMENTS[0];
+  const plan = { operation: "Update on orders", details: { "Total Cost": 8.3 }, children: [{ operation: "Index Scan using orders_pkey on orders", details: { "Index Cond": "(id = $2)", "Rows": 1 } }] };
+  return {
+    range: r.key, generated_at: iso(now()), query_id: q.query_id, text: q.text,
+    samples: Array.from({ length: 12 }, (_, i) => ({ time: iso(now() - i * 140), database: q.database, user: "orders_app", state: i % 4 ? "active" : "idle in transaction", duration_ms: round(q.mean_ms * (0.5 + (i % 5) * 0.4), 1), wait_event: i % 3 ? "" : "Lock:transactionid", trace_id: hexId(i + 300, 32), span_id: hexId(i + 900, 16) })),
+    waits: [{ name: "Lock:transactionid", count: 410 }, { name: "IO:DataFileRead", count: 120 }, { name: "CPU", count: 380 }], wait_unit: "ms",
+    plan, plan_time: iso(now() - 600), services: [{ name: "orders-api", count: 800 }, { name: "checkout", count: 120 }], commented_service: "orders-api",
+    metrics: [series("calls/s", q.calls_per_sec, r), series("mean ms", q.mean_ms, r)],
+    plans: [{ signature: "a1f3", first_seen: iso(now() - 86400 * 20), last_seen: iso(now()), count: 9100, cost: 8.3, plan }],
+  };
+}
+
+export function dbInstance(params: URLSearchParams) {
+  const r = rangeOf(params);
+  const instance = params.get("instance") ?? "postgres-orders";
+  const root = (pid: string, text: string, wait: number, children: unknown[] = []) => ({ pid, query_id: "q-8812", text, user: "orders_app", application: "orders-api", database: "orders", state: "idle in transaction", wait_event: "Lock:transactionid", wait_ms: wait, tx_ms: wait + 2000, children });
+  return {
+    range: r.key, generated_at: iso(now()), instance, namespace: "data", system: "postgresql", up: true, max_connections: 200,
+    connections: [
+      { state: "active", user: "orders_app", application: "orders-api", database: "orders", count: 38, longest_tx_seconds: 41 },
+      { state: "idle", user: "orders_app", application: "orders-api", database: "orders", count: 64, longest_tx_seconds: null },
+      { state: "idle in transaction", user: "payments_app", application: "payments", database: "payments", count: 12, longest_tx_seconds: 18 },
+      { state: "active", user: "checkout_app", application: "checkout", database: "orders", count: 28, longest_tx_seconds: 3 },
+    ],
+    waits: [{ name: "Lock:transactionid", count: 410 }, { name: "IO:DataFileRead", count: 120 }, { name: "LWLock:WALWrite", count: 44 }],
+    blocking: [{ time: iso(now() - 300), blocked: 4, roots: [root("48211", "UPDATE orders SET status = $1 WHERE id = $2", 12000, [root("48230", "UPDATE orders SET status = $1 WHERE id = $2", 8000)])] }],
+    blocking_passes: 60, tables_total: 18,
+    tables: [
+      { database: "orders", schema: "public", name: "orders", size_bytes: 21e9, index_bytes: 6e9, live_rows: 48e6, dead_rows: 3.1e6, dead_pct: 6.1, last_autovacuum: iso(now() - 7200), last_vacuum: null, seq_scans_per_sec: 0.2, idx_scans_per_sec: 610 },
+      { database: "orders", schema: "public", name: "order_items", size_bytes: 14e9, index_bytes: 4e9, live_rows: 190e6, dead_rows: 2e6, dead_pct: 1, last_autovacuum: iso(now() - 3600), last_vacuum: null, seq_scans_per_sec: 0, idx_scans_per_sec: 410 },
+      { database: "payments", schema: "public", name: "payments", size_bytes: 9e9, index_bytes: 2e9, live_rows: 31e6, dead_rows: 9e6, dead_pct: 22.5, last_autovacuum: iso(now() - 86400 * 3), last_vacuum: null, seq_scans_per_sec: 1.4, idx_scans_per_sec: 90 },
+    ],
+    replication: { is_replica: false, lag_seconds: null },
+    setup: [
+      { name: "pg_stat_statements", title: "Query statistics", ok: true, value: "on", fix: "", time: iso(now()) },
+      { name: "track_io_timing", title: "I/O timing", ok: false, value: "off", fix: "ALTER SYSTEM SET track_io_timing = on;", time: iso(now()) },
+    ],
+    agent_version: "0.19.12",
+    connections_by_state: [series("active", 66, r), series("idle", 64, r, { spread: 0.05 }), series("idle in transaction", 12, r, { spike: 2 })],
+    active_by_wait: [incident("Lock:transactionid", 9, r, 3), series("CPU", 14, r), series("IO", 4, r)], tps: [series("tps", 610, r)],
+  };
+}
+
+export function dbQueryMatch() {
+  return { queries: STATEMENTS.slice(0, 2).map(({ time_ms_per_sec: _x, ...s }) => s), exact: true, traced: true };
+}
+
+export function queues(params: URLSearchParams) {
+  const r = rangeOf(params);
+  return {
+    workspace: WORKSPACE, range: r.key, generated_at: iso(now()),
+    rabbitmq: [
+      { instance: "rabbitmq", vhost: "/", queue: "email.send", ready: 1240, unacked: 40, consumers: 2, publish_per_sec: 12, deliver_per_sec: 9.5, redeliver_per_sec: 0.4, oldest_age_seconds: 380 },
+      { instance: "rabbitmq", vhost: "/", queue: "invoice.render", ready: 3, unacked: 1, consumers: 4, publish_per_sec: 2.1, deliver_per_sec: 2.1, redeliver_per_sec: 0, oldest_age_seconds: 4 },
+      { instance: "rabbitmq", vhost: "/", queue: "refund.process", ready: 0, unacked: 0, consumers: 1, publish_per_sec: 0.3, deliver_per_sec: 0.3, redeliver_per_sec: 0, oldest_age_seconds: 0 },
+    ],
+    kafka: [
+      { instance: "kafka", group: "notifications", topic: "order.created", lag: 4800, members: 2, produce_per_sec: 64, consume_per_sec: 51 },
+      { instance: "kafka", group: "analytics", topic: "order.created", lag: 120, members: 3, produce_per_sec: 64, consume_per_sec: 63 },
+      { instance: "kafka", group: "inventory-sync", topic: "stock.changed", lag: 0, members: 2, produce_per_sec: 18, consume_per_sec: 18 },
+    ],
+    backlog: [series("email.send", 1240, r, { spread: 0.4 }), series("invoice.render", 3, r)],
+    lag: [series("notifications/order.created", 4800, r, { spread: 0.3 }), series("analytics/order.created", 120, r)],
+  };
+}
+
+export function watchdog() {
+  return {
+    workspace: WORKSPACE, generated_at: iso(now()), checked: SERVICES.length * 3,
+    anomalies: [
+      { service: "payments", signal: "errors", current: 2.1, baseline: 0.3, z: 7.4, change_pct: 600, last_week: 0.28 },
+      { service: "payments", signal: "latency", current: 1480, baseline: 420, z: 5.2, change_pct: 252, last_week: 400 },
+      { service: "checkout", signal: "errors", current: 0.9, baseline: 0.3, z: 4.1, change_pct: 200, last_week: 0.31 },
+    ],
+    watch: [{ service: "orders-api", signal: "latency", current: 450, baseline: 380, z: 2.2, change_pct: 18, last_week: 370 }],
+  };
+}
+
+export function monitors() {
+  const m = (id: number, name: string, template: string, service: string, critical: number, status: string, warn: number | null, groups: Array<[string, string, number]>) => ({
+    id, name, template, service, pattern: "", warn, critical, for_minutes: 5, enabled: true, created_by: "demo", updated_by: "demo", updated_at: iso(now() - 86400 * 4),
+    evaluated_at: iso(now() - 30), evaluation_failed: false, status, groups: groups.map(([group, st, value]) => ({ group, status: st, value, since: iso(now() - (st === "ok" ? 86400 : 1500)) })),
+  });
+  return {
+    monitors: [
+      m(1, "Payments error rate", "error_rate", "payments", 5, "critical", 2, [["POST /charge", "critical", 6.8], ["POST /refund", "ok", 0.2]]),
+      m(2, "Checkout p95 latency", "latency_p95", "checkout", 1500, "warn", 800, [["POST /checkout/:id/confirm", "warn", 1200]]),
+      m(3, "Pod restarts", "pod_restarts", "", 5, "critical", 2, [["orders/orders-api-6c8d9-x2kfp", "critical", 14]]),
+      m(4, "API gateway availability", "error_rate", "api-gateway", 5, "ok", 2, [["all", "ok", 1.1]]),
+      m(5, "Disk filling up", "disk_used", "", 90, "warn", 80, [["node-3:/var/lib", "warn", 81]]),
+      m(6, "Kafka consumer lag", "queue_lag", "", 10000, "ok", 5000, [["notifications/order.created", "ok", 4800]]),
+    ],
+    events: [
+      { monitor_id: 1, monitor: "Payments error rate", group: "POST /charge", from: "ok", to: "critical", value: 6.1, at: iso(now() - 1500) },
+      { monitor_id: 2, monitor: "Checkout p95 latency", group: "POST /checkout/:id/confirm", from: "ok", to: "warn", value: 980, at: iso(now() - 1400) },
+      { monitor_id: 3, monitor: "Pod restarts", group: "orders/orders-api-6c8d9-x2kfp", from: "warn", to: "critical", value: 6, at: iso(now() - 3600) },
+      { monitor_id: 5, monitor: "Disk filling up", group: "node-3:/var/lib", from: "ok", to: "warn", value: 80.2, at: iso(now() - 86400) },
+    ],
+    templates: [
+      { key: "error_rate", label: "Error rate", unit: "%", grouped_by: "endpoint", service: true, pattern: false, default_warn: 2, default_critical: 5, default_for_minutes: 5 },
+      { key: "latency_p95", label: "p95 latency", unit: "ms", grouped_by: "endpoint", service: true, pattern: false, default_warn: 800, default_critical: 1500, default_for_minutes: 5 },
+      { key: "pod_restarts", label: "Pod restarts", unit: "", grouped_by: "pod", service: false, pattern: false, default_critical: 5, default_for_minutes: 10 },
+      { key: "disk_used", label: "Disk used", unit: "%", grouped_by: "filesystem", service: false, pattern: false, default_warn: 80, default_critical: 90, default_for_minutes: 15 },
+      { key: "queue_lag", label: "Consumer lag", unit: "", grouped_by: "group", service: false, pattern: false, default_warn: 5000, default_critical: 10000, default_for_minutes: 10 },
+    ],
+    can_edit: false,
+  };
+}
+
+export function traceAnalytics(params: URLSearchParams) {
+  const r = rangeOf(params);
+  const by = params.get("group_by") ?? "service";
+  const measure = params.get("measure") ?? "count";
+  const unit = measure.startsWith("p") ? "ms" : measure === "error_rate" ? "%" : "";
+  const rows = SERVICES.slice(0, 7);
+  const val = (s: (typeof rows)[number]) => (unit === "ms" ? s.p95 : unit === "%" ? s.err : s.rps * 60);
+  return { range: r.key, capped: false, group_by: by, measure, unit, series: rows.map((s) => incident(s.name, val(s), r, unit ? spike(s) : 1)), totals: rows.map((s) => ({ name: s.name, value: round(val(s), 1) })) };
+}
+
+export function logAnalytics(params: URLSearchParams) {
+  const r = rangeOf(params);
+  const by = params.get("group_by") ?? "service";
+  const groups = by === "level" ? [["info", 900], ["warn", 60], ["error", 25]] as const : SERVICES.map((s) => [s.name, s.rps * 2] as const);
+  return { range: r.key, group_by: by, series: groups.map(([n, v]) => series(n, v, r)), totals: groups.map(([name, v]) => ({ name, count: Math.round(v * 60) })) };
+}
+
+export function spanPercentile() { return { percentile: 97, p50_ms: 380, p95_ms: 1400, p99_ms: 1900 }; }
+
+export function source(params: URLSearchParams) {
+  const file = params.get("file") ?? "app/stripe/client.go";
+  const line = Number(params.get("line") ?? 88);
+  const lines = [
+    "func (c *Client) CreateCharge(ctx context.Context, req ChargeRequest) (*Charge, error) {",
+    "\tctx, cancel := context.WithTimeout(ctx, c.timeout) // 1200ms since v2.14.0",
+    "\tdefer cancel()",
+    "\tbody, _ := json.Marshal(req)",
+    "\tresp, err := c.http.Do(newRequest(ctx, \"POST\", \"/v1/charges\", body))",
+    "\tif err != nil {",
+    "\t\treturn nil, fmt.Errorf(\"upstream timeout calling api.stripe.com after %s: %w\", c.timeout, err)",
+    "\t}",
+  ];
+  return { path: file, url: `https://github.com/example/payments/blob/main/${file}#L${line}`, exact: true, start: Math.max(1, line - 4), lines };
+}
+
