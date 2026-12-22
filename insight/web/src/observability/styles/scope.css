@@ -155,24 +155,43 @@
   --ease-in-out: cubic-bezier(.65,0,.35,1);
   --ease-spring: cubic-bezier(.34,1.4,.64,1);
   --topbar-h: 0px;
-  --shadow-popover: 0 12px 40px #172b4318, 0 2px 8px #172b4310;  --accent-color: #0477aa;
-  --accent-color-strong: #035c83;
-  --accent-fill-strong: #035c83;
-  --accent-tint: #e6f6fd;
+  --shadow-popover: 0 12px 40px #172b4318, 0 2px 8px #172b4310;
+  /* Signal Blue, the brand's one accent (app.css --brand-*): links, buttons, tabs, selection. */
+  --accent-color: #1f4fd8;
+  --accent-color-strong: #1940b0;
+  --accent-fill-strong: #1940b0;
+  --accent-tint: #edf1fc;
+  /* Chart series: identity only. Checked for colour-blind separation between
+     neighbours, so keep the order when changing one. */
+  --series-1: #1f4fd8;
+  --series-2: #1fb5c9;
+  --series-3: #8b5cf6;
+  --series-4: #d6409f;
+  --series-5: #4a90f0;
+  --series-6: #9c2467;
+  --series-7: #0e6f9e;
+  --series-8: #b45fdc;
+  /* Distance between cards, and between the tiles inside one. */
+  --obs-gap: 16px;
+  --obs-gap-inner: 12px;
   --obs-hue-throughput: var(--blue-500);
   --obs-hue-errors: color-mix(in srgb, var(--red-500) 78%, var(--purple-500));
   --obs-hue-latency: var(--purple-500);
   --obs-hue-saturation: var(--cyan-500);
   --obs-hue-count: color-mix(in srgb, var(--cyan-500) 55%, var(--green-500));
   --obs-glow: 0 0 0 1px color-mix(in srgb, var(--obs-hue, var(--accent-color)) 22%, transparent), 0 10px 28px -12px color-mix(in srgb, var(--obs-hue, var(--accent-color)) 55%, transparent);
-  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  font-family: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   /* The module is drawn on a 14px base; the app's root is the browser's 16px,
      which would make every inherited size (controls, tooltips, map labels
      inside fixed-height boxes) about 14% larger. */
   font-size: 14px;
+  /* The typeface's own space is narrow: "Past 1 hour" and "126 ms" ran together. */
+  word-spacing: .08em;
   line-height: 1.5;
   color: var(--text-primary);
 }
+/* Browsers give form controls their own font (Arial): they take the page's. */
+:where(.obs-root, .observability) :is(button, input, select, textarea) {font-family: inherit;}
 :where(.obs-root, .observability) :is(button, [type="button"], [type="submit"], [type="reset"]), :where(.obs-root, .observability) .btn {min-height: 38px;
   border-color: color-mix(in srgb, var(--blue-600) 17%, transparent);
   border-radius: var(--radius-md);
