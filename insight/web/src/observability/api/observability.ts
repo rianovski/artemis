@@ -618,7 +618,9 @@ export interface ObsIssueDetail {
   partial?: boolean;
 }
 /** Phase 17.0: the code a span ran, from its resource's `vcs.*`. */
-export interface ObsSourceRef { repository: string; commit: string }
+export interface ObsSourceRef { repository: string; commit: string;
+  /** A trace that ran it: the server only reads code a trace of the workspace names. */
+  trace_id?: string }
 /** A stack frame placed in its repository at that commit. */
 export interface ObsSourceAnswer {
   path: string; url: string;
@@ -1663,7 +1665,7 @@ export const observabilityApi: ObservabilityApi = {
   traceFacets: (cluster, project, range, search) => apiRequest<ObsFacets>(`${BASE}/trace-facets?${query({ cluster, project, range, ...defined({ search }) })}`),
   logFacets: (cluster, project, range, search) => apiRequest<ObsFacets>(`${BASE}/log-facets?${query({ cluster, project, range, ...defined({ search }) })}`),
   issue: (cluster, project, range, issue, part) => apiRequest(`${BASE}/issue?${query({ cluster, project, range, service: issue.service, operation: issue.operation, message: issue.message, status: issue.http_status, ...defined({ part }) })}`),
-  source: (cluster, project, ref, frame) => apiRequest<ObsSourceAnswer>(`${BASE}/source?${query({ cluster, project, repository: ref.repository, commit: ref.commit, file: frame.file, fn: frame.fn, line: String(frame.line ?? 0) })}`),
+  source: (cluster, project, ref, frame) => apiRequest<ObsSourceAnswer>(`${BASE}/source?${query({ cluster, project, repository: ref.repository, commit: ref.commit, file: frame.file, fn: frame.fn, line: String(frame.line ?? 0), ...defined({ trace_id: ref.trace_id }) })}`),
   incidents: (cluster, project) => apiRequest(`${BASE}/incidents?${query({ cluster, project })}`),
   openIncident: (cluster, project, draft) => apiRequest(`${BASE}/incident?${query({ cluster, project })}`, { method: "POST", body: JSON.stringify(draft) }),
   changeIncident: (cluster, project, id, change) => apiRequest(`${BASE}/incident?${query({ cluster, project, id: String(id) })}`, { method: "PATCH", body: JSON.stringify(change) }),

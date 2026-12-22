@@ -28,6 +28,7 @@ mod hostctl;
 mod http1;
 mod http2;
 mod http_capture;
+mod httpd;
 mod hub_control;
 mod iis;
 mod intake;
@@ -774,7 +775,7 @@ fn run(cfg: Config, once: bool) -> Result<(), String> {
                         &mut span_routes,
                     ) {
                         // A full queue means the hub is behind: drop.
-                        queued += u64::from(shared.out.try_send(message).is_ok());
+                        queued += u64::from(shared.out.try_send(message));
                     }
                 }
                 native_spans.0 += sent;

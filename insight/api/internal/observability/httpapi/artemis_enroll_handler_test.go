@@ -105,3 +105,22 @@ func TestArtemisControlAndRevokedList(t *testing.T) {
 		t.Errorf("refused control: %d", refused.Code)
 	}
 }
+
+func TestJunkDoesNotUseUpTheAgentsAllowance(t *testing.T) {
+	h := NewArtemisEnrollHandler(&fakeEnrollment{err: artemis.ErrEnrollRefused})
+	for i := 0; i < artemisControlPerMinute+1; i++ {
+		body := `{}`
+		if i%2 == 0 {
+			body = `not json`
+		}
+		for _, path := range []string{ArtemisEnrollRoutes[0], "/api/public/artemis/control", "/api/public/artemis/hub-control"} {
+			if got := enrollRequest(t, h, http.MethodPost, path, body); got.Code == http.StatusTooManyRequests {
+				t.Fatalf("%s: junk request %d used up the allowance", path, i)
+			}
+		}
+	}
+	h.enrollment = &fakeEnrollment{}
+	if got := enrollRequest(t, h, http.MethodPost, "/api/public/artemis/control", `{}`); got.Code != http.StatusOK {
+		t.Errorf("an agent after the junk: %d", got.Code)
+	}
+}

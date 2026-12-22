@@ -9,9 +9,9 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -29,19 +29,21 @@ type Config struct {
 	AdminPassword  string
 	MCP            bool // AI assistants may read with personal tokens; default true
 	OIDC           OIDCConfig
-	CookieInsecure bool // plain-HTTP local runs only
+	CookieInsecure bool           // plain-HTTP local runs only
+	TrustedProxies []netip.Prefix // whose X-Forwarded-For names the client
 }
 
 // FromEnv reads ARTEMIS_* settings.
 func FromEnv(env func(string) string) Config {
 	c := Config{
-		PublicURL:     strings.TrimRight(strings.TrimSpace(env("ARTEMIS_PUBLIC_URL")), "/"),
-		SessionTTL:    12 * time.Hour,
-		PasswordLogin: strings.TrimSpace(env("ARTEMIS_PASSWORD_LOGIN")) != "false",
-		MCP:           strings.TrimSpace(env("ARTEMIS_MCP")) != "false",
-		AdminUsername: strings.TrimSpace(env("ARTEMIS_ADMIN_USERNAME")),
-		AdminPassword: env("ARTEMIS_ADMIN_PASSWORD"),
-		OIDC:          oidcFromEnv(env),
+		PublicURL:      strings.TrimRight(strings.TrimSpace(env("ARTEMIS_PUBLIC_URL")), "/"),
+		SessionTTL:     12 * time.Hour,
+		PasswordLogin:  strings.TrimSpace(env("ARTEMIS_PASSWORD_LOGIN")) != "false",
+		MCP:            strings.TrimSpace(env("ARTEMIS_MCP")) != "false",
+		AdminUsername:  strings.TrimSpace(env("ARTEMIS_ADMIN_USERNAME")),
+		AdminPassword:  env("ARTEMIS_ADMIN_PASSWORD"),
+		OIDC:           oidcFromEnv(env),
+		TrustedProxies: proxiesFrom(env("ARTEMIS_TRUSTED_PROXIES")),
 	}
 	if h, err := strconv.Atoi(strings.TrimSpace(env("ARTEMIS_SESSION_HOURS"))); err == nil && h > 0 {
 		c.SessionTTL = time.Duration(h) * time.Hour
@@ -66,16 +68,19 @@ type User struct {
 
 // Service holds the database and settings.
 type Service struct {
-	db       *sql.DB
-	cfg      Config
-	now      func() time.Time
-	limiter  *limiter
-	oidcMeta *oidcProvider
+	db        *sql.DB
+	cfg       Config
+	now       func() time.Time
+	limiter   *limiter // by address and username
+	addresses *limiter // by address
+	hashing   chan struct{}
+	oidcMeta  *oidcProvider
 }
 
 // New makes the service; call Migrate and Bootstrap before serving.
 func New(db *sql.DB, cfg Config) *Service {
-	return &Service{db: db, cfg: cfg, now: time.Now, limiter: newLimiter(5, 15*time.Minute)}
+	return &Service{db: db, cfg: cfg, now: time.Now, limiter: newLimiter(maxLoginFails, loginWindow),
+		addresses: newLimiter(maxAddressFails, loginWindow), hashing: make(chan struct{}, maxHashing)}
 }
 
 // Bootstrap creates the first administrator from ARTEMIS_ADMIN_USERNAME and
@@ -123,6 +128,12 @@ var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("artemis-insight-dummy"), 
 
 // passwordLogin checks a username and password.
 func (s *Service) passwordLogin(ctx context.Context, username, password string) (int64, error) {
+	select {
+	case s.hashing <- struct{}{}:
+		defer func() { <-s.hashing }()
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	}
 	var id int64
 	var hash sql.NullString
 	var active bool
@@ -218,41 +229,4 @@ func (s *Service) endSession(ctx context.Context, r *http.Request, w http.Respon
 	}
 	http.SetCookie(w, &http.Cookie{Name: CookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true,
 		Secure: !s.cfg.CookieInsecure, SameSite: http.SameSiteLaxMode})
-}
-
-// limiter counts failed sign-ins per key in a window.
-type limiter struct {
-	mu     sync.Mutex
-	max    int
-	window time.Duration
-	fails  map[string][]time.Time
-}
-
-func newLimiter(max int, window time.Duration) *limiter {
-	return &limiter{max: max, window: window, fails: map[string][]time.Time{}}
-}
-
-func (l *limiter) blocked(key string, now time.Time) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	kept := l.fails[key][:0]
-	for _, t := range l.fails[key] {
-		if now.Sub(t) < l.window {
-			kept = append(kept, t)
-		}
-	}
-	l.fails[key] = kept
-	return len(kept) >= l.max
-}
-
-func (l *limiter) fail(key string, now time.Time) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.fails[key] = append(l.fails[key], now)
-}
-
-func (l *limiter) reset(key string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	delete(l.fails, key)
 }

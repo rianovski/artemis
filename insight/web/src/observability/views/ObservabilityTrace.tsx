@@ -402,9 +402,12 @@ function Overview({ span, total }: { span: ObsSpan; total: number }) {
   </div>;
 }
 
-function Errors({ api, workspace, span }: { api: ObservabilityApi; workspace: ObsWorkspace; span: ObsSpan }) {
+function Errors({ api, workspace, trace, span }: { api: ObservabilityApi; workspace: ObsWorkspace; trace: ObsTraceDetail; span: ObsSpan }) {
   const exceptions = span.events.filter((e) => e.name === "exception" || e.attributes["exception.type"]);
-  const ref = useMemo(() => sourceOfResource(span.resource), [span.resource]);
+  const ref = useMemo(() => {
+    const code = sourceOfResource(span.resource);
+    return code && { ...code, trace_id: originTraceId(span, trace) };
+  }, [span, trace]);
   const source = useMemo<StackSource | null>(() => ref ? { ref, read: (f) => api.source(workspace.cluster, workspace.project, ref, f) } : null, [api, workspace.cluster, workspace.project, ref]);
   if (!span.error && !exceptions.length) return <p className="muted obs-empty">This span has no error.</p>;
   return <div className="obs-span-errors">
@@ -516,7 +519,7 @@ function SpanPane({ api, workspace, trace, span, totalSelf, colorOf, onTrace, jo
     <Tabs value={tab} onChange={setTab} tabs={tabs} label="Span details" />
     <div className="obs-span-body">
       {tab === "overview" && <Overview span={span} total={trace.duration_ms} />}
-      {tab === "errors" && <Errors api={api} workspace={workspace} span={span} />}
+      {tab === "errors" && <Errors api={api} workspace={workspace} trace={trace} span={span} />}
       {tab === "infra" && <Infrastructure api={api} workspace={workspace} trace={trace} span={span} />}
       {tab === "metrics" && <Metrics api={api} workspace={workspace} trace={trace} span={span} />}
       {tab === "logs" && (logs.length ? <LogTable lines={logs} onTrace={onTrace} /> : nearby.length ? <>

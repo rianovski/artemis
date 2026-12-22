@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"net"
 	"net/http"
 	"strings"
 
@@ -35,14 +34,6 @@ func readJSON(r *http.Request, v any) error {
 		return errors.New("invalid JSON body")
 	}
 	return nil
-}
-
-func clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
 }
 
 // CSRF rejects unsafe cookie-authenticated requests without HeaderCSRF.
@@ -91,6 +82,9 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/project-access/{project}/{type}/{principal}", s.admin(s.revokeAccess))
 }
 
+// maxUsername is longer than any username or email address.
+const maxUsername = 320
+
 type userHandler func(http.ResponseWriter, *http.Request, *User)
 
 func (s *Service) signedIn(h userHandler) http.HandlerFunc {
@@ -134,19 +128,33 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	key := clientIP(r) + "|" + strings.ToLower(strings.TrimSpace(in.Username))
+	if len(in.Username) > maxUsername {
+		writeError(w, http.StatusUnauthorized, errBadLogin.Error())
+		return
+	}
+	address, known := s.clientAddress(r)
+	key := address + "|" + strings.ToLower(strings.TrimSpace(in.Username))
 	now := s.now()
-	if s.limiter.blocked(key, now) {
+	allowed := s.limiter.begin(key, now)
+	if allowed && known && !s.addresses.begin(address, now) {
+		s.limiter.undo(key)
+		allowed = false
+	}
+	if !allowed {
 		writeError(w, http.StatusTooManyRequests, "too many attempts; try again in 15 minutes")
 		return
 	}
 	id, err := s.passwordLogin(r.Context(), in.Username, in.Password)
 	if errors.Is(err, errBadLogin) {
-		s.limiter.fail(key, now)
+		slog.Warn("auth: wrong username or password", slog.String("from", address))
 		writeError(w, http.StatusUnauthorized, err.Error())
 		return
 	}
+	if known {
+		s.addresses.undo(address)
+	}
 	if err != nil {
+		s.limiter.undo(key)
 		slog.Error("auth: login", slog.String("cause", err.Error()))
 		writeError(w, http.StatusServiceUnavailable, "sign-in is unavailable")
 		return

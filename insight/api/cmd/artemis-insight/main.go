@@ -5,6 +5,7 @@
 //	ARTEMIS_LISTEN           default :8080
 //	ARTEMIS_WEB_DIR          the built web app (web/dist); "" serves the API only
 //	ARTEMIS_PUBLIC_URL       e.g. https://insight.example.com (OIDC redirect, secure cookies)
+//	ARTEMIS_TRUSTED_PROXIES  addresses or CIDR ranges whose X-Forwarded-For names the visitor
 //	ARTEMIS_ADMIN_USERNAME / ARTEMIS_ADMIN_PASSWORD   first administrator, created once
 //	ARTEMIS_ENCRYPTION_KEY   32 bytes, base64: seals tokens of connected services
 //	ARTEMIS_OIDC_*           optional SSO, see internal/auth/oidc.go
@@ -16,6 +17,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -118,7 +120,8 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              env("ARTEMIS_LISTEN", ":8080"),
-		Handler:           headers(auth.CSRF(mux)),
+		Handler:           headers(strings.HasPrefix(os.Getenv("ARTEMIS_PUBLIC_URL"), "https://"), steadyBodies(auth.CSRF(mux))),
+		MaxHeaderBytes:    64 << 10,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
@@ -154,15 +157,61 @@ func waitForDB(ctx context.Context, db *sql.DB) error {
 	}
 }
 
+// contentPolicy lets the app run its own scripts only, so text that slipped
+// into a page cannot run. Session replays draw the recorded page with its own
+// styles, pictures and fonts, from wherever that page loads them.
+const contentPolicy = "default-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; " +
+	"form-action 'self'; frame-ancestors 'none'; style-src 'self' 'unsafe-inline' https: http:; " +
+	"img-src 'self' data: blob: https: http:; font-src 'self' data: https: http:; media-src 'self' data: blob: https: http:"
+
 // headers sets the security headers every answer carries.
-func headers(next http.Handler) http.Handler {
+func headers(https bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("X-Frame-Options", "DENY")
+		h.Set("Content-Security-Policy", contentPolicy)
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		if https {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// bodyPause is how long a client may go silent in the middle of a request.
+var bodyPause = 30 * time.Second
+
+// steadyBodies lets go of clients that send a body and then stall, which
+// would otherwise hold a connection each for ever. A slow upload that keeps
+// moving goes through.
+func steadyBodies(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Body == nil || r.Body == http.NoBody {
+			next.ServeHTTP(w, r)
+			return
+		}
+		c := http.NewResponseController(w)
+		r.Body = &steadyBody{ReadCloser: r.Body, conn: c}
+		next.ServeHTTP(w, r)
+		// What the handler left unread, the server reads before it answers.
+		_ = c.SetReadDeadline(time.Now().Add(bodyPause))
+	})
+}
+
+type steadyBody struct {
+	io.ReadCloser
+	conn *http.ResponseController
+}
+
+func (b *steadyBody) Read(p []byte) (int, error) {
+	_ = b.conn.SetReadDeadline(time.Now().Add(bodyPause))
+	n, err := b.ReadCloser.Read(p)
+	// The server keeps reading in the background to notice a client that
+	// leaves; a deadline would look like one while the handler works.
+	_ = b.conn.SetReadDeadline(time.Time{})
+	return n, err
 }
 
 // spa serves the built web app; unknown paths get index.html so the
