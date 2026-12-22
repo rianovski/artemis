@@ -134,12 +134,19 @@ func (f *fakeObservabilityMetrics) Traces(_ context.Context, w artemis.Workspace
 	return &artemis.Traces{Workspace: w}, f.err
 }
 
+// The one trace the fake knows, and the commit its span ran.
+const (
+	tracedID     = "690026b34062494fe48abff07cd4caed"
+	tracedCommit = "0123456789abcdef0123456789abcdef01234567"
+)
+
 func (f *fakeObservabilityMetrics) TraceDetail(_ context.Context, w artemis.Workspace, id string) (*artemis.TraceDetail, error) {
 	f.ask("trace " + w.Key() + " " + id)
 	if id != "690026b34062494fe48abff07cd4caed" {
 		return nil, artemis.ErrNotFound
 	}
-	return &artemis.TraceDetail{TraceID: id}, f.err
+	return &artemis.TraceDetail{TraceID: id, Spans: []artemis.SpanRow{{Service: "orders", Resource: map[string]string{
+		"vcs.repository.url.full": "https://git.example.com/tfs/Shop/_git/orders", "vcs.ref.head.revision": tracedCommit}}}}, f.err
 }
 
 func (f *fakeObservabilityMetrics) ConnectedTrace(_ context.Context, w artemis.Workspace, id string, _ artemis.Range) (*artemis.ConnectedTraceDetail, error) {
@@ -613,6 +620,23 @@ func TestObservabilityAccessIsForAdministrators(t *testing.T) {
 	}
 	if code := put(admin, `{"team_id":"","cluster":"","project":""}`); code != http.StatusBadRequest {
 		t.Fatalf("empty grant = %d", code)
+	}
+}
+
+func TestSourceNeedsATraceThatRanTheCode(t *testing.T) {
+	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"}).(*ObservabilityHandler).
+		WithSources(artemis.NewSourceReader([]string{"git.example.com"}, func() string { return "" }))
+	code := "/source?cluster=shop-k3s&project=shop-platform&file=/src/app.js&line=3&repository=" +
+		"https%3A%2F%2Fgit.example.com%2Ftfs%2FShop%2F_git%2Forders&commit="
+	for path, want := range map[string]int{
+		code + tracedCommit + "&trace_id=" + tracedID:           http.StatusOK,
+		code + tracedCommit:                                     http.StatusNotFound,
+		code + tracedCommit + "&trace_id=0000000000000000":      http.StatusNotFound,
+		code + "ffffffffffffffffffff" + "&trace_id=" + tracedID: http.StatusNotFound,
+	} {
+		if response, _ := obsGet(t, h, observabilityPath+path); response.Code != want {
+			t.Errorf("%s: status %d, want %d", path, response.Code, want)
+		}
 	}
 }
 
