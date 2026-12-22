@@ -11,13 +11,15 @@ what.
   applications, team access, agents, hosts and the hub.
 - **Users & Teams** (administrators): who can sign in, their role, and the
   teams workspaces are shared with.
+- **AI assistants**: Claude, Cursor, VS Code and other MCP clients can ask about
+  issues, services, logs, traces and metrics ([below](#ai-assistants-mcp)).
 - **Sign-in**: username and password, single sign-on over OIDC, or both.
 
 ## Layout
 
 | Folder | What it is |
 | --- | --- |
-| `api/` | Go server (`cmd/artemis-insight`): sign-in, users and teams (`internal/auth`), the observability API (`internal/observability`), and it serves the built web |
+| `api/` | Go server (`cmd/artemis-insight`): sign-in, users and teams (`internal/auth`), the observability API (`internal/observability`), the MCP endpoint (`internal/mcpserver`), and it serves the built web |
 | `web/` | React + Vite app: the shell, sign-in and admin pages (`src/app`) and the observability views (`src/observability`) |
 
 ## Run it
@@ -59,6 +61,7 @@ server (`ARTEMIS_API`, default http://localhost:8080).
 | `ARTEMIS_ADMIN_USERNAME`, `ARTEMIS_ADMIN_PASSWORD` | The first administrator, made only while no user exists |
 | `ARTEMIS_SESSION_HOURS` | Session length, default 12 |
 | `ARTEMIS_PASSWORD_LOGIN` | `false` to allow single sign-on only |
+| `ARTEMIS_MCP` | `false` turns off access for AI assistants, whatever tokens exist |
 | `ARTEMIS_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET` | Single sign-on; the redirect URI is `<ARTEMIS_PUBLIC_URL>/api/auth/oidc/callback` |
 | `ARTEMIS_OIDC_NAME`, `_SCOPES`, `_ADMIN_EMAILS`, `_DEFAULT_ROLE`, `_AUTO_CREATE` | Button label, scopes, who becomes administrator, the role of new users, and whether unknown people get an account (`false`: only users made here, linked by email) |
 | `ARTEMIS_QUERY_URL`, `ARTEMIS_QUERY_CLIENT_CERT`, `ARTEMIS_QUERY_CLIENT_KEY` | The hub's PromQL route and its mTLS client pair |
@@ -81,6 +84,48 @@ server (`ARTEMIS_API`, default http://localhost:8080).
 A workspace is shared with a team under Manage › Workspaces › Team access; a
 single application can also be opened to more people with its *Manage
 permissions* button.
+
+## AI assistants (MCP)
+
+`<ARTEMIS_PUBLIC_URL>/api/mcp` speaks the
+[Model Context Protocol](https://modelcontextprotocol.io) over streamable HTTP.
+Each person makes an access token under *Account* and gives it to their
+assistant; that page has the setup for each client. For Claude Code:
+
+```bash
+claude mcp add --transport http artemis https://insight.example.com/api/mcp \
+  --header "Authorization: Bearer artemis_mcp_…"
+```
+
+An assistant starts from `list_workspaces` and `get_health`, then follows a
+problem through services, errors, logs, traces, metrics, deployments,
+Kubernetes, hosts, databases, SLOs, monitors and incidents. The
+`find_root_cause` prompt does that as one investigation.
+
+What protects the data:
+
+- A token acts as its owner: same role, same workspaces, checked on every
+  call. It opens `/api/mcp` only, never the web app's API or user management.
+- Tokens are read-only unless made with *Read and triage*, which adds opening
+  and updating incidents and marking errors. Viewers cannot make those.
+- They last at most 90 days, are stored as a SHA-256 hash, and stop at once when
+  revoked, when the owner is disabled, or when their password changes. Tokens of
+  people who only use single sign-on pause 7 days after their last sign-in, since
+  Artemis is not told when the identity provider removes someone. Disable the
+  account in *Users & Teams* to stop them at once.
+- Passwords, keys and tokens that applications logged are replaced with
+  `[redacted]`, and invisible characters are removed. This works by pattern, so
+  it cannot catch every secret: keep secrets out of logs.
+- Log lines and error messages can be written by attackers to mislead an
+  assistant. Artemis tells it to treat them as data, but no server can guarantee
+  a model obeys. Prefer read-only tokens, and keep the assistant's own
+  confirmation on for the tools that change something.
+- Each token may make 120 calls a minute, 6 at once, counted per server. Every
+  call is logged with the user, the token's id, the tool and the workspace.
+
+What an assistant reads goes to its AI provider. Serve Insight over https, so
+tokens are not readable on the way. Assistants that only sign in with OAuth,
+such as connectors added on claude.ai, cannot connect yet.
 
 ## Tests
 

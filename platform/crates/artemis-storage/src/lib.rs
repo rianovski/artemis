@@ -20,6 +20,9 @@ const WAL_MAGIC: &[u8; 8] = b"ARTWAL01";
 const WAL_HEADER: u64 = 32;
 const FRAME_HEADER: u64 = 20;
 const MANIFEST_LIMIT: usize = 4_194_304;
+/// Set in a frame's length when its payload is sealed (`artemis_vault`). A
+/// version without encryption reads it as a length out of bounds and stops.
+const SEALED: u32 = 1 << 31;
 
 fn wal_frame_bytes(payloads: &[&[u8]]) -> u64 {
     payloads.iter().fold(0, |total, payload| {
@@ -35,6 +38,8 @@ pub enum StorageError {
     Locked,
     #[error("storage corruption or unsupported format: {0}")]
     Corrupt(&'static str),
+    #[error("storage encryption: {0}")]
+    Vault(#[from] artemis_vault::VaultError),
     #[error("storage kind does not match this service")]
     WrongKind,
     #[error("storage limit: {0}")]
@@ -214,7 +219,10 @@ pub struct Journal {
     syncer: Syncer,
     manifest: Manifest,
     sequence: u64,
+    /// The WAL's size without what sealing adds, which the limits count.
     wal_bytes: u64,
+    /// What sealing added to it on disk.
+    wal_sealing: u64,
     options: Options,
     poisoned: bool,
 }
@@ -281,10 +289,11 @@ fn wal_header(id: u128, sequence: u64) -> [u8; 32] {
     bytes
 }
 
-fn frame_header(sequence: u64, payload: &[u8]) -> [u8; 20] {
+fn frame_header(sequence: u64, payload: &[u8], sealed: bool) -> [u8; 20] {
     let mut bytes = [0; 20];
     bytes[..8].copy_from_slice(&sequence.to_le_bytes());
-    bytes[8..12].copy_from_slice(&(payload.len() as u32).to_le_bytes());
+    let length = payload.len() as u32 | if sealed { SEALED } else { 0 };
+    bytes[8..12].copy_from_slice(&length.to_le_bytes());
     let header_crc = crc32fast::hash(&bytes[..12]);
     bytes[12..16].copy_from_slice(&header_crc.to_le_bytes());
     bytes[16..20].copy_from_slice(&crc32fast::hash(payload).to_le_bytes());
@@ -308,16 +317,34 @@ fn read_bounded(path: &Path, limit: usize) -> Result<Vec<u8>, StorageError> {
     Ok(bytes)
 }
 
+/// `atomic_file`, sealed when encryption is on.
+fn sealed_file(root: &Path, name: &str, bytes: &[u8]) -> Result<(), StorageError> {
+    replace_file(root, name, |file| {
+        let mut out = artemis_vault::Writer::new(file)?;
+        out.write_all(bytes)?;
+        out.finish()
+    })
+}
+
 fn atomic_file(root: &Path, name: &str, bytes: &[u8]) -> Result<(), StorageError> {
+    replace_file(root, name, |mut file| {
+        file.write_all(bytes)?;
+        file.sync_all()
+    })
+}
+
+fn replace_file(
+    root: &Path,
+    name: &str,
+    write: impl FnOnce(File) -> std::io::Result<()>,
+) -> Result<(), StorageError> {
     let temporary = root.join(format!("{name}.tmp"));
     match fs::remove_file(&temporary) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(error.into()),
     }
-    let mut file = create_options().open(&temporary)?;
-    file.write_all(bytes)?;
-    file.sync_all()?;
+    write(create_options().open(&temporary)?)?;
     fs::rename(temporary, root.join(name))?;
     sync_directory(root)
 }
@@ -422,10 +449,11 @@ impl Journal {
             {
                 return Err(StorageError::Corrupt("invalid segment reference or size"));
             }
-            let bytes = read_bounded(
+            let bytes = artemis_vault::read(
                 &root.join(&segment.filename),
-                options.max_segment_bytes + segment::MAX_HEADER,
-            )?;
+                (options.max_segment_bytes + segment::MAX_HEADER) as u64,
+            )?
+            .ok_or(StorageError::Limit("file exceeds read budget"))?;
             let payload = segment::decode(&bytes, segment, &manifest)?;
             apply(Replay {
                 source: Source::Snapshot {
@@ -440,7 +468,7 @@ impl Journal {
             .write(true)
             .open(root.join("wal.log"))?;
         let wal_len = wal.metadata()?.len();
-        if wal_len < WAL_HEADER || wal_len > options.max_wal_bytes {
+        if wal_len < WAL_HEADER {
             return Err(StorageError::Corrupt("invalid WAL file size"));
         }
         let mut header = [0; 32];
@@ -459,6 +487,8 @@ impl Journal {
         let mut sequence = base;
         let mut offset = WAL_HEADER;
         let mut delta_offset = None;
+        // What sealing added, in all frames and in those kept below.
+        let (mut sealing, mut delta_sealing) = (0, 0);
         while offset < wal_len {
             if wal_len - offset < FRAME_HEADER {
                 break;
@@ -468,8 +498,11 @@ impl Journal {
             if crc32fast::hash(&header[..12]) != u32::from_le_bytes(number(&header[12..16])?) {
                 return Err(StorageError::Corrupt("WAL frame header checksum mismatch"));
             }
-            let length = u32::from_le_bytes(number(&header[8..12])?) as usize;
-            if length > options.max_record_bytes {
+            let length = u32::from_le_bytes(number(&header[8..12])?);
+            let sealed = length & SEALED != 0;
+            let length = (length & !SEALED) as usize;
+            let overhead = if sealed { artemis_vault::OVERHEAD } else { 0 };
+            if length > options.max_record_bytes + overhead {
                 return Err(StorageError::Corrupt("WAL frame length exceeds bound"));
             }
             if wal_len - offset - FRAME_HEADER < length as u64 {
@@ -484,15 +517,23 @@ impl Journal {
             if crc32fast::hash(&payload) != u32::from_le_bytes(number(&header[16..20])?) {
                 return Err(StorageError::Corrupt("WAL payload checksum mismatch"));
             }
+            if sealed {
+                payload = artemis_vault::open(&next.to_le_bytes(), payload)?;
+            }
             sequence = next;
+            sealing += overhead as u64;
             if sequence > manifest.through_sequence {
                 delta_offset.get_or_insert(offset);
+                delta_sealing += overhead as u64;
                 apply(Replay {
                     source: Source::Wal { sequence },
                     payload: &payload,
                 })?;
             }
             offset += FRAME_HEADER + length as u64;
+        }
+        if wal_len - sealing > options.max_wal_bytes {
+            return Err(StorageError::Corrupt("invalid WAL file size"));
         }
         if sequence < manifest.through_sequence {
             return Err(StorageError::Corrupt(
@@ -518,6 +559,7 @@ impl Journal {
                 .write(true)
                 .open(root.join("wal.log"))?;
             offset = canonical.len() as u64;
+            sealing = delta_sealing;
         }
         wal.seek(SeekFrom::End(0))?;
         let wal = Arc::new(wal);
@@ -528,7 +570,8 @@ impl Journal {
             wal,
             manifest,
             sequence,
-            wal_bytes: offset,
+            wal_bytes: offset - sealing,
+            wal_sealing: sealing,
             options,
             poisoned: false,
         };
@@ -602,11 +645,18 @@ impl Journal {
             .sequence
             .checked_add(payloads.len() as u64)
             .ok_or(StorageError::Limit("sequence exhausted"))?;
+        let mut sealed = Vec::new();
+        for (index, payload) in payloads.iter().enumerate() {
+            let context = (self.sequence + index as u64 + 1).to_le_bytes();
+            sealed.extend(artemis_vault::seal(&context, payload)?);
+        }
         let written = (|| -> std::io::Result<()> {
             let mut wal = &*self.wal;
             for (index, payload) in payloads.iter().enumerate() {
-                let header = frame_header(self.sequence + index as u64 + 1, payload);
-                wal.write_all(&header)?;
+                let sealed = sealed.get(index);
+                let payload = sealed.map_or(*payload, Vec::as_slice);
+                let sequence = self.sequence + index as u64 + 1;
+                wal.write_all(&frame_header(sequence, payload, sealed.is_some()))?;
                 wal.write_all(payload)?;
             }
             if sync { wal.sync_all() } else { Ok(()) }
@@ -618,6 +668,7 @@ impl Journal {
         self.sequence = sequence;
         self.syncer.written(sequence);
         self.wal_bytes += frame_bytes;
+        self.wal_sealing += (sealed.len() * artemis_vault::OVERHEAD) as u64;
         Ok(sequence)
     }
 
@@ -649,7 +700,11 @@ impl Journal {
                 .map_err(|_| StorageError::Corrupt("could not encode snapshot manifest"))?;
             snapshot.write(&at("manifest.json"), &bytes)?;
         }
-        snapshot.grow(&self.root.join("wal.log"), self.wal_bytes, &at("wal.log"))
+        snapshot.grow(
+            &self.root.join("wal.log"),
+            self.wal_bytes + self.wal_sealing,
+            &at("wal.log"),
+        )
     }
 
     pub fn checkpoint(&mut self, blocks: &[SnapshotBlock]) -> Result<(), StorageError> {
@@ -687,7 +742,7 @@ impl Journal {
             let filename = format!("segment-{generation:020}-{index:06}.seg");
             let (bytes, encoded_bytes) =
                 segment::encode(block, &manifest, self.options.compression)?;
-            atomic_file(&self.root, &filename, &bytes)?;
+            sealed_file(&self.root, &filename, &bytes)?;
             manifest.segments.push(Segment {
                 filename,
                 partition: block.partition,
@@ -716,6 +771,7 @@ impl Journal {
         // Frames before this point are in the checkpoint, synced above.
         self.syncer.swap(Arc::clone(&self.wal));
         self.wal_bytes = WAL_HEADER;
+        self.wal_sealing = 0;
         self.cleanup_orphans()
     }
 

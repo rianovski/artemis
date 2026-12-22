@@ -21,14 +21,14 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, VecDeque},
-    fs::{self, File},
-    io::{BufWriter, Write},
-    os::unix::fs::FileExt,
+    fs,
+    io::{BufReader, Write},
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 
 use artemis_protocol::remote_write::Label;
+use artemis_vault::{File, Writer as FileWriter};
 use serde::{Deserialize, Serialize};
 
 use super::chunk::{Chunk, Iter};
@@ -139,12 +139,12 @@ pub struct Writer {
     level: u32,
     out_of_order: bool,
     version: u32,
-    chunks: BufWriter<File>,
+    chunks: FileWriter,
     /// Bytes written to `chunks` so far.
     chunk_offset: u64,
     /// The open frame's decoded bytes (format 2).
     frame: Vec<u8>,
-    series: BufWriter<File>,
+    series: FileWriter,
     series_len: u64,
     symbols: Vec<String>,
     symbol_ids: HashMap<String, u64>,
@@ -196,8 +196,8 @@ impl Writer {
             .collect();
         Ok(Self {
             parent: parent.to_path_buf(),
-            chunks: BufWriter::new(File::create(tmp.join("chunks"))?),
-            series: BufWriter::new(File::create(tmp.join("series.tmp"))?),
+            chunks: FileWriter::create(&tmp.join("chunks"))?,
+            series: FileWriter::create(&tmp.join("series.tmp"))?,
             tmp,
             tenant: tenant.into(),
             level,
@@ -374,14 +374,13 @@ impl Writer {
     /// Writes the index and meta, then renames the block into place.
     pub fn finish(mut self) -> Result<Option<PathBuf>, BlockError> {
         self.flush_frame()?;
-        self.chunks.flush()?;
-        self.chunks.get_ref().sync_all()?;
-        self.series.flush()?;
+        self.chunks.finish()?;
+        self.series.finish()?;
         if self.counts.0 == 0 {
             fs::remove_dir_all(&self.tmp)?;
             return Ok(None);
         }
-        let mut index = BufWriter::new(File::create(self.tmp.join("index"))?);
+        let mut index = FileWriter::create(&self.tmp.join("index"))?;
         let mut head = Vec::from(&MAGIC[..]);
         let symbols_at = head.len() as u64;
         put_uvarint(&mut head, self.symbols.len() as u64);
@@ -391,7 +390,12 @@ impl Writer {
         }
         let series_at = head.len() as u64;
         index.write_all(&head)?;
-        std::io::copy(&mut File::open(self.tmp.join("series.tmp"))?, &mut index)?;
+        let series = File::open(&self.tmp.join("series.tmp"))?;
+        std::io::copy(
+            &mut BufReader::with_capacity(1 << 20, series.reader()),
+            &mut index,
+        )?;
+        drop(series);
         fs::remove_file(self.tmp.join("series.tmp"))?;
         let mut at = series_at + self.series_len;
         let postings_at = at;
@@ -426,9 +430,7 @@ impl Writer {
         toc.extend_from_slice(&crc32fast::hash(&toc).to_le_bytes());
         buf.extend_from_slice(&toc);
         index.write_all(&buf)?;
-        index.flush()?;
-        index.get_ref().sync_all()?;
-        drop(index);
+        index.finish()?;
 
         let meta = Meta {
             version: self.version,
@@ -441,10 +443,10 @@ impl Writer {
             level: self.level,
             out_of_order: self.out_of_order,
         };
-        let mut out = File::create(self.tmp.join("meta.json"))?;
+        let mut out = fs::File::create(self.tmp.join("meta.json"))?;
         out.write_all(&serde_json::to_vec_pretty(&meta).expect("meta json"))?;
         out.sync_all()?;
-        File::open(&self.tmp)?.sync_all()?;
+        fs::File::open(&self.tmp)?.sync_all()?;
         let mut name = format!(
             "{:016x}-{:016x}-{}",
             self.min_time, self.max_time, self.level
@@ -459,7 +461,7 @@ impl Writer {
         let dir = self.parent.join(&name);
         let _ = fs::remove_dir_all(&dir);
         fs::rename(&self.tmp, &dir)?;
-        File::open(&self.parent)?.sync_all()?;
+        fs::File::open(&self.parent)?.sync_all()?;
         Ok(Some(dir))
     }
 }
@@ -608,9 +610,9 @@ impl Block {
         if !(1..=VERSION).contains(&meta.version) {
             return Err(BlockError::Corrupt("block version"));
         }
-        let index = File::open(dir.join("index"))?;
-        let chunks = File::open(dir.join("chunks"))?;
-        let len = index.metadata()?.len();
+        let index = File::open(&dir.join("index"))?;
+        let chunks = File::open(&dir.join("chunks"))?;
+        let len = index.len();
         if len < MAGIC.len() as u64 + TOC_BYTES {
             return Err(BlockError::Corrupt("index too short"));
         }

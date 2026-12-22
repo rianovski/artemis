@@ -62,6 +62,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         _ => (),
     }
     let config = Config::load(path)?;
+    let keys = artemis_vault::keys()?;
     match mode.as_deref() {
         Some("--check-config") => {
             println!("configuration valid");
@@ -110,6 +111,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .with_max_level(level)
         .try_init()
         .map_err(|_| "could not initialize logging")?;
+    match keys {
+        Some(keys) => tracing::info!(key = keys.id(), "encryption at rest is on"),
+        None => tracing::info!("encryption at rest is off"),
+    }
     let traces = Traces::open(config.clone())?;
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)

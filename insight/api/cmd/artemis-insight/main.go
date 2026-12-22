@@ -9,6 +9,7 @@
 //	ARTEMIS_ADMIN_USERNAME / ARTEMIS_ADMIN_PASSWORD   first administrator, created once
 //	ARTEMIS_ENCRYPTION_KEY   32 bytes, base64: seals tokens of connected services
 //	ARTEMIS_OIDC_*           optional SSO, see internal/auth/oidc.go
+//	ARTEMIS_MCP              "false" turns off the MCP endpoint for AI assistants (/api/mcp)
 //	ARTEMIS_QUERY_URL, ARTEMIS_QUERY_CLIENT_CERT/KEY   the hub's query route
 package main
 
@@ -29,6 +30,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"artemis-insight/internal/auth"
+	"artemis-insight/internal/mcpserver"
 	"artemis-insight/internal/observability"
 )
 
@@ -89,6 +91,15 @@ func run() error {
 	mux.Handle(observability.Path, obs)
 	mux.Handle(observability.Path+"/", obs)
 	mux.Handle("/api/public/", mod.PublicHandler())
+	if mcp := mcpserver.New(svc, obs, os.Getenv); mcp != nil {
+		mux.Handle(mcpserver.Path, mcp)
+		slog.Info("mcp: AI assistants may connect", slog.String("path", mcpserver.Path))
+	}
+	// Assistants look for an OAuth server here after a refused token; the web
+	// app's index.html would read as a broken one.
+	for _, p := range mcpserver.DiscoveryPaths {
+		mux.Handle(p, http.NotFoundHandler())
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) {
 		if warm != nil && !warm() {

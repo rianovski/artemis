@@ -20,6 +20,12 @@ admin:
   tokenSha256: ""
   existingSecret: ""
 
+# Encryption at rest (OPERATIONS.md, "Encryption at rest"): existingSecret
+# names a Secret with the key file under `keys`. Empty leaves it off. Keep a
+# copy of the keys outside the cluster: without them the data is lost.
+encryption:
+  existingSecret: ""
+
 stores:
   metrics:
     enabled: true
