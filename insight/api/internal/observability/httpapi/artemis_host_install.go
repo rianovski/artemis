@@ -39,10 +39,17 @@ type ArtemisHostInstallHandler struct {
 	tokens   HostsTokens
 	packages HostPackages
 	window   artemisWindow
+	links    *artemis.HostPackageLinks
 }
 
 func NewArtemisHostInstallHandler(tokens HostsTokens, packages HostPackages) *ArtemisHostInstallHandler {
 	return &ArtemisHostInstallHandler{tokens: tokens, packages: packages, window: artemisWindow{limit: artemisEnrollPerMinute}}
+}
+
+// WithLinks also serves the package to enrolled hosts that update.
+func (h *ArtemisHostInstallHandler) WithLinks(links *artemis.HostPackageLinks) *ArtemisHostInstallHandler {
+	h.links = links
+	return h
 }
 
 func (h *ArtemisHostInstallHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -86,19 +93,8 @@ func publicBase(r *http.Request) string {
 }
 
 func (h *ArtemisHostInstallHandler) hostPackage(w http.ResponseWriter, r *http.Request) {
-	if !h.window.allow(time.Now()) {
-		writeJSONError(w, http.StatusTooManyRequests, "too many requests")
-		return
-	}
-	token := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
-	live, err := h.tokens.HostsTokenLive(r.Context(), token)
-	if err != nil {
-		slog.Default().ErrorContext(r.Context(), "host package token check failed", slog.String("cause", err.Error()))
-		writeJSONError(w, http.StatusServiceUnavailable, "the package is unavailable")
-		return
-	}
-	if !live {
-		writeJSONError(w, http.StatusForbidden, "the token is not a live hosts token (Manage Observability > Hosts > Add hosts)")
+	// An update link proves itself; many hosts may update in one minute.
+	if !h.links.Valid(r.URL.Query()) && !h.hostsToken(w, r) {
 		return
 	}
 	osName := r.URL.Query().Get("os")
@@ -156,6 +152,26 @@ func (h *ArtemisHostInstallHandler) hostPackage(w http.ResponseWriter, r *http.R
 		return
 	}
 	_, _ = io.Copy(w, body)
+}
+
+// hostsToken checks the hosts token of an install, and answers when it is not one.
+func (h *ArtemisHostInstallHandler) hostsToken(w http.ResponseWriter, r *http.Request) bool {
+	if !h.window.allow(time.Now()) {
+		writeJSONError(w, http.StatusTooManyRequests, "too many requests")
+		return false
+	}
+	token := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+	live, err := h.tokens.HostsTokenLive(r.Context(), token)
+	if err != nil {
+		slog.Default().ErrorContext(r.Context(), "host package token check failed", slog.String("cause", err.Error()))
+		writeJSONError(w, http.StatusServiceUnavailable, "the package is unavailable")
+		return false
+	}
+	if !live {
+		writeJSONError(w, http.StatusForbidden, "the token is not a live hosts token (Manage Observability > Hosts > Add hosts)")
+		return false
+	}
+	return true
 }
 
 // tarGzToZip rewrites a package's files (regular files only) as a zip.

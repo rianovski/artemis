@@ -255,7 +255,9 @@ type Enrollment struct {
 	runtimes ApmRuntimes
 	// Host packages (phase 18).
 	hostReleases HostReleases
-	labels       NamespaceProjectLabels
+	// hostPackageLink replaces the registry's own address (host_package_link.go).
+	hostPackageLink func(version, osName string) string
+	labels          NamespaceProjectLabels
 }
 
 // WithRuntimes reads the language runtimes the agents detected, for APM.

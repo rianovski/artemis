@@ -97,6 +97,26 @@ func TestHostInstallScriptsAndPackage(t *testing.T) {
 	}
 }
 
+func TestHostPackageByUpdateLink(t *testing.T) {
+	links := artemis.NewHostPackageLinks("https://insight.example", HostPackagePath, artemis.RegistryLogin{Username: "u", Password: "p"})
+	h := NewArtemisHostInstallHandler(fakeHostsTokens{}, fakeHostPackages{body: []byte("layer")}).WithLinks(links)
+	get := func(url string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, url, nil))
+		return w
+	}
+	link := links.Link("v0.21.0", "linux")
+	// More hosts than installs are allowed in a minute.
+	for range artemisEnrollPerMinute + 5 {
+		if w := get(link); w.Code != http.StatusOK || w.Body.String() != "layer" {
+			t.Fatalf("link: %d %s", w.Code, w.Body)
+		}
+	}
+	if w := get(strings.Replace(link, "v0.21.0", "v0.20.0", 1)); w.Code != http.StatusForbidden {
+		t.Fatalf("changed link: %d", w.Code)
+	}
+}
+
 func TestPublicBaseRefusesOddHosts(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
 	r.Header.Set("X-Forwarded-Host", "evil.example; rm -rf /")

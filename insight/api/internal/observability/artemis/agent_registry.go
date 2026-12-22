@@ -18,13 +18,14 @@ import (
 // repository: the highest release tag (vX.Y.Z), pinned to its digest. Test
 // builds (vX.Y.Z-shadow.N) are never offered: a cluster runs one only when
 // someone installs it by hand. It reads the OCI
-// distribution API anonymously (the repository is public) and keeps the answer
+// distribution API, anonymously or with a login, and keeps the answer
 // for a while, so a controller's poll never waits on the registry.
 type RegistryReleases struct {
 	repository string // registry host and path, e.g. ghcr.io/rianovski/artemis-sensor
 	client     *http.Client
 	ttl        time.Duration
 	keys       []ed25519.PublicKey // who signs releases; none: not checked
+	login      RegistryLogin
 
 	mu      sync.Mutex
 	release AgentRelease
@@ -44,6 +45,17 @@ const DefaultAgentImage = "ghcr.io/rianovski/artemis-sensor"
 func NewRegistryReleases(repository string) *RegistryReleases {
 	return &RegistryReleases{repository: strings.TrimSuffix(strings.TrimSpace(repository), "/"),
 		client: &http.Client{Timeout: 15 * time.Second}, ttl: 2 * time.Minute, keys: releaseKeys(releaseKeyFile)}
+}
+
+// RegistryLogin reads a private registry; the zero value is anonymous.
+type RegistryLogin struct{ Username, Password string }
+
+func (l RegistryLogin) set() bool { return l.Password != "" }
+
+// WithLogin signs in to the registry. Agents never get the login.
+func (r *RegistryReleases) WithLogin(login RegistryLogin) *RegistryReleases {
+	r.login = login
+	return r
 }
 
 func (r *RegistryReleases) Latest(ctx context.Context) (AgentRelease, error) {
@@ -120,8 +132,7 @@ func (r *RegistryReleases) digest(ctx context.Context, target, token string) (st
 	return response.Header.Get("Docker-Content-Digest"), nil
 }
 
-// do sends a request, fetching an anonymous pull token when the registry asks
-// for one.
+// do sends a request, fetching a pull token when the registry asks for one.
 var packageClient = &http.Client{Timeout: 10 * time.Minute}
 
 func (r *RegistryReleases) do(ctx context.Context, method, target, token string) (*http.Response, string, error) {
@@ -157,7 +168,7 @@ func (r *RegistryReleases) do(ctx context.Context, method, target, token string)
 		}
 		return response, token, nil
 	}
-	return nil, token, errors.New("registry refused the anonymous token")
+	return nil, token, errors.New("registry refused the pull token")
 }
 
 func (r *RegistryReleases) token(ctx context.Context, challenge string) (string, error) {
@@ -185,6 +196,10 @@ func (r *RegistryReleases) token(ctx context.Context, challenge string) (string,
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, realm.String(), nil)
 	if err != nil {
 		return "", err
+	}
+	// The login goes to the registry itself only, wherever the challenge points.
+	if host, _, _ := strings.Cut(r.repository, "/"); r.login.set() && strings.EqualFold(realm.Host, host) {
+		request.SetBasicAuth(r.login.Username, r.login.Password)
 	}
 	response, err := r.client.Do(request)
 	if err != nil {

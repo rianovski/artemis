@@ -106,6 +106,13 @@ func (e *Enrollment) WithHostReleases(releases HostReleases) *Enrollment {
 	return e
 }
 
+// WithHostPackageLinks names where a host downloads a package from, when it
+// cannot read the registry itself (a private one).
+func (e *Enrollment) WithHostPackageLinks(link func(version, osName string) string) *Enrollment {
+	e.hostPackageLink = link
+	return e
+}
+
 // Package is the layer of osName's image in release version (amd64).
 func (r *RegistryReleases) Package(ctx context.Context, version, osName string) (HostPackage, error) {
 	key := version + "/" + osName
@@ -226,7 +233,11 @@ func (e *Enrollment) hostUpdate(ctx context.Context, state AgentCluster, host Ho
 	if err != nil {
 		return nil
 	}
-	return &HostUpdate{Version: p.Version, URL: p.URL, SHA256: strings.TrimPrefix(p.Digest, "sha256:"), Size: p.Size, Signature: p.Signature}
+	from := p.URL
+	if e.hostPackageLink != nil {
+		from = e.hostPackageLink(p.Version, p.OS)
+	}
+	return &HostUpdate{Version: p.Version, URL: from, SHA256: strings.TrimPrefix(p.Digest, "sha256:"), Size: p.Size, Signature: p.Signature}
 }
 
 // hostCheckIn stores a host's report and returns its group's state.
