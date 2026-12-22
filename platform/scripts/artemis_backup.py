@@ -115,6 +115,9 @@ def journal(root):
             require(version == 2 and unsigned(encoded, 64) and encoded <= SEGMENT_LIMIT - 56,
                     "invalid segment encoding size")
             sizes[expected] = 56 + encoded
+        with regular(root, expected) as source:
+            if source.read(8) == b"ARTSEAL1":  # encryption at rest: a header, and a tag for each 4 KiB
+                sizes[expected] += 32 + 16 * -(-sizes[expected] // 4096)
     identity = {"kind": kind, "database_id": str(database), "generation": generation, "through_sequence": through}
     return identity, sizes
 

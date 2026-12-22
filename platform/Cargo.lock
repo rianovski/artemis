@@ -77,6 +77,7 @@ dependencies = [
 name = "artemis-cluster"
 version = "0.2.210"
 dependencies = [
+ "artemis-vault",
  "crc32fast",
  "serde",
  "tempfile",
@@ -142,6 +143,7 @@ dependencies = [
  "artemis-config",
  "artemis-protocol",
  "artemis-storage",
+ "artemis-vault",
  "axum",
  "base64 0.22.1",
  "bytes",
@@ -177,6 +179,7 @@ dependencies = [
  "artemis-config",
  "artemis-protocol",
  "artemis-storage",
+ "artemis-vault",
  "axum",
  "crc32fast",
  "lz4_flex",
@@ -231,6 +234,7 @@ dependencies = [
  "artemis-config",
  "artemis-protocol",
  "artemis-storage",
+ "artemis-vault",
  "axum",
  "base64 0.22.1",
  "bytes",
@@ -306,6 +310,7 @@ name = "artemis-storage"
 version = "0.2.210"
 dependencies = [
  "artemis-auth",
+ "artemis-vault",
  "crc32fast",
  "fastrand",
  "proptest",
@@ -328,6 +333,7 @@ dependencies = [
  "artemis-config",
  "artemis-protocol",
  "artemis-storage",
+ "artemis-vault",
  "axum",
  "base64 0.22.1",
  "bytes",
@@ -352,6 +358,16 @@ dependencies = [
  "url",
  "zeroize",
  "zstd",
+]
+
+[[package]]
+name = "artemis-vault"
+version = "0.2.210"
+dependencies = [
+ "ring",
+ "tempfile",
+ "thiserror",
+ "zeroize",
 ]
 
 [[package]]

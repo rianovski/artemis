@@ -15,7 +15,7 @@
 
 use std::{
     collections::{BTreeMap, btree_map},
-    io::Read,
+    io::{Read, Write},
     path::{Path, PathBuf},
 };
 
@@ -403,7 +403,9 @@ pub(crate) fn write(block: &Path, builder: Builder) {
     let temporary = PathBuf::from(format!("{}.writing", target.display()));
     let result = (|| -> std::io::Result<()> {
         let bytes = zstd::bulk::compress(&builder.encode().encode_to_vec(), 3)?;
-        std::fs::write(&temporary, bytes)?;
+        let mut out = artemis_vault::Writer::create(&temporary)?;
+        out.write_all(&bytes)?;
+        out.finish()?;
         std::fs::rename(&temporary, &target)
     })();
     if let Err(error) = result {
@@ -500,9 +502,7 @@ pub(crate) struct Count {
 impl Rollup {
     /// `block`'s rollup, or None when it has none that can be trusted.
     pub(crate) fn read(block: &Path) -> Option<Self> {
-        let file = std::fs::File::open(path_of(block)).ok()?;
-        let mut compressed = Vec::new();
-        file.take(MAX_BYTES).read_to_end(&mut compressed).ok()?;
+        let compressed = artemis_vault::read(&path_of(block), MAX_BYTES).ok()??;
         let mut decoder = zstd::stream::read::Decoder::new(compressed.as_slice()).ok()?;
         decoder.window_log_max(27).ok()?;
         let mut bytes = Vec::new();

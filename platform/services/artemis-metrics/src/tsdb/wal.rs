@@ -18,12 +18,18 @@ use std::{
 use artemis_protocol::remote_write::Label;
 
 const MAX_FRAME: usize = 64 << 20;
+/// The kind byte of a frame that holds a sealed record (`artemis_vault`). A
+/// version without encryption stops at it as an unknown record.
+const SEALED: u8 = 0x53;
+const CONTEXT: &[u8] = b"metrics wal";
 const SEGMENT_BYTES: u64 = 128 << 20;
 
 #[derive(Debug, thiserror::Error)]
 pub enum WalError {
     #[error("wal I/O: {0}")]
     Io(#[from] std::io::Error),
+    #[error("wal encryption: {0}")]
+    Vault(#[from] artemis_vault::VaultError),
     #[error("wal corrupt: {0}")]
     Corrupt(&'static str),
 }
@@ -222,6 +228,18 @@ fn frame(payload: &[u8]) -> Vec<u8> {
     out
 }
 
+/// `frame` for an append to a segment: the record sealed when encryption is
+/// on. A checkpoint is sealed as a whole file instead.
+fn segment_frame(payload: &[u8]) -> Result<Vec<u8>, WalError> {
+    match artemis_vault::seal(CONTEXT, payload)? {
+        None => Ok(frame(payload)),
+        Some(mut sealed) => {
+            sealed.insert(0, SEALED);
+            Ok(frame(&sealed))
+        }
+    }
+}
+
 /// Reads frames one at a time and hands each record to `apply`; returns the
 /// byte length of the valid prefix. A torn or corrupt frame ends the read
 /// with `Err` unless `tail`. Only one frame is held at a time, so replaying
@@ -231,9 +249,9 @@ fn read_frames(
     tail: bool,
     apply: &mut dyn FnMut(Record) -> Result<(), WalError>,
 ) -> Result<u64, WalError> {
-    let file = File::open(path)?;
-    let size = file.metadata()?.len();
-    let mut reader = BufReader::with_capacity(1 << 20, file);
+    let file = artemis_vault::File::open(path)?;
+    let size = file.len();
+    let mut reader = BufReader::with_capacity(1 << 20, file.reader());
     let mut payload = vec![];
     let mut at = 0u64;
     let torn = |what| {
@@ -262,7 +280,11 @@ fn read_frames(
             torn("frame checksum")?;
             break;
         }
-        apply(Record::decode(&payload)?)?;
+        let record = match payload.first() {
+            Some(&SEALED) => Record::decode(&artemis_vault::open(CONTEXT, payload.split_off(1))?)?,
+            _ => Record::decode(&payload)?,
+        };
+        apply(record)?;
         at += 8 + len as u64;
     }
     Ok(at)
@@ -358,14 +380,13 @@ pub fn write_checkpoint_heads(
 fn write_checkpoint_with(
     dir: &Path,
     seq: u64,
-    body: impl FnOnce(&mut BufWriter<File>) -> Result<(), WalError>,
+    body: impl FnOnce(&mut artemis_vault::Writer) -> Result<(), WalError>,
 ) -> Result<(), WalError> {
     let tmp = dir.join(format!("{seq:010}.ckpt.tmp"));
     {
-        let mut out = BufWriter::new(File::create(&tmp)?);
+        let mut out = artemis_vault::Writer::create(&tmp)?;
         body(&mut out)?;
-        out.flush()?;
-        out.get_ref().sync_all()?;
+        out.finish()?;
     }
     fs::rename(&tmp, dir.join(format!("{seq:010}.ckpt")))?;
     sync_dir(dir)?;
@@ -556,7 +577,7 @@ impl Wal {
             self.cut()?;
         }
         for record in records {
-            let framed = frame(&record.encode());
+            let framed = segment_frame(&record.encode())?;
             if framed.len() > MAX_FRAME {
                 return Err(WalError::Corrupt("record too large"));
             }

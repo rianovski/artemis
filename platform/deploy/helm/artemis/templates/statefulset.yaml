@@ -49,9 +49,14 @@ spec:
           image: {{ include "artemis.image" $ctx | quote }}
           imagePullPolicy: {{ $.Values.image.pullPolicy }}
           args: [--config, {{ $config }}]
-          {{- with $values.env }}
+          {{- if or $values.env $.Values.encryption.existingSecret }}
           env:
+            {{- with $values.env }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
+            {{- if $.Values.encryption.existingSecret }}
+            - {name: ARTEMIS_STORAGE_KEY_FILE, value: /etc/artemis-storage/keys}
+            {{- end }}
           {{- end }}
           ports:
             - {name: data, containerPort: {{ $values.ports.data }}}
@@ -62,6 +67,9 @@ spec:
           volumeMounts:
             - {name: config, mountPath: {{ $config }}, subPath: {{ $store }}.toml, readOnly: true}
             - {name: data, mountPath: /var/lib/artemis}
+            {{- if $.Values.encryption.existingSecret }}
+            - {name: storage-keys, mountPath: /etc/artemis-storage, readOnly: true}
+            {{- end }}
           startupProbe:
             httpGet: {path: /readyz, port: admin}
             periodSeconds: 2
@@ -84,6 +92,12 @@ spec:
           secret:
             secretName: {{ include "artemis.name" $ctx }}-config
             defaultMode: 0440
+        {{- with $.Values.encryption.existingSecret }}
+        - name: storage-keys
+          secret:
+            secretName: {{ . }}
+            defaultMode: 0440
+        {{- end }}
       {{- with ($values.nodeSelector | default $.Values.nodeSelector) }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

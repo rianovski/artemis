@@ -125,6 +125,7 @@ impl From<WalError> for StorageError {
     fn from(error: WalError) -> Self {
         match error {
             WalError::Io(e) => StorageError::Io(e),
+            WalError::Vault(e) => StorageError::Vault(e),
             WalError::Corrupt(what) => StorageError::Corrupt(what),
         }
     }
@@ -359,11 +360,16 @@ impl Job {
     }
 }
 
+fn read_all(path: &Path) -> std::io::Result<Vec<u8>> {
+    Ok(artemis_vault::read(path, u64::MAX)?.unwrap_or_default())
+}
+
+/// Replaces a file, sealed when encryption is on.
 fn write_atomic(path: &Path, data: &[u8]) -> Result<(), EngineError> {
     let tmp = path.with_extension("tmp");
-    let mut out = File::create(&tmp).map_err(storage)?;
+    let mut out = artemis_vault::Writer::create(&tmp).map_err(storage)?;
     out.write_all(data).map_err(storage)?;
-    out.sync_all().map_err(storage)?;
+    out.finish().map_err(storage)?;
     fs::rename(&tmp, path).map_err(storage)?;
     if let Some(parent) = path.parent() {
         File::open(parent)
@@ -387,7 +393,7 @@ impl Store {
             return Err(storage(StorageError::Locked));
         }
         let state_path = dir.join("state.json");
-        let mut state: StateFile = match fs::read(&state_path) {
+        let mut state: StateFile = match read_all(&state_path) {
             Ok(bytes) => serde_json::from_slice(&bytes)
                 .map_err(|_| storage(StorageError::Corrupt("tsdb state")))?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => StateFile::default(),
@@ -456,7 +462,7 @@ impl Store {
                 }
             }
             let blocks = kept;
-            let metadata = match fs::read(dir.join(format!("metadata-{name}.pb"))) {
+            let metadata = match read_all(&dir.join(format!("metadata-{name}.pb"))) {
                 Ok(bytes) => MetadataFile::decode(bytes.as_slice())
                     .map_err(|_| storage(StorageError::Corrupt("tsdb metadata")))?
                     .entries
