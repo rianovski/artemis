@@ -9,6 +9,7 @@ import { ManageAgentsView } from "../../observability/views/ManageAgentsView.tsx
 import { ObservabilityWorkspacesAdmin } from "../../observability/views/ObservabilityWorkspacesAdmin.tsx";
 import { LoadProgressBar } from "../../observability/components/LoadProgress.tsx";
 import api from "../../utils/api";
+import { withBase } from "../basePath";
 import { ProjectPermissionsDialog } from "../ProjectPermissions";
 import { useToast } from "../toast";
 
@@ -52,7 +53,7 @@ export default function Manage() {
     after={(registry, onChange) => <section className="agent-install-card" aria-labelledby="obs-team-access">
       <h2 id="obs-team-access">Team access</h2>
       {teams.length === 0
-        ? <p className="ai-muted">No teams yet. Create them under <a href="/users">Users &amp; Teams</a>.</p>
+        ? <p className="ai-muted">No teams yet. Create them under <a href={withBase("/users")}>Users &amp; Teams</a>.</p>
         : <TeamAccess registry={registry} onChange={onChange} teams={teams} onError={onError} />}
     </section>} />;
   return <div className="obs-root">

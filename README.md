@@ -3,7 +3,7 @@
 </p>
 
 <h3 align="center">
-  <a href="https://artemis-insight.vercel.app">Try the live demo</a>
+  <a href="https://artemis-insight.vercel.app/demo">Try the live demo</a>
   &nbsp;·&nbsp;
   <a href="#get-artemis">Get a license</a>
 </h3>

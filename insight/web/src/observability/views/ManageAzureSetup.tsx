@@ -5,6 +5,7 @@
 // them. (Per application for a few hours that day; the user asked for the
 // workspace back. Checks are stored with project_id 0, the whole workspace.)
 import { useEffect, useMemo, useState } from "react";
+import { withBase } from "../../app/basePath.ts";
 import { Icon } from "../components/Icon.tsx";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObsAzure, ObsAzureCatalog, ObsAzureCatalogItem, ObsProject, ObsRegisteredWorkspace, ObservabilityApi } from "../api/observability.ts";
@@ -34,7 +35,7 @@ export function AzureFlow({ api, workspace, onSaved, onDirty }: {
   const [made, setMade] = useState<ObsProject | null>(null);
   const azureApp = made ?? workspace.projects.find((p) => p.kind === "azure");
   const pair = azureApp ?? workspace.projects[0];
-  const azureHref = pair ? `/observability?${new URLSearchParams({ menu: "observability", ws: workspaceKey(pair), view: "azure" }).toString()}` : "";
+  const azureHref = pair ? withBase(`/observability?${new URLSearchParams({ menu: "observability", ws: workspaceKey(pair), view: "azure" }).toString()}`) : "";
   const [live, setLive] = useState<ObsAzure | null>(null);
 
   const loadCatalog = (refresh = false) => {

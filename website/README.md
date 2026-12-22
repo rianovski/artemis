@@ -18,6 +18,14 @@ python3 -m http.server 5300   # http://localhost:5300
 - The buyer contact is the first button in the `#contact` section of `index.html`.
 - Everything the page shows about the sample incident is made up. The third
   party that fails is called `card-api`, so no real company is named.
-- `og:image` needs a full address: update it when the site gets its own domain.
-- On Vercel, set the project's root directory to `website`. `vercel.json` holds
-  the rest.
+- `og:image`, `og:url` and the canonical link name artemis-insight.vercel.app:
+  update them if the site gets its own domain.
+
+## Where it is served
+
+The site and the demo share one Vercel project, `artemis-insight`: this folder
+at `/`, and the web app's demo at `/demo`. `npm run build:site` in
+`insight/web` builds both into `insight/web/dist`, and
+`insight/web/vercel.json` holds the routes. The demo's older addresses, such as
+`/observability`, redirect to `/demo`. The demo buttons lead nowhere when only
+this folder is served.

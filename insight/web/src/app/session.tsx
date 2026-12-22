@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import api from "../utils/api";
+import { withBase } from "./basePath";
 
 export type Role = "admin" | "operator" | "viewer";
 
@@ -46,7 +47,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     try { await api.post("/auth/logout"); } catch { /* the cookie is gone either way */ }
     setUser(null);
-    window.location.assign("/login");
+    window.location.assign(withBase("/login"));
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
   const value = useMemo(() => ({ user, loading, refresh, signOut }), [user, loading, refresh, signOut]);

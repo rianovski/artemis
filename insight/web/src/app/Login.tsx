@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import api, { errorMessage } from "../utils/api";
+import { withBase } from "./basePath";
 import archer from "./assets/artemis-archer-light.svg";
 import type { AuthConfig } from "./session";
 
@@ -39,7 +40,7 @@ export function Login({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
     try {
       await api.post("/auth/login", { username, password });
       await onSignedIn();
-      window.history.replaceState(null, "", returnPath());
+      window.history.replaceState(null, "", withBase(returnPath()));
       window.dispatchEvent(new Event("artemis:navigate"));
     } catch (reason) {
       setError(errorMessage(reason, "Sign-in failed"));
