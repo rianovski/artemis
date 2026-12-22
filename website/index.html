@@ -28,6 +28,8 @@
       <a href="#replay">How it finds the cause</a>
       <a href="#product">Product</a>
       <a href="#run">Where it runs</a>
+      <a href="#why">Strengths and limits</a>
+      <a href="#cryptography">Security</a>
       <a href="#questions">Questions</a>
     </div>
     <a class="btn btn-line btn-small" href="#contact">Get a license</a>
@@ -144,7 +146,79 @@
   </div>
 </section>
 
-<section class="band tint" id="questions">
+<section class="band tint" id="why">
+  <div class="wrap">
+    <div class="head">
+      <h2>What you gain, and what to know first</h2>
+      <p>Every platform has trade-offs. These are ours, so you can weigh them before a pilot and not after it.</p>
+    </div>
+    <div class="weigh">
+      <div class="card gains">
+        <h3>Where Artemis is strong</h3>
+        <dl>
+          <div><dt>It names a likely cause</dt><dd>The service map, errors and releases are read together, and the reasoning is on screen for your team to check.</dd></div>
+          <div><dt>One place for the whole story</dt><dd>Metrics, logs, traces, profiles, real users and security share one app, so nobody copies timestamps between tools.</dd></div>
+          <div><dt>Useful before any code change</dt><dd>The eBPF agent sees HTTP, database, cache and Kafka requests from the kernel.</dd></div>
+          <div><dt>Your data stays with you</dt><dd>The agent, the stores and the web app all run on infrastructure you control.</dd></div>
+          <div><dt>Writes are on disk before they are confirmed</dt><dd>The metric, log and trace stores sync new data to disk first, then answer the sender.</dd></div>
+          <div><dt>Open ways in</dt><dd>OpenTelemetry and Prometheus remote write are supported, so your instrumentation is not tied to us.</dd></div>
+        </dl>
+      </div>
+      <div class="card limits">
+        <h3>What it does not do yet</h3>
+        <dl>
+          <div><dt>There is no hosted version</dt><dd>Your team runs it, including storage, upgrades and backups.</dd></div>
+          <div><dt>The standard install keeps one copy of each store</dt><dd>The stores can also run as a cluster with two copies of the data, but that takes extra setup.</dd></div>
+          <div><dt>Query languages are subsets</dt><dd>Common PromQL, LogQL and TraceQL work. Some existing Grafana panels may need a change.</dd></div>
+          <div><dt>Windows Server support is early</dt><dd>The agent is built for it but still needs proving on real servers. Database monitoring is not offered there.</dd></div>
+          <div><dt>Telemetry is not encrypted on disk by Artemis</dt><dd>Use encrypted volumes for the stores.</dd></div>
+          <div><dt>No independent security audit yet</dt><dd>We review and scan the code ourselves, and you can read the source.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="technology">
+  <div class="wrap">
+    <div class="head">
+      <h2>What it is built with</h2>
+      <p>Compiled languages where data moves fast, and open standards wherever your systems connect.</p>
+    </div>
+    <ol class="layers">
+      <li><h3>Collect</h3><p>One agent per host reads the kernel and forwards what your apps send.</p><ul><li>Rust</li><li>eBPF</li><li>OpenTelemetry</li><li>Prometheus</li></ul></li>
+      <li><h3>Observe apps</h3><p>SDKs report crashes, slow screens and failed calls from real devices.</p><ul><li>Kotlin</li><li>Swift</li><li>TypeScript</li><li>React Native</li></ul></li>
+      <li><h3>Store</h3><p>Four purpose-built stores, one for each kind of signal.</p><ul><li>Rust</li><li>Write-ahead log</li><li>Zstandard</li><li>Kubernetes and Helm</li></ul></li>
+      <li><h3>Explain</h3><p>The API joins the signals and controls who can see what.</p><ul><li>Go</li><li>PostgreSQL</li><li>OIDC</li></ul></li>
+      <li><h3>Show</h3><p>The web app your team opens when something breaks.</p><ul><li>React</li><li>TypeScript</li><li>Vite</li></ul></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band tint" id="cryptography">
+  <div class="wrap">
+    <div class="head">
+      <h2>How your data is protected</h2>
+      <p>Artemis is not fully post-quantum yet. This table shows what protects each part today, and which parts would hold against a future quantum computer.</p>
+    </div>
+    <div class="card crypto">
+      <table>
+        <thead><tr><th scope="col">What is protected</th><th scope="col">How</th><th scope="col">Post-quantum</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Agent to hub</th><td>TLS 1.3 or 1.2, with a client certificate for the agent. Key exchange is X25519 or NIST P-256 and P-384.</td><td><b class="no">Not yet</b></td></tr>
+          <tr><th scope="row">Insight to hub</th><td>TLS 1.3 or 1.2, with a client certificate. Offers the hybrid X25519MLKEM768 key exchange.</td><td><b class="part">Partly</b><small>Used when the TLS endpoint in front of your hub supports it. The Artemis gateway does not yet.</small></td></tr>
+          <tr><th scope="row">Browser to Insight</th><td>HTTPS from your own proxy or ingress, so your certificates and policy apply.</td><td><b class="part">Up to your proxy</b></td></tr>
+          <tr><th scope="row">Agent identity</th><td>ECDSA P-256 certificates, requested with a one-time token and renewed before they expire.</td><td><b class="no">Not yet</b></td></tr>
+          <tr><th scope="row">Database passwords sent to an agent</th><td>Sealed with P-256, HKDF-SHA256 and AES-256-GCM. Only the agent they are meant for can open them.</td><td><b class="no">Not yet</b></td></tr>
+          <tr><th scope="row">Secrets stored by Insight</th><td>AES-256-GCM, with a key that you supply.</td><td><b class="yes">Considered safe</b><small>No public-key step to break.</small></td></tr>
+          <tr><th scope="row">Sign-in</th><td>Passwords are hashed with bcrypt. Session tokens are random, and only their SHA-256 hash is stored. OIDC sign-in uses PKCE.</td><td><b class="part">Up to your proxy</b><small>Sign-in travels over the browser connection.</small></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="questions">
   <div class="wrap questions">
     <h2>Questions buyers ask</h2>
     <div>
@@ -152,6 +226,7 @@
       <details><summary>Do we have to change our applications?</summary><p>Not to begin. The agent sees HTTP, database, cache and Kafka requests from the kernel. For your own spans, send OpenTelemetry. For mobile and web user data, add the Artemis SDK to the app.</p></details>
       <details><summary>Can we keep our Grafana dashboards?</summary><p>Grafana can read the Artemis stores through the supported query APIs, so both can run side by side while you decide. Ask us to check the queries your dashboards use.</p></details>
       <details><summary>How sure is the root cause?</summary><p>Artemis says "most likely", and shows why: which service is failing, what it calls, when errors climbed and which release came just before. Your team can check each step.</p></details>
+      <details><summary>Is Artemis ready for post-quantum cryptography?</summary><p>Not fully. Insight already offers a hybrid post-quantum key exchange to the hub, but the agent and the Artemis gateway still use classical key exchange, and certificates use ECDSA. The <a href="#cryptography">protection table</a> shows each part.</p></details>
       <details><summary>What does the license cover?</summary><p>Artemis is proprietary software. Running it, changing it or offering it to others needs written permission, and that includes a pilot. Terms are agreed with each customer.</p></details>
       <details><summary>Is the demo the real product?</summary><p>It is the real web app on made-up data: a small shop with a payments incident in progress. Most changes are switched off so everyone sees the same shop.</p></details>
     </div>
