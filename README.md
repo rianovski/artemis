@@ -98,6 +98,9 @@ before you build or deploy.
 
 ## License
 
-Proprietary, all rights reserved. See the `LICENSE` file in
-[`insight/`](insight/LICENSE), [`platform/`](platform/LICENSE),
-[`sensor/`](sensor/LICENSE) and [`rw-bridge/`](rw-bridge/LICENSE).
+Artemis is proprietary, all rights reserved. This is not an open source
+project: using, changing, developing or distributing it needs written
+permission from the copyright holder. See [LICENSE](LICENSE).
+
+Third-party code keeps its own license. To ask for permission, contact
+[@rianovski](https://github.com/rianovski).
