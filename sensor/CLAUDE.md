@@ -58,14 +58,14 @@ by Artemis Insight (repository `console`,
   `x86_64-unknown-linux-musl`. `scripts/build.sh` links with `rust-lld`, or
   with `cargo zigbuild` when it is installed (needed once a crate has C
   code).
-- **Images.** Built `FROM scratch` on jump2 and pushed to
-  `registry.example.com/platform/artemis-sensor` (`scripts/build-image.sh`).
+- **Images.** Built `FROM scratch`, signed and pushed to
+  `ghcr.io/rianovski/artemis-sensor` (`scripts/build-image.sh`), without Docker.
 - **Host packages (phase 18).** `scripts/package-host.sh` builds the Linux
   VM package (musl) and the Windows package (`x86_64-pc-windows-gnu` with
   `cargo zigbuild`) and pushes both as one image index to
-  `registry.example.com/artemis/artemis-sensor-host:vX.Y.Z`
-  (`scripts/push-host-release.py`, registry auth from
-  `registry-config.json`). Enrolled hosts update themselves to the newest
+  `ghcr.io/rianovski/artemis-sensor-host:vX.Y.Z`
+  (`scripts/push-host-release.py`, which signs in with `gh` or
+  `$REGISTRY_CONFIG`). Enrolled hosts update themselves to the newest
   tag, so a tag is never pushed twice; `--dry-run` builds without pushing.
   Both scripts sign the release once `crates/release/keys.txt` holds a key
   (README, "Signed releases").

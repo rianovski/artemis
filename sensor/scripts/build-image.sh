@@ -1,8 +1,6 @@
 #!/bin/sh
-# build-image.sh [tag]: builds the agent, then a FROM scratch image on the
-# deploy host (jump2; it cannot reach Docker Hub) and pushes it with the
-# registry config in $REGISTRY_CONFIG (default: the operator work directory's
-# registry-config.json), copied there for the push only. Prints the digest.
+# build-image.sh [tag]: builds the agent and pushes it as a FROM scratch image
+# to $REPO, signed (scripts/push-host-release.py has the login). Prints the digest.
 # The binary keeps its symbol table so profiles name the agent's own frames;
 # debug info is stripped there (zig's linker cannot strip debug info alone).
 #
@@ -19,23 +17,14 @@ case $tag in
   "v$version"|"v$version"-shadow.*) ;;
   *) echo "the tag $tag does not match the workspace version $version" >&2; exit 1 ;;
 esac
-repo=registry.example.com/artemis/artemis-sensor
-config=${REGISTRY_CONFIG:-$HOME/Documents/Codex/2026-10-08/bro/work/registry-config.json}
-test -r "$config" || { echo "no registry config at $config" >&2; exit 1; }
+repo=${REPO:-ghcr.io/rianovski/artemis-sensor}
 python3 -I scripts/push-host-release.py "$tag" --check-key
 ARTEMIS_BUILD="$tag" sh scripts/build.sh -p artemis-sensor
 work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 cp target/x86_64-unknown-linux-musl/release/artemis-sensor "$work/"
-cat > "$work/Dockerfile" <<'DOCKERFILE'
-FROM scratch
-COPY artemis-sensor /artemis-sensor
-USER 65532:65532
-ENTRYPOINT ["/artemis-sensor"]
-DOCKERFILE
-(cd "$work" && COPYFILE_DISABLE=1 tar czf ../artemis-sensor-img.tgz Dockerfile artemis-sensor)
-jump='ssh -o ConnectTimeout=15 -i ~/.ssh/id_ed25519 -W %h:%p -p 80 user@jump.example.com'
-scp -q -i ~/.ssh/id_ed25519 -o ProxyCommand="$jump" "$work/../artemis-sensor-img.tgz" robot@10.0.2.11:/tmp/artemis-sensor-img.tgz
-ssh -i ~/.ssh/id_ed25519 -o ProxyCommand="$jump" robot@10.0.2.11 "umask 077; mkdir -p /tmp/rc && cat > /tmp/rc/config.json" < "$config"
-ssh -i ~/.ssh/id_ed25519 -o ProxyCommand="$jump" robot@10.0.2.11 "set -e; trap 'rm -rf /tmp/rc' EXIT; if [ $tag = v$version ] && sudo docker --config /tmp/rc manifest inspect $repo:$tag >/dev/null 2>&1; then echo 'release $tag already exists; bump the version' >&2; exit 1; fi; rm -rf /tmp/aa && mkdir /tmp/aa && tar xzf /tmp/artemis-sensor-img.tgz -C /tmp/aa 2>/dev/null && cd /tmp/aa && strip --strip-debug artemis-sensor && sudo docker build -q -t $repo:$tag . >/dev/null && sudo docker --config /tmp/rc push $repo:$tag 2>&1 | grep digest; rm -rf /tmp/aa /tmp/artemis-sensor-img.tgz"
-rm -rf "$work" "$work/../artemis-sensor-img.tgz"
-python3 -I scripts/push-host-release.py "$tag" --sign-image --config "$config"
+# Any strip that knows ELF; without one the image is only larger.
+for strip in llvm-strip x86_64-linux-musl-strip x86_64-linux-gnu-strip strip; do
+  "$strip" --strip-debug "$work/artemis-sensor" 2>/dev/null && break
+done
+python3 -I scripts/push-host-release.py "$tag" --image "$work" --entrypoint '["/artemis-sensor"]' --sign-image --repo "$repo"

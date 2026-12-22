@@ -21,7 +21,7 @@ import (
 // distribution API anonymously (the repository is public) and keeps the answer
 // for a while, so a controller's poll never waits on the registry.
 type RegistryReleases struct {
-	repository string // registry host and path, e.g. registry.example.com/artemis/artemis-sensor
+	repository string // registry host and path, e.g. ghcr.io/rianovski/artemis-sensor
 	client     *http.Client
 	ttl        time.Duration
 	keys       []ed25519.PublicKey // who signs releases; none: not checked
@@ -39,7 +39,7 @@ type RegistryReleases struct {
 }
 
 // DefaultAgentImage is the repository installed agents pull.
-const DefaultAgentImage = "registry.example.com/artemis/artemis-sensor"
+const DefaultAgentImage = "ghcr.io/rianovski/artemis-sensor"
 
 func NewRegistryReleases(repository string) *RegistryReleases {
 	return &RegistryReleases{repository: strings.TrimSuffix(strings.TrimSpace(repository), "/"),

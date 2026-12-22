@@ -17,7 +17,7 @@ cargo test                      # all crates
 sh bpf/test.sh                  # flow accounting with mocked kernel helpers
 sh bpf/build.sh                 # rebuild the embedded Linux BPF object
 sh scripts/build.sh             # static linux/amd64 binaries (musl)
-sh scripts/build-image.sh v0.x  # image on registry.example.com, built on jump2
+sh scripts/build-image.sh v0.x  # signed image on ghcr.io/rianovski
 sh scripts/compare-flows.sh     # direct eBPF output; phase 3 still fails this gate
 ```
 
@@ -30,7 +30,8 @@ Insight checks a host package before handing it out. A signature covers what
 is released, its version and its digest. It is published as an annotation of
 the tag `vX.Y.Z.sig` next to the release.
 
-**While `keys.txt` holds no key, nothing is signed or checked.** To turn it on:
+Signing is on since 0.21.0: `keys.txt` holds the public key. Without a key in it,
+nothing is signed or checked. To set it up with another key:
 
 1. Make the key on the machine that publishes, and store a copy offline. It
    cannot be made again, and a new one means reinstalling every agent:

@@ -22,7 +22,7 @@ helm install artemis deploy/helm/artemis -n artemis \
   --set snapshots.enabled=true
 ```
 
-Images default to `registry.example.com/artemis/artemis-<store>:v<version>`, the
+Images default to `ghcr.io/rianovski/artemis-<store>:v<version>`, the
 `FROM scratch` images that `scripts/build-images.sh` builds and pushes (the
 same way as `artemis-rw-bridge`). Pin `stores.<name>.image.digest` in
 production.
