@@ -1,6 +1,6 @@
 # Artemis Insight
 
-The web app for the Artemis/Artemis observability stack: one place to see
+The web app for the Artemis observability stack: one place to see
 metrics, logs, traces, profiles, mobile and browser RUM, security signals and
 databases, and to manage the Artemis Sensors, hub, workspaces and who can see
 what.
