@@ -150,6 +150,8 @@ func New(db *sql.DB, callers httpapi.CallerResolver) *Module {
 //	ARTEMIS_HUB_CONTROL_KEY       the hub's controller asks with this key
 //	ARTEMIS_SENSOR_IMAGE           where agent releases are read (default the public repository)
 //	ARTEMIS_HOST_PACKAGE          where host (VM, Windows) packages are read (phase 18)
+//	ARTEMIS_REGISTRY_USERNAME, ARTEMIS_REGISTRY_TOKEN   login that reads both when they
+//	                              are private; hosts then update through ARTEMIS_PUBLIC_URL
 //
 // Notifications stay held: they also need OBSERVABILITY_NOTIFY_ENABLED=true
 // and the administrator's switch, and no sender runs here.
@@ -158,19 +160,26 @@ func (m *Module) wireControlPlane() {
 	if repository == "" {
 		repository = artemis.DefaultAgentImage
 	}
-	releases := artemis.NewRegistryReleases(repository)
+	login := artemis.RegistryLogin{Username: strings.TrimSpace(m.env("ARTEMIS_REGISTRY_USERNAME")), Password: strings.TrimSpace(m.secret("ARTEMIS_REGISTRY_TOKEN"))}
+	releases := artemis.NewRegistryReleases(repository).WithLogin(login)
 	hostRepository := strings.TrimSpace(m.env("ARTEMIS_HOST_PACKAGE"))
 	if hostRepository == "" {
 		hostRepository = artemis.DefaultHostPackage
 	}
-	hostPackages := artemis.NewRegistryReleases(hostRepository)
+	hostPackages := artemis.NewRegistryReleases(hostRepository).WithLogin(login)
+	links := artemis.NewHostPackageLinks(m.env(artemis.NotifyPublicURLEnv), httpapi.HostPackagePath, login)
 	m.handler.WithEnrollTokens(m.store).WithAgentControl(m.store, releases).WithHostPackages(hostPackages).WithHubSettings(m.store).
 		WithNotify(m.store, func() bool { return artemis.NotifyServerEnabled(m.env) })
 	enrollment := artemis.NewEnrollment(m.store, func() (*artemis.EnrollCA, error) {
 		return artemis.NewEnrollCA(pemValue(m.secret("ARTEMIS_ENROLL_CA_CERT")), pemValue(m.secret("ARTEMIS_ENROLL_CA_KEY")),
 			pemValue(m.secret("ARTEMIS_ENROLL_ROOT_CA")), pemValue(m.secret("ARTEMIS_ENROLL_TRUST_BUNDLE")))
 	}).WithReleases(releases).WithHostReleases(hostPackages).WithRuntimes(m.runtimes).WithNamespaceLabels(m.labels)
-	m.hostInstall = httpapi.NewArtemisHostInstallHandler(enrollment, hostPackages)
+	if links != nil {
+		enrollment.WithHostPackageLinks(links.Link)
+	} else if login.Password != "" {
+		slog.Warn("observability: hosts cannot update from the private registry; ARTEMIS_PUBLIC_URL must be an https address")
+	}
+	m.hostInstall = httpapi.NewArtemisHostInstallHandler(enrollment, hostPackages).WithLinks(links)
 	m.public = httpapi.NewArtemisEnrollHandler(enrollment).WithHubControl(m.store, strings.TrimSpace(m.secret("ARTEMIS_HUB_CONTROL_KEY")))
 }
 

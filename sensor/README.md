@@ -21,6 +21,15 @@ sh scripts/build-image.sh v0.x  # signed image on ghcr.io/rianovski
 sh scripts/compare-flows.sh     # direct eBPF output; phase 3 still fails this gate
 ```
 
+## Private registry
+
+Releases are private packages on `ghcr.io/rianovski`. Artemis Insight reads them
+with `ARTEMIS_REGISTRY_USERNAME` and `ARTEMIS_REGISTRY_TOKEN` (read access only)
+and offers updates. Hosts download theirs through Artemis Insight, with a link
+that expires after 15 minutes, so its address needs a certificate from a public
+CA. A cluster pulls the image itself: name a pull secret in the chart's
+`imagePullSecrets`.
+
 ## Signed releases
 
 Agent images and host packages are signed with an Ed25519 key that stays with
