@@ -65,7 +65,7 @@ server (`ARTEMIS_API`, default http://localhost:8080).
 | `ARTEMIS_OBSERVABILITY_CONTROL_PLANE` | On by default: agents enroll here and the hub reads its settings here. `false` on a second, read-only instance |
 | `ARTEMIS_ENROLL_CA_CERT`, `ARTEMIS_ENROLL_CA_KEY`, `ARTEMIS_ENROLL_ROOT_CA`, `ARTEMIS_ENROLL_TRUST_BUNDLE` | The CA agents enroll against (each may be `<NAME>_FILE`); without them enrollment answers 503 |
 | `ARTEMIS_HUB_CONTROL_KEY` | Key the hub's controller uses |
-| `ARTEMIS_SOURCE_HOSTS`, `ARTEMIS_SOURCE_TOKEN` | Git hosts stack frames may link to, and a read-only token to show the code |
+| `ARTEMIS_SOURCE_HOSTS`, `ARTEMIS_SOURCE_TOKEN` | Git hosts stack frames may link to (`host`, or `host:port` when it is not 443), and a read-only token to show the code |
 | `ARTEMIS_GATUS_URLS`, `ARTEMIS_SYNTHETICS_ALLOWED_HOSTS` | Uptime checks |
 | `OBSERVABILITY_AZURE_*` | Azure Monitor reader (optional) |
 | `OBSERVABILITY_NOTIFY_ENABLED`, `OBSERVABILITY_NOTIFY_WEBHOOK_URL` | Monitor notifications (off unless set) |

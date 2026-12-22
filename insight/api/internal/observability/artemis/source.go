@@ -70,13 +70,15 @@ func tfsRepo(repository string, hosts []string) (base, repo string, err error) {
 	if err != nil || u.Scheme != "https" || u.User != nil || u.RawQuery != "" {
 		return "", "", ErrSourceRepository
 	}
-	allowed := false
+	// The whole host, port included: the token is sent there. A host on
+	// another port than 443 is listed with it.
+	host := ""
 	for _, h := range hosts {
-		if strings.EqualFold(u.Hostname(), h) {
-			allowed = true
+		if strings.EqualFold(strings.TrimSuffix(u.Host, ":443"), strings.TrimSuffix(h, ":443")) {
+			host = h
 		}
 	}
-	if !allowed {
+	if host == "" {
 		return "", "", ErrSourceRepository
 	}
 	before, name, found := strings.Cut(u.EscapedPath(), "/_git/")
@@ -84,10 +86,25 @@ func tfsRepo(repository string, hosts []string) (base, repo string, err error) {
 		return "", "", ErrSourceRepository
 	}
 	repo, err = url.PathUnescape(name)
-	if err != nil {
+	if err != nil || dotSegment(before) || dotSegment(repo) {
 		return "", "", ErrSourceRepository
 	}
-	return "https://" + u.Host + before, repo, nil
+	return "https://" + host + before, repo, nil
+}
+
+// dotSegment reports a "." or ".." segment, escaped or not, which would leave
+// the project the address names.
+func dotSegment(p string) bool {
+	plain, err := url.PathUnescape(p)
+	if err != nil {
+		return true
+	}
+	for _, segment := range strings.FieldsFunc(plain, func(c rune) bool { return c == '/' || c == '\\' }) {
+		if segment == "." || segment == ".." {
+			return true
+		}
+	}
+	return false
 }
 
 // SourceLink is the page of path at commit, line highlighted.
@@ -196,8 +213,17 @@ const (
 // NewSourceReader reads repositories on hosts; token is read on each call
 // ("" means links only).
 func NewSourceReader(hosts []string, token func() string) *SourceReader {
-	return &SourceReader{hosts: hosts, token: token, client: &http.Client{Timeout: 15 * time.Second},
+	client := &http.Client{Timeout: 15 * time.Second, CheckRedirect: sameHostOnly}
+	return &SourceReader{hosts: hosts, token: token, client: client,
 		trees: map[string]sourceTree{}, files: map[string][]string{}}
+}
+
+// sameHostOnly refuses a redirect off the host that was allowed.
+func sameHostOnly(req *http.Request, via []*http.Request) error {
+	if len(via) >= 5 || req.URL.Scheme != "https" || !strings.EqualFold(req.URL.Host, via[0].URL.Host) {
+		return errors.New("source: redirect refused")
+	}
+	return nil
 }
 
 // WithClient replaces the HTTP client (tests).
