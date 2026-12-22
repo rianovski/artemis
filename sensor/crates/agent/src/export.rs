@@ -33,6 +33,13 @@ fn read_key(path: &Path) -> Result<PrivateKeyDer<'static>, String> {
         .ok_or_else(|| format!("{}: no private key", path.display()))
 }
 
+/// The cryptography of every TLS connection. The hybrid post-quantum key
+/// exchange X25519MLKEM768 is offered first; a peer that does not know it
+/// picks X25519 or a NIST curve from the same hello.
+pub fn provider() -> Arc<rustls::crypto::CryptoProvider> {
+    Arc::new(rustls::crypto::aws_lc_rs::default_provider())
+}
+
 /// A rustls client config trusting `ca`, presenting the client pair when one
 /// is given.
 pub fn tls_config(files: &TlsFiles) -> Result<Arc<rustls::ClientConfig>, String> {
@@ -42,7 +49,7 @@ pub fn tls_config(files: &TlsFiles) -> Result<Arc<rustls::ClientConfig>, String>
             .add(cert)
             .map_err(|e| format!("{}: {e}", files.ca.display()))?;
     }
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = provider();
     let builder = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .map_err(|e| e.to_string())?
@@ -455,5 +462,66 @@ mod rejected_tests {
             .as_nanos();
         assert!(!spool.expired(&dir.join(format!("{now:024}.gz"))));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod key_exchange_tests {
+    use super::*;
+
+    /// The key exchange our agent, presenting its client certificate, gets
+    /// from a hub built on `hub`.
+    fn negotiated(hub: rustls::crypto::CryptoProvider, dir: &Path) -> rustls::NamedGroup {
+        let signed = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
+        let (cert, key) = (dir.join("tls.crt"), dir.join("tls.key"));
+        std::fs::write(&cert, signed.cert.pem()).unwrap();
+        std::fs::write(&key, signed.signing_key.serialize_pem()).unwrap();
+        let client = tls_config(&TlsFiles {
+            ca: cert.clone(),
+            cert: Some(cert.clone()),
+            key: Some(key.clone()),
+        })
+        .unwrap();
+        let mut roots = rustls::RootCertStore::empty();
+        roots.add(signed.cert.der().clone()).unwrap();
+        let hub = Arc::new(hub);
+        let clients = rustls::server::WebPkiClientVerifier::builder_with_provider(
+            Arc::new(roots),
+            Arc::clone(&hub),
+        )
+        .build()
+        .unwrap();
+        let server = rustls::ServerConfig::builder_with_provider(hub)
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_client_cert_verifier(clients)
+            .with_single_cert(read_certs(&cert).unwrap(), read_key(&key).unwrap())
+            .unwrap();
+        let name = "localhost".try_into().unwrap();
+        let mut client = rustls::ClientConnection::new(client, name).unwrap();
+        let mut server = rustls::ServerConnection::new(Arc::new(server)).unwrap();
+        while client.is_handshaking() || server.is_handshaking() {
+            let mut wire = Vec::new();
+            client.write_tls(&mut wire).unwrap();
+            server.read_tls(&mut wire.as_slice()).unwrap();
+            server.process_new_packets().unwrap();
+            wire.clear();
+            server.write_tls(&mut wire).unwrap();
+            client.read_tls(&mut wire.as_slice()).unwrap();
+            client.process_new_packets().unwrap();
+        }
+        assert!(server.peer_certificates().is_some());
+        client.negotiated_key_exchange_group().unwrap().name()
+    }
+
+    #[test]
+    fn key_exchange_is_post_quantum_and_older_hubs_still_answer() {
+        let dir = std::env::temp_dir().join(format!("artemis-kx-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let new_hub = negotiated(Arc::unwrap_or_clone(provider()), &dir);
+        let old_hub = negotiated(rustls::crypto::ring::default_provider(), &dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(new_hub, rustls::NamedGroup::X25519MLKEM768);
+        assert_eq!(old_hub, rustls::NamedGroup::X25519);
     }
 }

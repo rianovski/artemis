@@ -57,11 +57,26 @@ pub struct RpcStatus {
     pub message: String,
 }
 
+/// The cryptography of every TLS connection. The hybrid post-quantum key
+/// exchange X25519MLKEM768 is offered first; a peer that does not know it
+/// picks X25519 or a NIST curve from the same hello.
+pub fn crypto_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::aws_lc_rs::default_provider()
+}
+
+/// Makes [`crypto_provider`] the process default, which reqwest reads when a
+/// client is built. Without it reqwest uses ring, which has no post-quantum
+/// key exchange. Calling it again changes nothing.
+pub fn install_crypto_provider() {
+    let _ = crypto_provider().install_default();
+}
+
 pub fn verified_client(timeout_ms: u64) -> Result<Client, reqwest::Error> {
     verified_client_builder(timeout_ms).build()
 }
 
 pub fn verified_client_builder(timeout_ms: u64) -> reqwest::ClientBuilder {
+    install_crypto_provider();
     Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .no_proxy()

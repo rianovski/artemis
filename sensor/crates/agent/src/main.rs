@@ -1243,15 +1243,16 @@ mod log_file_list_tests {
     }
 }
 
-/// Both of rustls's providers are compiled in (tiberius brings aws-lc-rs), so
+/// Both of rustls's providers are compiled in (ureq and mysql bring ring), so
 /// a client that asks for the process default (mysql over TLS) panics unless
 /// one is named.
-fn use_ring() {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+fn name_crypto_provider() {
+    let provider = std::sync::Arc::unwrap_or_clone(export::provider());
+    let _ = provider.install_default();
 }
 
 fn main() {
-    use_ring();
+    name_crypto_provider();
     let arg = std::env::args().nth(1).unwrap_or_else(|| "run".into());
     match arg.as_str() {
         "--version" | "version" => println!("artemis-sensor {}", env!("CARGO_PKG_VERSION")),
@@ -1453,7 +1454,7 @@ fn main() {
 mod tests {
     #[test]
     fn a_tls_client_with_the_default_provider_can_be_built() {
-        super::use_ring();
+        super::name_crypto_provider();
         let _ = rustls::ClientConfig::builder();
     }
 }

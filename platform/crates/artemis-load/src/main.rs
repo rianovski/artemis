@@ -308,6 +308,7 @@ fn percentile(histogram: &[u64], total: u64, q: f64) -> u64 {
 
 #[tokio::main]
 async fn main() {
+    artemis_protocol::install_crypto_provider();
     let o = options();
     let templates: Vec<Template> = serde_json::from_slice(
         &std::fs::read(&o.profile).unwrap_or_else(|e| usage(&format!("reading profile: {e}"))),

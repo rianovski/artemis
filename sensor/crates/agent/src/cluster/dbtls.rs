@@ -25,7 +25,7 @@ pub fn client_config(ca_env: &str) -> Result<rustls::ClientConfig, String> {
             roots.add(cert).map_err(|e| format!("{ca_env}: {e}"))?;
         }
     }
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = crate::export::provider();
     Ok(rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .map_err(|e| e.to_string())?
@@ -37,7 +37,7 @@ pub fn client_config(ca_env: &str) -> Result<rustls::ClientConfig, String> {
 /// (libpq's `sslmode=require`). The handshake's signatures are still checked,
 /// so the session is bound to the key of the certificate the server sent.
 pub fn encrypt_only_config() -> Result<rustls::ClientConfig, String> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = crate::export::provider();
     Ok(
         rustls::ClientConfig::builder_with_provider(Arc::clone(&provider))
             .with_safe_default_protocol_versions()
@@ -116,7 +116,7 @@ mod tests {
     #[test]
     fn encrypt_only_accepts_any_certificate() {
         assert!(encrypt_only_config().is_ok());
-        let v = EncryptOnly(Arc::new(rustls::crypto::ring::default_provider()));
+        let v = EncryptOnly(crate::export::provider());
         // A CA certificate as the server's (AlloyDB's case), for an IP address.
         let cert = parse(ISRG_ROOT_X1).unwrap().remove(0);
         let name = ServerName::try_from("10.0.0.10").unwrap();

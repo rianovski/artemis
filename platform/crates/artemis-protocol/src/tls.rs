@@ -38,13 +38,12 @@ pub fn load(cert_pem: &[u8], key_pem: &[u8], max_connections: usize) -> io::Resu
         .map_err(|_| io::Error::other("invalid TLS certificate PEM"))?;
     let key = PrivateKeyDer::from_pem_slice(key_pem)
         .map_err(|_| io::Error::other("invalid TLS private key PEM"))?;
-    let mut server =
-        ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .with_safe_default_protocol_versions()
-            .map_err(|_| io::Error::other("invalid TLS protocols"))?
-            .with_no_client_auth()
-            .with_single_cert(chain, key)
-            .map_err(|_| io::Error::other("TLS certificate and key are invalid or mismatched"))?;
+    let mut server = ServerConfig::builder_with_provider(Arc::new(crate::crypto_provider()))
+        .with_safe_default_protocol_versions()
+        .map_err(|_| io::Error::other("invalid TLS protocols"))?
+        .with_no_client_auth()
+        .with_single_cert(chain, key)
+        .map_err(|_| io::Error::other("TLS certificate and key are invalid or mismatched"))?;
     server.alpn_protocols = vec![b"http/1.1".to_vec()];
     Ok(Listener {
         config: RustlsConfig::from_config(Arc::new(server)),
@@ -157,5 +156,49 @@ mod tests {
         assert!(load(&vec![b' '; 65_537], b"", 1).is_err());
         assert!(load(b"", &vec![b' '; 65_537], 1).is_err());
         assert!(load(b"not a certificate", b"not a private key", 1).is_err());
+    }
+
+    /// The key exchange a client built on `provider` gets from our listener.
+    fn negotiated(provider: rustls::crypto::CryptoProvider) -> rustls::NamedGroup {
+        let signed = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
+        let listener = load(
+            signed.cert.pem().as_bytes(),
+            signed.signing_key.serialize_pem().as_bytes(),
+            1,
+        )
+        .unwrap();
+        let mut roots = rustls::RootCertStore::empty();
+        roots.add(signed.cert.der().clone()).unwrap();
+        let config = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        let name = "localhost".try_into().unwrap();
+        let mut client = rustls::ClientConnection::new(Arc::new(config), name).unwrap();
+        let mut server = rustls::ServerConnection::new(listener.config.get_inner()).unwrap();
+        while client.is_handshaking() || server.is_handshaking() {
+            let mut wire = Vec::new();
+            client.write_tls(&mut wire).unwrap();
+            server.read_tls(&mut wire.as_slice()).unwrap();
+            server.process_new_packets().unwrap();
+            wire.clear();
+            server.write_tls(&mut wire).unwrap();
+            client.read_tls(&mut wire.as_slice()).unwrap();
+            client.process_new_packets().unwrap();
+        }
+        server.negotiated_key_exchange_group().unwrap().name()
+    }
+
+    #[test]
+    fn key_exchange_is_post_quantum_and_older_clients_still_connect() {
+        assert_eq!(
+            negotiated(crate::crypto_provider()),
+            rustls::NamedGroup::X25519MLKEM768
+        );
+        assert_eq!(
+            negotiated(rustls::crypto::ring::default_provider()),
+            rustls::NamedGroup::X25519
+        );
     }
 }

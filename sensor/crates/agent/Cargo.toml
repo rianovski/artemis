@@ -12,7 +12,7 @@ serde.workspace = true
 serde_json.workspace = true
 prost = { version = "0.13", default-features = false, features = ["std", "derive"] }
 ureq = { version = "2.12", default-features = false, features = ["tls", "gzip", "json"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12", "logging"] }
 rustls-pki-types = { version = "1", features = ["std"] }
 rustls-pemfile = "2"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
@@ -39,6 +39,10 @@ rustc-demangle = "0.1"
 tokio-postgres-rustls = { version = "0.14", default-features = false }
 iced-x86 = { version = "1", default-features = false, features = ["decoder", "std"] }
 p256 = { version = "0.13", default-features = false, features = ["ecdh", "pkcs8", "std"] }
+
+[dev-dependencies]
+rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 aya = { version = "0.13", default-features = false }

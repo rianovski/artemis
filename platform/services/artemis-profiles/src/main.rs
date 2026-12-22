@@ -14,6 +14,7 @@ use artemis_profiles::{
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() -> std::process::ExitCode {
+    artemis_protocol::install_crypto_provider();
     match run() {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
