@@ -1,11 +1,14 @@
 # Changelog
 
-## Next
+## 0.2.212
+
+**Before upgrading a traces store, take a backup (OPERATIONS.md). Once this
+version has written a trace larger than 8 MiB, 0.2.211 and earlier no longer
+start on that data; going back then needs the backup.** Metrics, logs and
+profiles keep their format.
 
 - Traces: a trace past 8 MiB is split over several frames, so one very large
-  trace no longer stops an hour's blocks from merging. **0.2.211 and earlier
-  cannot open a block that holds a split trace: do not roll a traces store
-  back once this version has merged one.**
+  trace no longer stops an hour's blocks from merging.
 - Traces: a failed merge no longer blocks the other hours, the newest settled
   hour merges first, and a pass goes on for up to 45 s.
 - Traces: each block gets a `.sum` file with its traces' times, root and spans
