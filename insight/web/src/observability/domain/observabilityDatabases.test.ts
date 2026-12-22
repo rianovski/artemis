@@ -21,6 +21,11 @@ test("says what blocks the form", () => {
   assert.equal(formIssue({ ...d, password: "" })?.field, "password");
   assert.equal(formIssue({ ...d, engine: "mysql" })?.field, "database");
   assert.equal(formIssue(d), null);
+  const cert = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n";
+  assert.equal(formIssue({ ...d, tls_ca: cert }), null);
+  assert.equal(formIssue({ ...d, tls_ca: "ca.pem" })?.field, "tls_ca");
+  assert.match(formProblem({ ...d, tls_ca: `${cert}-----BEGIN PRIVATE KEY-----` }), /never a private key/);
+  assert.equal(formIssue({ ...d, tls_verify: false, tls_ca: "ca.pem" }), null, "unused without verifying");
 });
 
 test("shows where a database stands", () => {
@@ -88,7 +93,7 @@ test("says what to do about a refused connection", () => {
   assert.equal(connectHint({ engine: "postgres", tls: true, tls_verify: false, message: refused }), "", "TLS already on: the hint would mislead");
   const selfSigned = "cannot connect as artemis_monitor: error performing TLS handshake: invalid peer certificate: Other(OtherError(CaUsedAsEndEntity))";
   assert.match(connectHint({ engine: "postgres", tls: true, tls_verify: true, message: selfSigned }), /turn off Verify the server's certificate/);
-  assert.match(connectHint({ engine: "mssql", tls: true, tls_verify: true, message: "invalid peer certificate: UnknownIssuer" }), /turn off Verify/);
+  assert.match(connectHint({ engine: "mssql", tls: true, tls_verify: true, message: "invalid peer certificate: UnknownIssuer" }), /paste that CA's certificate/);
   assert.match(connectHint({ engine: "postgres", tls: true, tls_verify: false, message: selfSigned }), /agent must be updated/);
   assert.equal(connectHint({ engine: "postgres", tls: true, tls_verify: false, message: "password authentication failed" }), "");
   const base: ObsManagedDatabase = { id: 2, cluster: "demo-shop-dev", project: "", name: "orders", engine: "postgres", host: "10.0.0.5", port: 5432, database: "", tls: false, tls_verify: false,

@@ -38,12 +38,17 @@ struct Db {
 }
 
 impl Db {
-    fn connect(dsn: &str) -> Result<Db, String> {
+    /// `ca` is the PEM a managed database was given (managed.rs), trusted
+    /// besides the system's roots; it is empty unless the DSN verifies.
+    fn connect(dsn: &str, ca: &str) -> Result<Db, String> {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .map_err(|e| e.to_string())?;
-        let config = Config::from_ado_string(dsn).map_err(|e| e.to_string())?;
+        let mut config = Config::from_ado_string(dsn).map_err(|e| e.to_string())?;
+        if super::dbtls::inline(ca) {
+            config.trust_cert_ca_bundle(ca);
+        }
         let client = rt.block_on(async {
             let open = |config: Config| async move {
                 let tcp = tokio::time::timeout(
@@ -425,7 +430,8 @@ pub fn collect(inst: &Instance, project: &str, state: &mut State, out: &mut Out)
     ];
     let dsn = inst.dsn();
     state.scrapes += 1.0;
-    let conn = Db::connect(&dsn).and_then(|mut c| server(&mut c, &dsn).map(|s| (c, s)));
+    let conn =
+        Db::connect(&dsn, &inst.ca_env).and_then(|mut c| server(&mut c, &dsn).map(|s| (c, s)));
     let up = match conn {
         Ok((mut c, srv)) => {
             base.push(("server_id", srv.id.clone()));
@@ -1020,7 +1026,7 @@ fn health(c: &mut Db, lines: &mut Vec<LogLine>) {
 
 pub fn dbm_pass(inst: &Instance, d: &mut Dbm) -> Result<(String, Vec<LogLine>), String> {
     let dsn = inst.dsn();
-    let mut c = Db::connect(&dsn)?;
+    let mut c = Db::connect(&dsn, &inst.ca_env)?;
     let srv = server(&mut c, &dsn)?;
     let now = now_secs();
     let mut lines = Vec::new();
@@ -1055,7 +1061,7 @@ pub fn dbm_pass(inst: &Instance, d: &mut Dbm) -> Result<(String, Vec<LogLine>), 
 
 /// Connects as the instance and names the server (managed databases' check).
 pub fn probe(inst: &Instance) -> Result<String, String> {
-    let mut db = Db::connect(&inst.dsn())?;
+    let mut db = Db::connect(&inst.dsn(), &inst.ca_env)?;
     let rows = db.query("SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(64))")?;
     Ok(format!(
         "SQL Server {}",
@@ -1064,8 +1070,8 @@ pub fn probe(inst: &Instance) -> Result<String, String> {
 }
 
 /// Runs setup statements, one by one, as the administrator of `admin_dsn`.
-pub fn run_setup(admin_dsn: &str, statements: &[String]) -> Result<(), String> {
-    let mut db = Db::connect(admin_dsn)?;
+pub fn run_setup(admin_dsn: &str, ca: &str, statements: &[String]) -> Result<(), String> {
+    let mut db = Db::connect(admin_dsn, ca)?;
     for statement in statements {
         db.query(statement)?;
     }
@@ -1082,7 +1088,7 @@ mod tests {
     #[ignore]
     fn connects_over_tls() {
         let dsn = std::env::var("ARTEMIS_TEST_MSSQL_DSN").unwrap();
-        let mut db = Db::connect(&dsn).unwrap();
+        let mut db = Db::connect(&dsn, "").unwrap();
         let rows = db
             .query("SELECT encrypt_option FROM sys.dm_exec_connections WHERE session_id = @@SPID")
             .unwrap();
@@ -1093,9 +1099,13 @@ mod tests {
         );
         assert_ne!(checked, dsn);
         assert!(
-            Db::connect(&checked).is_err(),
+            Db::connect(&checked, "").is_err(),
             "trusted a self-signed certificate"
         );
+        // With the server's certificate signed by a private CA, that CA is enough.
+        if let Ok(pem) = std::env::var("ARTEMIS_TEST_MSSQL_CA") {
+            Db::connect(&checked, &pem).unwrap();
+        }
     }
 
     #[test]

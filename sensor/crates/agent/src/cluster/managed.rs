@@ -43,6 +43,10 @@ pub struct Item {
     /// (an Artemis Insight older than the switch), TLS is verified, as it was.
     #[serde(default)]
     pub tls_verify: Option<bool>,
+    /// PEM certificates of the CA that signs the server's certificate, when
+    /// no public one does. Empty means the public roots.
+    #[serde(default)]
+    pub tls_ca: String,
     pub user: String,
     pub password: Value,
     #[serde(default)]
@@ -126,6 +130,15 @@ impl Item {
     /// Artemis Insight that sends no `tls_verify`.
     fn verified(&self) -> bool {
         self.tls && self.tls_verify.unwrap_or(true)
+    }
+
+    /// The CA to verify against; empty (the public roots) when nothing is verified.
+    fn ca(&self) -> &str {
+        if self.verified() {
+            &self.tls_ca
+        } else {
+            ""
+        }
     }
 
     /// libpq's sslmode: plain, encrypted only (AlloyDB, Cloud SQL), or verified.
@@ -298,7 +311,7 @@ fn open(item: &Item, cluster: &str, key: &p256::SecretKey) -> Result<Opened, Str
         instance: item.name.clone(),
         dsn_env: String::new(),
         namespace: item.project.clone(),
-        ca_env: String::new(),
+        ca_env: item.ca().to_string(),
         dsn: Some(dsn(item, &item.user, &password, false)?),
     };
     Ok((inst, password, admin))
@@ -307,9 +320,9 @@ fn open(item: &Item, cluster: &str, key: &p256::SecretKey) -> Result<Opened, Str
 fn setup(item: &Item, monitor_password: &str, admin_password: &str) -> Result<(), String> {
     let admin_dsn = dsn(item, &item.admin_user, admin_password, true)?;
     match item.engine.as_str() {
-        "postgres" => postgres::run_setup(&admin_dsn, "", &pg_setup(monitor_password)?),
+        "postgres" => postgres::run_setup(&admin_dsn, item.ca(), &pg_setup(monitor_password)?),
         "mysql" => mysql::run_setup(&admin_dsn, &mysql_setup(monitor_password, &item.database)?),
-        "mssql" => mssql::run_setup(&admin_dsn, &mssql_setup(monitor_password)?),
+        "mssql" => mssql::run_setup(&admin_dsn, item.ca(), &mssql_setup(monitor_password)?),
         other => Err(format!("unknown engine {other}")),
     }
 }
@@ -561,6 +574,7 @@ mod tests {
             database: "orders".into(),
             tls: false,
             tls_verify: None,
+            tls_ca: String::new(),
             user: MONITOR_USER.into(),
             password: json!({}),
             admin_user: String::new(),
@@ -601,6 +615,19 @@ mod tests {
         assert!(mssql(true, Some(false)).contains("TrustServerCertificate=true"));
         assert!(mssql(true, Some(true)).contains("TrustServerCertificate=false"));
         assert!(mssql(true, None).contains("TrustServerCertificate=false"));
+    }
+
+    #[test]
+    fn a_ca_counts_only_when_the_certificate_is_verified() {
+        let with = |tls, tls_verify| Item {
+            tls,
+            tls_verify,
+            tls_ca: "pem".into(),
+            ..item("postgres")
+        };
+        assert_eq!(with(true, Some(true)).ca(), "pem");
+        assert_eq!(with(true, Some(false)).ca(), "");
+        assert_eq!(with(false, Some(true)).ca(), "");
     }
 
     #[test]

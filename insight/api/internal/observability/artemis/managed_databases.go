@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"regexp"
@@ -46,6 +47,8 @@ const (
 	// MonitorUser is the user the admin mode creates.
 	MonitorUser         = "artemis_monitor"
 	maxManagedDatabases = 200
+	// maxDatabaseCA holds a regional CA bundle (Amazon RDS) with room to spare.
+	maxDatabaseCA = 32 << 10
 )
 
 var (
@@ -67,12 +70,15 @@ type ManagedDatabaseInput struct {
 	Database string `json:"database"`
 	TLS      bool   `json:"tls"`
 	// TLSVerify asks for the server's certificate and host name to be
-	// verified (public roots); off, TLS encrypts without verifying, as
+	// verified (public roots, or TLSCA); off, TLS encrypts without verifying, as
 	// libpq's sslmode=require (AlloyDB, Cloud SQL: self-signed).
-	TLSVerify bool   `json:"tls_verify"`
-	Mode      string `json:"mode"`
-	Username  string `json:"username"`
-	Password  string `json:"password"`
+	TLSVerify bool `json:"tls_verify"`
+	// TLSCA is the PEM certificate of the CA that signed the server's, when it
+	// is not a public one. Certificates are public, so it is stored as is.
+	TLSCA    string `json:"tls_ca"`
+	Mode     string `json:"mode"`
+	Username string `json:"username"`
+	Password string `json:"password"`
 }
 
 // Valid checks the form and fills defaults.
@@ -117,6 +123,14 @@ func (in *ManagedDatabaseInput) validate(passwordRequired bool) error {
 		// Nothing to verify on a plain connection.
 		in.TLSVerify = false
 	}
+	if !in.TLSVerify {
+		in.TLSCA = ""
+	}
+	ca, err := databaseCA(in.TLSCA)
+	if err != nil {
+		return err
+	}
+	in.TLSCA = ca
 	if in.Engine == "mysql" && in.Database == "" {
 		return invalidDB("MySQL needs the schema to monitor (its plans are read there)")
 	}
@@ -124,6 +138,35 @@ func (in *ManagedDatabaseInput) validate(passwordRequired bool) error {
 		return invalidDB("the administrator cannot be %s itself", MonitorUser)
 	}
 	return nil
+}
+
+// databaseCA checks pasted PEM and returns only its certificates. A private key
+// pasted along is refused rather than dropped, so nobody thinks it was needed.
+func databaseCA(text string) (string, error) {
+	if strings.TrimSpace(text) == "" {
+		return "", nil
+	}
+	if len(text) > maxDatabaseCA {
+		return "", invalidDB("the CA certificate is at most %d KB; paste only the CA that signed this server's certificate", maxDatabaseCA>>10)
+	}
+	var out strings.Builder
+	for rest := []byte(text); ; {
+		var block *pem.Block
+		if block, rest = pem.Decode(rest); block == nil {
+			break
+		}
+		if block.Type != "CERTIFICATE" {
+			return "", invalidDB("paste only certificates as the CA, never a private key")
+		}
+		if _, err := x509.ParseCertificate(block.Bytes); err != nil {
+			return "", invalidDB("the CA certificate cannot be read")
+		}
+		out.Write(pem.EncodeToMemory(&pem.Block{Type: block.Type, Bytes: block.Bytes}))
+	}
+	if out.Len() == 0 {
+		return "", invalidDB("the CA certificate is PEM text that starts with -----BEGIN CERTIFICATE-----")
+	}
+	return out.String(), nil
 }
 
 // ManagedDatabase is a database as administrators see it: no box, ever.
@@ -138,6 +181,7 @@ type ManagedDatabase struct {
 	Database  string `json:"database"`
 	TLS       bool   `json:"tls"`
 	TLSVerify bool   `json:"tls_verify"`
+	TLSCA     string `json:"tls_ca"`
 	Username  string `json:"username"`
 	// AdminUser is set while the admin-mode setup has not been done.
 	AdminUser string `json:"admin_user"`
@@ -163,7 +207,10 @@ type AgentDatabase struct {
 	TLS      bool   `json:"tls"`
 	// TLSVerify is read by agents with the sslmode=require change; older
 	// ones ignore it and verify whenever TLS is on.
-	TLSVerify bool       `json:"tls_verify"`
+	TLSVerify bool `json:"tls_verify"`
+	// TLSCA needs an agent that reads it; an older one verifies against the
+	// public roots, so it refuses the server rather than trusting it.
+	TLSCA     string     `json:"tls_ca,omitempty"`
 	User      string     `json:"user"`
 	Password  SealedBox  `json:"password"`
 	AdminUser string     `json:"admin_user,omitempty"`
@@ -229,6 +276,7 @@ var ManagedDatabasesSchema = []string{
 			UPDATE observability.observability_managed_databases SET tls_verify = tls;
 		END IF;
 	END $$;`,
+	`ALTER TABLE observability.observability_managed_databases ADD COLUMN IF NOT EXISTS tls_ca TEXT NOT NULL DEFAULT '';`,
 }
 
 // rememberAgentKey keeps the cluster's public point, written only when it changed.
@@ -256,7 +304,7 @@ func (a *SQLAdapter) agentKey(ctx context.Context, q interface {
 	return point, fingerprint, err
 }
 
-const managedColumns = `d.id, d.cluster, d.project, d.name, d.engine, d.host, d.port, d.database, d.tls, d.tls_verify, d.username, d.admin_user,
+const managedColumns = `d.id, d.cluster, d.project, d.name, d.engine, d.host, d.port, d.database, d.tls, d.tls_verify, d.tls_ca, d.username, d.admin_user,
 	COALESCE(k.fingerprint = d.key_fingerprint, FALSE), d.status, d.message, d.checked_at, d.created_by, d.created_at`
 
 const managedFrom = ` FROM observability.observability_managed_databases d
@@ -265,7 +313,7 @@ const managedFrom = ` FROM observability.observability_managed_databases d
 func scanManaged(row interface{ Scan(...any) error }) (ManagedDatabase, error) {
 	var d ManagedDatabase
 	var checked sql.NullTime
-	err := row.Scan(&d.ID, &d.Cluster, &d.Project, &d.Name, &d.Engine, &d.Host, &d.Port, &d.Database, &d.TLS, &d.TLSVerify, &d.Username, &d.AdminUser,
+	err := row.Scan(&d.ID, &d.Cluster, &d.Project, &d.Name, &d.Engine, &d.Host, &d.Port, &d.Database, &d.TLS, &d.TLSVerify, &d.TLSCA, &d.Username, &d.AdminUser,
 		&d.KeyCurrent, &d.Status, &d.Message, &checked, &d.CreatedBy, &d.CreatedAt)
 	if checked.Valid {
 		d.CheckedAt = &checked.Time
@@ -329,10 +377,10 @@ func (a *SQLAdapter) AddManagedDatabase(ctx context.Context, in ManagedDatabaseI
 	}
 	var id int64
 	err = tx.QueryRowContext(ctx, `INSERT INTO observability.observability_managed_databases
-		(cluster, project, name, engine, host, port, database, tls, tls_verify, username, password, key_fingerprint, created_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, '', '{}'::jsonb, $10, $11)
+		(cluster, project, name, engine, host, port, database, tls, tls_verify, tls_ca, username, password, key_fingerprint, created_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, '', '{}'::jsonb, $11, $12)
 		ON CONFLICT (cluster, name) DO NOTHING RETURNING id`,
-		in.Cluster, in.Project, in.Name, in.Engine, in.Host, in.Port, in.Database, in.TLS, in.TLSVerify, fingerprint, clip(by, 255)).Scan(&id)
+		in.Cluster, in.Project, in.Name, in.Engine, in.Host, in.Port, in.Database, in.TLS, in.TLSVerify, in.TLSCA, fingerprint, clip(by, 255)).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ManagedDatabase{}, invalidDB("%s already has a database named %q", in.Cluster, in.Name)
 	}
@@ -350,7 +398,7 @@ func (a *SQLAdapter) AddManagedDatabase(ctx context.Context, in ManagedDatabaseI
 		return ManagedDatabase{}, err
 	}
 	details, _ := json.Marshal(map[string]any{"engine": in.Engine, "host": in.Host, "port": in.Port, "database": in.Database,
-		"tls": in.TLS, "tls_verify": in.TLSVerify, "user": user, "mode": in.Mode, "key": fingerprint})
+		"tls": in.TLS, "tls_verify": in.TLSVerify, "tls_ca": in.TLSCA != "", "user": user, "mode": in.Mode, "key": fingerprint})
 	if _, err := tx.ExecContext(ctx, `INSERT INTO observability.audit_events (domain, entity_id, action, actor, details)
 		VALUES ('observability-databases', $1, 'create', $2, $3)`, in.Cluster+"/"+in.Name, clip(by, 255), string(details)); err != nil {
 		return ManagedDatabase{}, err
@@ -440,23 +488,23 @@ func (a *SQLAdapter) UpdateManagedDatabase(ctx context.Context, id int64, in Man
 			return ManagedDatabase{}, true, invalidDB("enter the password again: the agent in %s was reinstalled since it was saved", cluster)
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE observability.observability_managed_databases
-			SET name = $2, host = $3, port = $4, database = $5, tls = $6, tls_verify = $7, status = 'waiting', message = '', checked_at = NULL WHERE id = $1`,
-			id, in.Name, in.Host, in.Port, in.Database, in.TLS, in.TLSVerify)
+			SET name = $2, host = $3, port = $4, database = $5, tls = $6, tls_verify = $7, tls_ca = $8, status = 'waiting', message = '', checked_at = NULL WHERE id = $1`,
+			id, in.Name, in.Host, in.Port, in.Database, in.TLS, in.TLSVerify, in.TLSCA)
 	} else {
 		user, sealed, adminUser, adminSealed, e := sealCredentials(in, point, id)
 		if e != nil {
 			return ManagedDatabase{}, true, e
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE observability.observability_managed_databases
-			SET name = $2, host = $3, port = $4, database = $5, tls = $6, tls_verify = $7, username = $8, password = $9::jsonb, admin_user = $10, admin_password = $11::jsonb,
-				key_fingerprint = $12, status = 'waiting', message = '', checked_at = NULL WHERE id = $1`,
-			id, in.Name, in.Host, in.Port, in.Database, in.TLS, in.TLSVerify, user, sealed, adminUser, adminSealed, current)
+			SET name = $2, host = $3, port = $4, database = $5, tls = $6, tls_verify = $7, tls_ca = $8, username = $9, password = $10::jsonb, admin_user = $11, admin_password = $12::jsonb,
+				key_fingerprint = $13, status = 'waiting', message = '', checked_at = NULL WHERE id = $1`,
+			id, in.Name, in.Host, in.Port, in.Database, in.TLS, in.TLSVerify, in.TLSCA, user, sealed, adminUser, adminSealed, current)
 	}
 	if err != nil {
 		return ManagedDatabase{}, true, err
 	}
 	details, _ := json.Marshal(map[string]any{"engine": in.Engine, "host": in.Host, "port": in.Port, "database": in.Database,
-		"tls": in.TLS, "tls_verify": in.TLSVerify, "mode": in.Mode, "new_password": in.Password != ""})
+		"tls": in.TLS, "tls_verify": in.TLSVerify, "tls_ca": in.TLSCA != "", "mode": in.Mode, "new_password": in.Password != ""})
 	if _, err := tx.ExecContext(ctx, `INSERT INTO observability.audit_events (domain, entity_id, action, actor, details)
 		VALUES ('observability-databases', $1, 'update', $2, $3)`, cluster+"/"+in.Name, clip(by, 255), string(details)); err != nil {
 		return ManagedDatabase{}, true, err
@@ -493,7 +541,7 @@ func (a *SQLAdapter) DeleteManagedDatabase(ctx context.Context, id int64, by str
 
 // agentDatabases is the cluster's list for its controller.
 func (a *SQLAdapter) agentDatabases(ctx context.Context, cluster string) (*DatabasesAnswer, error) {
-	rows, err := a.db.QueryContext(ctx, `SELECT id, project, name, engine, host, port, database, tls, tls_verify, username, password, admin_user, admin_password
+	rows, err := a.db.QueryContext(ctx, `SELECT id, project, name, engine, host, port, database, tls, tls_verify, tls_ca, username, password, admin_user, admin_password
 		FROM observability.observability_managed_databases WHERE cluster = $1 ORDER BY id`, cluster)
 	if err != nil {
 		return nil, err
@@ -504,7 +552,7 @@ func (a *SQLAdapter) agentDatabases(ctx context.Context, cluster string) (*Datab
 		var d AgentDatabase
 		var password []byte
 		var admin sql.NullString
-		if err := rows.Scan(&d.ID, &d.Project, &d.Name, &d.Engine, &d.Host, &d.Port, &d.Database, &d.TLS, &d.TLSVerify, &d.User, &password, &d.AdminUser, &admin); err != nil {
+		if err := rows.Scan(&d.ID, &d.Project, &d.Name, &d.Engine, &d.Host, &d.Port, &d.Database, &d.TLS, &d.TLSVerify, &d.TLSCA, &d.User, &password, &d.AdminUser, &admin); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal(password, &d.Password); err != nil {

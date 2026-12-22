@@ -391,14 +391,16 @@ export type ObsDatabaseEngine = "postgres" | "mysql" | "mssql";
 export interface ObsManagedDatabaseInput {
   cluster: string; project: string; name: string; engine: ObsDatabaseEngine;
   host: string; port: number; database: string; tls: boolean;
-  /** With tls: verify the server's certificate and host name (public CA). Off, TLS encrypts without verifying (AlloyDB, Cloud SQL). */
+  /** With tls: verify the server's certificate and host name (public CA, or tls_ca). Off, TLS encrypts without verifying (AlloyDB, Cloud SQL). */
   tls_verify: boolean;
+  /** With tls_verify: PEM of the CA that signed the server's certificate; empty for a public CA. */
+  tls_ca: string;
   /** existing: a monitoring user the DBA made; admin: Artemis Insight sets artemis_monitor up with it once. */
   mode: "existing" | "admin"; username: string; password: string;
 }
 export interface ObsManagedDatabase {
   id: number; cluster: string; project: string; name: string; engine: ObsDatabaseEngine;
-  host: string; port: number; database: string; tls: boolean; tls_verify: boolean; username: string;
+  host: string; port: number; database: string; tls: boolean; tls_verify: boolean; tls_ca?: string; username: string;
   /** Set while the one-time setup as this administrator has not been done. */
   admin_user: string;
   key_current: boolean;

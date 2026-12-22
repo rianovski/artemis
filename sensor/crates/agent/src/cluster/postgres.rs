@@ -28,7 +28,8 @@ pub struct Instance {
     #[serde(default)]
     pub namespace: String,
     /// Environment variable holding the CA bundle (PEM) a TLS server's
-    /// certificate is verified against; empty means the public roots.
+    /// certificate is verified against, or the PEM itself (managed.rs);
+    /// empty means the public roots.
     #[serde(default)]
     pub ca_env: String,
     /// The DSN itself, for a database added in Artemis Insight (managed.rs):
@@ -2053,6 +2054,9 @@ mod tests {
             )
             .unwrap();
         assert!(row.get::<_, bool>(0));
+        // The PEM itself, as a managed database's.
+        let pem = std::env::var("ARTEMIS_TEST_PG_TLS_CA").unwrap();
+        assert!(connect(&dsn, &pem).is_ok());
         assert!(
             connect(&dsn, "").is_err(),
             "public roots trusted a private CA"

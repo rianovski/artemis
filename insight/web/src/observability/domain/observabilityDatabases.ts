@@ -18,7 +18,7 @@ export const defaultPort = (engine: ObsDatabaseEngine) => ENGINES.find((e) => e.
 // the database. It starts off only where the provider's certificate is known not
 // to verify; connectHint says what to do about the ones no host name gives away.
 export function blankDatabase(cluster: string, project: string): ObsManagedDatabaseInput {
-  return { cluster, project, name: "", engine: "postgres", host: "", port: 5432, database: "", tls: true, tls_verify: true, mode: "existing", username: "", password: "" };
+  return { cluster, project, name: "", engine: "postgres", host: "", port: 5432, database: "", tls: true, tls_verify: true, tls_ca: "", mode: "existing", username: "", password: "" };
 }
 
 export type TlsChoice = Pick<ObsManagedDatabaseInput, "tls" | "tls_verify">;
@@ -60,12 +60,12 @@ export function suggestName(host: string): string {
   return base.replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 63);
 }
 
-export type FormField = "name" | "host" | "port" | "database" | "tls" | "username" | "password";
+export type FormField = "name" | "host" | "port" | "database" | "tls" | "tls_ca" | "username" | "password";
 
 /** The form for an entry being edited: the password stays empty to keep the saved one. */
 export function editDatabase(d: ObsManagedDatabase): ObsManagedDatabaseInput {
   return { cluster: d.cluster, project: d.project, name: d.name, engine: d.engine as ObsDatabaseEngine, host: d.host, port: d.port, database: d.database,
-    tls: d.tls, tls_verify: d.tls && !!d.tls_verify, mode: "existing", username: d.username, password: "" };
+    tls: d.tls, tls_verify: d.tls && !!d.tls_verify, tls_ca: d.tls_ca ?? "", mode: "existing", username: d.username, password: "" };
 }
 
 /** Whether an edit may leave the password empty: same monitoring user, sealed to the agent's current key. */
@@ -80,6 +80,8 @@ export function formIssue(d: ObsManagedDatabaseInput, saved?: ObsManagedDatabase
   if (d.engine === "mysql" && !d.database.trim()) return { field: "database", message: "MySQL needs the schema to monitor." };
   if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(d.name)) return { field: "name", message: "The name is lowercase letters, digits and -." };
   if (d.engine === "mysql" && d.tls) return { field: "tls", message: "The agent cannot reach MySQL over TLS yet." };
+  if (d.tls && d.tls_verify && /PRIVATE KEY-----/.test(d.tls_ca)) return { field: "tls_ca", message: "Paste only the CA certificate, never a private key." };
+  if (d.tls && d.tls_verify && d.tls_ca.trim() && !/-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----/.test(d.tls_ca)) return { field: "tls_ca", message: "The CA certificate is PEM text, from -----BEGIN CERTIFICATE----- to -----END CERTIFICATE-----." };
   if (!d.username.trim()) return { field: "username", message: d.mode === "admin" ? "Enter the administrator." : "Enter the monitoring user." };
   if (d.mode === "admin" && d.username.trim().toLowerCase() === "artemis_monitor") return { field: "username", message: "The administrator cannot be artemis_monitor itself." };
   if (!d.password && !keepsPassword(d, saved)) return { field: "password", message: saved && !saved.key_current ? "Enter the password again: the agent was reinstalled since it was saved."
@@ -118,7 +120,7 @@ export function connectHint(d: Pick<ObsManagedDatabase, "engine" | "tls" | "tls_
     return "The server refuses connections without TLS: edit the database and turn on Connect over TLS.";
   const certificate = /invalid peer certificate|CaUsedAsEndEntity|UnknownIssuer|NotValidForName|certificate verify failed/i.test(m);
   if (d.tls && d.tls_verify && certificate)
-    return "The server's certificate cannot be verified. That is expected for a self-signed one (AlloyDB, Cloud SQL) or a private CA (RDS): edit the database and turn off Verify the server's certificate. For any other server, first check that the host is right: something else may be answering for it.";
+    return "The server's certificate cannot be verified. If a private CA signed it (RDS, a company CA), edit the database and paste that CA's certificate (the agent must be new enough to read it). If it is self-signed (AlloyDB, Cloud SQL), turn off Verify the server's certificate. For any other server, first check that the host is right: something else may be answering for it.";
   if (d.engine === "postgres" && d.tls && !d.tls_verify && /CaUsedAsEndEntity/.test(m))
     return "Verify is off, but this cluster's agent still verifies the certificate: the agent must be updated to one that reads the setting.";
   return "";
