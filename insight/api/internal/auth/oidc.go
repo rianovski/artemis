@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // OIDCConfig turns on "Sign in with …" when Issuer, ClientID and
@@ -115,7 +116,12 @@ func (s *Service) redirectURI() string { return s.cfg.PublicURL + "/api/auth/oid
 
 // safeReturn keeps only same-site paths.
 func safeReturn(p string) string {
-	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.Contains(p, "\\") {
+	// Browsers drop tabs and line breaks from an address and read \ as /, so
+	// neither may be anywhere in it.
+	if strings.ContainsFunc(p, func(c rune) bool { return c == '\\' || unicode.IsControl(c) }) {
+		return "/"
+	}
+	if len(p) == 0 || p[0] != '/' || (len(p) > 1 && (p[1] == '/' || p[1] == '\\')) {
 		return "/"
 	}
 	return p

@@ -378,11 +378,19 @@ func flameNodes(f *Flamebearer) []FlameNode {
 		var x int64
 		for i := 0; i+3 < len(values); i += 4 {
 			x += values[i]
-			nodes = append(nodes, FlameNode{Level: level, Start: x, Total: values[i+1], Self: values[i+2], Name: int(values[i+3])})
+			nodes = append(nodes, FlameNode{Level: level, Start: x, Total: values[i+1], Self: values[i+2], Name: nameIndex(values[i+3], len(f.Names))})
 			x += values[i+1]
 		}
 	}
 	return nodes
+}
+
+// nameIndex is v as an index into n names, or -1 when it is outside them.
+func nameIndex(v int64, n int) int {
+	if v < 0 || v >= int64(n) {
+		return -1
+	}
+	return int(v)
 }
 
 // selfByName sums each function's self time, and its total counting only the

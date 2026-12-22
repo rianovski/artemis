@@ -33,7 +33,9 @@ func TestOnlyAllowedTFSRepositoriesAreLinked(t *testing.T) {
 		t.Fatalf("%s %s %v", base, repo, err)
 	}
 	for _, bad := range []string{"https://evil.example/tfs/Team/X/_git/r", "http://git.example.com/tfs/Team/X/_git/r", "https://u:p@git.example.com/tfs/Team/X/_git/r",
-		"https://git.example.com/tfs/Team/X/_git/r/extra", "https://git.example.com/tfs/Team/X", "javascript:alert(1)"} {
+		"https://git.example.com/tfs/Team/X/_git/r/extra", "https://git.example.com/tfs/Team/X", "javascript:alert(1)",
+		"https://git.example.com:8443/tfs/Team/X/_git/r", "https://git.example.com/tfs/../X/_git/r", "https://git.example.com/tfs/%2e%2e/X/_git/r",
+		"https://git.example.com/tfs/Team/X/_git/..", "https://git.example.com/tfs/Team/X/_git/%2e%2e%2fr"} {
 		if _, _, err := tfsRepo(bad, hosts); err == nil {
 			t.Errorf("allowed %s", bad)
 		}
@@ -85,7 +87,7 @@ func TestResolveFindsThePathAndShowsLinesWithAToken(t *testing.T) {
 	defer srv.Close()
 	host := strings.TrimPrefix(srv.URL, "https://")
 	repo := "https://" + host + "/tfs/Team/Platform/_git/orders-api"
-	r := NewSourceReader([]string{strings.Split(host, ":")[0]}, func() string { return "secret-token" }).WithClient(srv.Client())
+	r := NewSourceReader([]string{host}, func() string { return "secret-token" }).WithClient(srv.Client())
 	got, err := r.Resolve(context.Background(), SourceRef{Repository: repo, Commit: "abcdef1"}, "OrderService.java", "com.example.orders.OrderService.place", 42)
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +98,7 @@ func TestResolveFindsThePathAndShowsLinesWithAToken(t *testing.T) {
 	if auth != "Basic "+base64.StdEncoding.EncodeToString([]byte(":secret-token")) {
 		t.Fatal("token not sent as basic auth")
 	}
-	noToken := NewSourceReader([]string{strings.Split(host, ":")[0]}, func() string { return "" })
+	noToken := NewSourceReader([]string{host}, func() string { return "" })
 	guess, err := noToken.Resolve(context.Background(), SourceRef{Repository: repo, Commit: "abcdef1"}, "OrderService.java", "com.example.orders.OrderService.place", 42)
 	if err != nil || guess.Exact || len(guess.Lines) != 0 || guess.Reason == "" || !strings.Contains(guess.URL, "com%2Fexample%2Forders%2FOrderService.java") {
 		t.Fatalf("%+v %v", guess, err)
@@ -142,5 +144,20 @@ func TestTakeExceptionPrefersTheIssuesOperation(t *testing.T) {
 	out = &IssueDetail{}
 	if !s.takeException(out, detail, IssueRef{Service: "shop", Operation: "POST /other"}) || out.ExceptionMessage == "" {
 		t.Fatal("fallback to the service's error span")
+	}
+}
+
+func TestSourceReaderStaysOnItsHost(t *testing.T) {
+	reached := false
+	other := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true }))
+	defer other.Close()
+	srv := httptest.NewTLSServer(http.RedirectHandler(other.URL, http.StatusFound))
+	defer srv.Close()
+	host := strings.TrimPrefix(srv.URL, "https://")
+	r := NewSourceReader([]string{host}, func() string { return "secret-token" })
+	r.client.Transport = srv.Client().Transport
+	got, err := r.Resolve(context.Background(), SourceRef{Repository: "https://" + host + "/tfs/Team/X/_git/r", Commit: "abcdef1"}, "a/b.go", "", 1)
+	if err != nil || got.Exact || reached {
+		t.Fatalf("followed a redirect to another host: %+v %v", got, err)
 	}
 }

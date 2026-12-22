@@ -1076,6 +1076,28 @@ pub fn run_setup(admin_dsn: &str, statements: &[String]) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// Against a local server: ARTEMIS_TEST_MSSQL_DSN trusts its certificate,
+    /// which is self-signed.
+    #[test]
+    #[ignore]
+    fn connects_over_tls() {
+        let dsn = std::env::var("ARTEMIS_TEST_MSSQL_DSN").unwrap();
+        let mut db = Db::connect(&dsn).unwrap();
+        let rows = db
+            .query("SELECT encrypt_option FROM sys.dm_exec_connections WHERE session_id = @@SPID")
+            .unwrap();
+        assert_eq!(s(&rows[0], 0), "TRUE");
+        let checked = dsn.replace(
+            "TrustServerCertificate=true",
+            "TrustServerCertificate=false",
+        );
+        assert_ne!(checked, dsn);
+        assert!(
+            Db::connect(&checked).is_err(),
+            "trusted a self-signed certificate"
+        );
+    }
+
     #[test]
     fn waits_read_with_their_group() {
         assert_eq!(wait_name("LCK_M_U"), "Lock:LCK_M_U");

@@ -223,3 +223,11 @@ func TestSLOBudgetMath(t *testing.T) {
 		t.Fatalf("custom row = %+v", c)
 	}
 }
+
+func TestFlameNodesDropANameOutsideTheList(t *testing.T) {
+	f := &Flamebearer{Names: []string{"total"}, Total: 10, Levels: [][]int64{{0, 10, 0, 0}, {0, 5, 5, 1 << 32, 0, 5, 5, -7}}}
+	nodes := flameNodes(f)
+	if nodes[0].Name != 0 || nodes[1].Name != -1 || nodes[2].Name != -1 {
+		t.Fatalf("names = %+v", nodes)
+	}
+}

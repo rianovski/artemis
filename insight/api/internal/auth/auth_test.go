@@ -165,7 +165,8 @@ func TestProjectAccessOpensPairs(t *testing.T) {
 }
 
 func TestSafeReturn(t *testing.T) {
-	for in, want := range map[string]string{"/x?y=1": "/x?y=1", "//evil.com": "/", "https://evil.com": "/", "/\\evil": "/", "": "/"} {
+	for in, want := range map[string]string{"/x?y=1": "/x?y=1", "//evil.com": "/", "https://evil.com": "/", "/\\evil": "/", "": "/",
+		"/\t/evil.com": "/", "/\n/evil.com": "/", "/a\\b": "/", "/": "/"} {
 		if got := safeReturn(in); got != want {
 			t.Errorf("safeReturn(%q) = %q", in, got)
 		}

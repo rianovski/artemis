@@ -26,7 +26,7 @@ x509-parser = { version = "0.16", default-features = false }
 ring = "0.17"
 webpki-roots = "0.26"
 roxmltree = "0.20"
-tiberius = { version = "0.12", default-features = false, features = ["tds73", "rustls"] }
+tiberius = { version = "0.13", default-features = false, features = ["tds73", "rustls"] }
 tokio-util = { version = "0.7", default-features = false, features = ["compat"] }
 mysql = { version = "28", default-features = false, features = ["minimal-rust", "rustls-tls-ring"] }
 postgres = { version = "0.19", default-features = false, features = ["with-serde_json-1"] }
