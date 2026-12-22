@@ -171,7 +171,7 @@
           <div><dt>The standard install keeps one copy of each store</dt><dd>The stores can also run as a cluster with two copies of the data, but that takes extra setup.</dd></div>
           <div><dt>Query languages are subsets</dt><dd>Common PromQL, LogQL and TraceQL work. Some existing Grafana panels may need a change.</dd></div>
           <div><dt>Windows Server support is early</dt><dd>The agent is built for it but still needs proving on real servers. Database monitoring is not offered there.</dd></div>
-          <div><dt>Telemetry is not encrypted on disk by Artemis</dt><dd>Use encrypted volumes for the stores.</dd></div>
+          <div><dt>Encryption on disk is off until you turn it on</dt><dd>Give the stores a key to encrypt telemetry. User sessions, replays and index metadata are not covered, so use encrypted volumes for those.</dd></div>
           <div><dt>No independent security audit yet</dt><dd>We review and scan the code ourselves, and you can read the source.</dd></div>
         </dl>
       </div>
@@ -211,6 +211,7 @@
           <tr><th scope="row">Browser to Insight</th><td>HTTPS from your own proxy or ingress, so your certificates and policy apply.</td><td><b class="part">Up to your proxy</b></td></tr>
           <tr><th scope="row">Agent identity</th><td>ECDSA P-256 certificates, requested with a one-time token and renewed before they expire.</td><td><b class="no">Not yet</b></td></tr>
           <tr><th scope="row">Database passwords sent to an agent</th><td>Sealed with P-256, HKDF-SHA256 and AES-256-GCM. Only the agent they are meant for can open them.</td><td><b class="no">Not yet</b></td></tr>
+          <tr><th scope="row">Telemetry on disk</th><td>Optional AES-256-GCM for metrics, logs, traces and profiles, with a key that you supply. Off by default.</td><td><b class="yes">Considered safe</b><small>When you turn it on.</small></td></tr>
           <tr><th scope="row">Secrets stored by Insight</th><td>AES-256-GCM, with a key that you supply.</td><td><b class="yes">Considered safe</b><small>No public-key step to break.</small></td></tr>
           <tr><th scope="row">Sign-in</th><td>Passwords are hashed with bcrypt. Session tokens are random, and only their SHA-256 hash is stored. OIDC sign-in uses PKCE.</td><td><b class="part">Up to your proxy</b><small>Sign-in travels over the browser connection.</small></td></tr>
         </tbody>
