@@ -1,6 +1,7 @@
 // Manage Observability › APM (phase 17.0a/17.0b): one row per workload of a
 // namespace with APM on, joining what the administrator chose, what the
 // agents detected and what the cluster's controller reports.
+import type { InstrumentLanguage } from "./observabilityInstrument.ts";
 import type { ObsAgentApm, ObsApmLanguage, ObsApmPolicy, ObsContainerIssue } from "../api/observability.ts";
 
 export const LANGUAGE_LABELS: Record<string, string> = {
@@ -9,18 +10,19 @@ export const LANGUAGE_LABELS: Record<string, string> = {
 };
 
 /** Runtimes the agent names (0.18.6) that take no zero-code injection, in the
- *  order a workload with several is described by, and what each needs. */
-const NOT_INJECTED: ReadonlyArray<readonly [string, string]> = [
-  ["ruby", "add the OpenTelemetry Ruby SDK to the app"],
-  ["php", "needs the OpenTelemetry PHP extension in its image"],
-  ["erlang", "add the OpenTelemetry Erlang/Elixir SDK to the app"],
-  ["go", "compiled, so no agent can be injected: add the OpenTelemetry Go SDK"],
-  ["rust", "compiled, so no agent can be injected: add the OpenTelemetry Rust SDK"],
-  ["deno", "turn on Deno's built-in OpenTelemetry (OTEL_DENO=true)"],
+ *  order a workload with several is described by: what each needs, and its
+ *  tab in the Add Tracing guide when there is one. */
+const NOT_INJECTED: ReadonlyArray<readonly [string, string, InstrumentLanguage?]> = [
+  ["ruby", "not injected here: add tracing in its image, no code change", "ruby"],
+  ["php", "not injected here: add tracing in its image, no code change", "php"],
+  ["erlang", "not injected here: add tracing with a small code change", "elixir"],
+  ["go", "not injected here: add tracing in its image build, no code change", "go"],
+  ["rust", "not injected here: add tracing with a small code change", "rust"],
+  ["deno", "not injected here: turn on tracing in its image, no code change", "deno"],
   ["perl", "no OpenTelemetry auto-instrumentation exists for Perl"],
   ["nginx", "a web server: traced through the app behind it, or the OpenTelemetry nginx module"],
   ["httpd", "a web server: traced through the app behind it, or the OpenTelemetry httpd module"],
-  ["native", "compiled, so no agent can be injected: add the OpenTelemetry C++ SDK (databases and caches are left as they are)"],
+  ["native", "not injected here: your own services add tracing in their code; databases and caches stay as they are", "cpp"],
 ];
 
 /** The runtime a workload with no injectable language is described by. */
@@ -98,11 +100,25 @@ export function plannedLanguage(choice: ApmChoice, detected: string[]): string {
   return ORDER.find((l) => detected.includes(l)) ?? "";
 }
 
+/** The runtime a row is described by when nothing is injected into it, or null. */
+function describedRuntime(r: ApmRow): string | null {
+  if (r.choice !== "auto" || r.planned || !["", "skip", "skip-public"].includes(r.action)) return null;
+  return otherRuntime(r.detected);
+}
+
+/** The Add Tracing tab that helps a row nothing is injected into, or null.
+ *  A C/C++ row already traced from outside gets none: it is mostly databases. */
+export function tracingGuide(r: ApmRow, sendsTraces = false): InstrumentLanguage | null {
+  const runtime = describedRuntime(r);
+  if (!runtime || (runtime === "native" && sendsTraces)) return null;
+  return NOT_INJECTED.find(([id]) => id === runtime)?.[2] ?? null;
+}
+
 /** What the workload's next pod gets, in words. `sendsTraces`: its traces
  *  already reach Artemis (the agent's capture), from the Traces column. */
 export function actionText(r: ApmRow, sendsTraces = false): string {
-  const other = r.choice === "auto" && !r.planned ? otherRuntime(r.detected) : null;
-  if (other && (r.action === "" || r.action === "skip" || r.action === "skip-public")) return otherText(other, sendsTraces);
+  const other = describedRuntime(r);
+  if (other) return otherText(other, sendsTraces);
   switch (r.action) {
     case "skip-otel": return "Has its own OpenTelemetry SDK — left as it is";
     case "datadog": return "Datadog tracer — now sent to Artemis";

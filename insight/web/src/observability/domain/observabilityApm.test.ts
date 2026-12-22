@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { changesCode } from "./observabilityInstrument.ts";
 import type { ObsAgentApm } from "../api/observability.ts";
-import { actionText, otherRuntime, apmApplyState, apmChartOff, apmEnableCommand, apmNamespaces, apmRows, plannedLanguage, restartCandidates, restartGains, crashingRows, restartStep, restartsInFlight, sameDraft, apmStatus, traceState, waiting, type ApmRow } from "./observabilityApm.ts";
+import { actionText, otherRuntime, apmApplyState, apmChartOff, apmEnableCommand, apmNamespaces, apmRows, plannedLanguage, restartCandidates, restartGains, crashingRows, restartStep, restartsInFlight, sameDraft, apmStatus, traceState, tracingGuide, waiting, type ApmRow } from "./observabilityApm.ts";
 
 const data: ObsAgentApm = {
   cluster: "shop-prod", policy: { revision: 3, namespaces: ["shop"], overrides: { "shop/Deployment/web": "nodejs" } },
@@ -122,7 +123,21 @@ assert.ok(!sameDraft(data.policy, ["shop", "api"], data.policy.overrides));
   const r = apmRows(go, ["shop"], {});
   const row = (name: string) => r.find((x) => x.name === name)!;
   assert.equal(row("mfa").planned, "");
-  assert.equal(actionText(row("mfa")), "Go, compiled, so no agent can be injected: add the OpenTelemetry Go SDK");
+  assert.equal(actionText(row("mfa")), "Go, not injected here: add tracing in its image build, no code change");
+  assert.equal(tracingGuide(row("mfa")), "go");
+  assert.equal(tracingGuide(row("mfa"), true), "go", "spans inside the app are still worth adding");
+  assert.equal(tracingGuide(row("webstore")), null, "a web server has no guide");
+  assert.equal(tracingGuide(row("shop-fpm")), "php");
+  assert.equal(tracingGuide(row("mixed")), null, "it is injected");
+  assert.equal(tracingGuide({ ...row("mfa"), choice: "off" }), null);
+  assert.equal(tracingGuide({ ...row("mfa"), action: "skip-otel" }), null, "it has its own SDK");
+  assert.equal(tracingGuide({ ...row("mfa"), detected: ["native"] }), "cpp");
+  assert.equal(tracingGuide({ ...row("mfa"), detected: ["native"] }, true), null);
+  // The row and the guide agree on whether the code changes.
+  for (const runtime of ["ruby", "php", "erlang", "go", "rust", "deno", "native"]) {
+    const r = { ...row("mfa"), detected: [runtime] };
+    assert.equal(/no code change/.test(actionText(r)), !changesCode(tracingGuide(r)!), runtime);
+  }
   assert.equal(actionText(row("mfa"), true), "Go, traced by the Artemis Sensor from outside the app (no SDK needed)");
   assert.match(actionText(row("webstore")), /^nginx, a web server/);
   // PHP behind nginx is described as PHP; a language that takes injection still wins.
