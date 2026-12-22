@@ -46,7 +46,11 @@ def no_comments(block):
 ingester_apm = pick("apm").replace(
     "[apm]\n",
     '[apm]\ninstance_label = "artemis_generator"\ninstance_env = "POD_NAME"\n', 1)
-ingester = (top + no_comments(pick("limits", "indexes", "redact")) + no_comments(ingester_apm)
+# 15 days (2026-12-22). A value saved on running ingesters through
+# PUT /settings wins over this one.
+top_ingester = re.sub(r"(?m)^retention_secs = .*$", "retention_secs = 1296000", top)
+assert "retention_secs = 1296000" in top_ingester
+ingester = (top_ingester + no_comments(pick("limits", "indexes", "redact")) + no_comments(ingester_apm)
     + f'[[credentials]]\ntenant = "artemis"\ntoken_sha256 = "{cluster_sha}"\naccess = "read_write"\n'
     + f'[cluster]\nrole = "ingester"\ningesters = [{RING}]\nreplication = {replication}\n')
 

@@ -57,9 +57,10 @@ type warmKey struct {
 }
 
 type sharedCall struct {
-	done  chan struct{}
-	value any
-	err   error
+	done     chan struct{}
+	value    any
+	err      error
+	progress *callProgress
 }
 
 // traceFreshFor is how long an answer over r stays fresh: about a 1/720 of
@@ -158,7 +159,11 @@ func (s *Service) sharedSlow(ctx context.Context, key string, r Range, read func
 }
 
 func (s *Service) sharedFor(ctx context.Context, key string, r Range, staleFor time.Duration, read func(context.Context) (any, error)) (any, error) {
-	fresh := traceFreshFor(r)
+	return s.sharedFresh(ctx, key, r, traceFreshFor(r), staleFor, read)
+}
+
+// sharedFresh is sharedFor with the answer's own freshness.
+func (s *Service) sharedFresh(ctx context.Context, key string, r Range, fresh, staleFor time.Duration, read func(context.Context) (any, error)) (any, error) {
 	s.mu.Lock()
 	if s.inflight == nil {
 		s.inflight = map[string]*sharedCall{}
@@ -169,23 +174,20 @@ func (s *Service) sharedFor(ctx context.Context, key string, r Range, staleFor t
 	}
 	entry, ok := s.cache[key]
 	age := now.Sub(entry.at)
-	if ok && age <= fresh {
+	if ok && age <= min(fresh, entry.fresh()) {
 		s.mu.Unlock()
 		return entry.value, nil
 	}
 	call := s.startSharedFor(ctx, key, fresh, staleFor, read)
 	if ok && age <= staleFor {
 		s.mu.Unlock()
+		call.progress.enter()
+		call.progress.leave()
 		NoteStale(ctx, entry.at, now, fresh)
 		return entry.value, nil
 	}
 	s.mu.Unlock()
-	select {
-	case <-call.done:
-		return call.value, call.err
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
+	return call.wait(ctx)
 }
 
 // startShared returns the read under way for key, starting one if none is;
@@ -198,7 +200,7 @@ func (s *Service) startSharedFor(ctx context.Context, key string, fresh, staleFo
 	if call, running := s.inflight[key]; running {
 		return call
 	}
-	call := &sharedCall{done: make(chan struct{})}
+	call := &sharedCall{done: make(chan struct{}), progress: newCallProgress(allowsPartial(ctx))}
 	s.inflight[key] = call
 	go s.runShared(ctx, key, fresh, staleFor, call, read)
 	return call
@@ -207,7 +209,10 @@ func (s *Service) startSharedFor(ctx context.Context, key string, fresh, staleFo
 func (s *Service) runShared(parent context.Context, key string, fresh, staleFor time.Duration, call *sharedCall, read func(context.Context) (any, error)) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), sharedReadTimeout)
 	defer cancel()
-	call.value, call.err = read(ctx)
+	call.value, call.err = read(context.WithValue(ctx, sharedCallKey{}, call.progress))
+	if holes, ok := call.value.(shortLived); ok && call.err == nil && holes.hasHoles() {
+		fresh = min(fresh, traceFreshMin)
+	}
 	s.mu.Lock()
 	delete(s.inflight, key)
 	if call.err == nil {

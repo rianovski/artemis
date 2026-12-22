@@ -7,6 +7,7 @@ import type {
 } from "../api/observability.ts";
 import { formatQuery, parseQuery, type ParsedQuery } from "../domain/observabilityQuery.ts";
 import { CoverageChip, EmptyState, Stat, TimeChart, ms, serviceColor, SERIES_COLORS, sumSeries, usePageData, LoadError } from "./observabilityShared.tsx";
+import { isPending } from "../domain/staleAge.ts";
 import { cappedNote, isNewIssue } from "../domain/observabilityCoverage.ts";
 import { FacetPanel, QueryBar, Segmented, SidePanel, Tabs, type Facet, type PanelSteps } from "./observabilityKit.tsx";
 import { ago, issueServices, shortSpan, sortIssues, type IssueSort } from "../domain/errorInbox.ts";
@@ -226,7 +227,7 @@ function TraceList({ api, workspace, range, tick, search, onTrace }: TabProps & 
     <section className={`card obs-trace-card${stale ? " is-stale" : ""}`} aria-label="Traces" aria-busy={stale}>
       <header>
         <h3>Traces</h3>
-        {stale && <span className="obs-chip" role="status">Searching…</span>}
+        {(stale || isPending(data)) && <span className="obs-chip" role="status">{stale ? "Searching…" : "Reading more…"}</span>}
         <span className="muted">{stale ? "Previous results: " : ""}<span title="Matches from across the whole range, newest first; when a part of the range holds more than 10, a sample of it">{plural(rows.length, "match").replace("matchs", "matches")}, newest first</span>{failing ? `, ${failing} with errors` : ", none with errors"}</span>
         {(hideStray || showStray) && strays > 0 && <button type="button" className="obs-link" onClick={() => setShowStray(!showStray)} title="Single quick spans with no request around them: connection checks, secret-store and pool calls">{showStray ? "Hide" : "Show"} {plural(strays, "lone span")}</button>}
         {(data.polls_hidden || polls) && <button type="button" className="obs-link" onClick={() => setPolls(!polls)} title="Long polls (Temporal task-queue polls, watches) wait about a minute on purpose; traces that only poll are left out unless shown.">{polls ? "Hide long polls" : "Show long polls"}</button>}
@@ -255,7 +256,7 @@ function SpanList({ api, workspace, range, tick, search, onTrace }: TabProps & {
   if (!data.spans.length) return <p className="muted obs-empty">No spans match this search in the selected range. Widen the range or remove a filter.</p>;
   return <>
     <section className="card obs-trace-card" aria-label="Spans">
-      <header><h3>Spans</h3><span className="muted">{plural(pages.rows.length, "match").replace("matchs", "matches")}, newest first</span></header>
+      <header><h3>Spans</h3>{isPending(data) && <span className="obs-chip" role="status">Reading more…</span>}<span className="muted">{plural(pages.rows.length, "match").replace("matchs", "matches")}, newest first</span></header>
       <Paged rows={pages.rows} reset={`${search}|${range}`}>{(page, pager) => <><div className="table-wrap"><table className="obs-trace-table">
         <colgroup><col className="is-status" /><col className="is-date" /><col className="is-service" /><col /><col className="is-kind" /><col className="is-num" /></colgroup>
         <thead><tr><th aria-label="Status"></th><th>Date</th><ServiceHeader label="Service" prefix={prefix} /><th>Resource</th><th>Kind</th><th className="num">Duration</th></tr></thead>

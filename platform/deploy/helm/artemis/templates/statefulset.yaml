@@ -73,7 +73,7 @@ spec:
           startupProbe:
             httpGet: {path: /readyz, port: admin}
             periodSeconds: 2
-            failureThreshold: 300
+            failureThreshold: 900
           readinessProbe:
             httpGet: {path: /readyz, port: admin}
             periodSeconds: 5

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isPending } from "../domain/staleAge.ts";
 import { coverageText, mergePages, sampleText, type ListPageInfo, type TraceSampleInfo } from "../domain/listPages.ts";
 
 export interface OlderPages<T> {
@@ -78,9 +79,11 @@ export function logPages<T, P extends ListPageInfo>(items: (page: P) => readonly
   return { items, key, load, next: (p) => (p.older && p.from ? p.from : null), describe: (p) => coverageText(p) };
 }
 
-/** Traces and spans: each page is a denser sample spread over the range. */
+const STILL_READING = "Reading the rest of the range…";
+
+/** Traces and spans: each page is a denser sample spread over the range. The first comes in parts, and offers no more until it is whole. */
 export function samplePages<T extends { start: string }, P extends TraceSampleInfo>(items: (page: P) => readonly T[], key: (item: T) => string, load: (round: number) => Promise<P>): MoreOptions<T, P> {
-  return { items, key, load: (n) => load(Number(n)), next: (p) => (p.finer ? String((p.round ?? 0) + 1) : null), describe: (p) => sampleText(p), label: "Load more", at: startOf };
+  return { items, key, load: (n) => load(Number(n)), next: (p) => (p.finer && !isPending(p) ? String((p.round ?? 0) + 1) : null), describe: (p) => (isPending(p) ? STILL_READING : sampleText(p)), label: "Load more", at: startOf };
 }
 
 const startOf = (item: { start: string }) => item.start;

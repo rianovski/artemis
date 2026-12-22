@@ -14,3 +14,5 @@ assert.match(pageTime("2026-12-01T07:45:00Z", "2026-11-30T08:00:00Z", now), /1 D
 assert.equal(sampleText({ sampled: false }), "Every match in the range.");
 assert.equal(sampleText({ sampled: true, slices: 20, finer: true }), "A sample spread over the whole range: up to 10 from each of 20 equal parts.");
 assert.match(sampleText({ sampled: true, slices: 32, finer: false }), /Narrow the range/);
+
+assert.match(sampleText({ sampled: false, slices: 21, failed: 2 }), /^2 of 21 parts/, "a list with unread parts does not call itself complete");

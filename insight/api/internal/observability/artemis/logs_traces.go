@@ -922,22 +922,22 @@ func (s *Service) Traces(ctx context.Context, w Workspace, r Range, f TraceFilte
 	}
 	f.Group = s.isJobGroup(ctx, w, r, f.Service)
 	key := fmt.Sprintf("traces|%s|%s|%q|%t|%t|%d|%q|%t|%d", w.Key(), r.Key, f.Service, f.Group, f.ErrorsOnly, f.MinMs, f.Query, f.skipsPolls(), f.Round)
-	// The list the Traces page opens on is shared and kept warm, as Logs.
-	if f.Service == "" && !f.ErrorsOnly && f.MinMs == 0 && f.Query == "" && f.Round == 0 {
-		value, err := s.shared(ctx, key, r, func(ctx context.Context) (any, error) { return s.tracesRead(ctx, w, r, f, key, false) })
-		if err != nil {
-			return nil, err
-		}
-		return value.(*Traces), nil
+	// The list the Traces page opens on is shared and kept warm, as Logs; a
+	// search is shared too, so a page asking again for the rest of a part
+	// (partial.go) finds the read it started.
+	if f.Service != "" || f.ErrorsOnly || f.MinMs != 0 || f.Query != "" || f.Round != 0 {
+		ctx = withoutWarming(ctx)
 	}
-	if value, ok := s.cached(key); ok {
-		return value.(*Traces), nil
+	value, err := s.shared(ctx, key, r, func(ctx context.Context) (any, error) { return s.tracesRead(ctx, w, r, f) })
+	if err != nil {
+		return nil, err
 	}
-	return s.tracesRead(ctx, w, r, f, key, true)
+	return value.(*Traces), nil
 }
 
-// tracesRead reads one page of traces; keep stores it in the short cache.
-func (s *Service) tracesRead(ctx context.Context, w Workspace, r Range, f TraceFilter, key string, keep bool) (*Traces, error) {
+// tracesRead reads one page of traces, publishing the list so far as each
+// slice of the range lands.
+func (s *Service) tracesRead(ctx context.Context, w Workspace, r Range, f TraceFilter) (*Traces, error) {
 	end := s.endOf(r)
 	start := end.Add(-r.Duration)
 	base := traceQL(w, f)
@@ -949,9 +949,6 @@ func (s *Service) tracesRead(ctx context.Context, w Workspace, r Range, f TraceF
 		inner := strings.TrimSuffix(base, " }")
 		queries = []string{inner + " && kind != client }", inner + " && kind = client && span.server.port != 8126 && span.server.port != 8125 }"}
 	}
-	// Never nil: an empty search is an empty list, not null, to the page.
-	found := []TraceSummary{}
-	seen := map[string]bool{}
 	read := func(ctx context.Context, from, to time.Time, limit int) ([]TraceSummary, error) {
 		got := []TraceSummary{}
 		for _, q := range queries {
@@ -963,35 +960,31 @@ func (s *Service) tracesRead(ctx context.Context, w Workspace, r Range, f TraceF
 		}
 		return got, nil
 	}
-	list, sample, err := spreadPage(ctx, start, end, f.Round, read, func(t TraceSummary) time.Time { return t.Start })
-	if err != nil {
-		return nil, err
-	}
-	for _, t := range list {
-		if !seen[t.TraceID] {
+	page := func(list []TraceSummary, sample TraceSample) *Traces {
+		out := &Traces{Workspace: w, Range: r.Key, GeneratedAt: end.UTC(), PollsHidden: f.skipsPolls(), TraceSample: sample}
+		// Never nil: an empty search is an empty list, not null, to the page.
+		out.Traces = []TraceSummary{}
+		seen := map[string]bool{}
+		for _, t := range list {
+			if seen[t.TraceID] {
+				continue
+			}
 			seen[t.TraceID] = true
-			found = append(found, t)
-		}
-	}
-	out := &Traces{Workspace: w, Range: r.Key, GeneratedAt: s.endOf(r).UTC(), PollsHidden: f.skipsPolls()}
-	if f.ErrorsOnly {
-		kept := found[:0]
-		for _, t := range found {
-			if t.tracerCall {
+			if f.ErrorsOnly && t.tracerCall {
 				out.TracerNoise++
 				continue
 			}
-			kept = append(kept, t)
+			out.Traces = append(out.Traces, t)
 		}
-		found = kept
+		sort.Slice(out.Traces, func(i, j int) bool { return out.Traces[i].Start.After(out.Traces[j].Start) })
+		return out
 	}
-	sort.Slice(found, func(i, j int) bool { return found[i].Start.After(found[j].Start) })
-	out.Traces = found
-	out.TraceSample = sample
-	if keep {
-		s.remember(key, out)
+	list, sample, err := spreadPage(ctx, start, end, f.Round, read, func(t TraceSummary) time.Time { return t.Start },
+		func(list []TraceSummary, sample TraceSample) { publishPart(ctx, page(list, sample)) })
+	if err != nil {
+		return nil, err
 	}
-	return out, nil
+	return page(list, sample), nil
 }
 
 // newestFirstWindows are the windows a trace search widens through, each
@@ -1105,6 +1098,9 @@ type TraceDetail struct {
 	// with this trace id, written while the trace ran. They may belong to
 	// other requests in the same pod.
 	NearbyLogs []LogLine `json:"nearby_logs"`
+	// LogsPending: the waterfall is whole, its logs and percentile are still
+	// being read (partial.go).
+	LogsPending bool `json:"logs_pending,omitempty"`
 	// RootPercentile is where the root span's duration falls among its
 	// endpoint's requests in the hour before (Datadog's p70 badge).
 	RootPercentile *int `json:"root_percentile"`
@@ -1157,9 +1153,16 @@ func (s *Service) TraceDetail(ctx context.Context, w Workspace, traceID string) 
 		return nil, ErrNotFound
 	}
 	key := "trace|" + w.Key() + "|" + traceID
-	if value, ok := s.cached(key); ok {
-		return value.(*TraceDetail), nil
+	value, err := s.sharedFresh(withoutWarming(ctx), key, Range{}, cacheTTL, 0, func(ctx context.Context) (any, error) { return s.traceDetailRead(ctx, w, traceID) })
+	if err != nil {
+		return nil, err
 	}
+	return value.(*TraceDetail), nil
+}
+
+// traceDetailRead reads the trace, publishes its waterfall and then reads the
+// logs and the percentile beside it.
+func (s *Service) traceDetailRead(ctx context.Context, w Workspace, traceID string) (*TraceDetail, error) {
 	trace, err := s.lt.TempoTrace(ctx, traceID)
 	if err != nil {
 		return nil, err
@@ -1272,6 +1275,9 @@ func (s *Service) TraceDetail(ctx context.Context, w Workspace, traceID string) 
 		walk(root, 0)
 	}
 	selfTimes(out.Spans)
+	waterfall := *out
+	waterfall.LogsPending = true
+	publishPart(ctx, &waterfall)
 	// The percentile and the logs are extras: they run beside each other
 	// under their own deadline, so a slow Loki or Prometheus never holds the
 	// waterfall (it once held it for the client's 30 s timeout).
@@ -1290,10 +1296,6 @@ func (s *Service) TraceDetail(ctx context.Context, w Workspace, traceID string) 
 	out.Logs = s.traceLogs(extras, w, traceID, from, to)
 	out.NearbyLogs = s.nearbyLogs(extras, w, out)
 	wg.Wait()
-	// A trace whose extras timed out is not cached, so the next open has them.
-	if extras.Err() == nil {
-		s.remember(key, out)
-	}
 	return out, nil
 }
 

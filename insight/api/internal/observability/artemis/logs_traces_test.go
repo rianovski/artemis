@@ -276,9 +276,11 @@ func TestASlowLokiDoesNotHoldTheWaterfall(t *testing.T) {
 	if took := time.Since(began); took > time.Second || len(got.Spans) != 3 || len(got.Logs) != 0 {
 		t.Fatalf("took %v, spans %d, logs %d", took, len(got.Spans), len(got.Logs))
 	}
-	// Not cached without its logs: the next open asks again.
+	// Kept only long enough for the page that asks again for the rest
+	// (partial.go): the next open reads its logs again.
+	s.WithClock(func() time.Time { return time.Now().Add(cacheTTL + time.Second) })
 	if _, ok := s.cached("trace|" + demo.Key() + "|690026b34062494fe48abff07cd4caed"); ok {
-		t.Fatal("a trace whose logs timed out was cached")
+		t.Fatal("a trace whose logs timed out stayed cached")
 	}
 }
 

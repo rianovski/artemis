@@ -1048,23 +1048,22 @@ impl Covered {
             {
                 continue;
             }
-            let Some(frame) = block.frame_of(&entry.trace_id) else {
-                continue;
-            };
-            let slot = match self.frames.entry((block.id, frame)) {
-                std::collections::hash_map::Entry::Occupied(slot) => slot.into_mut(),
-                std::collections::hash_map::Entry::Vacant(slot) => {
-                    self.decoded += 1;
-                    slot.insert((0, block.span_keys(frame)?))
+            for frame in block.frames_of(&entry.trace_id) {
+                let slot = match self.frames.entry((block.id, frame)) {
+                    std::collections::hash_map::Entry::Occupied(slot) => slot.into_mut(),
+                    std::collections::hash_map::Entry::Vacant(slot) => {
+                        self.decoded += 1;
+                        slot.insert((0, block.span_keys(frame)?))
+                    }
+                };
+                slot.0 = self.tick;
+                if slot
+                    .1
+                    .binary_search(&(entry.trace_id, entry.span_id))
+                    .is_ok()
+                {
+                    return Ok(true);
                 }
-            };
-            slot.0 = self.tick;
-            if slot
-                .1
-                .binary_search(&(entry.trace_id, entry.span_id))
-                .is_ok()
-            {
-                return Ok(true);
             }
         }
         Ok(false)
@@ -1133,6 +1132,9 @@ pub struct Engine {
     view: Reader,
     sampling_ppm: u32,
     root: PathBuf,
+    /// Tenant hours whose merge failed, left as they are until a restart:
+    /// one that cannot be merged must not keep the others from it.
+    unmergeable: BTreeSet<(String, u64)>,
 }
 
 impl std::ops::Deref for Engine {
@@ -1224,86 +1226,122 @@ impl Reader {
         }
         Ok(spans)
     }
-    /// `trace_spans_near` of several traces at once: each sealed frame
-    /// holding one of them is decoded once for all. The Traces page's
-    /// search returns 50 traces of the last minutes, nearly all in the
-    /// same few frames; read one by one, each decoded those frames again,
-    /// ~0.1 s a trace and 2-5 s a list (2026-12-06).
     /// Where the last `search_summaries` on this thread spent its time.
     pub fn last_search_split() -> SearchSplit {
         SEARCH_SPLIT.with(std::cell::Cell::get)
     }
 
-    fn traces_spans_near(
+    /// What the head and the sealed blocks near `near` know of `traces`,
+    /// from the blocks' summary files. A block without one has the frames
+    /// holding a wanted trace decoded, each once for all of them; those
+    /// spans count against `max_query_spans`.
+    fn summaries_near(
         &self,
         tenant: &str,
         traces: &[TraceId],
         near: (u64, u64),
-    ) -> Result<BTreeMap<TraceId, BTreeMap<SpanId, Held<'_>>>, Error> {
+    ) -> Result<BTreeMap<TraceId, crate::summary::Summary>, Error> {
+        use crate::summary::{Builder, Summary};
+        type Found = Result<(Vec<(TraceId, Summary)>, usize, usize), Error>;
         let target = self.state.tenants.get(tenant).ok_or(Error::Tenant)?;
-        let mut out: BTreeMap<TraceId, BTreeMap<SpanId, Held<'_>>> = traces
-            .iter()
-            .map(|trace| {
-                let spans = target
-                    .traces
-                    .get(trace)
-                    .into_iter()
-                    .flatten()
-                    .map(|(id, entry)| (*id, Held::Borrowed(entry)))
-                    .collect();
-                (*trace, spans)
+        let floor = self.state.floor;
+        let summarize = |entries: &mut dyn Iterator<Item = &Entry>| {
+            let mut builders: BTreeMap<TraceId, Builder> = BTreeMap::new();
+            for entry in entries {
+                builders.entry(entry.trace_id).or_default().add(entry);
+            }
+            builders
+                .into_iter()
+                .filter_map(|(trace, builder)| Some((trace, builder.finish(trace)?)))
+                .collect::<Vec<_>>()
+        };
+        let read = |block: &Sealed| -> Found {
+            let wanted: Vec<TraceId> = traces
+                .iter()
+                .filter(|trace| !block.frames_of(trace).is_empty())
+                .copied()
+                .collect();
+            if wanted.is_empty() {
+                return Ok((Vec::new(), 0, 0));
+            }
+            if let Some(found) = crate::summary::read(block.path(), &wanted) {
+                return Ok((found, 0, 0));
+            }
+            let frames: BTreeSet<u32> = wanted
+                .iter()
+                .flat_map(|trace| block.frames_of(trace))
+                .collect();
+            let mut entries = Vec::new();
+            for &frame in &frames {
+                entries.extend(block.entries(frame)?.into_iter().filter(|entry| {
+                    wanted.contains(&entry.trace_id) && entry.span.end_time_unix_nano >= floor
+                }));
+            }
+            Ok((summarize(&mut entries.iter()), frames.len(), entries.len()))
+        };
+        let blocks: Vec<&Sealed> = self
+            .sealed
+            .get(tenant)
+            .into_iter()
+            .flatten()
+            .map(|block| &**block)
+            .filter(|block| {
+                block.max_time >= floor && block.max_time >= near.0 && block.min_time <= near.1
             })
             .collect();
-        let mut jobs: Vec<(&Sealed, u32)> = Vec::new();
-        for block in self.sealed.get(tenant).into_iter().flatten() {
-            if block.max_time < self.state.floor
-                || block.max_time < near.0
-                || block.min_time > near.1
-            {
-                continue;
-            }
-            let frames: BTreeSet<u32> = traces
-                .iter()
-                .filter_map(|trace| block.frame_of(trace))
-                .collect();
-            jobs.extend(frames.into_iter().map(|frame| (&**block, frame)));
-        }
-        FETCHED_FRAMES.with(|count| count.set(jobs.len()));
-        let floor = self.state.floor;
-        let keep = |entries: Vec<Entry>| -> Vec<Entry> {
-            entries
-                .into_iter()
-                .filter(|entry| {
-                    traces.contains(&entry.trace_id) && entry.span.end_time_unix_nano >= floor
-                })
-                .collect()
-        };
-        // A few threads, as `visit_except` decodes (QUERY_DECODE_THREADS).
-        for chunk in jobs.chunks(QUERY_DECODE_THREADS) {
-            let decoded: Vec<Result<Vec<Entry>, Error>> = if chunk.len() == 1 {
-                vec![chunk[0].0.entries(chunk[0].1).map(keep)]
-            } else {
-                std::thread::scope(|scope| {
-                    let workers: Vec<_> = chunk
-                        .iter()
-                        .map(|&(block, frame)| scope.spawn(move || block.entries(frame).map(keep)))
-                        .collect();
-                    workers
-                        .into_iter()
-                        .map(|worker| worker.join().expect("frame decode panicked"))
-                        .collect()
-                })
-            };
-            for entries in decoded {
-                for entry in entries? {
-                    if let Some(spans) = out.get_mut(&entry.trace_id) {
-                        spans
-                            .entry(entry.span_id)
-                            .or_insert(Held::Owned(Box::new(entry)));
+        let mut out: BTreeMap<TraceId, Summary> = BTreeMap::new();
+        let mut join = |found: Vec<(TraceId, Summary)>| {
+            for (trace, summary) in found {
+                match out.entry(trace) {
+                    std::collections::btree_map::Entry::Occupied(mut kept) => {
+                        kept.get_mut().join(summary);
+                    }
+                    std::collections::btree_map::Entry::Vacant(slot) => {
+                        slot.insert(summary);
                     }
                 }
             }
+        };
+        join(summarize(
+            &mut traces
+                .iter()
+                .filter_map(|trace| target.traces.get(trace))
+                .flat_map(BTreeMap::values),
+        ));
+        // A few threads, as `visit_except` decodes (QUERY_DECODE_THREADS).
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let work = || -> Vec<Found> {
+            let mut found = Vec::new();
+            while let Some(block) =
+                blocks.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+            {
+                found.push(read(block));
+            }
+            found
+        };
+        let threads = QUERY_DECODE_THREADS.min(blocks.len().div_ceil(8));
+        let results: Vec<Found> = if threads <= 1 {
+            work()
+        } else {
+            std::thread::scope(|scope| {
+                let workers: Vec<_> = (0..threads).map(|_| scope.spawn(work)).collect();
+                workers
+                    .into_iter()
+                    .flat_map(|worker| worker.join().expect("trace summary read panicked"))
+                    .collect()
+            })
+        };
+        let mut remaining = self.limits.max_query_spans;
+        let mut decoded = 0;
+        for result in results {
+            let (found, frames, spans) = result?;
+            decoded += frames;
+            remaining = remaining
+                .checked_sub(spans)
+                .ok_or(Error::Limit("search summary visited spans"))?;
+            join(found);
         }
+        FETCHED_FRAMES.with(|count| count.set(decoded));
         Ok(out)
     }
 
@@ -1387,11 +1425,9 @@ impl Reader {
         let most = block.frame_count().div_ceil(4);
         let mut frames = BTreeSet::new();
         for trace in target.traces.keys() {
-            if let Some(frame) = block.frame_of(trace) {
-                frames.insert(frame);
-                if frames.len() > most {
-                    return note(&stats.bloom_overflow);
-                }
+            frames.extend(block.frames_of(trace));
+            if frames.len() > most {
+                return note(&stats.bloom_overflow);
             }
         }
         frames.into_iter().any(|frame| {
@@ -1859,16 +1895,6 @@ impl Reader {
         // Matched spans per trace, in the order found. The scan stops once
         // `limit` traces are found, as the trace-only search did, so a trace
         // reached through an index may count fewer matches than it has.
-        let mut matched: BTreeMap<TraceId, Vec<SpanId>> = BTreeMap::new();
-        let began = std::time::Instant::now();
-        self.visit(tenant, filters, start, end, |entry| {
-            if let Some(spans) = matched.get_mut(&entry.trace_id) {
-                spans.push(entry.span_id);
-            } else if matched.len() < limit {
-                matched.insert(entry.trace_id, vec![entry.span_id]);
-            }
-            matched.len() < limit
-        })?;
         // The attributes returned on matched spans: those the query compared
         // and those it selected, once each, in the order named.
         let mut named: Vec<(Scope, &str)> = Vec::new();
@@ -1882,14 +1908,44 @@ impl Reader {
                 named.push((scope, key));
             }
         }
+        let describe = |entry: &Entry| SpanSummary {
+            span_id: entry.span_id.iter().map(|b| format!("{b:02x}")).collect(),
+            name: entry.span.name.clone(),
+            start_time_unix_nano: entry.span.start_time_unix_nano.to_string(),
+            duration_nanos: entry
+                .span
+                .end_time_unix_nano
+                .saturating_sub(entry.span.start_time_unix_nano)
+                .to_string(),
+            attributes: named
+                .iter()
+                .filter_map(|(scope, key)| {
+                    entry_value(entry, *scope, key).map(|value| otlp_attribute(key, &value))
+                })
+                .collect(),
+        };
+        let mut matched: BTreeMap<TraceId, SpanSet> = BTreeMap::new();
+        let began = std::time::Instant::now();
+        self.visit(tenant, filters, start, end, |entry| {
+            if matched.len() < limit || matched.contains_key(&entry.trace_id) {
+                let set = matched.entry(entry.trace_id).or_insert_with(|| SpanSet {
+                    spans: Vec::new(),
+                    matched: 0,
+                });
+                set.matched += 1;
+                if set.spans.len() < spans_per_span_set {
+                    set.spans.push(describe(entry));
+                }
+            }
+            matched.len() < limit
+        })?;
         let mut summaries = Vec::with_capacity(matched.len());
-        let mut remaining = self.limits.max_query_spans;
         // A trace found in the window rarely reaches an hour past it.
         const NEAR: u64 = 3_600 * 1_000_000_000;
         let near = (start.saturating_sub(NEAR), end.saturating_add(NEAR));
         let ids: Vec<TraceId> = matched.keys().copied().collect();
         let visited = began.elapsed();
-        let mut found = self.traces_spans_near(tenant, &ids, near)?;
+        let mut found = self.summaries_near(tenant, &ids, near)?;
         SEARCH_SPLIT.with(|split| {
             split.set(SearchSplit {
                 visit: visited,
@@ -1897,91 +1953,34 @@ impl Reader {
                 fetched_frames: FETCHED_FRAMES.with(std::cell::Cell::get),
             })
         });
-        for (id, hits) in matched {
-            let spans = found.remove(&id).unwrap_or_default();
-            remaining = remaining
-                .checked_sub(spans.len())
-                .ok_or(Error::Limit("search summary visited spans"))?;
-            let mut start = u64::MAX;
-            let mut end = 0;
-            let mut root: Option<&Held<'_>> = None;
-            let mut service_stats: BTreeMap<String, ServiceStats> = BTreeMap::new();
-            for entry in spans.values() {
-                let span = &entry.span;
-                start = start.min(span.start_time_unix_nano);
-                end = end.max(span.end_time_unix_nano);
-                if span.parent_span_id.is_empty()
-                    && root.is_none_or(|previous| {
-                        span.start_time_unix_nano < previous.span.start_time_unix_nano
-                    })
-                {
-                    root = Some(entry);
-                }
-                let stats = service_stats
-                    .entry(
-                        attribute(entry, true, "service.name")
-                            .unwrap_or_default()
-                            .into(),
-                    )
-                    .or_default();
-                stats.span_count += 1;
-                if span.status.as_ref().is_some_and(|status| status.code == 2) {
-                    stats.error_count += 1;
-                }
-            }
+        for (id, span_set) in matched {
             // A trace whose root span was never sent (its parent is in a
             // browser, a proxy or another system) is named by its earliest
             // span whose parent it lacks: the Traces list showed "-" for
             // every DemoShop trace entering through the gateway
             // (2026-12-07).
-            if root.is_none() {
-                root = spans
-                    .values()
-                    .filter(|entry| {
-                        <SpanId>::try_from(entry.span.parent_span_id.as_slice())
-                            .map_or(true, |parent| !spans.contains_key(&parent))
-                    })
-                    .min_by_key(|entry| entry.span.start_time_unix_nano);
-            }
-            let span_set = SpanSet {
-                matched: hits.len(),
-                spans: hits
-                    .iter()
-                    .take(spans_per_span_set)
-                    .filter_map(|span_id| spans.get(span_id))
-                    .map(|entry| SpanSummary {
-                        span_id: entry.span_id.iter().map(|b| format!("{b:02x}")).collect(),
-                        name: entry.span.name.clone(),
-                        start_time_unix_nano: entry.span.start_time_unix_nano.to_string(),
-                        duration_nanos: entry
-                            .span
-                            .end_time_unix_nano
-                            .saturating_sub(entry.span.start_time_unix_nano)
-                            .to_string(),
-                        attributes: named
-                            .iter()
-                            .filter_map(|(scope, key)| {
-                                entry_value(entry, *scope, key)
-                                    .map(|value| otlp_attribute(key, &value))
-                            })
-                            .collect(),
-                    })
-                    .collect(),
-            };
+            let summary = found.remove(&id).unwrap_or_default();
+            let root = summary.named().cloned().unwrap_or_default();
             summaries.push(TraceSummary {
                 trace_id: id.iter().map(|byte| format!("{byte:02x}")).collect(),
-                root_service_name: root
-                    .and_then(|entry| attribute(entry, true, "service.name"))
-                    .unwrap_or_default()
-                    .into(),
-                root_trace_name: root
-                    .map(|entry| entry.span.name.clone())
-                    .unwrap_or_default(),
-                start_time_unix_nano: start.to_string(),
-                duration_ms: u32::try_from((end - start) / 1_000_000).unwrap_or(u32::MAX),
+                root_service_name: root.service,
+                root_trace_name: root.name,
+                start_time_unix_nano: summary.start.to_string(),
+                duration_ms: u32::try_from(summary.end.saturating_sub(summary.start) / 1_000_000)
+                    .unwrap_or(u32::MAX),
                 span_sets: vec![span_set.clone()],
                 span_set,
-                service_stats,
+                service_stats: summary
+                    .services
+                    .into_iter()
+                    .map(|service| {
+                        let stats = ServiceStats {
+                            span_count: service.spans as usize,
+                            error_count: service.errors as usize,
+                        };
+                        (service.name, stats)
+                    })
+                    .collect(),
             });
         }
         Ok(summaries)
@@ -2181,6 +2180,7 @@ impl Engine {
             },
             sampling_ppm,
             root: path.into(),
+            unmergeable: BTreeSet::new(),
         })
     }
     /// Ingests and syncs: durable on return.
@@ -2423,7 +2423,7 @@ impl Engine {
     }
 
     /// The next hourly merge, if any: up to `MERGE_INPUTS` of the blocks of
-    /// the oldest settled hour (by block start, before the newest span's
+    /// the newest settled hour (by block start, before the newest span's
     /// previous hour) that has more than one, seals before merges. A merge
     /// holds one decoded frame per input, so the cap bounds its memory; an
     /// hour of ~200 idle seals takes a few passes.
@@ -2437,7 +2437,11 @@ impl Engine {
                     hours.entry(hour).or_default().push(block.clone());
                 }
             }
-            if let Some((_, inputs)) = hours.into_iter().find(|(_, inputs)| inputs.len() > 1) {
+            // Newest settled hour first: a backlog must not keep the hours
+            // people read in hundreds of seals.
+            if let Some((_, inputs)) = hours.into_iter().rev().find(|(hour, inputs)| {
+                inputs.len() > 1 && !self.unmergeable.contains(&(tenant.clone(), *hour))
+            }) {
                 // Seals first, then the merges of seals: each span is
                 // rewritten about twice instead of once per pass.
                 let (sealed, merged): (Vec<_>, Vec<_>) =
@@ -2459,9 +2463,17 @@ impl Engine {
         None
     }
 
+    /// Leaves the hour of a failed merge alone from now on.
+    pub fn give_up(&mut self, job: &Compaction) {
+        if let Some(block) = job.inputs.first() {
+            self.unmergeable
+                .insert((job.tenant.clone(), block.min_time / HOUR_NS));
+        }
+    }
+
     /// Puts a finished merge in place of its inputs and deletes their files.
-    pub fn finish_compaction(&mut self, job: Compaction, path: &Path) -> Result<(), Error> {
-        let merged = Arc::new(sealed::open_one(path, &job.tenant)?);
+    pub fn finish_compaction(&mut self, job: Compaction, merged: Merged) -> Result<(), Error> {
+        let merged = merged.0;
         inherit_tag_names(merged.id, &job.inputs);
         let blocks = self.sealed.entry(job.tenant.clone()).or_default();
         blocks.retain(|block| !job.inputs.iter().any(|input| Arc::ptr_eq(block, input)));
@@ -2728,9 +2740,14 @@ pub struct Compaction {
     indexes: IndexPolicy,
 }
 
+/// A merge's block, open and ready to be searched.
+pub struct Merged(Arc<Sealed>);
+
 impl Compaction {
     /// Writes the merged block; `Engine::finish_compaction` swaps it in.
-    pub fn run(&self) -> Result<PathBuf, Error> {
+    /// Its frame times are read here, off the engine's lock: the first
+    /// search of a merged hour read them itself, 3-7 s (2026-12-22).
+    pub fn run(&self) -> Result<Merged, Error> {
         let began = std::time::Instant::now();
         let inputs: Vec<&Sealed> = self.inputs.iter().map(Arc::as_ref).collect();
         let path = sealed::merge(&self.root, &self.tenant, &inputs, &self.indexes)?;
@@ -2740,7 +2757,9 @@ impl Compaction {
             merge_ms = began.elapsed().as_millis() as u64,
             "wrote merged trace block"
         );
-        Ok(path)
+        let merged = Arc::new(sealed::open_one(&path, &self.tenant)?);
+        merged.frame_times()?;
+        Ok(Merged(merged))
     }
 }
 
@@ -3196,8 +3215,8 @@ mod seal_tests {
     fn compact_all(engine: &mut Engine) -> usize {
         let mut merges = 0;
         while let Some(job) = engine.compaction() {
-            let path = job.run().unwrap();
-            engine.finish_compaction(job, &path).unwrap();
+            let merged = job.run().unwrap();
+            engine.finish_compaction(job, merged).unwrap();
             merges += 1;
         }
         merges
@@ -3231,6 +3250,11 @@ mod seal_tests {
             .iter()
             .filter(|path| crate::rollup::is_rollup(path))
             .count();
+        let summaries = files
+            .iter()
+            .filter(|path| crate::summary::is_summary(path))
+            .count();
+        assert_eq!(summaries, after, "every block has its summaries");
         let reopened = open(&path, sealing_limits());
         assert_eq!(reopened.sealed_blocks().0, after);
         assert_eq!(blocks, after, "merged inputs left on disk");
@@ -3238,8 +3262,45 @@ mod seal_tests {
             rollups, after,
             "every block has its rollup, no input's is left"
         );
-        assert_eq!(files.len(), blocks + rollups);
+        assert_eq!(files.len(), blocks + rollups + summaries);
         assert_same(&expected, &answers(&reopened));
+    }
+
+    #[test]
+    fn searches_answer_the_same_with_and_without_summary_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("sealed");
+        let engine = filled(&path, sealing_limits());
+        let expected = answers(&engine);
+        let blocks: Vec<_> = engine.sealed["alpha"].clone();
+        for block in &blocks {
+            std::fs::remove_file(crate::summary::path_of(block.path())).unwrap();
+        }
+        assert_same(&expected, &answers(&engine));
+        // Written again from the blocks, or damaged, they change nothing.
+        for block in &blocks {
+            assert!(crate::summary::write_missing(block).unwrap());
+            assert!(!crate::summary::write_missing(block).unwrap());
+        }
+        assert_same(&expected, &answers(&engine));
+        for block in &blocks {
+            std::fs::write(crate::summary::path_of(block.path()), b"torn").unwrap();
+        }
+        assert_same(&expected, &answers(&engine));
+    }
+
+    #[test]
+    fn an_hour_that_cannot_merge_does_not_hold_up_the_others() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut engine = filled(&dir.path().join("sealed"), sealing_limits());
+        let hour = |job: &Compaction| job.inputs[0].min_time / HOUR_NS;
+        let first = engine.compaction().unwrap();
+        engine.give_up(&first);
+        while let Some(job) = engine.compaction() {
+            assert!(hour(&job) < hour(&first), "newest hour first");
+            let merged = job.run().unwrap();
+            engine.finish_compaction(job, merged).unwrap();
+        }
     }
 
     #[test]
