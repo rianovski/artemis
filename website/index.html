@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Artemis Insight: observability that shows where it starts</title>
+  <meta name="description" content="Metrics, logs, traces, profiles, real users and security in one place, on your own infrastructure. When something breaks, Artemis points to where it most likely started.">
+  <meta name="theme-color" content="#1f4fd8">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Don't just see it break. See where it starts.">
+  <meta property="og:description" content="One observability platform for your services, servers, apps and users, running on your own infrastructure.">
+  <meta property="og:image" content="https://artemis-insight.vercel.app/assets/og.jpg">
+  <meta property="og:url" content="https://artemis-insight.vercel.app/">
+  <link rel="canonical" href="https://artemis-insight.vercel.app/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="preload" href="/assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hero">
+  <nav class="wrap nav" aria-label="Main">
+    <a class="lockup" href="/"><img src="/assets/archer.svg" alt="" width="48" height="43"><span><b>Artemis</b> Insight</span></a>
+    <div class="nav-links">
+      <a href="#replay">How it finds the cause</a>
+      <a href="#product">Product</a>
+      <a href="#run">Where it runs</a>
+      <a href="#questions">Questions</a>
+    </div>
+    <a class="btn btn-line btn-small" href="#contact">Get a license</a>
+  </nav>
+
+  <div class="wrap hero-copy">
+    <h1><span>Don't just see it break.</span> <span>See where it starts.</span></h1>
+    <div>
+      <p>One observability platform for your services, servers, apps and users, running on your own infrastructure.</p>
+      <div class="actions">
+        <a class="btn btn-white" href="/demo">Open the live demo</a>
+        <a class="btn btn-line" href="#contact">Ask about a license</a>
+      </div>
+      <small>No sign-up. Any username and password open the demo.</small>
+    </div>
+  </div>
+
+  <div class="wrap scene" id="scene" role="img" aria-label="The Artemis archer shoots an arrow over a map of services. Checkout, payments and card-api are failing. The arrow lands on card-api, where the trouble most likely starts."></div>
+</header>
+
+<main id="main">
+
+<section class="band tint" id="replay">
+  <div class="wrap">
+    <div class="head">
+      <h2><span>Three things fail.</span> <span>Only one is the cause.</span></h2>
+      <p>Drag the clock through an incident and watch what Artemis says at each minute. It reads the service map, the errors and the releases together, so your team starts at the cause and not at the loudest alert.</p>
+    </div>
+    <div class="replay card">
+      <div class="lanes-side">
+        <div class="lanes" id="lanes">
+          <div class="lane-rows" id="lane-rows"></div>
+          <div class="lane-track">
+            <span class="playhead" id="playhead"><b id="clock">09:52</b></span>
+            <input id="minute" type="range" min="0" max="59" value="52" step="1" aria-label="Minute of the incident">
+          </div>
+        </div>
+        <div class="axis" aria-hidden="true"><span>09:00</span><span>09:15</span><span>09:30</span><span>09:45</span><span>10:00</span></div>
+      </div>
+      <div class="verdict" id="verdict"></div>
+    </div>
+    <p class="fine">Sample incident with made-up data.</p>
+  </div>
+</section>
+
+<section class="band" id="product">
+  <div class="wrap">
+    <div class="head">
+      <h2>From the first alert to the fix, in one app</h2>
+      <p>These are screens of the real product, running on the same made-up shop as the live demo.</p>
+    </div>
+    <div class="tour">
+      <div class="tabs" id="tabs" role="tablist" aria-label="Product screens"></div>
+      <figure class="shot" id="shot" role="tabpanel" aria-labelledby="tab-home" tabindex="0">
+        <div class="frame"><img id="shot-img" src="/assets/screens/home.webp" width="1792" height="1344" loading="lazy" alt="Home page naming card-api as the most likely start of an incident"></div>
+        <figcaption id="shot-text"></figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="band tint" id="run">
+  <div class="wrap">
+    <div class="head">
+      <h2>It runs where your systems run</h2>
+      <p>You host the agent, the stores and the web app. Telemetry does not have to leave your infrastructure.</p>
+    </div>
+    <div class="estate">
+      <div class="outside">
+        <h3>Your users</h3>
+        <ul class="nodes"><li>Android apps</li><li>iOS apps</li><li>React Native apps</li><li>Web apps</li></ul>
+      </div>
+      <div class="link"><span>Artemis SDKs</span></div>
+      <div class="inside">
+        <h3>Your infrastructure</h3>
+        <div class="flow">
+          <div>
+            <h4>One agent per host</h4>
+            <ul class="nodes"><li>Kubernetes</li><li>Linux VMs</li><li>Windows Server <small>early support</small></li></ul>
+          </div>
+          <div class="link"><span>encrypted, mTLS</span></div>
+          <div class="hub">
+            <h4>Artemis hub</h4>
+            <ul class="stores"><li>Metrics</li><li>Logs</li><li>Traces</li><li>Profiles</li></ul>
+          </div>
+          <div class="link"><span>queries</span></div>
+          <div class="app">
+            <img src="/assets/archer.svg" alt="" width="96" height="85">
+            <h4>Artemis Insight</h4>
+            <p>What your team opens</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <dl class="reasons">
+      <div><dt>Start without touching code</dt><dd>The eBPF agent sees HTTP, PostgreSQL, MySQL, Redis and Kafka requests with no change to your application.</dd></div>
+      <div><dt>Keep what you already use</dt><dd>OpenTelemetry and Prometheus remote write go in. Your existing Grafana can read the stores through the supported query APIs.</dd></div>
+      <div><dt>Give each team its own view</dt><dd>Single sign-on with OIDC, roles, teams and access per workspace.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="band" id="coverage">
+  <div class="wrap coverage">
+    <h2>What Artemis watches</h2>
+    <dl>
+      <div><dt>Applications</dt><dd>Service map, traces, error inbox, continuous profiling, deployments and SLOs</dd></div>
+      <div><dt>Infrastructure</dt><dd>Hosts, processes, containers, Kubernetes, network flows, databases and queues</dd></div>
+      <div><dt>Users</dt><dd>Web vitals, mobile crashes and ANRs, slow starts, failed calls, session replay and uptime checks</dd></div>
+      <div><dt>Security</dt><dd>Vulnerabilities, misconfigurations, threat signals and detection rules</dd></div>
+      <div><dt>Response</dt><dd>Monitors, incidents with an owner, time to acknowledge and time to resolve</dd></div>
+      <div><dt>Exploration</dt><dd>Log search and patterns, metric explorer, dashboards and notebooks</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="band tint" id="questions">
+  <div class="wrap questions">
+    <h2>Questions buyers ask</h2>
+    <div>
+      <details open><summary>Does our data go to you?</summary><p>No need for it. You run the agent, the stores and the web app on your own infrastructure, and telemetry flows between them.</p></details>
+      <details><summary>Do we have to change our applications?</summary><p>Not to begin. The agent sees HTTP, database, cache and Kafka requests from the kernel. For your own spans, send OpenTelemetry. For mobile and web user data, add the Artemis SDK to the app.</p></details>
+      <details><summary>Can we keep our Grafana dashboards?</summary><p>Grafana can read the Artemis stores through the supported query APIs, so both can run side by side while you decide. Ask us to check the queries your dashboards use.</p></details>
+      <details><summary>How sure is the root cause?</summary><p>Artemis says "most likely", and shows why: which service is failing, what it calls, when errors climbed and which release came just before. Your team can check each step.</p></details>
+      <details><summary>What does the license cover?</summary><p>Artemis is proprietary software. Running it, changing it or offering it to others needs written permission, and that includes a pilot. Terms are agreed with each customer.</p></details>
+      <details><summary>Is the demo the real product?</summary><p>It is the real web app on made-up data: a small shop with a payments incident in progress. Most changes are switched off so everyone sees the same shop.</p></details>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="end" id="contact">
+  <div class="wrap end-grid">
+    <div>
+      <h2>See it on your own systems</h2>
+      <p>Ask for a license, a pilot or a walkthrough. Say what you run today and what is hardest to find when it breaks.</p>
+      <div class="actions">
+        <a class="btn btn-white" href="https://github.com/rianovski">Contact @rianovski on GitHub</a>
+        <a class="btn btn-line" href="/demo">Open the live demo</a>
+      </div>
+    </div>
+    <img src="/assets/archer.svg" alt="" width="520" height="461" loading="lazy">
+  </div>
+  <div class="wrap legal">
+    <span>© 2026 Moh. Ferian Fakhrul Zain. All rights reserved.</span>
+    <a href="https://github.com/rianovski/artemis">Source on GitHub</a>
+    <a href="https://github.com/rianovski/artemis/blob/main/LICENSE">License terms</a>
+  </div>
+</footer>
+</body>
+</html>

@@ -15,6 +15,7 @@ import { setupLink } from "../domain/observabilitySetupCatalog.ts";
 import { ClusterNamespacesDialog } from "./ClusterNamespacesDialog.tsx";
 import { isSent, policyOf } from "../domain/observabilityNamespaces.ts";
 import { AgentFeatures, agentInstallCommand, CommandBlock, DEFAULT_FEATURES, VALIDITY_DAYS } from "./AgentInstallView.tsx";
+import { withBase } from "../../app/basePath.ts";
 import { HostInstallCommands } from "./ManageHostsTab.tsx";
 
 const KIND_HINT: Record<ObsProjectKind, string> = {
@@ -28,7 +29,7 @@ function pageLink(p: { cluster: string; project: string; kind: ObsProjectKind })
   const view = setupViewFor(p.kind);
   const params = new URLSearchParams({ menu: "observability", ws: workspaceKey(p) });
   if (view) params.set("view", view);
-  return `/observability?${params.toString()}`;
+  return withBase(`/observability?${params.toString()}`);
 }
 
 type Created = { project: ObsProject; command?: string; key?: string; joined?: boolean; hosts?: { token: string; env: string; os: HostOs } };
@@ -871,7 +872,7 @@ export function ObservabilityWorkspacesAdmin({ api = observabilityApi, controlPl
     {error && <div className="notice error">{error}</div>}
     <div className="agent-install-card">
       <h2>Workspaces</h2>
-      <p>A workspace groups the applications one team or product looks at: its clusters, its mobile apps and its web apps. {accessNote ?? <>Teams are given a workspace in <a href="/users">Users &amp; Teams</a>, and see every application in it.</>}</p>
+      <p>A workspace groups the applications one team or product looks at: its clusters, its mobile apps and its web apps. {accessNote ?? <>Teams are given a workspace in <a href={withBase("/users")}>Users &amp; Teams</a>, and see every application in it.</>}</p>
       <form className="agent-install-form-row" onSubmit={create}>
         <input ref={nameInput} aria-label="New workspace name" value={newName} onChange={(event) => { setNewName(event.target.value); setCreated(""); }} maxLength={120} placeholder="Workspace name, e.g. DemoShop" aria-invalid={nameTaken} aria-describedby="obs-new-workspace-hint" />
         <button className="btn btn-primary" type="submit" disabled={busy || !typed || nameTaken} title={!typed ? "Type a workspace name first" : undefined}>{busy && typed ? <><span className="obs-spinner" aria-hidden="true" />Creating…</> : <><Icon name="plus" />New workspace</>}</button>

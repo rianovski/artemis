@@ -1,4 +1,5 @@
 import axios from "axios";
+import { currentPath, withBase } from "../app/basePath";
 
 /**
  * The app's one HTTP client. The session is an HttpOnly cookie; every
@@ -21,9 +22,9 @@ api.interceptors.response.use(
   (error) => {
     const status = error?.response?.status;
     const url: string = error?.config?.url ?? "";
-    if (status === 401 && !url.startsWith("/auth/") && window.location.pathname !== "/login") {
-      const back = `${window.location.pathname}${window.location.search}`;
-      window.location.assign(`/login?return=${encodeURIComponent(back)}`);
+    if (status === 401 && !url.startsWith("/auth/") && currentPath() !== "/login") {
+      const back = `${currentPath()}${window.location.search}`;
+      window.location.assign(withBase(`/login?return=${encodeURIComponent(back)}`));
     }
     return Promise.reject(error);
   },

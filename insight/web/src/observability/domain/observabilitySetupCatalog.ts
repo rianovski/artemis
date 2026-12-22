@@ -1,5 +1,6 @@
 // Manage Observability › Setup: every way to send data to Artemis, grouped,
 // with what one workspace already has. docs/observability/OBSERVABILITY_SETUP_PLAN.md
+import { withBase } from "../../app/basePath.ts";
 import type { ObsAgentApm, ObsAgentCluster, ObsProject, ObsProjectKind, ObsRegisteredWorkspace } from "../api/observability.ts";
 import { apmRows, apmStatus as apmRowStatus } from "./observabilityApm.ts";
 import { appKeyState, appKeysOf, isHostProject, takesMobile, takesWebRum, workspaceKey } from "./observabilityWorkspaces.ts";
@@ -124,5 +125,5 @@ export function workspaceForLink(workspaces: readonly ObsRegisteredWorkspace[], 
 export function setupLink(item: SetupItemId, pair?: { cluster: string; project: string }, extra: Record<string, string> = {}): string {
   const params = new URLSearchParams({ tab: "setup", item, ...extra });
   if (pair) params.set("ws", workspaceKey(pair));
-  return `/configuration/observability?${params.toString()}`;
+  return withBase(`/configuration/observability?${params.toString()}`);
 }

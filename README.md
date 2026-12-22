@@ -3,7 +3,7 @@
 </p>
 
 <h3 align="center">
-  <a href="https://artemis-insight.vercel.app">Try the live demo</a>
+  <a href="https://artemis-insight.vercel.app/demo">Try the live demo</a>
   &nbsp;·&nbsp;
   <a href="#get-artemis">Get a license</a>
 </h3>
@@ -124,6 +124,7 @@ flowchart LR
 | [`sensor/`](sensor/README.md) | The node agent, with its Helm charts | Rust, eBPF |
 | [`mobile-sdk/`](mobile-sdk) | SDKs for [Android](mobile-sdk/android/README.md), [iOS](mobile-sdk/ios/README.md) and [React Native](mobile-sdk/react-native/README.md) | Kotlin, Swift, TypeScript |
 | [`rw-bridge/`](rw-bridge/README.md) | Translates Prometheus remote write 2.0 to 1.0 for a VictoriaMetrics store | Rust |
+| [`website/`](website/README.md) | The marketing site | HTML, CSS, JavaScript |
 
 </details>
 

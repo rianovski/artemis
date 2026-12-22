@@ -3,6 +3,7 @@
 // (the project, made here with its key or install command), how (the guide with
 // real values) and check (first data). docs/observability/OBSERVABILITY_SETUP_PLAN.md
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { withBase } from "../../app/basePath.ts";
 import { Icon, type IconName } from "../components/Icon.tsx";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObsAgentApm, ObsAgentCluster, ObsManagedDatabase, ObsSyntheticChecksState, ObsProject, ObsRegisteredWorkspace, ObsRegistry, ObsWorkspace, ObservabilityApi } from "../api/observability.ts";
@@ -57,7 +58,7 @@ function guideWorkspace(p: ObsProject, mobileIntake?: string): ObsWorkspace {
 
 /** A page of the Observability view, opened on a project of this workspace. */
 function pageHref(p: { cluster: string; project: string }, view: string): string {
-  return `/observability?${new URLSearchParams({ menu: "observability", ws: workspaceKey(p), view }).toString()}`;
+  return withBase(`/observability?${new URLSearchParams({ menu: "observability", ws: workspaceKey(p), view }).toString()}`);
 }
 
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
@@ -99,7 +100,7 @@ function HostsFlow({ api, workspace, clusters, onAdd, onReload }: { api: Observa
             {hosts.length > 0 && <p className="obs-host-project-hosts">{hosts.map((h) => <span key={h.name} className={live.includes(h) ? "is-live" : "is-stale"} title={h.last_seen_at ? `Last seen ${new Date(h.last_seen_at).toLocaleString()}` : "Not seen yet"}>{h.name}{h.version ? <small> · {h.version}</small> : null}</span>)}</p>}
             <div className="obs-host-project-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setInstallFor(p)}>Install line</button>
-              <a className="btn btn-secondary" href={`/observability?${new URLSearchParams({ ws: workspaceKey(p), view: "hosts" }).toString()}`}>Open Hosts</a>
+              <a className="btn btn-secondary" href={pageHref(p, "hosts")}>Open Hosts</a>
             </div>
           </li>;
         })}</ul>}
