@@ -529,7 +529,7 @@ export interface ObsSpan {
   /** How far the span was moved into its parent because the services' clocks disagree. */
   skew_ms?: number;
 }
-export interface ObsTraceDetail { trace_id: string; start: string; duration_ms: number; spans: ObsSpan[]; hidden_spans: number; logs: ObsLogLine[]; nearby_logs?: ObsLogLine[]; root_percentile?: number | null; clock_skew_ms?: number; stitched?: ObsTraceStitch }
+export interface ObsTraceDetail { trace_id: string; start: string; duration_ms: number; spans: ObsSpan[]; hidden_spans: number; logs: ObsLogLine[]; nearby_logs?: ObsLogLine[]; /** The spans are whole; logs and percentile are still being read. */ logs_pending?: boolean; root_percentile?: number | null; clock_skew_ms?: number; stitched?: ObsTraceStitch }
 /** Spans joined from other traces on read (phase 15.8); each link names the joined span and how it was matched. */
 export interface ObsTraceStitch { spans_added: number; links: Array<{ child_span: string; parent_span: string; confidence: "thread" | "connection" | "connection-nat" | "wakeup" | "inferred" }>; partial: boolean }
 export interface ObsPodMetrics {

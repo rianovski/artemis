@@ -1,9 +1,10 @@
 //! Sealed trace blocks: whole traces moved out of the in-memory head into
 //! immutable files (`artemis_storage::block`), one per tenant per seal.
 //!
-//! Spans are sorted by trace ID and cut into frames that never split a
-//! trace; a frame's key is its first and last trace ID, so the frames of a
-//! block cover disjoint, ascending ID ranges. Block metadata keeps a bloom
+//! Spans are sorted by trace ID and cut into frames; a frame's key is its
+//! first and last trace ID, so the frames of a block cover ascending ID
+//! ranges. A trace is split only past `SPLIT_BYTES`: consecutive frames then
+//! share its ID. Block metadata keeps a bloom
 //! filter of the block's trace IDs, one bloom filter per frame of the
 //! engine's index keys (resource or span attribute = value) its spans
 //! carry, the journal sequence the seal covered (replayed spans at or below
@@ -18,7 +19,7 @@
 
 use std::{
     cmp::Reverse,
-    collections::{BTreeMap, BTreeSet, BinaryHeap},
+    collections::{BTreeMap, BTreeSet, BinaryHeap, HashSet},
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -35,9 +36,14 @@ use crate::{
     model::{self, Context, Entry, SharedContext, SpanId, TraceId},
 };
 
-/// Encoded span bytes per frame before a new one starts (a trace is never
-/// split, so one large trace may exceed it).
+/// Encoded span bytes per frame before the next trace starts a new one.
 const FRAME_BYTES: usize = 1 << 20;
+/// Encoded span bytes per frame before even the same trace goes on in a new
+/// one. One trace of the hub outgrew the block crate's 256 MiB frame when
+/// its hour's seals were joined; every merge of that hour failed, no later
+/// hour was tried, and each ingester kept 41 000 seals (2026-12-22).
+/// Versions up to 0.2.211 refuse a block with a split trace.
+const SPLIT_BYTES: usize = 8 << 20;
 const BLOOM_BITS_PER_KEY: usize = 10;
 const BLOOM_HASHES: u32 = 7;
 
@@ -234,6 +240,7 @@ struct Writer<'a> {
     min_time: u64,
     max_time: u64,
     rollup: crate::rollup::Builder,
+    summaries: crate::summary::Writer,
 }
 
 impl<'a> Writer<'a> {
@@ -261,21 +268,26 @@ impl<'a> Writer<'a> {
             min_time: u64::MAX,
             max_time: 0,
             rollup: crate::rollup::Builder::default(),
+            summaries: crate::summary::Writer::create(&directory(root, tenant).join(name)),
         })
     }
 
+    /// Adds spans of `trace`; a trace may come in several calls in a row.
     fn trace<'e>(
         &mut self,
         trace: TraceId,
         spans: impl IntoIterator<Item = &'e Entry>,
     ) -> Result<(), Error> {
-        if self.frame_bytes >= FRAME_BYTES {
+        if self.frame_bytes >= FRAME_BYTES && self.last != trace {
             self.flush()?;
         }
         self.bloom.insert(&trace);
-        self.first.get_or_insert(trace);
-        self.last = trace;
         for entry in spans {
+            if self.frame_bytes >= SPLIT_BYTES {
+                self.flush()?;
+            }
+            self.first.get_or_insert(trace);
+            self.last = trace;
             let span = &entry.span;
             self.frame_bytes += span.encoded_len();
             self.frame_time.0 = self.frame_time.0.min(span.start_time_unix_nano);
@@ -295,6 +307,7 @@ impl<'a> Writer<'a> {
             };
             self.groups[context as usize].push(span.clone());
             self.rollup.add(entry);
+            self.summaries.add(entry);
             self.frame_spans += 1;
         }
         Ok(())
@@ -362,6 +375,7 @@ impl<'a> Writer<'a> {
             .writer
             .finish(&BTreeMap::new(), &meta.encode_to_vec())?;
         crate::rollup::write(&path, rollup);
+        self.summaries.finish(&path);
         Ok(path)
     }
 }
@@ -390,7 +404,9 @@ pub(crate) fn write(
 
 /// Merges `inputs` (blocks of one tenant) into one block, walking their
 /// frames in trace-ID order, one decoded frame per input at a time. A trace
-/// held by several inputs is joined; a span held twice is kept once.
+/// held by several inputs is joined; a span held twice is kept once. Its
+/// spans are written as they are read, never all held: one trace may be
+/// hundreds of megabytes.
 pub(crate) fn merge(
     root: &Path,
     tenant: &str,
@@ -451,21 +467,19 @@ pub(crate) fn merge(
     }
     let mut written = 0;
     while let Some(Reverse((id, _))) = heap.peek().copied() {
-        let mut spans: BTreeMap<SpanId, Entry> = BTreeMap::new();
+        let mut seen: HashSet<SpanId> = HashSet::new();
         while let Some(&Reverse((next, index))) = heap.peek() {
             if next != id {
                 break;
             }
             heap.pop();
-            let (_, entries) = pending[index].take().expect("pending trace");
-            for entry in entries {
-                spans.entry(entry.span_id).or_insert(entry);
-            }
+            let (_, mut entries) = pending[index].take().expect("pending trace");
+            entries.retain(|entry| seen.insert(entry.span_id));
+            writer.trace(id, &entries)?;
             if let Some(next) = advance(index, &mut cursors, &mut pending)? {
                 heap.push(Reverse((next, index)));
             }
         }
-        writer.trace(id, spans.values())?;
         written += 1;
     }
     writer.finish(
@@ -505,7 +519,8 @@ pub(crate) struct Sealed {
     replaces: Vec<String>,
     bloom: Bloom,
     frame_keys: Vec<Bloom>,
-    /// Each frame's first and last trace ID, ascending and disjoint.
+    /// Each frame's first and last trace ID, ascending; a split trace ends
+    /// one frame and starts the next.
     ranges: Vec<(TraceId, TraceId)>,
 }
 
@@ -523,6 +538,19 @@ pub(crate) fn warm(mut blocks: Vec<Arc<Sealed>>) {
     let spawned = std::thread::Builder::new()
         .name("trace-cache-warm".into())
         .spawn(move || {
+            // Before the caches, which take half an hour to fill: without
+            // them every search of the last hours decodes frames. Newest
+            // first; older blocks get theirs from the merges.
+            let mut written = 0usize;
+            for block in blocks.iter().rev() {
+                if block.max_time + SUMMARY_WINDOW < newest {
+                    break;
+                }
+                written += usize::from(crate::summary::write_missing(block).unwrap_or(false));
+            }
+            if written > 0 {
+                tracing::info!(written, "trace summaries written for older blocks");
+            }
             let mut outdated = Vec::new();
             for block in &blocks {
                 if crate::rollup::Rollup::cached(block.path())
@@ -584,6 +612,9 @@ pub(crate) fn rewrite_outdated(blocks: &[Arc<Sealed>]) {
 
 /// How far back from the newest block `warm` reads rollups, and span IDs.
 const WARM_WINDOW: u64 = 24 * 3_600_000_000_000;
+/// How far back it writes summaries for blocks without: the hours merges
+/// leave alone, and the one before.
+const SUMMARY_WINDOW: u64 = 4 * 3_600_000_000_000;
 const KEYS_WINDOW: u64 = 2 * 3_600_000_000_000;
 
 /// Bytes and entries held by the span-ID cache, for `/metrics`.
@@ -747,7 +778,10 @@ pub(crate) fn open_all(root: &Path, tenant: &str) -> Result<Vec<Arc<Sealed>>, Er
     };
     // A rollup whose block is gone (a crash between the two deletes, or a
     // version that knew no rollups deleted the block) is removed.
-    for path in paths.iter().filter(|path| crate::rollup::is_rollup(path)) {
+    for path in paths
+        .iter()
+        .filter(|path| crate::rollup::is_rollup(path) || crate::summary::is_summary(path))
+    {
         if !path.with_extension("blk").exists() {
             remove_file(path)?;
         }
@@ -805,11 +839,7 @@ pub(crate) fn open_one(path: &Path, tenant: &str) -> Result<Sealed, Error> {
         ) else {
             return Err(corrupt("sealed trace frame key"));
         };
-        if first > last
-            || ranges
-                .last()
-                .is_some_and(|(_, previous)| *previous >= first)
-        {
+        if first > last || ranges.last().is_some_and(|(_, previous)| *previous > first) {
             return Err(corrupt("sealed trace frame order"));
         }
         ranges.push((first, last));
@@ -870,9 +900,10 @@ pub(crate) fn retire(block: &Sealed) -> Result<(), Error> {
     remove(block.path())
 }
 
-/// Deletes a block file and its rollup; one already gone counts as deleted.
+/// Deletes a block file, its rollup and its summaries; one already gone counts as deleted.
 pub(crate) fn remove(path: &Path) -> Result<(), Error> {
     remove_file(&crate::rollup::path_of(path))?;
+    remove_file(&crate::summary::path_of(path))?;
     remove_file(path)
 }
 
@@ -938,16 +969,14 @@ impl Sealed {
             .collect()
     }
 
-    /// The frame that may hold `trace`.
-    pub(crate) fn frame_of(&self, trace: &TraceId) -> Option<u32> {
+    /// The frames that may hold `trace`: at most one, unless it was split.
+    pub(crate) fn frames_of(&self, trace: &TraceId) -> std::ops::Range<u32> {
         if !self.bloom.may_contain(trace) {
-            return None;
+            return 0..0;
         }
-        let index = self.ranges.partition_point(|(_, last)| last < trace);
-        self.ranges
-            .get(index)
-            .filter(|(first, _)| first <= trace)
-            .map(|_| index as u32)
+        let from = self.ranges.partition_point(|(_, last)| last < trace);
+        let to = self.ranges.partition_point(|(first, _)| first <= trace);
+        from as u32..to.max(from) as u32
     }
 
     /// Every (trace, span) ID of the block, sorted, read once per process
@@ -1227,12 +1256,12 @@ impl Sealed {
     }
 
     pub(crate) fn trace(&self, trace: &TraceId) -> Result<Vec<Entry>, Error> {
-        let Some(frame) = self.frame_of(trace) else {
-            return Ok(Vec::new());
-        };
-        let mut entries = self.entries(frame)?;
-        entries.retain(|entry| entry.trace_id == *trace);
-        Ok(entries)
+        let mut found = Vec::new();
+        for frame in self.frames_of(trace) {
+            let entries = self.entries(frame)?;
+            found.extend(entries.into_iter().filter(|entry| entry.trace_id == *trace));
+        }
+        Ok(found)
     }
 }
 
@@ -1430,7 +1459,7 @@ mod tests {
         }
         // IDs the block does not hold: the bloom or the ranges say no.
         let misses = (5000..15_000)
-            .filter(|n| block.frame_of(&trace_id(*n)).is_some())
+            .filter(|n| !block.frames_of(&trace_id(*n)).is_empty())
             .count();
         assert!(misses < 300, "{misses} false positives in 10,000");
         for n in 5000..5100 {
@@ -1520,5 +1549,56 @@ mod tests {
         let blocks = open_all(dir.path(), "alpha").unwrap();
         assert_eq!(blocks.len(), 1);
         assert_eq!(blocks[0].level, 1);
+    }
+
+    /// One trace larger than a frame may be, in every input: its spans go
+    /// over several frames and every read finds all of them.
+    #[test]
+    fn a_trace_larger_than_a_frame_is_split_and_read_whole() {
+        let dir = tempfile::tempdir().unwrap();
+        let huge = trace_id(500);
+        let block = |seal: u64| {
+            let mut spans = entries(0..1000, 1_000_000);
+            spans.retain(|entry| entry.trace_id != huge);
+            let sample = spans[0].clone();
+            for n in 0..12_000u64 {
+                let mut entry = sample.clone();
+                entry.trace_id = huge;
+                entry.span.trace_id = huge.to_vec();
+                // Half of the spans are in both inputs.
+                entry.span_id = (seal * 6_000 + n + 1).to_be_bytes();
+                entry.span.span_id = entry.span_id.to_vec();
+                entry.span.attributes = vec![text("pad", &"x".repeat(1_500))];
+                spans.push(entry);
+            }
+            let path = write(dir.path(), "alpha", &grouped(&spans), seal + 1, &policy()).unwrap();
+            open_one(&path, "alpha").unwrap()
+        };
+        let (a, b) = (block(0), block(1));
+        assert!(a.frames_of(&huge).len() > 1, "not split");
+        let path = merge(dir.path(), "alpha", &[&a, &b], &policy()).unwrap();
+        let merged = open_one(&path, "alpha").unwrap();
+        assert!(merged.frames_of(&huge).len() > 2);
+        assert!(
+            merged
+                .block
+                .frames()
+                .iter()
+                .all(|frame| (frame.decoded_bytes() as usize) < 2 * SPLIT_BYTES)
+        );
+        assert_eq!(merged.trace(&huge).unwrap().len(), 18_000);
+        for n in [0, 499, 501, 999] {
+            assert_eq!(merged.trace(&trace_id(n)).unwrap().len(), 3, "trace {n}");
+        }
+        let all: usize = (0..merged.frame_count() as u32)
+            .map(|frame| merged.entries_once(frame).unwrap().len())
+            .sum();
+        assert_eq!(all, 18_000 + 999 * 3);
+        let found = crate::summary::read(&path, &[huge, trace_id(3)]).unwrap();
+        let spans = |id: TraceId| -> u64 {
+            let (_, summary) = found.iter().find(|(trace, _)| *trace == id).unwrap();
+            summary.services.iter().map(|service| service.spans).sum()
+        };
+        assert_eq!((spans(huge), spans(trace_id(3))), (18_000, 3));
     }
 }

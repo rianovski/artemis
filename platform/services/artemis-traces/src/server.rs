@@ -69,6 +69,8 @@ pub const QUERY_QUEUE: usize = 128;
 pub const SEARCH_THREADS: usize = 8;
 /// A search taking this long logs where its time went.
 const SLOW_SEARCH_SECS: f64 = 1.0;
+/// How long one maintenance pass goes on merging sealed blocks.
+const MERGE_FOR: std::time::Duration = std::time::Duration::from_secs(45);
 pub const SEARCH_QUEUE: usize = 64;
 /// Metrics queries over more than LONG_RANGE_SECONDS get their own slot:
 /// a cold 24 h panel scanned for minutes and every 1 h panel behind it
@@ -502,14 +504,26 @@ impl Traces {
     }
     /// One maintenance pass, counted in `/metrics`.
     pub async fn maintenance(&self) -> Result<(), &'static str> {
-        let result = self.maintain().await;
+        // Merges go on while there are more, most of a pass's interval: at
+        // one a pass a backlog of 41 000 seals would take a day.
+        let began = std::time::Instant::now();
+        let result = loop {
+            match self.maintain().await {
+                Ok(true)
+                    if began.elapsed() < MERGE_FOR
+                        && self.shared.admitting.load(Ordering::Acquire) => {}
+                Ok(_) => break Ok(()),
+                Err(error) => break Err(error),
+            }
+        };
         self.shared.runtime.ops.maintenance_done(result.is_ok());
         result
     }
 
-    async fn maintain(&self) -> Result<(), &'static str> {
+    /// Whether it merged blocks, so that more may be waiting.
+    async fn maintain(&self) -> Result<bool, &'static str> {
         let Ok(permit) = self.shared.requests.clone().try_acquire_owned() else {
-            return Ok(());
+            return Ok(false);
         };
         let this = self.clone();
         tokio::task::spawn_blocking(move || {
@@ -550,16 +564,19 @@ impl Traces {
                 }
             }
             let Some(job) = engine.compaction() else {
-                return Ok(());
+                return Ok(false);
             };
             drop(engine);
-            // One merge a pass, written without the engine's lock; a failed
-            // merge leaves its inputs in place and is tried again next pass.
-            let path = match job.run() {
-                Ok(path) => path,
+            // Written without the engine's lock; a failed merge leaves its
+            // inputs in place.
+            let merged = match job.run() {
+                Ok(merged) => merged,
                 Err(error) => {
-                    tracing::warn!(%error, "trace block merge failed");
-                    return Ok(());
+                    tracing::warn!(%error, "trace block merge failed; its hour is left unmerged");
+                    if let Ok(mut engine) = this.shared.engine.lock() {
+                        engine.give_up(&job);
+                    }
+                    return Ok(false);
                 }
             };
             let mut engine = this
@@ -567,11 +584,11 @@ impl Traces {
                 .engine
                 .lock()
                 .map_err(|_| "trace state lock failed")?;
-            if engine.finish_compaction(job, &path).is_err() {
+            if engine.finish_compaction(job, merged).is_err() {
                 this.shared.healthy.store(false, Ordering::Release);
                 return Err("trace block merge swap failed");
             }
-            Ok(())
+            Ok(true)
         })
         .await
         .map_err(|_| "trace maintenance task failed")?

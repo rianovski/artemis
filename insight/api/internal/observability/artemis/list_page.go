@@ -60,7 +60,12 @@ type TraceSample struct {
 	Slices int `json:"slices"`
 	// Finer: Round+1 reads more parts (a denser sample), until maxSpreadRound.
 	Finer bool `json:"finer"`
+	// Failed is how many parts could not be read: the list lacks their matches.
+	Failed int `json:"failed,omitempty"`
 }
+
+// hasHoles: a list that lacks a part is read again soon (shared.go).
+func (t TraceSample) hasHoles() bool { return t.Failed > 0 }
 
 const (
 	spreadSlices   = 20
@@ -70,43 +75,98 @@ const (
 	maxSpreadRound = 2
 )
 
-// spreadPage reads [start, end) in spreadSlices<<round slices at once, at most
-// spreadWorkers at a time, so the list spans the whole range and not only its
-// last minutes. Bounds are whole seconds, as Tempo's are.
-func spreadPage[T any](ctx context.Context, start, end time.Time, round int, read func(ctx context.Context, from, to time.Time, limit int) ([]T, error), at func(T) time.Time) ([]T, TraceSample, error) {
-	if round < 0 {
-		round = 0
+// spreadWindow is one part of the range a list is read in.
+type spreadWindow struct{ from, to time.Time }
+
+// newestFirst is how much of the range's end is read on its own, before the
+// rest of a slice longer than splitNewest: most readers look for what just
+// happened, and a minute answers at once.
+const (
+	newestFirst = time.Minute
+	splitNewest = 5 * time.Minute
+)
+
+// spreadWindows cuts [start, end) in about n parts, newest first. Their
+// bounds are multiples of the part's length since the epoch, not distances
+// from now: read again a minute later the past parts ask the store the same
+// question, which it answers from its cache.
+func spreadWindows(start, end time.Time, n int) []spreadWindow {
+	step := max(end.Sub(start)/time.Duration(max(n, 1)), time.Second).Truncate(time.Second)
+	secs := int64(step / time.Second)
+	grid := time.Unix(end.Unix()/secs*secs, 0).UTC()
+	out := []spreadWindow{}
+	to := end
+	if grid.Before(end) && grid.After(start) {
+		if step > splitNewest && end.Sub(grid) > newestFirst {
+			edge := end.Add(-newestFirst).Truncate(time.Second)
+			out = append(out, spreadWindow{edge, end})
+			to = edge
+		}
+		out = append(out, spreadWindow{grid, to})
+		to = grid
 	}
-	if round > maxSpreadRound {
-		round = maxSpreadRound
+	for to.After(start) {
+		from := to.Add(-step)
+		if !from.After(start) {
+			from = start
+		}
+		out = append(out, spreadWindow{from, to})
+		to = from
 	}
+	return out
+}
+
+// spreadPage reads [start, end) in spreadSlices<<round slices, newest first,
+// at most spreadWorkers at a time, so the list spans the whole range and not
+// only its last minutes. Bounds are whole seconds, as Tempo's are. soFar,
+// when given, gets the items of the slices read so far each time one lands.
+// Slices that could not be read are counted in the sample; the page fails
+// only when none could.
+func spreadPage[T any](ctx context.Context, start, end time.Time, round int, read func(ctx context.Context, from, to time.Time, limit int) ([]T, error), at func(T) time.Time, soFar func([]T, TraceSample)) ([]T, TraceSample, error) {
+	round = min(max(round, 0), maxSpreadRound)
 	n := spreadSlices << round
 	if secs := int(end.Sub(start) / time.Second); secs < n {
 		n = max(secs, 1)
 	}
-	step := end.Sub(start) / time.Duration(n)
-	got := make([][]T, n)
-	full := make([]bool, n)
-	errs := make([]error, n)
+	windows := spreadWindows(start, end, n)
+	got := make([][]T, len(windows))
+	var (
+		mu       sync.Mutex
+		wait     sync.WaitGroup
+		done     int
+		sample   = TraceSample{Round: round, Slices: len(windows)}
+		firstErr error
+	)
+	collect := func() []T {
+		items := []T{}
+		for i := range got {
+			items = append(items, got[i]...)
+		}
+		return items
+	}
 	slots := make(chan struct{}, spreadWorkers)
-	var wait sync.WaitGroup
-	for i := 0; i < n; i++ {
-		to := end.Add(-time.Duration(i) * step)
-		from := to.Add(-step)
-		if i == n-1 {
-			from = start
+	for i, window := range windows {
+		slots <- struct{}{}
+		if ctx.Err() != nil || abandoned(ctx) {
+			<-slots
+			break
 		}
 		wait.Add(1)
-		slots <- struct{}{}
-		go func(i int, from, to time.Time) {
+		go func() {
 			defer wait.Done()
 			defer func() { <-slots }()
-			list, err := read(ctx, from.Truncate(time.Second), tempoEnd(to), spreadPerSlice)
+			list, err := read(ctx, window.from.Truncate(time.Second), tempoEnd(window.to), spreadPerSlice)
+			mu.Lock()
+			defer mu.Unlock()
+			done++
 			if err != nil {
-				errs[i] = err
+				sample.Failed++
+				if firstErr == nil {
+					firstErr = err
+				}
 				return
 			}
-			full[i] = len(list) >= spreadPerSlice
+			sample.Sampled = sample.Sampled || len(list) >= spreadPerSlice
 			for _, item := range list {
 				// The store matches spans that overlap the window, so a trace
 				// may start a moment before the slice: it is kept while it is
@@ -115,18 +175,23 @@ func spreadPage[T any](ctx context.Context, start, end time.Time, round int, rea
 					got[i] = append(got[i], item)
 				}
 			}
-		}(i, from, to)
+			if soFar != nil && done < len(windows) {
+				if items := collect(); len(items) > 0 {
+					soFar(items, sample)
+				}
+			}
+		}()
 	}
 	wait.Wait()
-	sample := TraceSample{Round: round, Slices: n}
-	items := []T{}
-	for i := range got {
-		if errs[i] != nil {
-			return nil, sample, errs[i]
+	if done < len(windows) {
+		if err := ctx.Err(); err != nil {
+			return nil, sample, err
 		}
-		sample.Sampled = sample.Sampled || full[i]
-		items = append(items, got[i]...)
+		return nil, sample, errAbandoned
+	}
+	if sample.Failed == len(windows) {
+		return nil, sample, firstErr
 	}
 	sample.Finer = sample.Sampled && round < maxSpreadRound && n == spreadSlices<<round
-	return items, sample, nil
+	return collect(), sample, nil
 }

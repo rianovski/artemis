@@ -12,4 +12,5 @@ mod sealed;
 pub mod server;
 mod service_graph;
 pub mod servicegraph;
+mod summary;
 mod tempo;

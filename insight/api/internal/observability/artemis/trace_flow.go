@@ -410,27 +410,34 @@ func (s *Service) Spans(ctx context.Context, w Workspace, r Range, f TraceFilter
 		return nil, err
 	}
 	key := fmt.Sprintf("spans|%s|%s|%q|%d", w.Key(), r.Key, f.Query, f.Round)
-	if value, ok := s.cached(key); ok {
-		return value.(*SpanHits), nil
+	value, err := s.shared(withoutWarming(ctx), key, r, func(ctx context.Context) (any, error) { return s.spansRead(ctx, w, r, f) })
+	if err != nil {
+		return nil, err
 	}
+	return value.(*SpanHits), nil
+}
+
+func (s *Service) spansRead(ctx context.Context, w Workspace, r Range, f TraceFilter) (*SpanHits, error) {
 	end := s.endOf(r)
 	read := func(ctx context.Context, from, to time.Time, limit int) ([]SpanHit, error) {
 		return s.lt.TempoSpans(ctx, traceQL(w, f), from, to, limit)
 	}
-	list, sample, err := spreadPage(ctx, end.Add(-r.Duration), end, f.Round, read, func(h SpanHit) time.Time { return h.Start })
+	page := func(list []SpanHit, sample TraceSample) *SpanHits {
+		found := []SpanHit{}
+		seen := map[string]bool{}
+		for _, h := range list {
+			if id := h.TraceID + "/" + h.SpanID; !seen[id] {
+				seen[id] = true
+				found = append(found, h)
+			}
+		}
+		sort.Slice(found, func(i, j int) bool { return found[i].Start.After(found[j].Start) })
+		return &SpanHits{Workspace: w, Range: r.Key, GeneratedAt: end.UTC(), Spans: found, TraceSample: sample}
+	}
+	list, sample, err := spreadPage(ctx, end.Add(-r.Duration), end, f.Round, read, func(h SpanHit) time.Time { return h.Start },
+		func(list []SpanHit, sample TraceSample) { publishPart(ctx, page(list, sample)) })
 	if err != nil {
 		return nil, err
 	}
-	found := []SpanHit{}
-	seen := map[string]bool{}
-	for _, h := range list {
-		if id := h.TraceID + "/" + h.SpanID; !seen[id] {
-			seen[id] = true
-			found = append(found, h)
-		}
-	}
-	sort.Slice(found, func(i, j int) bool { return found[i].Start.After(found[j].Start) })
-	out := &SpanHits{Workspace: w, Range: r.Key, GeneratedAt: s.endOf(r).UTC(), Spans: found, TraceSample: sample}
-	s.remember(key, out)
-	return out, nil
+	return page(list, sample), nil
 }

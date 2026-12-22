@@ -33,11 +33,12 @@ export function coverageText(last: ListPageInfo | null | undefined, now = Date.n
 }
 
 /** How a trace or span list was read (TraceSample in the API). */
-export interface TraceSampleInfo { sampled?: boolean; round?: number; slices?: number; finer?: boolean }
+export interface TraceSampleInfo { sampled?: boolean; round?: number; slices?: number; finer?: boolean; /** Parts that could not be read. */ failed?: number }
 
 /** What a trace or span list holds, said plainly. */
 export function sampleText(last: TraceSampleInfo | null | undefined): string {
   if (!last) return "";
+  if (last.failed) return `${last.failed} of ${last.slices ?? 20} parts of the range could not be read; they are asked for again shortly.`;
   if (!last.sampled) return "Every match in the range.";
   return `A sample spread over the whole range: up to 10 from each of ${last.slices ?? 20} equal parts.${last.finer ? "" : " Narrow the range to see every match."}`;
 }

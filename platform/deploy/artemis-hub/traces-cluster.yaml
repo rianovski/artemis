@@ -81,15 +81,18 @@ spec:
             periodSeconds: 5
           startupProbe:
             httpGet: {path: /readyz, port: admin}
+            # A start reads every block's footer: 41 000 of them took ten
+            # minutes, the old limit, and the pod was killed (2026-12-22).
             periodSeconds: 2
-            failureThreshold: 300
+            failureThreshold: 900
           livenessProbe:
             httpGet: {path: /healthz, port: admin}
             periodSeconds: 10
             failureThreshold: 6
           resources:
             requests: {cpu: "1", memory: 2Gi}
-            limits: {cpu: "6", memory: 10Gi}
+            # Joining a whole hour took an ingester to 9.6 GiB (2026-12-22).
+            limits: {cpu: "6", memory: 12Gi}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -105,7 +108,9 @@ spec:
       spec:
         accessModes: [ReadWriteOnce]
         storageClassName: longhorn-single
-        resources: {requests: {storage: 80Gi}}
+        # Sized for 15 days. A StatefulSet does not let this line change: on a
+        # running hub grow the three claims instead and keep the old value here.
+        resources: {requests: {storage: 150Gi}}
 ---
 apiVersion: v1
 kind: Service

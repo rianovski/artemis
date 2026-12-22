@@ -88,8 +88,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     .max(artemis_traces::server::retention_floor(retention_secs)?),
             )?;
             while let Some(job) = engine.compaction() {
-                let path = job.run()?;
-                engine.finish_compaction(job, &path)?;
+                let merged = job.run()?;
+                engine.finish_compaction(job, merged)?;
             }
             println!(
                 "{}",

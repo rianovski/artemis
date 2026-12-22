@@ -1,5 +1,18 @@
 # Changelog
 
+## Next
+
+- Traces: a trace past 8 MiB is split over several frames, so one very large
+  trace no longer stops an hour's blocks from merging. **0.2.211 and earlier
+  cannot open a block that holds a split trace: do not roll a traces store
+  back once this version has merged one.**
+- Traces: a failed merge no longer blocks the other hours, the newest settled
+  hour merges first, and a pass goes on for up to 45 s.
+- Traces: each block gets a `.sum` file with its traces' times, root and spans
+  per service, so a search no longer decodes whole frames for them. With
+  encryption at rest on, it is encrypted like the block.
+- Stores may take 30 minutes to start before Kubernetes restarts them.
+
 ## 0.2.211
 
 - Add optional encryption at rest (AES-256-GCM) for metrics, traces, logs,

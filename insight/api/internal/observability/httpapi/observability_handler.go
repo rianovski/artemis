@@ -1415,19 +1415,25 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 			return
 		}
 		filter.Round = round
+		// The first page may come in parts, which it asks for again; Load
+		// more asks once and takes the whole answer.
+		ctx := r.Context()
+		if round == 0 {
+			ctx = artemis.WithPartial(ctx)
+		}
 		switch page {
 		case "spans":
-			body, err = h.metrics.Spans(r.Context(), want, rng, filter)
+			body, err = h.metrics.Spans(ctx, want, rng, filter)
 		case "trace-flow":
 			body, err = h.metrics.TraceFlow(r.Context(), want, rng, filter)
 		default:
-			body, err = h.metrics.Traces(r.Context(), want, rng, filter)
+			body, err = h.metrics.Traces(ctx, want, rng, filter)
 		}
 	case "trace":
 		if query.Get("connected") == "1" {
 			body, err = h.metrics.ConnectedTrace(r.Context(), want, traceIDParam(query.Get("trace_id")), rng)
 		} else {
-			body, err = h.metrics.TraceDetail(r.Context(), want, traceIDParam(query.Get("trace_id")))
+			body, err = h.metrics.TraceDetail(artemis.WithPartial(r.Context()), want, traceIDParam(query.Get("trace_id")))
 		}
 		if errors.Is(err, artemis.ErrNotFound) {
 			writeJSONError(w, http.StatusNotFound, "trace not found")

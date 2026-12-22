@@ -525,7 +525,7 @@ function SpanPane({ api, workspace, trace, span, totalSelf, colorOf, onTrace, jo
       {tab === "logs" && (logs.length ? <LogTable lines={logs} onTrace={onTrace} /> : nearby.length ? <>
         <p className="muted">{span.service} does not write the trace ID to its logs. These lines came from the same pod within 2 seconds of this span, so some may belong to other requests.</p>
         <LogTable lines={nearby} onTrace={onTrace} />
-      </> : <p className="muted obs-empty">No logs from {span.service} around this span.</p>)}
+      </> : <p className="muted obs-empty">{trace.logs_pending ? "Reading logs…" : `No logs from ${span.service} around this span.`}</p>)}
       {tab === "sql" && <Sql api={api} workspace={workspace} trace={trace} span={span} />}
       {tab === "profiles" && <Profiles api={api} workspace={workspace} trace={trace} span={span} />}
     </div>
