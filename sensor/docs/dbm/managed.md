@@ -33,12 +33,23 @@ Artemis Insight must run phase 17.3d's control endpoint before agents 0.18.1
 are published: an older one would read the component's request as the
 controller's check-in.
 
-SQL Server without the TLS switch still encrypts the connection but does not
-verify the server's certificate (most internal servers have a self-signed
-one); with it, the certificate is verified.
+SQL Server always encrypts the connection; the server's certificate is
+verified only with TLS on and verified (most internal servers have a
+self-signed one).
 
 A new install has a new key: the boxes no longer open, the database shows
 "re-enter the password", and it is added again.
+
+PostgreSQL follows libpq's `sslmode`. Artemis Insight sends two switches, `tls` and
+`tls_verify`: TLS off gives `disable`; TLS on without verifying gives
+`require`, which encrypts without verifying the server's certificate (Google
+AlloyDB and Cloud SQL serve a self-signed one that is itself a CA, refused as a
+server's certificate with `CaUsedAsEndEntity`); TLS on and verified gives
+`verify-full`, the certificate and host name verified against the public roots.
+An older Artemis Insight that sends no `tls_verify` gets TLS verified, as before. SQL Server
+trusts the server's certificate unless TLS is on and verified. A DSN in an
+environment variable can ask for `verify-full` (or `verify-ca`, read the same)
+with the instance's `ca_env`.
 
 MySQL over TLS is not supported yet (the agent's MySQL client has no TLS
 option); PostgreSQL and SQL Server honour the TLS switch.

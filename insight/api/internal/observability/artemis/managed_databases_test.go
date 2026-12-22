@@ -93,6 +93,23 @@ func TestManagedDatabaseInputValid(t *testing.T) {
 	}
 }
 
+func TestManagedDatabaseVerifyNeedsTLS(t *testing.T) {
+	in := ManagedDatabaseInput{Cluster: "demo-shop-dev", Name: "orders-db", Engine: "postgres", Host: "10.0.3.12",
+		Mode: DatabaseModeExisting, Username: "artemis_monitor", Password: "pw", TLS: true, TLSVerify: true}
+	if err := in.Valid(); err != nil || !in.TLS || !in.TLSVerify {
+		t.Fatalf("TLS verified: %+v %v", in, err)
+	}
+	in.TLSVerify = false
+	if err := in.Valid(); err != nil || !in.TLS || in.TLSVerify {
+		t.Fatalf("TLS without verifying (AlloyDB): %+v %v", in, err)
+	}
+	// A plain connection has nothing to verify, whatever the form sent.
+	in.TLS, in.TLSVerify = false, true
+	if err := in.Valid(); err != nil || in.TLSVerify {
+		t.Fatalf("plain: %+v %v", in, err)
+	}
+}
+
 func TestMonitorPasswordMeetsPolicy(t *testing.T) {
 	pw, err := monitorPassword()
 	if err != nil || len(pw) != 31 || strings.ContainsAny(pw, `'"\;`) {
@@ -237,7 +254,7 @@ func TestManagedDatabasesThroughControl(t *testing.T) {
 
 	// Edit: host and TLS change with no password, so the saved box stays.
 	revision := ask(AgentReport{}).Databases.Revision
-	edit := ManagedDatabaseInput{Cluster: cluster, Name: "orders-db", Engine: "postgres", Host: "db2.internal", Port: 5433, TLS: true,
+	edit := ManagedDatabaseInput{Cluster: cluster, Name: "orders-db", Engine: "postgres", Host: "db2.internal", Port: 5433, TLS: true, TLSVerify: true,
 		Mode: DatabaseModeExisting, Username: MonitorUser}
 	if err := edit.ValidEdit(); err != nil {
 		t.Fatal(err)
@@ -246,11 +263,11 @@ func TestManagedDatabasesThroughControl(t *testing.T) {
 		t.Fatalf("an add still needs a password: %v", err)
 	}
 	edited, ok, err := store.UpdateManagedDatabase(ctx, saved.ID, edit, "admin")
-	if err != nil || !ok || edited.Host != "db2.internal" || edited.Port != 5433 || !edited.TLS || edited.Status != "waiting" || edited.Username != MonitorUser {
+	if err != nil || !ok || edited.Host != "db2.internal" || edited.Port != 5433 || !edited.TLS || !edited.TLSVerify || edited.Status != "waiting" || edited.Username != MonitorUser {
 		t.Fatalf("edit: %+v %v %v", edited, ok, err)
 	}
 	after := ask(AgentReport{}).Databases
-	if after.Revision == revision || after.Items[0].Host != "db2.internal" {
+	if after.Revision == revision || after.Items[0].Host != "db2.internal" || !after.Items[0].TLS || !after.Items[0].TLSVerify {
 		t.Fatalf("the agent did not get the edit: %+v", after)
 	}
 	if again, err := openBox(t, after.Items[0].Password, ecdhKey, SealAAD(cluster, item.ID, "password")); err != nil || again != monitor {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ObsManagedDatabase } from "../api/observability.ts";
-import { blankDatabase, databaseStatus, defaultPort, editDatabase, formIssue, formProblem, keepsPassword, managedService, suggestName } from "./observabilityDatabases.ts";
+import { blankDatabase, connectHint, databaseStatus, defaultPort, editDatabase, formIssue, formProblem, keepsPassword, managedService, suggestName, tlsForEngine, tlsLabel, tlsSwitch } from "./observabilityDatabases.ts";
 
 test("suggests a name from the host", () => {
   assert.equal(suggestName("Orders-DB.internal.example.com"), "orders-db");
@@ -24,7 +24,7 @@ test("says what blocks the form", () => {
 });
 
 test("shows where a database stands", () => {
-  const base: ObsManagedDatabase = { id: 1, cluster: "c", project: "", name: "db", engine: "postgres", host: "h", port: 5432, database: "postgres", tls: false,
+  const base: ObsManagedDatabase = { id: 1, cluster: "c", project: "", name: "db", engine: "postgres", host: "h", port: 5432, database: "postgres", tls: false, tls_verify: false,
     username: "artemis_monitor", admin_user: "postgres", key_current: true, status: "waiting", message: "", checked_at: null, created_by: "a", created_at: "" };
   assert.equal(databaseStatus(base).label, "setting up");
   assert.equal(databaseStatus({ ...base, admin_user: "" }).label, "waiting");
@@ -46,7 +46,7 @@ test("reads managed cloud databases from the host", () => {
 
 test("an edit keeps the sealed password only for the same user under the current agent key", () => {
   const saved: ObsManagedDatabase = { id: 7, cluster: "c", project: "", name: "shop", engine: "postgres", host: "x.postgres.database.azure.com", port: 5432,
-    database: "app", tls: true, username: "Artemis_Monitor", admin_user: "", key_current: true, status: "ok", message: "", checked_at: null, created_by: "a", created_at: "" };
+    database: "app", tls: true, tls_verify: true, username: "Artemis_Monitor", admin_user: "", key_current: true, status: "ok", message: "", checked_at: null, created_by: "a", created_at: "" };
   const form = editDatabase(saved);
   assert.equal(form.password, "");
   assert.equal(form.mode, "existing");
@@ -55,4 +55,39 @@ test("an edit keeps the sealed password only for the same user under the current
   assert.equal(formIssue({ ...form, username: "someone" }, saved)?.field, "password");
   assert.equal(formIssue(form, { ...saved, key_current: false })?.message, "Enter the password again: the agent was reinstalled since it was saved.");
   assert.equal(formIssue(form)?.field, "password");
+});
+
+test("TLS starts on without verifying, and follows the engine", () => {
+  const d = blankDatabase("demo-shop-dev", "");
+  assert.deepEqual({ tls: d.tls, tls_verify: d.tls_verify }, { tls: true, tls_verify: false }, "AlloyDB: encrypted, self-signed");
+  assert.deepEqual(tlsForEngine("mysql", { ...d, tls_verify: true }), { tls: false, tls_verify: false }, "the agent has no TLS for MySQL");
+  const mysql = { ...d, engine: "mysql" as const, tls: false, tls_verify: false };
+  assert.deepEqual(tlsForEngine("postgres", mysql), { tls: true, tls_verify: false }, "leaving MySQL turns TLS back on");
+  assert.deepEqual(tlsForEngine("mssql", { ...d, tls_verify: true }), { tls: true, tls_verify: true }, "a choice between PostgreSQL and SQL Server stays");
+  assert.deepEqual(tlsSwitch(false, { tls: true, tls_verify: true }), { tls: false, tls_verify: false }, "nothing to verify without TLS");
+  assert.deepEqual(tlsSwitch(true, { tls: false, tls_verify: false }), { tls: true, tls_verify: false });
+  assert.equal(tlsLabel({ tls: false, tls_verify: false }), "");
+  assert.equal(tlsLabel({ tls: true, tls_verify: false }), "TLS");
+  assert.equal(tlsLabel({ tls: true, tls_verify: true }), "TLS, verified");
+  assert.equal(managedService("x.postgres.database.azure.com", "postgres")?.verify, true, "Azure: public CA");
+  assert.equal(managedService("o.abc.ap-southeast-1.rds.amazonaws.com", "postgres")?.verify, false, "RDS: Amazon's own CA");
+  const saved = { id: 3, cluster: "c", project: "", name: "x", engine: "postgres" as const, host: "h", port: 5432, database: "", tls: false, tls_verify: true,
+    username: "artemis_monitor", admin_user: "", key_current: true, status: "ok", message: "", checked_at: null, created_by: "a", created_at: "" };
+  assert.equal(editDatabase(saved).tls_verify, false, "an edit never verifies a plain connection");
+});
+
+test("says what to do about a refused connection", () => {
+  const refused = 'cannot connect as artemis_monitor: db error: FATAL: no pg_hba.conf entry for host "10.0.3.50", user "artemis_monitor", database "postgres", no encryption';
+  assert.match(connectHint({ engine: "postgres", tls: false, tls_verify: false, message: refused }), /turn on Connect over TLS/);
+  assert.equal(connectHint({ engine: "postgres", tls: true, tls_verify: false, message: refused }), "", "TLS already on: the hint would mislead");
+  const selfSigned = "cannot connect as artemis_monitor: error performing TLS handshake: invalid peer certificate: Other(OtherError(CaUsedAsEndEntity))";
+  assert.match(connectHint({ engine: "postgres", tls: true, tls_verify: true, message: selfSigned }), /turn off Verify the server's certificate/);
+  assert.match(connectHint({ engine: "mssql", tls: true, tls_verify: true, message: "invalid peer certificate: UnknownIssuer" }), /turn off Verify/);
+  assert.match(connectHint({ engine: "postgres", tls: true, tls_verify: false, message: selfSigned }), /agent must be updated/);
+  assert.equal(connectHint({ engine: "postgres", tls: true, tls_verify: false, message: "password authentication failed" }), "");
+  const base: ObsManagedDatabase = { id: 2, cluster: "demo-shop-dev", project: "", name: "orders", engine: "postgres", host: "10.0.0.5", port: 5432, database: "", tls: false, tls_verify: false,
+    username: "artemis_monitor", admin_user: "", key_current: true, status: "error", message: refused, checked_at: null, created_by: "a", created_at: "" };
+  const st = databaseStatus(base);
+  assert.equal(st.label, "cannot connect");
+  assert.ok(st.detail.startsWith(refused) && /Connect over TLS/.test(st.detail), st.detail);
 });

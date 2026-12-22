@@ -12,8 +12,29 @@ export const ENGINES: Array<{ id: ObsDatabaseEngine; label: string; port: number
 export const engineLabel = (engine: string) => ENGINES.find((e) => e.id === engine)?.label ?? engine;
 export const defaultPort = (engine: ObsDatabaseEngine) => ENGINES.find((e) => e.id === engine)?.port ?? 5432;
 
+// TLS starts on: managed servers (AlloyDB, Cloud SQL, Azure, RDS) refuse plain
+// connections, and an AlloyDB on a private IP cannot be told from its host.
+// Verifying starts off: AlloyDB's and Cloud SQL's certificates are self-signed.
 export function blankDatabase(cluster: string, project: string): ObsManagedDatabaseInput {
-  return { cluster, project, name: "", engine: "postgres", host: "", port: 5432, database: "", tls: false, mode: "existing", username: "", password: "" };
+  return { cluster, project, name: "", engine: "postgres", host: "", port: 5432, database: "", tls: true, tls_verify: false, mode: "existing", username: "", password: "" };
+}
+
+export type TlsChoice = Pick<ObsManagedDatabaseInput, "tls" | "tls_verify">;
+
+/** TLS after the engine changes: off for MySQL (the agent has no TLS for it), back on when leaving MySQL, else as chosen. */
+export function tlsForEngine(engine: ObsDatabaseEngine, d: ObsManagedDatabaseInput): TlsChoice {
+  if (engine === "mysql") return { tls: false, tls_verify: false };
+  return d.engine === "mysql" ? { tls: true, tls_verify: false } : { tls: d.tls, tls_verify: d.tls_verify };
+}
+
+/** The TLS switch: turning it off leaves nothing to verify. */
+export function tlsSwitch(on: boolean, d: TlsChoice): TlsChoice {
+  return on ? { tls: true, tls_verify: d.tls_verify } : { tls: false, tls_verify: false };
+}
+
+/** How the list names the connection: "", "TLS" or "TLS, verified". */
+export function tlsLabel(d: TlsChoice): string {
+  return !d.tls ? "" : d.tls_verify ? "TLS, verified" : "TLS";
 }
 
 /** A name from the host, for the Name field until one is typed: orders-db.internal → orders-db, 10.1.2.3 → db-10-1-2-3. */
@@ -28,7 +49,7 @@ export type FormField = "name" | "host" | "port" | "database" | "tls" | "usernam
 /** The form for an entry being edited: the password stays empty to keep the saved one. */
 export function editDatabase(d: ObsManagedDatabase): ObsManagedDatabaseInput {
   return { cluster: d.cluster, project: d.project, name: d.name, engine: d.engine as ObsDatabaseEngine, host: d.host, port: d.port, database: d.database,
-    tls: d.tls, mode: "existing", username: d.username, password: "" };
+    tls: d.tls, tls_verify: d.tls && !!d.tls_verify, mode: "existing", username: d.username, password: "" };
 }
 
 /** Whether an edit may leave the password empty: same monitoring user, sealed to the agent's current key. */
@@ -61,7 +82,10 @@ export type DbStatus = { tone: "ok" | "bad" | "wait"; label: string; detail: str
 export function databaseStatus(d: ObsManagedDatabase): DbStatus {
   if (!d.key_current) return { tone: "bad", label: "re-enter password", detail: "The agent in this cluster was installed again with a new key, so it cannot open the saved password. Edit the database and enter its password again." };
   if (d.status === "ok") return { tone: "ok", label: "monitoring", detail: d.message };
-  if (d.status === "error") return { tone: "bad", label: d.admin_user ? "setup failed" : "cannot connect", detail: d.message };
+  if (d.status === "error") {
+    const hint = connectHint(d);
+    return { tone: "bad", label: d.admin_user ? "setup failed" : "cannot connect", detail: hint ? `${d.message} ${hint}` : d.message };
+  }
   return {
     tone: "wait",
     label: d.admin_user ? "setting up" : "waiting",
@@ -71,18 +95,31 @@ export function databaseStatus(d: ObsManagedDatabase): DbStatus {
   };
 }
 
+/** What to do about a connection error the agent reported, or "" when it says enough itself. */
+export function connectHint(d: Pick<ObsManagedDatabase, "engine" | "tls" | "tls_verify" | "message">): string {
+  const m = d.message;
+  if (!d.tls && /no encryption|SSL (connection is )?required|SSL off/i.test(m))
+    return "The server refuses connections without TLS: edit the database and turn on Connect over TLS.";
+  const certificate = /invalid peer certificate|CaUsedAsEndEntity|UnknownIssuer|NotValidForName|certificate verify failed/i.test(m);
+  if (d.tls && d.tls_verify && certificate)
+    return "The server's certificate cannot be verified (self-signed, as on AlloyDB and Cloud SQL, or a private CA): edit the database and turn off Verify the server's certificate.";
+  if (d.engine === "postgres" && d.tls && !d.tls_verify && /CaUsedAsEndEntity/.test(m))
+    return "Verify is off, but this cluster's agent still verifies the certificate: the agent must be updated to one that reads the setting.";
+  return "";
+}
+
 /** A managed cloud database, read from its host name: what its provider needs before monitoring works. */
-export interface ManagedService { provider: string; tls: boolean; note: string }
+export interface ManagedService { provider: string; tls: boolean; verify: boolean; note: string }
 
 export function managedService(host: string, engine: ObsDatabaseEngine): ManagedService | null {
   const h = host.trim().toLowerCase();
-  if (engine === "postgres" && h.endsWith(".postgres.database.azure.com")) return { provider: "Azure Database for PostgreSQL", tls: true,
+  if (engine === "postgres" && h.endsWith(".postgres.database.azure.com")) return { provider: "Azure Database for PostgreSQL", tls: true, verify: true,
     note: "In the server's Server parameters: allow PG_STAT_STATEMENTS in azure.extensions, add pg_stat_statements to shared_preload_libraries (the server restarts), and turn compute_query_id and track_io_timing on. Its admin login (azure_pg_admin) can be the administrator below." };
-  if (engine === "mysql" && h.endsWith(".mysql.database.azure.com")) return { provider: "Azure Database for MySQL", tls: false,
+  if (engine === "mysql" && h.endsWith(".mysql.database.azure.com")) return { provider: "Azure Database for MySQL", tls: false, verify: false,
     note: "In Server parameters turn performance_schema on (the server restarts). The agent cannot use TLS for MySQL yet, so require_secure_transport must be off for it to connect." };
-  if (engine === "mssql" && h.endsWith(".database.windows.net")) return { provider: "Azure SQL Database", tls: true,
+  if (engine === "mssql" && h.endsWith(".database.windows.net")) return { provider: "Azure SQL Database", tls: true, verify: true,
     note: "Azure SQL requires TLS. Query Store is on by default; the login needs VIEW DATABASE STATE in each database." };
-  if (h.endsWith(".rds.amazonaws.com")) return { provider: "Amazon RDS", tls: engine !== "mysql",
+  if (h.endsWith(".rds.amazonaws.com")) return { provider: "Amazon RDS", tls: engine !== "mysql", verify: false,
     note: engine === "postgres" ? "In the instance's parameter group: add pg_stat_statements to shared_preload_libraries (reboot), and turn compute_query_id and track_io_timing on. The master user can be the administrator below."
       : engine === "mysql" ? "In the instance's parameter group turn performance_schema on (reboot)." : "The master login can be the administrator below." };
   return null;

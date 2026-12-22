@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Dialog } from "../components/Dialog.tsx";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObsManagedDatabase, ObsManagedDatabaseInput, ObservabilityApi, ObsWorkspace } from "../api/observability.ts";
-import { ENGINES, blankDatabase, databaseStatus, defaultPort, editDatabase, engineLabel, formIssue, keepsPassword, managedService, suggestName, type FormField } from "../domain/observabilityDatabases.ts";
+import { ENGINES, blankDatabase, databaseStatus, defaultPort, editDatabase, engineLabel, formIssue, keepsPassword, managedService, suggestName, tlsForEngine, tlsLabel, tlsSwitch, type FormField } from "../domain/observabilityDatabases.ts";
 import { SidePanel } from "./observabilityKit.tsx";
 import postgresSetup from "../dbm-setup/postgres-setup.sql?raw";
 import mysqlSetup from "../dbm-setup/mysql-setup.sql?raw";
@@ -86,13 +86,13 @@ export function DatabaseDialog({ api, workspace, editing, onSaved, onClose }: { 
     <form onSubmit={submit} noValidate>
       <fieldset disabled={busy} className="obs-page obs-editor">
         <label><span>Engine</span>
-          <select aria-label="Engine" value={d.engine} disabled={!!editing} title={editing ? "The engine cannot change; remove the database and add it again" : undefined} onChange={(e) => { const engine = e.target.value as ObsManagedDatabaseInput["engine"]; set({ engine, port: defaultPort(engine), tls: engine === "mysql" ? false : d.tls }); }}>
+          <select aria-label="Engine" value={d.engine} disabled={!!editing} title={editing ? "The engine cannot change; remove the database and add it again" : undefined} onChange={(e) => { const engine = e.target.value as ObsManagedDatabaseInput["engine"]; set({ engine, port: defaultPort(engine), ...tlsForEngine(engine, d) }); }}>
             {ENGINES.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
           </select>
         </label>
         <div className="obs-monitor-thresholds">
           <label><span>Host</span><input {...field("host")} required maxLength={253} placeholder="db.internal" value={d.host}
-            onChange={(e) => { const host = e.target.value; const next = managedService(host, d.engine); set({ host, ...(named ? {} : { name: suggestName(host) }), ...(next?.tls && !managedService(d.host, d.engine) ? { tls: true } : {}) }); }} /></label>
+            onChange={(e) => { const host = e.target.value; const next = managedService(host, d.engine); set({ host, ...(named ? {} : { name: suggestName(host) }), ...(next?.tls && !managedService(d.host, d.engine) ? { tls: true, tls_verify: next.verify } : {}) }); }} /></label>
           <label><span>Port</span><input {...field("port")} required type="number" min="1" max="65535" step="1" value={d.port} onChange={(e) => set({ port: Number(e.target.value) })} /></label>
           <label><span>{d.engine === "mysql" ? "Schema" : "Database"}{d.engine === "mysql" ? "" : " (optional)"}</span>
             <input {...field("database")} maxLength={128} placeholder={d.engine === "postgres" ? "postgres" : d.engine === "mssql" ? "every database" : "shop"} value={d.database} onChange={(e) => set({ database: e.target.value })} /></label>
@@ -101,7 +101,8 @@ export function DatabaseDialog({ api, workspace, editing, onSaved, onClose }: { 
         <label><span>Name</span><input required maxLength={63} pattern="[a-z0-9]([a-z0-9\-]*[a-z0-9])?" title="Lowercase letters, digits and dashes" {...field("name")} aria-describedby={bad === "name" ? "db-form-error db-name-help" : "db-name-help"} value={d.name}
           onChange={(e) => { setNamed(true); set({ name: e.target.value }); }} />
           <small id="db-name-help" aria-hidden="true" className="muted">How it is listed in Databases.</small></label>
-        {d.engine !== "mysql" && <label className="obs-check-row"><input {...field("tls")} type="checkbox" checked={d.tls} onChange={(e) => set({ tls: e.target.checked })} /><span>Connect over TLS (the server's certificate is verified)</span></label>}
+        {d.engine !== "mysql" && <label className="obs-check-row"><input {...field("tls")} type="checkbox" checked={d.tls} onChange={(e) => set(tlsSwitch(e.target.checked, d))} /><span>Connect over TLS <small className="muted">Managed databases (AlloyDB, Cloud SQL, Azure, RDS) refuse connections without it.</small></span></label>}
+        {d.engine !== "mysql" && d.tls && <label className="obs-check-row"><input type="checkbox" checked={d.tls_verify} onChange={(e) => set({ tls_verify: e.target.checked })} /><span>Verify the server's certificate <small className="muted">Needs a certificate from a public CA, as on Azure. Leave it off for AlloyDB, Cloud SQL, RDS and self-signed certificates: the connection is still encrypted.</small></span></label>}
 
         <div role="radiogroup" aria-labelledby="db-user-kind" className="obs-page">
           <span id="db-user-kind" className="muted">The user you enter is</span>
@@ -162,7 +163,7 @@ export function ManageDatabases({ api, workspace, onClose, onChanged, onAdd, ref
             const asking = confirming === d.id;
             return <li key={d.id}>
               <div><div className="obs-manage-name"><strong>{d.name}</strong><span className={`obs-chip is-${st.tone === "wait" ? "warn" : st.tone}`}>{st.label}</span></div>
-                <small className="muted">{engineLabel(d.engine)} · <code>{d.host}:{d.port}{d.database ? `/${d.database}` : ""}</code>{d.tls ? " · TLS" : ""} · as {d.username}{d.created_by ? ` · added by ${d.created_by}` : ""}</small>
+                <small className="muted">{engineLabel(d.engine)} · <code>{d.host}:{d.port}{d.database ? `/${d.database}` : ""}</code>{tlsLabel(d) ? ` · ${tlsLabel(d)}` : ""} · as {d.username}{d.created_by ? ` · added by ${d.created_by}` : ""}</small>
                 {st.detail && <small className={st.tone === "bad" ? "is-bad" : "muted"}>{st.detail}</small>}
                 {asking && <Confirm what={`Stop monitoring ${d.name}? Its saved password is deleted; adding it again needs the password.`} label="Remove" busyLabel="Removing…"
                   busy={busy === d.id} disabled={!!busy} onYes={() => void remove(d)} onNo={() => setConfirming(0)} />}
