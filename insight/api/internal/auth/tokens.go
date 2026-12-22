@@ -30,6 +30,12 @@ const (
 	maxTokensPerUser = 20
 	maxTokenName     = 80
 	maxTokenDays     = 90
+
+	// ssoTokenDays is how long after their last sign-in the tokens of someone
+	// who only signs in by single sign-on keep working. Artemis is not told
+	// when the identity provider removes a person; that they can no longer
+	// sign in is the only sign of it.
+	ssoTokenDays = 7
 )
 
 // Token is a personal access token as its owner sees it; the secret itself
@@ -71,7 +77,8 @@ func (s *Service) UserOfToken(ctx context.Context, secret string) (*User, *Token
 	if err != nil {
 		return nil, nil, err
 	}
-	u, err := s.loadUser(ctx, "WHERE u.id = $1 AND u.active", owner)
+	u, err := s.loadUser(ctx, `WHERE u.id = $1 AND u.active AND (u.password_hash IS NOT NULL
+		OR u.last_login_at > now() - make_interval(days => $2))`, owner, ssoTokenDays)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil, ErrBadToken
 	}
@@ -111,7 +118,11 @@ func (s *Service) listTokens(w http.ResponseWriter, r *http.Request, u *User) {
 		serverError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"enabled": s.cfg.MCP, "tokens": out, "can_write": u.Role != RoleViewer})
+	signInDays := 0
+	if !u.HasPass {
+		signInDays = ssoTokenDays
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"enabled": s.cfg.MCP, "tokens": out, "can_write": u.Role != RoleViewer, "sign_in_days": signInDays})
 }
 
 func (s *Service) createToken(w http.ResponseWriter, r *http.Request, u *User) {

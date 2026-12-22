@@ -6,7 +6,7 @@ import { expiryText, mcpClients, usedText } from "./mcpClients";
 import { useToast } from "./toast";
 
 interface Token { id: number; name: string; scope: "read" | "write"; created_at: string; expires_at: string; last_used_at: string | null }
-interface Tokens { enabled: boolean; can_write: boolean; tokens: Token[] }
+interface Tokens { enabled: boolean; can_write: boolean; sign_in_days: number; tokens: Token[] }
 
 const ASKS = ["What is broken right now?", "Why is checkout slow since 10:00?", "Did the last release cause these errors?"];
 
@@ -58,7 +58,7 @@ export function McpAccess() {
 
     <section className="ai-card" aria-labelledby="ai-tokens-title">
       <div className="ai-mcp-head">
-        <div><h2 id="ai-tokens-title">Access tokens</h2><p className="ai-muted ai-small">One for each assistant, so you can cut one off without the others.</p></div>
+        <div><h2 id="ai-tokens-title">Access tokens</h2><p className="ai-muted ai-small">One for each assistant, so you can cut one off without the others.{data?.sign_in_days ? ` They pause when you have not signed in here for ${data.sign_in_days} days.` : ""}</p></div>
         {data?.enabled && <button type="button" className="ai-btn ai-btn-primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden /> Create token</button>}
       </div>
       {failed ? <p className="ai-alert ai-mcp-failed" role="alert">{failed}</p>

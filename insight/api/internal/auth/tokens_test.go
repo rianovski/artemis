@@ -98,6 +98,34 @@ func TestAccessTokens(t *testing.T) {
 		t.Errorf("after a new password: %d %v, still valid %v", code, out, valid(secret))
 	}
 
+	// Single sign-on only: the token follows their sign-ins.
+	secret = mint(vera, "read")
+	exec := func(query string) {
+		t.Helper()
+		if _, err := db.Exec(query, u.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var hash string
+	if err := db.QueryRow("SELECT password_hash FROM insight.users WHERE id = $1", u.ID).Scan(&hash); err != nil {
+		t.Fatal(err)
+	}
+	exec("UPDATE insight.users SET last_login_at = now() - interval '8 days' WHERE id = $1")
+	if !valid(secret) {
+		t.Error("a token of someone with a password stopped")
+	}
+	exec("UPDATE insight.users SET password_hash = NULL, oidc_subject = 'idp|vera' WHERE id = $1")
+	if valid(secret) {
+		t.Error("a token outlived single sign-on")
+	}
+	exec("UPDATE insight.users SET last_login_at = now() WHERE id = $1")
+	if !valid(secret) {
+		t.Error("signing in again did not bring the token back")
+	}
+	if _, err := db.Exec("UPDATE insight.users SET password_hash = $1 WHERE id = $2", hash, u.ID); err != nil {
+		t.Fatal(err)
+	}
+
 	secret = mint(vera, "read")
 	if code, out := admin.do("PATCH", "/api/admin/users/"+strconv.FormatInt(u.ID, 10), `{"active":false}`, true); code != 200 || valid(secret) {
 		t.Errorf("after disabling: %d %v, still valid %v", code, out, valid(secret))

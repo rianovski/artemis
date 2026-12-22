@@ -16,7 +16,7 @@ function read(): Token[] {
 }
 const save = (tokens: Token[]) => sessionStorage.setItem(KEY, JSON.stringify(tokens));
 
-export const tokens = () => ({ enabled: true, can_write: true, tokens: read() });
+export const tokens = () => ({ enabled: true, can_write: true, sign_in_days: 0, tokens: read() });
 
 export function createToken(body: { name: string; scope: string; days: number }) {
   const list = read(), t = now();

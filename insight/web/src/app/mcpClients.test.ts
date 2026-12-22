@@ -7,10 +7,9 @@ const now = Date.parse("2026-12-22T12:00:00Z");
 test("files never carry the token itself, the terminal command does", () => {
   const clients = Object.fromEntries(mcpClients("https://insight.example.com", "artemis_mcp_abc").map((c) => [c.id, c.code]));
   assert.match(clients.claude, /Bearer artemis_mcp_abc/);
-  for (const id of ["cursor", "vscode"]) {
-    assert.ok(!clients[id].includes("artemis_mcp_abc"));
-    assert.ok(JSON.stringify(JSON.parse(clients[id])).includes("https://insight.example.com/api/mcp"));
-  }
+  for (const id of ["cursor", "vscode"]) assert.ok(!clients[id].includes("artemis_mcp_abc"));
+  assert.equal(JSON.parse(clients.cursor).mcpServers.artemis.url, "https://insight.example.com/api/mcp");
+  assert.equal(JSON.parse(clients.vscode).servers.artemis.url, "https://insight.example.com/api/mcp");
 });
 
 test("without a token the setup shows where it goes", () => {

@@ -109,7 +109,10 @@ What protects the data:
 - Tokens are read-only unless made with *Read and triage*, which adds opening
   and updating incidents and marking errors. Viewers cannot make those.
 - They last at most 90 days, are stored as a SHA-256 hash, and stop at once when
-  revoked, when the owner is disabled, or when their password changes.
+  revoked, when the owner is disabled, or when their password changes. Tokens of
+  people who only use single sign-on pause 7 days after their last sign-in, since
+  Artemis is not told when the identity provider removes someone. Disable the
+  account in *Users & Teams* to stop them at once.
 - Passwords, keys and tokens that applications logged are replaced with
   `[redacted]`, and invisible characters are removed. This works by pattern, so
   it cannot catch every secret: keep secrets out of logs.
