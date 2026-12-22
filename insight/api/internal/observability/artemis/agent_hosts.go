@@ -29,7 +29,7 @@ const (
 	// A hosts token is rolled out to many machines, often over days.
 	enrollHostsTokenTTL = 7 * 24 * time.Hour
 	// DefaultHostPackage is where host packages are published.
-	DefaultHostPackage = "registry.example.com/artemis/artemis-sensor-host"
+	DefaultHostPackage = "ghcr.io/rianovski/artemis-sensor-host"
 	// HostPlatform marks a group of hosts in observability_agent_clusters.
 	HostPlatform = "hosts"
 )

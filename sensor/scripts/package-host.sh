@@ -1,6 +1,6 @@
 #!/bin/sh
 # Host packages (phase 18): the Linux VM package and the Windows package, both
-# from this tree, pushed as one release to registry.example.com/artemis/artemis-sensor-host
+# from this tree, pushed as one release to ghcr.io/rianovski/artemis-sensor-host
 # (scripts/push-host-release.py). Enrolled hosts update themselves to it.
 #   scripts/package-host.sh [TAG] [--dry-run]   (TAG defaults to v<workspace version>)
 set -eu

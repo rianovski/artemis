@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.211
+
+- Add optional encryption at rest (AES-256-GCM) for metrics, traces, logs,
+  profiles and the agent's spools, with key replacement. Existing data stays
+  readable. See OPERATIONS.md.
+- Offer the hybrid post-quantum key exchange X25519MLKEM768 first on TLS
+  connections, and X25519 to peers without it, so agents and gateways can be
+  upgraded in any order. The build now needs a C compiler for the target
+  (`cargo zigbuild` has one).
+- Update serde_json and url to versions with security fixes.
+
 ## 0.2.0 (2026-11-26)
 
 - Metrics blocks are written in format 2: chunks packed into zstd frames of
@@ -9,9 +20,6 @@
 
 ## Unreleased
 
-- Add optional encryption at rest (AES-256-GCM) for metrics, traces, logs,
-  profiles and the agent's spools, with key replacement. Existing data stays
-  readable. See OPERATIONS.md.
 - Add classic histogram/summary scraping and typed OTLP explicit-bound histogram
   processing, durable replay and backend projection. SDK latency distributions
   pass Prometheus reference queries and two-tenant Grafana frame checks.
