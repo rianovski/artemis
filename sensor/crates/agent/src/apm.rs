@@ -1136,7 +1136,7 @@ fn tls_config(cfg: &Config) -> Result<Arc<rustls::ServerConfig>, String> {
     ))
     .map_err(|e| e.to_string())?
     .ok_or("no private key")?;
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = crate::export::provider();
     let mut c = rustls::ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .map_err(|e| e.to_string())?

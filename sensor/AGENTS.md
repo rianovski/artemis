@@ -47,6 +47,11 @@ by Artemis Insight (repository `console`,
   namespace (names and counts only) so Artemis Insight can offer the ones
   left out; agents report `artemis_sensor_namespace_policy_revision`.
 
+- **One TLS provider.** Build every rustls config with `export::provider()`
+  (aws-lc-rs, X25519MLKEM768 first), never `rustls::crypto::ring`: ring has no
+  post-quantum key exchange. The agent's traffic is post-quantum only when the
+  hub's edge also supports the group (nginx: built with OpenSSL 3.5 or newer).
+
 ## Building
 
 - **Toolchain.** rustup stable, with the target

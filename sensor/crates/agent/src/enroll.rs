@@ -116,12 +116,10 @@ fn csr(pkcs8: &[u8]) -> Result<String, String> {
 pub(crate) fn public_agent() -> ureq::Agent {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let config = rustls::ClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .map(|builder| builder.with_root_certificates(roots).with_no_client_auth())
-    .expect("the default protocol versions");
+    let config = rustls::ClientConfig::builder_with_provider(crate::export::provider())
+        .with_safe_default_protocol_versions()
+        .map(|builder| builder.with_root_certificates(roots).with_no_client_auth())
+        .expect("the default protocol versions");
     crate::export::agent(Arc::new(config), Duration::from_secs(30))
 }
 

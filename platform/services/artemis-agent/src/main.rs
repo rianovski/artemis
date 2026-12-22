@@ -76,6 +76,7 @@ fn arguments() -> Result<(PathBuf, Mode), AgentError> {
 }
 
 fn main() -> std::process::ExitCode {
+    artemis_protocol::install_crypto_provider();
     match run() {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {

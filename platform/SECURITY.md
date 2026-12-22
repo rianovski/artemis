@@ -41,7 +41,9 @@ has been established for this new repository.
 ## Deployment boundaries
 
 The gateway supports TLS 1.2 and 1.3 with bounded connections and handshake and
-header deadlines. It derives tenant identity from bearer credentials and enforces
+header deadlines. Every TLS connection, in and out, offers the hybrid post-quantum
+key exchange X25519MLKEM768 first and falls back to X25519 or a NIST curve.
+Certificates remain classical. It derives tenant identity from bearer credentials and enforces
 route authorization, per-tenant quotas and queues. Its separate admin listener
 binds to loopback by default. The four backends authenticate storage and query
 requests independently. Keep standalone agent intake and plaintext backend paths

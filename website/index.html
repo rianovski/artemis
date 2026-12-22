@@ -199,14 +199,15 @@
   <div class="wrap">
     <div class="head">
       <h2>How your data is protected</h2>
-      <p>Artemis is not fully post-quantum yet. This table shows what protects each part today, and which parts would hold against a future quantum computer.</p>
+      <p>Connections from the agent, and connections to the Artemis gateway, offer a post-quantum key exchange first. Certificates are not post-quantum yet. This table shows where each part stands.</p>
     </div>
     <div class="card crypto">
       <table>
         <thead><tr><th scope="col">What is protected</th><th scope="col">How</th><th scope="col">Post-quantum</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Agent to hub</th><td>TLS 1.3 or 1.2, with a client certificate for the agent. Key exchange is X25519 or NIST P-256 and P-384.</td><td><b class="no">Not yet</b></td></tr>
-          <tr><th scope="row">Insight to hub</th><td>TLS 1.3 or 1.2, with a client certificate. Offers the hybrid X25519MLKEM768 key exchange.</td><td><b class="part">Partly</b><small>Used when the TLS endpoint in front of your hub supports it. The Artemis gateway does not yet.</small></td></tr>
+          <tr><th scope="row">Agent to hub</th><td>TLS 1.3 or 1.2, with a client certificate for the agent. Offers the hybrid X25519MLKEM768 key exchange first.</td><td><b class="part">Ready on our side</b><small>Used when the TLS endpoint in front of your hub supports it. Otherwise the connection uses X25519 or a NIST curve.</small></td></tr>
+          <tr><th scope="row">Insight to hub</th><td>TLS 1.3 or 1.2, with a client certificate. Offers the hybrid X25519MLKEM768 key exchange.</td><td><b class="part">Ready on our side</b><small>Used when the TLS endpoint in front of your hub supports it.</small></td></tr>
+          <tr><th scope="row">Artemis gateway</th><td>Accepts TLS 1.3 or 1.2, and prefers X25519MLKEM768 with every client that offers it.</td><td><b class="yes">Yes, key exchange</b></td></tr>
           <tr><th scope="row">Browser to Insight</th><td>HTTPS from your own proxy or ingress, so your certificates and policy apply.</td><td><b class="part">Up to your proxy</b></td></tr>
           <tr><th scope="row">Agent identity</th><td>ECDSA P-256 certificates, requested with a one-time token and renewed before they expire.</td><td><b class="no">Not yet</b></td></tr>
           <tr><th scope="row">Database passwords sent to an agent</th><td>Sealed with P-256, HKDF-SHA256 and AES-256-GCM. Only the agent they are meant for can open them.</td><td><b class="no">Not yet</b></td></tr>
@@ -226,7 +227,7 @@
       <details><summary>Do we have to change our applications?</summary><p>Not to begin. The agent sees HTTP, database, cache and Kafka requests from the kernel. For your own spans, send OpenTelemetry. For mobile and web user data, add the Artemis SDK to the app.</p></details>
       <details><summary>Can we keep our Grafana dashboards?</summary><p>Grafana can read the Artemis stores through the supported query APIs, so both can run side by side while you decide. Ask us to check the queries your dashboards use.</p></details>
       <details><summary>How sure is the root cause?</summary><p>Artemis says "most likely", and shows why: which service is failing, what it calls, when errors climbed and which release came just before. Your team can check each step.</p></details>
-      <details><summary>Is Artemis ready for post-quantum cryptography?</summary><p>Not fully. Insight already offers a hybrid post-quantum key exchange to the hub, but the agent and the Artemis gateway still use classical key exchange, and certificates use ECDSA. The <a href="#cryptography">protection table</a> shows each part.</p></details>
+      <details><summary>Is Artemis ready for post-quantum cryptography?</summary><p>Partly. The agent, Insight and the Artemis gateway support a hybrid post-quantum key exchange, which protects recorded traffic from being decrypted later. It is used when both ends support it. Certificates and the sealing of database passwords still use classical P-256. The <a href="#cryptography">protection table</a> shows each part.</p></details>
       <details><summary>What does the license cover?</summary><p>Artemis is proprietary software. Running it, changing it or offering it to others needs written permission, and that includes a pilot. Terms are agreed with each customer.</p></details>
       <details><summary>Is the demo the real product?</summary><p>It is the real web app on made-up data: a small shop with a payments incident in progress. Most changes are switched off so everyone sees the same shop.</p></details>
     </div>

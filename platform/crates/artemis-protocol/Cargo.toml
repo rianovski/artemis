@@ -7,13 +7,13 @@ license.workspace = true
 publish.workspace = true
 
 [features]
-server-tls = ["dep:axum", "dep:axum-server", "dep:hyper-util", "dep:rustls", "dep:tokio"]
+server-tls = ["dep:axum", "dep:axum-server", "dep:hyper-util", "dep:tokio"]
 
 [dependencies]
 axum = { workspace = true, optional = true }
 axum-server = { version = "0.8.0", default-features = false, features = ["tls-rustls-no-provider"], optional = true }
 hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"], optional = true }
-rustls = { version = "0.23.46", default-features = false, features = ["std", "ring", "tls12"], optional = true }
+rustls = { version = "0.23.46", default-features = false, features = ["std", "aws_lc_rs", "prefer-post-quantum", "tls12"] }
 tokio = { workspace = true, optional = true }
 opentelemetry-proto = { workspace = true, features = ["trace"] }
 fastrand.workspace = true
@@ -27,6 +27,8 @@ time.workspace = true
 
 [dev-dependencies]
 proptest = "1.9"
+rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
+rustls = { version = "0.23.46", default-features = false, features = ["ring"] }
 
 [lints]
 workspace = true
