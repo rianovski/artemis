@@ -33,8 +33,8 @@ h2 { font-size: clamp(30px, 3.9vw, 48px); line-height: 1.1; letter-spacing: -.03
 .nav { display: flex; align-items: center; gap: 28px; padding-block: 20px; }
 .lockup { display: flex; align-items: center; gap: 10px; margin-right: auto; color: #fff; text-decoration: none; white-space: nowrap; font-size: 19px; font-weight: 500; letter-spacing: -.01em; }
 .lockup b { font-weight: 800; }
-.nav-links { display: flex; gap: 26px; }
-.nav-links a { color: #fff; text-decoration: none; font-size: 15.5px; font-weight: 600; padding-block: 10px; }
+.nav-links { display: flex; gap: 22px; }
+.nav-links a { white-space: nowrap; color: #fff; text-decoration: none; font-size: 15.5px; font-weight: 600; padding-block: 10px; }
 .nav-links a:hover { text-decoration: underline; text-underline-offset: 6px; }
 .hero-copy { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 28px 40px; align-items: end; padding-block: clamp(28px, 4vw, 60px) 24px; }
 h1 { color: #fff; font-size: clamp(40px, 4.9vw, 66px); line-height: 1.04; letter-spacing: -.04em; font-weight: 800; }
@@ -143,14 +143,50 @@ figcaption { margin-top: 18px; max-width: 62ch; min-height: 3.2em; }
 .coverage dl > div:first-child { border-top: 0; padding-top: 6px; }
 .coverage dt { font-size: 22px; line-height: 1.3; font-weight: 750; letter-spacing: -.025em; color: var(--brand-500); }
 
+/* ---- strengths and limits ---- */
+.weigh { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.weigh > div { padding: 34px 36px 38px; }
+.weigh h3 { font-size: 26px; line-height: 1.2; letter-spacing: -.025em; margin-bottom: 26px; }
+.weigh dl { display: grid; gap: 22px; }
+.weigh dl > div { position: relative; padding-left: 38px; }
+.weigh dl > div::before { content: ""; position: absolute; }
+.weigh dt { font-size: 18px; line-height: 1.35; font-weight: 700; margin-bottom: 4px; }
+.gains { background: var(--brand-500); color: #e6edfd; }
+.gains h3, .gains dt { color: #fff; }
+.gains dl > div::before { left: 5px; top: 4px; width: 8px; height: 14px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(42deg); }
+.limits dl > div::before { left: 0; top: 10px; width: 18px; height: 3px; border-radius: 2px; background: var(--amber); }
+
+/* ---- technology ---- */
+.layers { display: grid; margin: 0; padding: 0; list-style: none; }
+.layers > li { display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1.25fr); gap: 8px 32px; align-items: center; padding: 22px 0; border-top: 1px solid var(--line); }
+.layers > li:first-child { border-top: 0; padding-top: 0; }
+.layers h3 { font-size: 24px; letter-spacing: -.025em; color: var(--brand-500); }
+.layers ul { display: flex; flex-wrap: wrap; gap: 8px; }
+.layers ul li { padding: 8px 14px; border-radius: 10px; background: var(--brand-50); color: var(--ink); font-size: 15.5px; font-weight: 650; }
+
+/* ---- cryptography ---- */
+.crypto { padding: 10px 36px 18px; }
+.crypto table { width: 100%; border-collapse: collapse; text-align: left; }
+.crypto th, .crypto td { padding: 20px 28px 20px 0; vertical-align: top; }
+.crypto tbody tr { border-top: 1px solid var(--line); }
+.crypto thead th { padding-block: 16px; font-size: 15px; font-weight: 600; }
+.crypto tbody th { width: 25%; color: var(--ink); font-size: 18px; line-height: 1.35; font-weight: 700; }
+.crypto td:last-child { width: 27%; padding-right: 0; }
+.crypto td b { display: inline-block; padding: 4px 12px; border-radius: 8px; font-size: 15px; }
+.crypto small { display: block; margin-top: 8px; font-size: 14.5px; line-height: 1.45; }
+.crypto .yes { background: #e2f5ea; color: #11683a; }
+.crypto .part { background: var(--brand-100); color: var(--brand-600); }
+.crypto .no { background: #fdf0dc; color: #8a4a05; }
+
 /* ---- questions ---- */
 .questions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); gap: 32px 64px; align-items: start; }
 .questions > div { display: grid; gap: 10px; }
-details { background: #fff; border-radius: 14px; }
+details { background: var(--brand-50); border-radius: 14px; }
 summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px; font-size: 18px; font-weight: 700; cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 summary::after { content: ""; flex: none; width: 10px; height: 10px; border: solid var(--brand-500); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform .2s; }
 details[open] summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
+details a { color: var(--brand-600); }
 details p { padding: 0 22px 20px; max-width: 66ch; }
 
 /* ---- end ---- */
@@ -163,6 +199,7 @@ details p { padding: 0 22px 20px; max-width: 66ch; }
 .legal span { margin-right: auto; }
 .legal a { color: #fff; padding-block: 4px; }
 
+@media (max-width: 1200px) { .nav-links a:first-child { display: none; } }
 @media (max-width: 1080px) {
   .estate { grid-template-columns: minmax(0, 1fr); }
   .stores li { padding: 14px 7px; font-size: 14px; text-align: center; }
@@ -175,6 +212,9 @@ details p { padding: 0 22px 20px; max-width: 66ch; }
   .tabs button { flex: none; min-height: 46px; font-size: 16px; background: var(--brand-50); }
 }
 @media (max-width: 900px) {
+  .weigh { grid-template-columns: minmax(0, 1fr); }
+  .layers > li { grid-template-columns: 150px minmax(0, 1fr); }
+  .layers ul { grid-column: 2; }
   .nav-links { display: none; }
   .hero-copy, .head, .coverage, .questions, .end-grid { grid-template-columns: minmax(0, 1fr); }
   .hero { background: linear-gradient(var(--brand-500) calc(100% - 64px), var(--brand-50) 0); }
@@ -206,6 +246,18 @@ details p { padding: 0 22px 20px; max-width: 66ch; }
   .frame { height: 420px; }
   .frame img { width: 680px; max-width: none; }
   .coverage dl > div { grid-template-columns: minmax(0, 1fr); }
+  .weigh > div { padding: 26px 22px 28px; }
+  .layers > li { grid-template-columns: minmax(0, 1fr); }
+  .layers ul { grid-column: 1; }
+  .crypto { padding: 6px 20px; }
+  .crypto thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .crypto table, .crypto tbody, .crypto tr, .crypto tbody th, .crypto td { display: block; }
+  .crypto tbody tr { padding: 20px 0; }
+  .crypto tbody tr:first-child { border-top: 0; }
+  .crypto tbody th, .crypto td, .crypto td:last-child { width: auto; padding: 0; }
+  .crypto td { margin-top: 6px; }
+  .crypto td:last-child { margin-top: 12px; }
+  .crypto td:last-child::before { content: "Post-quantum: "; font-size: 15px; }
   .actions .btn { flex: 1 1 100%; justify-content: center; }
 }
 
