@@ -6,13 +6,11 @@ iOS 13+. It sends OpenTelemetry logs (OTLP/JSON, gzip) to the Artemis mobile int
 same intake and the same page as the Android SDK. There is no Datadog or other vendor
 SDK inside.
 
-The full developer guide is `docs/mobile-monitoring.md` in the console repository.
-
 ## Use it in an app
 
-1. Ask Lab for an **app key**. They add a *Mobile* project in Manage Observability ›
-   Workspaces and copy the key, which is shown to them once. The key only allows sending
-   data for that app.
+1. Get an **app key**: an administrator adds a *Mobile app* to a workspace in Manage
+   Observability › Workspaces and copies the key, which is shown once. The key only allows
+   sending data for that app.
 2. Add the package (Xcode › File › Add Package Dependencies, or `Package.swift`). No
    account or token: Artemis Insight serves it read-only.
 

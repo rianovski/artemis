@@ -4,12 +4,10 @@ RUM, crashes, ANRs, network calls (GraphQL and REST) and a wireframe session rep
 Artemis Insight › Digital Experience › Mobile. It sends OpenTelemetry (OTLP)
 to the Artemis mobile intake; there is no Datadog or other vendor SDK inside.
 
-The full developer guide (what it collects, every call, privacy settings, R8 mappings)
-is `docs/mobile-monitoring.md` in the console repository.
-
 ## Use it in an app
 
-1. Ask Lab for an **app key** (one per app) and give them the app name.
+1. Get an **app key** (one per app): an administrator adds a *Mobile app* to a workspace in
+   Manage Observability › Workspaces and copies the key, which is shown once.
 2. Add the SDK's repository in `settings.gradle.kts`, in both blocks. No account or token:
    Artemis Insight serves the SDK read-only.
 
@@ -66,9 +64,9 @@ the automatic start has no line of code naming the SDK, so nothing else changes.
 app added itself (`setUser`, `event`, …) go with it. To stop data without a new build, use
 the kill switch in Manage Observability › Workspaces › Keys & settings.
 
-## Publishing (Lab)
+## Publishing
 
-Releases still go to the Lab feed (`./gradlew :artemis-mobile:publish
+Releases still go to the Maven feed (`./gradlew :artemis-mobile:publish
 :artemis-gradle-plugin:publish`, below); Artemis Insight reads them from there, so a
 published version is served at once. The feed itself (with a PAT) still works for anyone
 who prefers it.

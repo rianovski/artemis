@@ -10,8 +10,8 @@ React Native 0.73+, New Architecture or old, iOS 13.4+, Android minSdk 24.
 
 ## Install
 
-1. Ask Lab for an **app key** (a *Mobile* project in Manage Observability ›
-   Workspaces).
+1. Get an **app key**: an administrator adds a *Mobile app* to a workspace in Manage
+   Observability › Workspaces and copies the key, which is shown once.
 
 2. Add the package. Artemis Insight serves it read-only, with no account or token:
 

@@ -1,6 +1,6 @@
 // Artemis Mobile: RUM and session replay for Artemis Insight over
 // OpenTelemetry (OTLP). Published as com.example.artemis:artemis-mobile to the
-// Lab feed; apps take it from there, never as a copied module.
+// Maven feed; apps take it from there, never as a copied module.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
