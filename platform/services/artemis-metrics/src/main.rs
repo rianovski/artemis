@@ -77,6 +77,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         _ => (),
     }
     let config = Config::load(path)?;
+    let keys = artemis_vault::keys()?;
     match mode.as_deref() {
         Some("--compact") => {
             let replay_start = std::time::Instant::now();
@@ -140,6 +141,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .with_max_level(level)
         .try_init()
         .map_err(|_| "could not initialize logging")?;
+    match keys {
+        Some(keys) => tracing::info!(key = keys.id(), "encryption at rest is on"),
+        None => tracing::info!("encryption at rest is off"),
+    }
     let metrics = Metrics::open(config.clone())?;
     // Blocking threads run queries. A querier's mostly wait on ingesters, so
     // it needs one per admitted request, or 8 queries hold up the other 248

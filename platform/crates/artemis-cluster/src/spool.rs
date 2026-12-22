@@ -15,11 +15,16 @@ use std::{
 
 const HEADER: u64 = 8;
 const MAX_RECORD: u32 = 256 << 20;
+/// Set in a record's length when its payload is sealed (`artemis_vault`).
+const SEALED: u32 = 1 << 31;
+const CONTEXT: &[u8] = b"spool";
 
 #[derive(Debug, thiserror::Error)]
 pub enum SpoolError {
     #[error("spool I/O: {0}")]
     Io(#[from] io::Error),
+    #[error("spool encryption: {0}")]
+    Vault(#[from] artemis_vault::VaultError),
     #[error("record of {0} bytes exceeds the spool's limit")]
     TooLarge(usize),
     #[error("spool is full ({0} bytes pending)")]
@@ -48,7 +53,27 @@ fn segment_path(dir: &Path, seq: u64) -> PathBuf {
     dir.join(format!("{seq:020}.seg"))
 }
 
-fn read_record(reader: &mut impl Read) -> io::Result<Option<Vec<u8>>> {
+/// A record as it lies on disk, checked but not opened.
+struct Stored {
+    payload: Vec<u8>,
+    sealed: bool,
+}
+
+impl Stored {
+    fn size(&self) -> u64 {
+        HEADER + self.payload.len() as u64
+    }
+
+    fn open(self) -> Result<Vec<u8>, SpoolError> {
+        if self.sealed {
+            Ok(artemis_vault::open(CONTEXT, self.payload)?)
+        } else {
+            Ok(self.payload)
+        }
+    }
+}
+
+fn read_record(reader: &mut impl Read) -> io::Result<Option<Stored>> {
     let mut header = [0u8; HEADER as usize];
     match reader.read_exact(&mut header) {
         Ok(()) => {}
@@ -56,8 +81,10 @@ fn read_record(reader: &mut impl Read) -> io::Result<Option<Vec<u8>>> {
         Err(e) => return Err(e),
     }
     let len = u32::from_le_bytes(header[..4].try_into().expect("4 bytes"));
+    let sealed = len & SEALED != 0;
+    let len = len & !SEALED;
     let crc = u32::from_le_bytes(header[4..].try_into().expect("4 bytes"));
-    if len > MAX_RECORD {
+    if len > MAX_RECORD + artemis_vault::OVERHEAD as u32 {
         return Ok(None);
     }
     let mut payload = vec![0u8; len as usize];
@@ -66,7 +93,7 @@ fn read_record(reader: &mut impl Read) -> io::Result<Option<Vec<u8>>> {
         Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
         Err(e) => return Err(e),
     }
-    Ok((crc32fast::hash(&payload) == crc).then_some(payload))
+    Ok((crc32fast::hash(&payload) == crc).then_some(Stored { payload, sealed }))
 }
 
 impl Spool {
@@ -116,8 +143,8 @@ impl Spool {
             if index + 1 == seqs.len() {
                 let mut reader = BufReader::new(File::open(&path)?);
                 let mut valid = 0;
-                while let Some(payload) = read_record(&mut reader)? {
-                    valid += HEADER + payload.len() as u64;
+                while let Some(record) = read_record(&mut reader)? {
+                    valid += record.size();
                 }
                 if valid != size {
                     OpenOptions::new().write(true).open(&path)?.set_len(valid)?;
@@ -179,6 +206,9 @@ impl Spool {
         if payload.len() as u64 > u64::from(MAX_RECORD) {
             return Err(SpoolError::TooLarge(payload.len()));
         }
+        let sealed = artemis_vault::seal(CONTEXT, payload)?;
+        let flag = if sealed.is_some() { SEALED } else { 0 };
+        let payload = sealed.as_deref().unwrap_or(payload);
         let size = HEADER + payload.len() as u64;
         if self.pending + size > self.max_bytes {
             return Err(SpoolError::Full(self.pending));
@@ -194,7 +224,7 @@ impl Spool {
             self.segments.push((seq, 0));
         }
         let mut record = Vec::with_capacity(size as usize);
-        record.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        record.extend_from_slice(&(payload.len() as u32 | flag).to_le_bytes());
         record.extend_from_slice(&crc32fast::hash(payload).to_le_bytes());
         record.extend_from_slice(payload);
         self.writer.write_all(&record)?;
@@ -238,12 +268,14 @@ impl Spool {
         reader.seek(SeekFrom::Start(position.offset))?;
         while out.len() < max_records {
             match read_record(&mut reader)? {
-                Some(payload) => {
+                Some(record) => {
+                    let size = record.size();
+                    let payload = record.open()?;
                     if !out.is_empty() && bytes + payload.len() > max_bytes {
                         break;
                     }
                     bytes += payload.len();
-                    position.offset += HEADER + payload.len() as u64;
+                    position.offset += size;
                     out.push(payload);
                 }
                 None => {
@@ -288,7 +320,8 @@ impl Spool {
             let mut header = [0u8; HEADER as usize];
             let record = if self.read.offset + HEADER <= size {
                 reader.read_exact(&mut header)?;
-                let len = u64::from(u32::from_le_bytes(header[..4].try_into().expect("4 bytes")));
+                let len = u32::from_le_bytes(header[..4].try_into().expect("4 bytes"));
+                let len = u64::from(len & !SEALED);
                 (self.read.offset + HEADER + len <= size).then_some(HEADER + len)
             } else {
                 None

@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- Add optional encryption at rest (AES-256-GCM) for metrics, traces, logs,
+  profiles and the agent's spools, with key replacement. Existing data stays
+  readable. See OPERATIONS.md.
 - Add classic histogram/summary scraping and typed OTLP explicit-bound histogram
   processing, durable replay and backend projection. SDK latency distributions
   pass Prometheus reference queries and two-tenant Grafana frame checks.

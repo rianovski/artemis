@@ -16,15 +16,17 @@
 //! checked against their CRC and size. A block is written to a temporary
 //! name, fsynced and renamed, so a crash leaves either the whole block or
 //! none of it (and at worst a stale temporary file, removed on the next
-//! [`remove_temporary`]).
+//! [`remove_temporary`]). With encryption at rest on, the file as a whole is
+//! sealed (`artemis_vault`) and the offsets here are those inside it.
 
 use std::{
     collections::BTreeMap,
-    fs::{self, File},
-    io::{BufWriter, Read, Write},
-    os::unix::fs::FileExt,
+    fs,
+    io::{Read, Write},
     path::{Path, PathBuf},
 };
+
+use artemis_vault::{File, Writer};
 
 use crate::StorageError;
 
@@ -61,7 +63,7 @@ impl Frame {
 /// Writes one block. Frames are added in any order; their numbers are the
 /// order of [`BlockWriter::add`].
 pub struct BlockWriter {
-    out: BufWriter<File>,
+    out: Writer,
     temporary: PathBuf,
     target: PathBuf,
     frames: Vec<Frame>,
@@ -77,7 +79,7 @@ impl BlockWriter {
         }
         fs::create_dir_all(dir)?;
         let temporary = dir.join(format!("{name}{TEMPORARY}"));
-        let mut out = BufWriter::new(File::create(&temporary)?);
+        let mut out = Writer::create(&temporary)?;
         out.write_all(MAGIC)?;
         Ok(Self {
             out,
@@ -156,15 +158,10 @@ impl BlockWriter {
         self.out
             .write_all(&crc32fast::hash(&footer).to_le_bytes())?;
         self.out.write_all(END)?;
-        let file = self
-            .out
-            .into_inner()
-            .map_err(|error| StorageError::Io(error.into_error()))?;
-        file.sync_all()?;
-        drop(file);
+        self.out.finish()?;
         fs::rename(&self.temporary, &self.target)?;
         if let Some(parent) = self.target.parent() {
-            File::open(parent)?.sync_all()?;
+            fs::File::open(parent)?.sync_all()?;
         }
         Ok(self.target)
     }
@@ -198,7 +195,7 @@ pub struct Block {
 impl Block {
     pub fn open(path: &Path) -> Result<Self, StorageError> {
         let file = File::open(path)?;
-        let size = file.metadata()?.len();
+        let size = file.len();
         let corrupt = |what| StorageError::Corrupt(what);
         if size < MAGIC.len() as u64 + TRAILER {
             return Err(corrupt("block too short"));

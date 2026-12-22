@@ -371,6 +371,48 @@ for a schedule every 6) are in `deploy/rules`. `make backup-test` also runs
 `tests/integration/online_snapshot.py`, which snapshots each store under
 continuous writes and restores it.
 
+## Encryption at rest
+
+Metrics, traces, logs and profiles can encrypt what they write to their data
+directory with AES-256-GCM. It is off until a key file is given:
+
+```sh
+(umask 077; openssl rand -hex 32 > storage-keys)
+ARTEMIS_STORAGE_KEY_FILE=storage-keys artemis-metrics --config metrics.toml
+```
+
+With the Helm chart, put the file in a Secret and name it:
+
+```sh
+kubectl create secret generic artemis-storage-keys --from-file=keys=storage-keys
+helm upgrade ... --set encryption.existingSecret=artemis-storage-keys
+```
+
+**Keep a copy of the key file somewhere other than the cluster and its
+backups.** Data written with a lost key cannot be recovered by anyone, and
+snapshots hold the same encrypted files.
+
+Existing data stays readable. New blocks, checkpoints, log records and the
+cluster queues are encrypted from the first start with a key. Older files stay
+as they are until compaction replaces them or retention deletes them, so the
+whole directory is encrypted once the retention period has passed.
+
+- **Check:** each store logs `encryption at rest is on` with the key's id when
+  it starts. `--check-config` also reads the key file.
+- **Replace a key:** put the new key on the first line and keep the old one
+  below it, then restart. Remove the old key after the retention period and
+  after the last snapshot that needs it is gone. A store that meets a file
+  whose key is missing refuses to start, names the key's id and changes
+  nothing.
+- **Going back:** a version without encryption cannot read encrypted data.
+  Removing the key has the same effect. Take a snapshot before turning it on.
+
+Not encrypted: `manifest.json`, `meta.json` and `settings.json`, file and
+directory names (which hold tenant names and time ranges), `artemis-rum`'s
+database and session replays, and data in memory. Use encrypted volumes as
+well where those matter. The agent's trace, log and metrics spools follow the
+same variable.
+
 ## Resource inspection
 
 ### Offline metrics compaction
