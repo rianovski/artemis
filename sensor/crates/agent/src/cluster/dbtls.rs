@@ -3,7 +3,8 @@
 //! ElastiCache, …) refuse plain connections, so an instance can ask for TLS.
 //! `client_config` verifies the server's certificate, with its host name:
 //! against the public roots, or against the PEM bundle in the instance's
-//! `ca_env` (Amazon RDS signs with its own CA). `encrypt_only_config` is
+//! `ca_env` (Amazon RDS signs with its own CA), or the one pasted into
+//! Artemis Insight for a managed database. `encrypt_only_config` is
 //! libpq's `sslmode=require`: the connection is encrypted and the server's
 //! certificate is not verified (Google AlloyDB and Cloud SQL serve a
 //! self-signed one that is itself a CA, which webpki refuses as a server's).
@@ -13,16 +14,17 @@ use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{DigitallySignedStruct, SignatureScheme};
 use std::sync::Arc;
 
-/// A client config for one instance. `ca_env` names an environment variable
-/// holding PEM certificates; empty means the public roots.
-pub fn client_config(ca_env: &str) -> Result<rustls::ClientConfig, String> {
+/// A client config for one instance. `ca` is PEM certificates, or the name of
+/// an environment variable holding them; empty means the public roots.
+pub fn client_config(ca: &str) -> Result<rustls::ClientConfig, String> {
     let mut roots = rustls::RootCertStore::empty();
-    if ca_env.is_empty() {
+    if ca.is_empty() {
         roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
     } else {
-        let pem = std::env::var(ca_env).unwrap_or_default();
-        for cert in parse(&pem).map_err(|e| format!("{ca_env}: {e}"))? {
-            roots.add(cert).map_err(|e| format!("{ca_env}: {e}"))?;
+        let name = if inline(ca) { "CA certificate" } else { ca };
+        let pem = ca_pem(ca)?;
+        for cert in parse(&pem).map_err(|e| format!("{name}: {e}"))? {
+            roots.add(cert).map_err(|e| format!("{name}: {e}"))?;
         }
     }
     let provider = Arc::new(rustls::crypto::ring::default_provider());
@@ -31,6 +33,22 @@ pub fn client_config(ca_env: &str) -> Result<rustls::ClientConfig, String> {
         .map_err(|e| e.to_string())?
         .with_root_certificates(roots)
         .with_no_client_auth())
+}
+
+/// Whether `ca` is the PEM itself rather than a variable's name.
+pub fn inline(ca: &str) -> bool {
+    ca.contains("-----BEGIN")
+}
+
+/// The PEM certificates `ca` stands for; an error when there are none.
+fn ca_pem(ca: &str) -> Result<String, String> {
+    if inline(ca) {
+        return Ok(ca.to_string());
+    }
+    match std::env::var(ca) {
+        Ok(pem) if inline(&pem) => Ok(pem),
+        _ => Err(format!("{ca}: no certificate")),
+    }
 }
 
 /// A client config that encrypts without verifying the server's certificate
@@ -139,6 +157,14 @@ mod tests {
         // Any well-formed certificate does; this is ISRG Root X1.
         std::env::set_var("ARTEMIS_TEST_CA", ISRG_ROOT_X1);
         assert!(client_config("ARTEMIS_TEST_CA").is_ok());
+    }
+
+    #[test]
+    fn a_pasted_ca_is_trusted_and_a_broken_one_refused() {
+        assert!(client_config(ISRG_ROOT_X1).is_ok());
+        let err = client_config("-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n")
+            .unwrap_err();
+        assert!(err.starts_with("CA certificate: "), "{err}");
     }
 
     const ISRG_ROOT_X1: &str = "-----BEGIN CERTIFICATE-----

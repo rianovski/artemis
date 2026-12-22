@@ -45,7 +45,10 @@ PostgreSQL follows libpq's `sslmode`. Artemis Insight sends two switches, `tls` 
 `require`, which encrypts without verifying the server's certificate (Google
 AlloyDB and Cloud SQL serve a self-signed one that is itself a CA, refused as a
 server's certificate with `CaUsedAsEndEntity`); TLS on and verified gives
-`verify-full`, the certificate and host name verified against the public roots.
+`verify-full`, the certificate and host name verified against the public roots, or against the CA certificate pasted in
+the form (`tls_ca`: Amazon RDS, a company CA). PostgreSQL then trusts only that
+CA; SQL Server trusts it besides the system's. An agent older than the field
+keeps using the public roots, so it refuses such a server until it is updated.
 An older Artemis Insight that sends no `tls_verify` gets TLS verified, as before. SQL Server
 trusts the server's certificate unless TLS is on and verified. A DSN in an
 environment variable can ask for `verify-full` (or `verify-ca`, read the same)

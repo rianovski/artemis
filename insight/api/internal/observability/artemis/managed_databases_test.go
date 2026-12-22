@@ -10,10 +10,12 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"math/big"
 	"strings"
 	"testing"
 	"time"
@@ -107,6 +109,42 @@ func TestManagedDatabaseVerifyNeedsTLS(t *testing.T) {
 	in.TLS, in.TLSVerify = false, true
 	if err := in.Valid(); err != nil || in.TLSVerify {
 		t.Fatalf("plain: %+v %v", in, err)
+	}
+}
+
+func testCAPEM(t *testing.T) string {
+	t.Helper()
+	key := newKey(t)
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "db ca"}, NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, key.Public(), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
+}
+
+func TestManagedDatabaseCA(t *testing.T) {
+	ca := testCAPEM(t)
+	in := ManagedDatabaseInput{Cluster: "demo-shop-dev", Name: "orders-db", Engine: "postgres", Host: "10.0.3.12",
+		Mode: DatabaseModeExisting, Username: "artemis_monitor", Password: "pw", TLS: true, TLSVerify: true}
+	try := func(text string, verify bool) (string, error) {
+		c := in
+		c.TLSCA, c.TLSVerify = text, verify
+		err := c.Valid()
+		return c.TLSCA, err
+	}
+	if got, err := try("  \n# our CA\n"+ca+ca, true); err != nil || got != ca+ca {
+		t.Fatalf("a bundle: %q %v", got, err)
+	}
+	if got, err := try(ca, false); err != nil || got != "" {
+		t.Fatalf("not verifying needs no CA: %q %v", got, err)
+	}
+	key := string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: []byte("x")}))
+	broken := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: []byte("x")}))
+	for name, text := range map[string]string{"text": "hello", "key": ca + key, "broken": broken, "too long": strings.Repeat(ca, 200)} {
+		if _, err := try(text, true); !errors.Is(err, ErrInvalidDatabase) {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }
 
@@ -254,7 +292,7 @@ func TestManagedDatabasesThroughControl(t *testing.T) {
 
 	// Edit: host and TLS change with no password, so the saved box stays.
 	revision := ask(AgentReport{}).Databases.Revision
-	edit := ManagedDatabaseInput{Cluster: cluster, Name: "orders-db", Engine: "postgres", Host: "db2.internal", Port: 5433, TLS: true, TLSVerify: true,
+	edit := ManagedDatabaseInput{Cluster: cluster, Name: "orders-db", Engine: "postgres", Host: "db2.internal", Port: 5433, TLS: true, TLSVerify: true, TLSCA: testCAPEM(t),
 		Mode: DatabaseModeExisting, Username: MonitorUser}
 	if err := edit.ValidEdit(); err != nil {
 		t.Fatal(err)
@@ -263,11 +301,11 @@ func TestManagedDatabasesThroughControl(t *testing.T) {
 		t.Fatalf("an add still needs a password: %v", err)
 	}
 	edited, ok, err := store.UpdateManagedDatabase(ctx, saved.ID, edit, "admin")
-	if err != nil || !ok || edited.Host != "db2.internal" || edited.Port != 5433 || !edited.TLS || !edited.TLSVerify || edited.Status != "waiting" || edited.Username != MonitorUser {
+	if err != nil || !ok || edited.Host != "db2.internal" || edited.Port != 5433 || !edited.TLS || !edited.TLSVerify || edited.TLSCA != edit.TLSCA || edited.Status != "waiting" || edited.Username != MonitorUser {
 		t.Fatalf("edit: %+v %v %v", edited, ok, err)
 	}
 	after := ask(AgentReport{}).Databases
-	if after.Revision == revision || after.Items[0].Host != "db2.internal" || !after.Items[0].TLS || !after.Items[0].TLSVerify {
+	if after.Revision == revision || after.Items[0].Host != "db2.internal" || !after.Items[0].TLS || !after.Items[0].TLSVerify || after.Items[0].TLSCA != edit.TLSCA {
 		t.Fatalf("the agent did not get the edit: %+v", after)
 	}
 	if again, err := openBox(t, after.Items[0].Password, ecdhKey, SealAAD(cluster, item.ID, "password")); err != nil || again != monitor {

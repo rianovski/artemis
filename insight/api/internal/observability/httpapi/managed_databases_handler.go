@@ -61,7 +61,7 @@ func (h *ObservabilityHandler) managedDatabases(w http.ResponseWriter, r *http.R
 			return
 		}
 		var in artemis.ManagedDatabaseInput
-		if json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&in) != nil {
+		if json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&in) != nil {
 			writeJSONError(w, http.StatusBadRequest, "invalid JSON body")
 			return
 		}
@@ -89,7 +89,7 @@ func (h *ObservabilityHandler) managedDatabases(w http.ResponseWriter, r *http.R
 		}
 	case http.MethodPost:
 		var in artemis.ManagedDatabaseInput
-		if json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&in) != nil {
+		if json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&in) != nil {
 			writeJSONError(w, http.StatusBadRequest, "invalid JSON body")
 			return
 		}
