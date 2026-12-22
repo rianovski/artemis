@@ -169,6 +169,7 @@ func (s *Service) updateUser(w http.ResponseWriter, r *http.Request, me *User) {
 		steps = append(steps, set("active", *in.Active))
 		if !*in.Active {
 			_, _ = tx.ExecContext(ctx, "DELETE FROM insight.sessions WHERE user_id = $1", id)
+			_, _ = tx.ExecContext(ctx, "DELETE FROM insight.api_tokens WHERE user_id = $1", id)
 		}
 	}
 	if in.SIEM != nil {
@@ -186,6 +187,7 @@ func (s *Service) updateUser(w http.ResponseWriter, r *http.Request, me *User) {
 		}
 		steps = append(steps, set("password_hash", string(h)))
 		_, _ = tx.ExecContext(ctx, "DELETE FROM insight.sessions WHERE user_id = $1", id)
+		_, _ = tx.ExecContext(ctx, "DELETE FROM insight.api_tokens WHERE user_id = $1", id)
 	}
 	for _, err := range steps {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -286,6 +288,12 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request, u *User
 	}
 	h, err := bcrypt.GenerateFromPassword([]byte(in.New), bcrypt.DefaultCost)
 	if err != nil {
+		serverError(w, err)
+		return
+	}
+	// Whoever knew the old password may have made a token with it. Tokens go
+	// first: failing here leaves the old password, not a forgotten token.
+	if _, err := s.db.ExecContext(r.Context(), "DELETE FROM insight.api_tokens WHERE user_id = $1", u.ID); err != nil {
 		serverError(w, err)
 		return
 	}

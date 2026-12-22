@@ -69,6 +69,9 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/logout", s.logout)
 	mux.HandleFunc("GET /api/auth/me", s.me)
 	mux.HandleFunc("POST /api/auth/password", s.signedIn(s.changePassword))
+	mux.HandleFunc("GET /api/auth/tokens", s.signedIn(s.listTokens))
+	mux.HandleFunc("POST /api/auth/tokens", s.signedIn(s.createToken))
+	mux.HandleFunc("DELETE /api/auth/tokens/{id}", s.signedIn(s.revokeToken))
 	mux.HandleFunc("GET /api/auth/oidc/start", s.oidcStart)
 	mux.HandleFunc("GET /api/auth/oidc/callback", s.oidcCallback)
 

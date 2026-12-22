@@ -27,6 +27,7 @@ type Config struct {
 	PasswordLogin  bool          // default true
 	AdminUsername  string        // first administrator, created when there are no users
 	AdminPassword  string
+	MCP            bool // AI assistants may read with personal tokens; default true
 	OIDC           OIDCConfig
 	CookieInsecure bool // plain-HTTP local runs only
 }
@@ -37,6 +38,7 @@ func FromEnv(env func(string) string) Config {
 		PublicURL:     strings.TrimRight(strings.TrimSpace(env("ARTEMIS_PUBLIC_URL")), "/"),
 		SessionTTL:    12 * time.Hour,
 		PasswordLogin: strings.TrimSpace(env("ARTEMIS_PASSWORD_LOGIN")) != "false",
+		MCP:           strings.TrimSpace(env("ARTEMIS_MCP")) != "false",
 		AdminUsername: strings.TrimSpace(env("ARTEMIS_ADMIN_USERNAME")),
 		AdminPassword: env("ARTEMIS_ADMIN_PASSWORD"),
 		OIDC:          oidcFromEnv(env),
@@ -172,6 +174,9 @@ func tokenOf(r *http.Request) string {
 
 // UserOf returns the request's signed-in user, or nil.
 func (s *Service) UserOf(r *http.Request) *User {
+	if u, ok := r.Context().Value(userKey{}).(*User); ok {
+		return u
+	}
 	token := tokenOf(r)
 	if token == "" {
 		return nil
