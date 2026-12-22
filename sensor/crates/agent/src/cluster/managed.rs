@@ -39,6 +39,10 @@ pub struct Item {
     pub database: String,
     #[serde(default)]
     pub tls: bool,
+    /// With `tls`, verify the server's certificate and host name. Absent
+    /// (an Artemis Insight older than the switch), TLS is verified, as it was.
+    #[serde(default)]
+    pub tls_verify: Option<bool>,
     pub user: String,
     pub password: Value,
     #[serde(default)]
@@ -117,6 +121,23 @@ fn ado_quote(value: &str) -> Result<String, String> {
     }
 }
 
+impl Item {
+    /// TLS with the server's certificate verified: asked for, or TLS from a
+    /// Artemis Insight that sends no `tls_verify`.
+    fn verified(&self) -> bool {
+        self.tls && self.tls_verify.unwrap_or(true)
+    }
+
+    /// libpq's sslmode: plain, encrypted only (AlloyDB, Cloud SQL), or verified.
+    fn sslmode(&self) -> &'static str {
+        match (self.tls, self.verified()) {
+            (false, _) => "disable",
+            (true, false) => "require",
+            (true, true) => "verify-full",
+        }
+    }
+}
+
 /// The DSN of `item` for `user` and `password`; `admin` points SQL Server at master.
 pub fn dsn(item: &Item, user: &str, password: &str, admin: bool) -> Result<String, String> {
     let (host, port) = (&item.host, item.port);
@@ -130,7 +151,7 @@ pub fn dsn(item: &Item, user: &str, password: &str, admin: bool) -> Result<Strin
             } else {
                 &item.database
             }),
-            if item.tls { "require" } else { "disable" }
+            item.sslmode()
         )),
         "mysql" => Ok(format!(
             "mysql://{}:{}@{host}:{port}/{}",
@@ -144,14 +165,14 @@ pub fn dsn(item: &Item, user: &str, password: &str, admin: bool) -> Result<Strin
             } else {
                 item.database.as_str()
             };
-            // Without TLS asked for, the connection is still encrypted (SQL
-            // Server often insists) but the certificate is not verified, as
-            // most internal servers have a self-signed one.
+            // The connection is always encrypted (SQL Server often insists);
+            // the certificate is verified only when asked for, as most
+            // internal servers have a self-signed one.
             let mut out = format!(
                 "server=tcp:{host},{port};user id={};password={};encrypt=true;TrustServerCertificate={}",
                 ado_quote(user)?,
                 ado_quote(password)?,
-                if item.tls { "false" } else { "true" }
+                if item.verified() { "false" } else { "true" }
             );
             if !database.is_empty() {
                 out.push_str(&format!(";database={}", ado_quote(database)?));
@@ -539,11 +560,47 @@ mod tests {
             port: 5432,
             database: "orders".into(),
             tls: false,
+            tls_verify: None,
             user: MONITOR_USER.into(),
             password: json!({}),
             admin_user: String::new(),
             admin: None,
         }
+    }
+
+    #[test]
+    fn tls_switches_pick_sslmode_and_trust() {
+        let with = |tls, tls_verify| Item {
+            tls,
+            tls_verify,
+            ..item("postgres")
+        };
+        let mode = |i: &Item| dsn(i, "mon", "pw", false).unwrap();
+        assert!(mode(&with(false, None)).contains("sslmode=disable"));
+        assert!(mode(&with(false, Some(true))).contains("sslmode=disable"));
+        // AlloyDB, Cloud SQL: encrypted, the self-signed certificate not verified.
+        assert!(mode(&with(true, Some(false))).contains("sslmode=require"));
+        assert!(mode(&with(true, Some(true))).contains("sslmode=verify-full"));
+        // An Artemis Insight without the switch: TLS verified, as before.
+        assert!(mode(&with(true, None)).contains("sslmode=verify-full"));
+        let mssql = |tls, tls_verify| {
+            dsn(
+                &Item {
+                    tls,
+                    tls_verify,
+                    port: 1433,
+                    ..item("mssql")
+                },
+                "mon",
+                "pw",
+                false,
+            )
+            .unwrap()
+        };
+        assert!(mssql(false, None).contains("TrustServerCertificate=true"));
+        assert!(mssql(true, Some(false)).contains("TrustServerCertificate=true"));
+        assert!(mssql(true, Some(true)).contains("TrustServerCertificate=false"));
+        assert!(mssql(true, None).contains("TrustServerCertificate=false"));
     }
 
     #[test]

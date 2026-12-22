@@ -87,7 +87,7 @@ export function syntheticChecks() {
 }
 
 export function managedDatabases() {
-  const d = (id: number, name: string, engine: string, host: string, status: string, message = "") => ({ id, cluster: CLUSTER, project: PROJECT, name, engine, host, port: engine === "mysql" ? 3306 : engine === "mssql" ? 1433 : 5432, database: name.split("-")[1] ?? name, tls: true, username: "artemis_monitor", admin_user: "", key_current: true, status, message, checked_at: iso(now() - 60), created_by: "demo", created_at: iso(now() - 86400 * 30) });
+  const d = (id: number, name: string, engine: string, host: string, status: string, message = "") => ({ id, cluster: CLUSTER, project: PROJECT, name, engine, host, port: engine === "mysql" ? 3306 : engine === "mssql" ? 1433 : 5432, database: name.split("-")[1] ?? name, tls: engine !== "mysql", tls_verify: false, username: "artemis_monitor", admin_user: "", key_current: true, status, message, checked_at: iso(now() - 60), created_by: "demo", created_at: iso(now() - 86400 * 30) });
   return { databases: [d(1, "postgres-orders", "postgres", "orders-db.example.internal", "ok"), d(2, "postgres-users", "postgres", "users-db.example.internal", "ok"), d(3, "mysql-legacy", "mysql", "legacy-db.example.internal", "error", "track_io_timing is off: query timings are estimates")] };
 }
 

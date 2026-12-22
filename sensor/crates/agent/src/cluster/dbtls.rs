@@ -1,11 +1,16 @@
 //! TLS for the database integrations. Managed servers outside the cluster
 //! (Azure Database for PostgreSQL, Azure Cache for Redis, Amazon RDS and
 //! ElastiCache, …) refuse plain connections, so an instance can ask for TLS.
-//! The server's certificate is always verified, with its host name: against
-//! the public roots, or against the PEM bundle in the instance's `ca_env`
-//! (Amazon RDS signs with its own CA).
+//! `client_config` verifies the server's certificate, with its host name:
+//! against the public roots, or against the PEM bundle in the instance's
+//! `ca_env` (Amazon RDS signs with its own CA). `encrypt_only_config` is
+//! libpq's `sslmode=require`: the connection is encrypted and the server's
+//! certificate is not verified (Google AlloyDB and Cloud SQL serve a
+//! self-signed one that is itself a CA, which webpki refuses as a server's).
 
-use rustls::pki_types::CertificateDer;
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
+use rustls::{DigitallySignedStruct, SignatureScheme};
 use std::sync::Arc;
 
 /// A client config for one instance. `ca_env` names an environment variable
@@ -28,6 +33,67 @@ pub fn client_config(ca_env: &str) -> Result<rustls::ClientConfig, String> {
         .with_no_client_auth())
 }
 
+/// A client config that encrypts without verifying the server's certificate
+/// (libpq's `sslmode=require`). The handshake's signatures are still checked,
+/// so the session is bound to the key of the certificate the server sent.
+pub fn encrypt_only_config() -> Result<rustls::ClientConfig, String> {
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    Ok(
+        rustls::ClientConfig::builder_with_provider(Arc::clone(&provider))
+            .with_safe_default_protocol_versions()
+            .map_err(|e| e.to_string())?
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(EncryptOnly(provider)))
+            .with_no_client_auth(),
+    )
+}
+
+/// Accepts any server certificate; checks the handshake's signatures.
+#[derive(Debug)]
+struct EncryptOnly(Arc<rustls::crypto::CryptoProvider>);
+
+impl ServerCertVerifier for EncryptOnly {
+    fn verify_server_cert(
+        &self,
+        _: &CertificateDer<'_>,
+        _: &[CertificateDer<'_>],
+        _: &ServerName<'_>,
+        _: &[u8],
+        _: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        Ok(ServerCertVerified::assertion())
+    }
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls12_signature(
+            message,
+            cert,
+            dss,
+            &self.0.signature_verification_algorithms,
+        )
+    }
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls13_signature(
+            message,
+            cert,
+            dss,
+            &self.0.signature_verification_algorithms,
+        )
+    }
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.0.signature_verification_algorithms.supported_schemes()
+    }
+}
+
 fn parse(pem: &str) -> Result<Vec<CertificateDer<'static>>, String> {
     let certs = rustls_pemfile::certs(&mut pem.as_bytes())
         .collect::<Result<Vec<_>, _>>()
@@ -45,6 +111,19 @@ mod tests {
     #[test]
     fn public_roots_by_default() {
         assert!(client_config("").is_ok());
+    }
+
+    #[test]
+    fn encrypt_only_accepts_any_certificate() {
+        assert!(encrypt_only_config().is_ok());
+        let v = EncryptOnly(Arc::new(rustls::crypto::ring::default_provider()));
+        // A CA certificate as the server's (AlloyDB's case), for an IP address.
+        let cert = parse(ISRG_ROOT_X1).unwrap().remove(0);
+        let name = ServerName::try_from("10.0.0.10").unwrap();
+        assert!(v
+            .verify_server_cert(&cert, &[], &name, &[], UnixTime::now())
+            .is_ok());
+        assert!(!v.supported_verify_schemes().is_empty());
     }
 
     #[test]

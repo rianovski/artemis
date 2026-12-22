@@ -20,7 +20,7 @@ export const SETUP_ITEMS: readonly SetupItem[] = [
   { id: "kubernetes", group: "Infrastructure", label: "Kubernetes cluster", hint: "The Artemis Sensor: metrics, logs, Kubernetes state, network, eBPF traces, profiles.", kind: "agent" },
   { id: "hosts", group: "Infrastructure", label: "VMs and Windows Servers", hint: "Linux VMs (Docker or not) and Windows Servers with IIS: host metrics, logs, IIS, services, vulnerabilities." },
   { id: "apm-auto", group: "Traces", label: "Auto-instrumentation", hint: "OpenTelemetry injected per namespace, no image change." },
-  { id: "apm-sdk", group: "Traces", label: "Tracing by hand", hint: "OpenTelemetry in the service's image: Node.js, Java, Python, .NET." },
+  { id: "apm-sdk", group: "Traces", label: "Tracing by hand", hint: "Add OpenTelemetry to a service: steps for 11 languages, from Node.js and Java to Go and PHP." },
   { id: "line-of-code", group: "Traces", label: "Line of code", hint: "Error frames open at the commit that ran." },
   { id: "web-rum", group: "Digital experience", label: "Web RUM", hint: "Sessions, Web Vitals, JavaScript errors and requests from users' browsers.", kind: "web" },
   { id: "mobile", group: "Digital experience", label: "Mobile app", hint: "Android, iOS and React Native: crashes, slow screens, replay.", kind: "mobile" },

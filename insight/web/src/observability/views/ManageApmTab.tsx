@@ -10,9 +10,10 @@ import { Icon } from "../components/Icon.tsx";
 import { Skeleton } from "../components/Skeleton.tsx";
 import { AGENT_CHART } from "./AgentInstallView.tsx";
 import type { ObsAgentApm, ObsAgentCluster, ObsContainerIssue, ObservabilityApi } from "../api/observability.ts";
-import { LANGUAGE_LABELS, actionText, apmChartOff, apmEnableCommand, apmApplyState, apmNamespaces, apmRows, cleanOverrides, crashingRows, restartCandidates, restartGains, restartStep, restartable, restartsInFlight, sameDraft, traceState, waiting, apmStatus, APM_STATUSES, type ApmStatus, type ApmChoice, type ApmRow, type TraceService, type TraceState } from "../domain/observabilityApm.ts";
+import { LANGUAGE_LABELS, actionText, apmChartOff, apmEnableCommand, apmApplyState, apmNamespaces, apmRows, cleanOverrides, crashingRows, restartCandidates, restartGains, restartStep, restartable, restartsInFlight, sameDraft, traceState, tracingGuide, waiting, apmStatus, APM_STATUSES, type ApmStatus, type ApmChoice, type ApmRow, type TraceService, type TraceState } from "../domain/observabilityApm.ts";
 import { Paged } from "../components/Pager.tsx";
 import type { ApmScope } from "../domain/observabilityHosts.ts";
+import { setupLink } from "../domain/observabilitySetupCatalog.ts";
 
 const APPLY_NOTE = {
   default: "",
@@ -22,6 +23,13 @@ const APPLY_NOTE = {
 } as const;
 
 const CHOICES: ApmChoice[] = ["auto", "java", "nodejs", "python", "dotnet", "off"];
+/** The guide for one service, in a new tab so an unsaved choice here is kept. */
+function guideLink(service: string, lang: string): string {
+  const here = new URLSearchParams(window.location.search);
+  const kept = ["workspace", "ws"].flatMap((k) => { const v = here.get(k); return v ? [[k, v]] : []; });
+  return setupLink("apm-sdk", undefined, { ...Object.fromEntries(kept), "f.instrument": JSON.stringify({ service, lang }) });
+}
+
 const choiceLabel = (c: ApmChoice) => c === "auto" ? "Detect" : c === "off" ? "Off" : LANGUAGE_LABELS[c];
 
 /** scope: the namespaces of each cluster the chosen workspace or project holds (null: all); only what shows narrows, never the saved choice. */
@@ -179,13 +187,14 @@ export function ApmTab({ api, clusters, tick, scope = null }: { api: Observabili
           <tbody>{page.map((r) => {
             const wait = waiting(r);
             const trace = traceState(r, services);
+            const guide = tracingGuide(r, trace?.state === "receiving");
             return <tr key={r.key}>
               <td><strong>{r.name}</strong><small className="muted obs-block">{r.namespace} · {r.kind}</small></td>
               <td>{r.detected.length ? r.detected.map((l) => LANGUAGE_LABELS[l] ?? l).join(", ") : <span className="muted">—</span>}</td>
               <td><select value={r.choice} disabled={saving} aria-label={`Language of ${r.name}`} onChange={(e) => choose(r.key, e.target.value as ApmChoice)}>
                 {CHOICES.map((c) => <option key={c} value={c}>{choiceLabel(c)}</option>)}
               </select></td>
-              <td>{actionText(r, trace?.state === "receiving")}</td>
+              <td>{actionText(r, trace?.state === "receiving")}{guide && <a className="obs-link obs-block" href={guideLink(r.name, guide)} target="_blank" rel="noopener" aria-label={`Add tracing steps for ${r.name} (new tab)`}>Add tracing steps</a>}</td>
               <td title={wait > 0 ? `${wait} pod${wait === 1 ? "" : "s"} wait${wait === 1 ? "s" : ""} for a restart to get APM` : undefined}>{r.pods === null ? "—" : !restartGains(r) ? r.pods : <>{r.current}/{r.pods}{wait > 0 && <span className="muted"> · {wait} to restart</span>}</>}</td>
               <td><TraceCell state={trace} /></td>
               <td className="agent-install-actions"><RestartCell step={data && restartStep(data, r, requested)} wait={wait} restartable={restartable(r.kind)} disabled={saving} onRestart={() => setRestarting([r])} /></td>

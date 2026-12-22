@@ -17,6 +17,8 @@
 -- 1. The monitoring user (once per server). Choose the password; put the DSN
 --    postgresql://artemis_monitor:<password>@<host>:5432/<db>?sslmode=require
 --    in the cluster's artemis-integrations Secret, never in the chart values.
+--    sslmode=require encrypts without verifying the server's certificate
+--    (AlloyDB, Cloud SQL); sslmode=verify-full also verifies it.
 CREATE USER artemis_monitor WITH PASSWORD 'CHANGE-ME';
 GRANT pg_monitor TO artemis_monitor;
 

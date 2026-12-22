@@ -15,7 +15,6 @@
 //! sha256("<system_identifier>:<inet_server_addr>:<inet_server_port>").
 
 use crate::model::{Labels, Out};
-use postgres::config::SslMode;
 use postgres::{Client, NoTls, Row};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
@@ -48,8 +47,35 @@ impl Instance {
     }
 }
 
-/// The DSN as a config. libpq's `verify-ca` and `verify-full` read as
-/// `require`, which already verifies the certificate and host name.
+/// How a DSN's `sslmode` connects, as libpq reads it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Tls {
+    /// `disable`, `allow`, `prefer` or none: a plain connection, as before.
+    Plain,
+    /// `require`: encrypted, the server's certificate not verified (AlloyDB,
+    /// Cloud SQL and other servers with a self-signed certificate).
+    EncryptOnly,
+    /// `verify-ca` and `verify-full`: encrypted, the certificate and host name
+    /// verified against `ca_env` or the public roots.
+    Verified,
+}
+
+/// The DSN's TLS mode, from its last `sslmode=` (URL or key=value form).
+fn tls_mode(dsn: &str) -> Tls {
+    let mode = dsn
+        .split(|c: char| c == '?' || c == '&' || c.is_whitespace())
+        .filter_map(|p| p.strip_prefix("sslmode="))
+        .next_back()
+        .unwrap_or("");
+    match mode.trim_matches(['\'', '"']) {
+        "require" => Tls::EncryptOnly,
+        "verify-ca" | "verify-full" => Tls::Verified,
+        _ => Tls::Plain,
+    }
+}
+
+/// The DSN as a config. The postgres crate knows no `verify-ca` or
+/// `verify-full`, so they read as `require`; `tls_mode` keeps the difference.
 fn parse(dsn: &str) -> Result<postgres::Config, String> {
     let dsn = dsn
         .replace("sslmode=verify-full", "sslmode=require")
@@ -63,19 +89,18 @@ fn connect(dsn: &str, ca_env: &str) -> Result<Client, String> {
     if cfg.get_application_name().is_none() {
         cfg.application_name("artemis-dbm");
     }
-    open(&cfg, ca_env)
+    open(&cfg, tls_mode(dsn), ca_env)
 }
 
-/// `sslmode=require` in the DSN connects over TLS with the server's
-/// certificate and host name verified (a managed server outside the
-/// cluster); anything else stays a plain connection, as before.
-fn open(cfg: &postgres::Config, ca_env: &str) -> Result<Client, String> {
-    if cfg.get_ssl_mode() == SslMode::Require {
-        let tls =
-            tokio_postgres_rustls::MakeRustlsConnect::new(super::dbtls::client_config(ca_env)?);
-        return cfg.connect(tls).map_err(|e| describe(&e));
-    }
-    cfg.connect(NoTls).map_err(|e| describe(&e))
+/// Connects as the DSN's `sslmode` asks (see `Tls`).
+fn open(cfg: &postgres::Config, tls: Tls, ca_env: &str) -> Result<Client, String> {
+    let config = match tls {
+        Tls::Plain => return cfg.connect(NoTls).map_err(|e| describe(&e)),
+        Tls::EncryptOnly => super::dbtls::encrypt_only_config()?,
+        Tls::Verified => super::dbtls::client_config(ca_env)?,
+    };
+    let tls = tokio_postgres_rustls::MakeRustlsConnect::new(config);
+    cfg.connect(tls).map_err(|e| describe(&e))
 }
 
 /// The error with its cause (the driver's own message is only "error
@@ -642,7 +667,7 @@ fn other_databases(dsn: &str, ca_env: &str, c: &mut Client, e: &mut Emit, s: &Se
         let mut cfg = base.clone();
         cfg.dbname(&db);
         cfg.connect_timeout(Duration::from_secs(5));
-        let Ok(mut dc) = open(&cfg, ca_env) else {
+        let Ok(mut dc) = open(&cfg, tls_mode(dsn), ca_env) else {
             crate::log::warn("postgres database skipped", &[("database", &db)]);
             continue;
         };
@@ -1593,7 +1618,7 @@ fn explain(
         let mut cfg = parse(dsn)?;
         cfg.dbname(&db);
         cfg.connect_timeout(Duration::from_secs(5));
-        let Ok(mut ec) = open(&cfg, ca_env) else {
+        let Ok(mut ec) = open(&cfg, tls_mode(dsn), ca_env) else {
             continue;
         };
         let params = (1..=20)
@@ -1935,6 +1960,7 @@ mod tests {
     }
 
     use super::*;
+    use postgres::config::SslMode;
 
     #[test]
     fn reads_the_trace_from_a_sqlcommenter_comment() {
@@ -2031,6 +2057,48 @@ mod tests {
             connect(&dsn, "").is_err(),
             "public roots trusted a private CA"
         );
+        // `require` encrypts without verifying, so no CA is needed.
+        let require = dsn.replace("sslmode=verify-full", "sslmode=require");
+        let mut c = connect(&require, "").unwrap();
+        let row = c
+            .query_one(
+                "SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()",
+                &[],
+            )
+            .unwrap();
+        assert!(row.get::<_, bool>(0));
+    }
+
+    #[test]
+    fn tls_modes_as_libpq_reads_them() {
+        for (dsn, want) in [
+            ("postgresql://u@db:5432/app", Tls::Plain),
+            ("postgresql://u@db:5432/app?sslmode=disable", Tls::Plain),
+            ("postgresql://u@db:5432/app?sslmode=prefer", Tls::Plain),
+            (
+                "postgresql://u@db:5432/app?sslmode=require",
+                Tls::EncryptOnly,
+            ),
+            (
+                "postgresql://u@db:5432/app?sslmode=require&application_name=artemis-dbm",
+                Tls::EncryptOnly,
+            ),
+            (
+                "postgresql://u@db:5432/app?application_name=x&sslmode=verify-ca",
+                Tls::Verified,
+            ),
+            (
+                "postgresql://u@db:5432/app?sslmode=verify-full",
+                Tls::Verified,
+            ),
+            (
+                "host=db user=u sslmode=require dbname=app",
+                Tls::EncryptOnly,
+            ),
+            ("host=db user=u sslmode='verify-full'", Tls::Verified),
+        ] {
+            assert_eq!(tls_mode(dsn), want, "{dsn}");
+        }
     }
 
     #[test]
