@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Activity, BellRing, Boxes, CalendarClock, House, LineChart, LogOut, MonitorSmartphone, PanelLeftClose, PanelLeftOpen, Plug, ScrollText, Server, Settings2, ShieldCheck, Users as UsersIcon, type LucideIcon } from "lucide-react";
 import { Link, navigate, usePath } from "./router";
 import { displayName, useSession } from "./session";
@@ -29,6 +29,9 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
   Metrics: LineChart, "User Experience": MonitorSmartphone, Security: ShieldCheck, Integrations: Plug,
 };
 
+/** Shorter names for the phone's rail, where each category is an icon over its name. */
+const RAIL_NAMES: Record<string, string> = { Infrastructure: "Infra", "User Experience": "Users", Integrations: "Integrate" };
+
 const initials = (name: string) => name.split(/[\s._@-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
 
 /** Opens a monitoring view: the open page switches itself, from elsewhere the address does. */
@@ -54,6 +57,13 @@ export function Shell() {
   }, [path]);
   useEffect(() => { localStorage.setItem("artemis.nav.collapsed", collapsed ? "1" : "0"); }, [collapsed]);
 
+  // On a phone the rail scrolls sideways: the open category comes into view.
+  const rail = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = rail.current, on = row?.querySelector<HTMLElement>(".is-on");
+    if (row && on && row.scrollWidth > row.clientWidth) row.scrollTo({ left: on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+  }, [path, menu.group]);
+
   if (!user) return null;
   const monitoring = path === OBSERVABILITY_PATH;
   const categories = menu.categories ?? OBSERVABILITY_CATEGORIES;
@@ -64,7 +74,7 @@ export function Shell() {
 
   return <div className={`ai-shell${panel ? " has-panel" : ""}`}>
     <nav className="ai-nav" aria-label="Main">
-      <div className="ai-rail">
+      <div className="ai-rail" ref={rail}>
         <Link to={OBSERVABILITY_PATH} className="ai-rail-mark" title="Artemis Insight"><img src={archerLight} alt="Artemis Insight" width={46} height={41} /></Link>
         <ul aria-label="Monitoring">
           {categories.map((c) => {
@@ -74,6 +84,7 @@ export function Shell() {
             return <li key={c.label}>
               <button type="button" className={`ai-rail-btn${on ? " is-on" : ""}`} onClick={() => openView(c.view, monitoring)} aria-label={b ? `${c.label}, ${b.count} ${b.count === 1 ? "issue" : "issues"}` : c.label} aria-current={on ? "page" : undefined}>
                 <Icon size={19} aria-hidden />
+                <span className="ai-rail-name" aria-hidden>{RAIL_NAMES[c.label] ?? c.label}</span>
                 {b && <i className={`is-${b.tone}`} aria-hidden>{b.count}</i>}
                 <span className="ai-rail-tip" aria-hidden>{c.label}</span>
               </button>

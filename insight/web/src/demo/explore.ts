@@ -297,6 +297,6 @@ export function synthetics(params: URLSearchParams) {
       locations: LOC.map((location, k) => ({ location, up: up || k > 0, duration_ms: ms + k * 40 })), failing: up ? [] : [{ location: "Jakarta", conditions: ["[STATUS] (504) < 400", "[RESPONSE_TIME] (1240) < 1000"], errors: [], at: iso(now() - 60) }],
       conditions: ["[STATUS] < 400", "[RESPONSE_TIME] < 1000"],
     })),
-    duration: PROBES.slice(0, 4).map(([name, , up, , ms]) => (up ? series(name, ms, r) : incident(name, ms, r, 4))), success: PROBES.slice(0, 4).map(([name, , up]) => ({ name, points: series(name, 1, r).points.map((p) => ({ t: p.t, v: up ? 1 : p.t > now() - 1500 ? 0.66 : 1 })) })),
+    duration: PROBES.slice(0, 4).map(([name, , up, , ms]) => (up ? series(name, ms, r) : incident(name, ms, r, 4))), success: PROBES.slice(0, 4).map(([name, , up]) => ({ name, points: series(name, 1, r).points.map((p) => ({ t: p.t, v: up ? 100 : p.t > now() - 1500 ? 66 : 100 })) })),
   };
 }

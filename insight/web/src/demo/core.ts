@@ -426,6 +426,15 @@ export function traceFlow(params: URLSearchParams) {
   const m = serviceMap(params);
   const nodes = m.nodes.map((n) => ({ id: n.id, name: n.name, kind: n.kind, inferred: n.kind !== "service", spans: Math.round((n.rps ?? 1) * 10), errors: Math.round((n.rps ?? 1) * (n.error_pct ?? 0) / 10), avg_ms: Math.round((n.p95_ms ?? 50) * 0.5) }));
   const edges = m.edges.map((e) => ({ from: e.source, to: e.target, calls: Math.round((e.rps ?? 1) * 10), traces: Math.round((e.rps ?? 1) * 8), errors: Math.round((e.rps ?? 1) * (e.error_pct ?? 0) / 10), avg_ms: Math.round((e.p95_ms ?? 50) * 0.5) }));
-  return { range: m.range, generated_at: m.generated_at, matched: 400, sampled: 200, nodes, edges, traces: [] };
+  return { range: m.range, generated_at: m.generated_at, matched: 400, sampled: 200, nodes, edges, traces: traces(params).traces.map(traceCost) };
+}
+
+/** Each listed trace's time split over the services it crossed, for the latency breakdown bars. */
+function traceCost(t: { trace_id: string; root_service: string; root_name: string; duration_ms: number; spans: number; errors: number }, i: number) {
+  const owner = SERVICES.find((s) => (ENDPOINTS[s.name] ?? []).includes(t.root_name))?.name ?? "api-gateway";
+  const path = [...new Set([t.root_service, "api-gateway", owner, t.errors ? "payments" : "users"])];
+  const weights = path.map((name, k) => (name === "payments" && t.errors ? 6 : name === owner ? 4 : 1 + ((i + k) % 3) * 0.6));
+  const total = weights.reduce((sum, w) => sum + w, 0);
+  return { trace_id: t.trace_id, spans: t.spans, errors: t.errors, services: path.map((service, k) => ({ service, self_ms: Math.round((t.duration_ms * weights[k]!) / total) })) };
 }
 

@@ -21,7 +21,7 @@ import { CHART_TWEEN_MS, blendRows, canTween, easeOut, type TweenRow } from "../
  * orange and red mean good, watch and bad on these pages, so a series never wears
  * them: a line coloured like "bad" reads as an alert when it is only the third pod.
  */
-export const SERIES_COLORS = ["var(--blue-500)", "var(--cyan-500)", "var(--purple-500)", "var(--blue-700)", "var(--cyan-700)", "var(--purple-700)", "var(--neutral-500)", "var(--blue-400)", "var(--purple-400)", "var(--neutral-700)"];
+export const SERIES_COLORS = Array.from({ length: 8 }, (_, i) => `var(--series-${i + 1})`);
 
 /** A horizontal threshold on a chart (a vital's good and poor bands); tone is the state it starts. */
 export interface ChartThreshold { value: number; label: string; tone: "ok" | "warn" | "bad" }

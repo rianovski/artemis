@@ -1,5 +1,6 @@
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
+import "@fontsource-variable/plus-jakarta-sans";
 import "./app/app.css";
 import { Login } from "./app/Login";
 import { navigate, usePath } from "./app/router";

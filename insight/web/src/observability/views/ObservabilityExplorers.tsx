@@ -214,7 +214,7 @@ function TraceList({ api, workspace, range, tick, search, onTrace }: TabProps & 
   }, [flow.data]);
   // Colours by rank in the legend, so the services shown never share one (a
   // name hash gave two busy services near-identical purples); the rest keep their hash colour.
-  const colorOf = (name: string) => { if (!legend.length) return serviceColor(name); const i = legend.indexOf(name); return i >= 0 && i < SERIES_COLORS.length - 2 ? SERIES_COLORS[i] : serviceColor(name); };
+  const colorOf = (name: string) => { if (!legend.length) return serviceColor(name); const i = legend.indexOf(name); return i >= 0 && i < SERIES_COLORS.length ? SERIES_COLORS[i] : serviceColor(name); };
   if (error) return <LoadError message={error} />;
   if (!data) return <Skeleton lines={8} />;
   if (!data.traces.length) return <p className="muted obs-empty">No traces match this search in the selected range. Widen the range or remove a filter.</p>;

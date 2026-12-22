@@ -148,8 +148,8 @@ const LABEL_W = 96, PAD_R = 14, ANN_H = 26;
 const LANES = [
   { key: "deploys", label: "Releases", h: 28 },
   { key: "alerts", label: "Alerts", h: 28 },
-  { key: "errors", label: "Errors", h: 78 },
-  { key: "logs", label: "Error logs", h: 46 },
+  { key: "errors", label: "Errors", h: 118 },
+  { key: "logs", label: "Error logs", h: 66 },
 ] as const;
 const AXIS_H = 20;
 const TOP = LANES.reduce<Record<string, number>>((acc, l, i) => { acc[l.key] = i === 0 ? ANN_H : acc[LANES[i - 1].key] + LANES[i - 1].h; return acc; }, {});
