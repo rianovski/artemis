@@ -13,8 +13,8 @@ use hyper::{Request, Response, StatusCode};
 use prost::Message;
 use std::collections::HashMap;
 use std::convert::Infallible;
-use std::io::Read;
 use std::net::{IpAddr, SocketAddr};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -170,7 +170,10 @@ pub fn enrich(req: &mut TraceRequest, pods: &PodIndex, id: &Identity, peer: Opti
             a.set_absent("k8s.node.name", &id.node);
             // A project the SDK set itself wins, then the pod's or its
             // namespace's (`crate::projects`).
-            a.set_absent("artemis.project", &crate::projects::of_pod(pod, &id.project));
+            a.set_absent(
+                "artemis.project",
+                &crate::projects::of_pod(pod, &id.project),
+            );
             for (label, tag) in [
                 ("artemis.example.com/env", "artemis.env"),
                 ("artemis.example.com/service", "artemis.service"),
@@ -545,14 +548,15 @@ pub fn set_mobile_identity(req: &mut TraceRequest, id: &MobileIdentity) {
 pub struct Shared {
     pub pods: Arc<Mutex<Vec<Pod>>>,
     pub id: Identity,
-    pub out: SyncSender<Vec<u8>>,
+    pub out: Batches,
     pub received: Mutex<(u64, u64)>, // (accepted batches, rejected batches)
 }
 
+/// A batch unpacked is at most this: the agent runs in half a gigabyte.
+const MAX_UNPACKED: usize = 64 << 20;
+
 pub(crate) fn gunzip(b: &[u8]) -> Option<Vec<u8>> {
-    let mut out = Vec::new();
-    flate2::read::GzDecoder::new(b).read_to_end(&mut out).ok()?;
-    Some(out)
+    crate::httpd::gunzip(b, MAX_UNPACKED)
 }
 
 /// Decodes, enriches and queues one batch; false when it is not OTLP traces.
@@ -572,7 +576,7 @@ pub(crate) fn accept_request(shared: &Shared, mut req: TraceRequest, peer: Optio
     let pods = shared.pods.lock().map(|p| p.clone()).unwrap_or_default();
     enrich(&mut req, &PodIndex::new(&pods), &shared.id, peer);
     // A full queue means the hub is behind: drop rather than grow.
-    let queued = shared.out.try_send(req.encode_to_vec()).is_ok();
+    let queued = shared.out.try_send(req.encode_to_vec());
     if let Ok(mut r) = shared.received.lock() {
         if queued {
             r.0 += 1
@@ -616,6 +620,16 @@ fn grpc_reply(status: u32, message: &str) -> Response<Body> {
 
 pub(crate) const MAX_BODY: usize = 16 << 20;
 
+/// The answer to a body that did not arrive whole.
+pub(crate) fn refuse_body(status: StatusCode) -> Response<Body> {
+    let why: &[u8] = if status == StatusCode::REQUEST_TIMEOUT {
+        b"the body took too long"
+    } else {
+        b"too large"
+    };
+    reply(status, "text/plain", why.to_vec())
+}
+
 async fn handle(
     shared: Arc<Shared>,
     peer: SocketAddr,
@@ -638,17 +652,10 @@ async fn handle(
         .get("grpc-encoding")
         .and_then(|v| v.to_str().ok())
         == Some("gzip");
-    let Ok(collected) = http_body_util::Limited::new(req.into_body(), MAX_BODY)
-        .collect()
-        .await
-    else {
-        return Ok(reply(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            "text/plain",
-            b"too large".to_vec(),
-        ));
+    let body = match crate::httpd::body(req.into_body(), MAX_BODY, crate::httpd::BODY).await {
+        Ok(body) => body,
+        Err(status) => return Ok(refuse_body(status)),
     };
-    let body = collected.to_bytes();
     if content_type.starts_with("application/grpc") {
         if path != "/opentelemetry.proto.collector.trace.v1.TraceService/Export" {
             return Ok(grpc_reply(12, "only traces are accepted"));
@@ -699,21 +706,18 @@ async fn handle(
 }
 
 async fn serve(listener: tokio::net::TcpListener, shared: Arc<Shared>, http2_only: bool) {
+    let room = Arc::new(tokio::sync::Semaphore::new(crate::httpd::MAX_CONNECTIONS));
     loop {
-        let Ok((stream, peer)) = listener.accept().await else {
-            continue;
-        };
+        let (stream, peer, permit) = crate::httpd::accept(&listener, &room).await;
         let shared = Arc::clone(&shared);
         tokio::spawn(async move {
+            let _permit = permit;
             let io = hyper_util::rt::TokioIo::new(stream);
             let svc = hyper::service::service_fn(move |req| handle(Arc::clone(&shared), peer, req));
             if http2_only {
-                let _ =
-                    hyper::server::conn::http2::Builder::new(hyper_util::rt::TokioExecutor::new())
-                        .serve_connection(io, svc)
-                        .await;
+                let _ = crate::httpd::http2().serve_connection(io, svc).await;
             } else {
-                let _ = hyper::server::conn::http1::Builder::new()
+                let _ = crate::httpd::http1(crate::httpd::IDLE)
                     .serve_connection(io, svc)
                     .await;
             }
@@ -732,10 +736,7 @@ pub fn start_bridge(grpc_port: u16, http_port: u16, shared: Arc<Shared>) {
             let mut warned = false;
             loop {
                 if let Some(ip) = crate::docker_apm::bridge_ip() {
-                    let Ok(rt) = tokio::runtime::Builder::new_current_thread()
-                        .enable_io()
-                        .build()
-                    else {
+                    let Ok(rt) = crate::httpd::runtime() else {
                         return;
                     };
                     let bind = |port| SocketAddr::new(std::net::IpAddr::V4(ip), port);
@@ -786,10 +787,7 @@ pub fn start(
     datadog: Option<SocketAddr>,
     shared: Arc<Shared>,
 ) -> Result<(), String> {
-    let rt = tokio::runtime::Builder::new_current_thread()
-        .enable_io()
-        .build()
-        .map_err(|e| e.to_string())?;
+    let rt = crate::httpd::runtime().map_err(|e| e.to_string())?;
     let (g, h) = rt.block_on(async {
         (
             tokio::net::TcpListener::bind(grpc).await,
@@ -831,11 +829,11 @@ pub fn start(
 
 /// Sends queued batches to the hub every two seconds, concatenated (OTLP
 /// protobuf messages merge when concatenated); what fails is spooled.
-pub fn forward(rx: Receiver<Vec<u8>>, mut exporter: Exporter, mut spool: Spool) {
+pub fn forward(rx: Queued, mut exporter: Exporter, mut spool: Spool) {
     loop {
         let started = Instant::now();
         let mut batch: Vec<u8> = Vec::new();
-        while let Ok(b) = rx.recv_timeout(Duration::from_millis(200)) {
+        while let Some(b) = rx.recv_timeout(Duration::from_millis(200)) {
             batch.extend_from_slice(&b);
             if batch.len() > (4 << 20) || started.elapsed() > Duration::from_secs(2) {
                 break;
@@ -855,8 +853,52 @@ pub fn forward(rx: Receiver<Vec<u8>>, mut exporter: Exporter, mut spool: Spool) 
     }
 }
 
-pub fn queue() -> (SyncSender<Vec<u8>>, Receiver<Vec<u8>>) {
-    sync_channel(1000)
+/// Batches wait here for the hub, bounded by number and by size: a few large
+/// ones hold as much memory as a thousand usual ones.
+const MAX_QUEUED: usize = 1000;
+const MAX_QUEUED_BYTES: usize = 128 << 20;
+
+#[derive(Clone)]
+pub struct Batches {
+    tx: SyncSender<Vec<u8>>,
+    bytes: Arc<AtomicUsize>,
+}
+
+pub struct Queued {
+    rx: Receiver<Vec<u8>>,
+    bytes: Arc<AtomicUsize>,
+}
+
+impl Batches {
+    /// False when the queue is full: the batch is dropped.
+    pub fn try_send(&self, batch: Vec<u8>) -> bool {
+        let n = batch.len();
+        if self.bytes.fetch_add(n, Ordering::Relaxed) + n > MAX_QUEUED_BYTES
+            || self.tx.try_send(batch).is_err()
+        {
+            self.bytes.fetch_sub(n, Ordering::Relaxed);
+            return false;
+        }
+        true
+    }
+}
+
+impl Queued {
+    fn recv_timeout(&self, wait: Duration) -> Option<Vec<u8>> {
+        let batch = self.rx.recv_timeout(wait).ok()?;
+        self.bytes.fetch_sub(batch.len(), Ordering::Relaxed);
+        Some(batch)
+    }
+}
+
+pub fn queue() -> (Batches, Queued) {
+    let (tx, rx) = sync_channel(MAX_QUEUED);
+    let bytes = Arc::new(AtomicUsize::new(0));
+    let sender = Batches {
+        tx,
+        bytes: Arc::clone(&bytes),
+    };
+    (sender, Queued { rx, bytes })
 }
 
 #[cfg(test)]

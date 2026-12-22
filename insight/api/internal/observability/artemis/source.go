@@ -29,6 +29,8 @@ import (
 type SourceRef struct {
 	Repository string `json:"repository"`
 	Commit     string `json:"commit"`
+	// TraceID is a trace of the workspace whose spans ran it.
+	TraceID string `json:"trace_id,omitempty"`
 }
 
 var commitShape = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
@@ -57,6 +59,22 @@ func SourceOf(resource map[string]string) *SourceRef {
 		return nil
 	}
 	return &SourceRef{Repository: strings.TrimSuffix(repo, ".git"), Commit: commit}
+}
+
+// Ran reports whether one of the trace's spans names the code. The token
+// that reads repositories sees more of them than most people may, so only
+// code a workspace ran is shown to those who can open the workspace.
+func (detail *TraceDetail) Ran(code SourceRef) bool {
+	want := SourceOf(map[string]string{sourceRepositoryKeys[0]: code.Repository, sourceCommitKeys[0]: code.Commit})
+	if detail == nil || want == nil {
+		return false
+	}
+	for _, sp := range detail.Spans {
+		if ref := SourceOf(sp.Resource); ref != nil && ref.Repository == want.Repository && ref.Commit == want.Commit {
+			return true
+		}
+	}
+	return false
 }
 
 // ErrSourceRepository is a repository on a host that is not allowed, or not

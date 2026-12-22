@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ObsManagedDatabase } from "../api/observability.ts";
-import { blankDatabase, connectHint, databaseStatus, defaultPort, editDatabase, formIssue, formProblem, keepsPassword, managedService, suggestName, tlsForEngine, tlsLabel, tlsSwitch } from "./observabilityDatabases.ts";
+import { blankDatabase, connectHint, databaseStatus, defaultPort, editDatabase, formIssue, formProblem, keepsPassword, managedService, suggestName, tlsForEngine, tlsForHost, tlsLabel, tlsSwitch } from "./observabilityDatabases.ts";
 
 test("suggests a name from the host", () => {
   assert.equal(suggestName("Orders-DB.internal.example.com"), "orders-db");
@@ -57,15 +57,21 @@ test("an edit keeps the sealed password only for the same user under the current
   assert.equal(formIssue(form)?.field, "password");
 });
 
-test("TLS starts on without verifying, and follows the engine", () => {
+test("TLS starts on and verified, and follows the engine and the host", () => {
   const d = blankDatabase("demo-shop-dev", "");
-  assert.deepEqual({ tls: d.tls, tls_verify: d.tls_verify }, { tls: true, tls_verify: false }, "AlloyDB: encrypted, self-signed");
-  assert.deepEqual(tlsForEngine("mysql", { ...d, tls_verify: true }), { tls: false, tls_verify: false }, "the agent has no TLS for MySQL");
-  const mysql = { ...d, engine: "mysql" as const, tls: false, tls_verify: false };
-  assert.deepEqual(tlsForEngine("postgres", mysql), { tls: true, tls_verify: false }, "leaving MySQL turns TLS back on");
-  assert.deepEqual(tlsForEngine("mssql", { ...d, tls_verify: true }), { tls: true, tls_verify: true }, "a choice between PostgreSQL and SQL Server stays");
-  assert.deepEqual(tlsSwitch(false, { tls: true, tls_verify: true }), { tls: false, tls_verify: false }, "nothing to verify without TLS");
-  assert.deepEqual(tlsSwitch(true, { tls: false, tls_verify: false }), { tls: true, tls_verify: false });
+  const on = { tls: true, tls_verify: true }, encrypted = { tls: true, tls_verify: false }, off = { tls: false, tls_verify: false };
+  const rds = "orders.abc.ap-southeast-1.rds.amazonaws.com";
+  assert.deepEqual({ tls: d.tls, tls_verify: d.tls_verify }, on);
+  assert.deepEqual(tlsForEngine("mysql", d), off, "the agent has no TLS for MySQL");
+  assert.deepEqual(tlsForEngine("postgres", { ...d, engine: "mysql", ...off }), on, "leaving MySQL turns TLS back on");
+  assert.deepEqual(tlsForEngine("mssql", { ...d, ...encrypted }), encrypted, "a choice between PostgreSQL and SQL Server stays");
+  assert.deepEqual(tlsSwitch(false, d), off, "nothing to verify without TLS");
+  assert.deepEqual(tlsSwitch(true, d), on);
+  assert.deepEqual(tlsSwitch(true, { ...d, host: rds }), encrypted, "RDS signs with its own CA");
+  assert.deepEqual(tlsForHost(rds, d), encrypted);
+  assert.deepEqual(tlsForHost("db.internal", { ...d, host: rds, ...encrypted }), on, "not RDS after all");
+  assert.deepEqual(tlsForHost("10.0.0.5", { ...d, host: "10.0.0.4", ...encrypted }), encrypted, "the person's choice stays");
+  assert.deepEqual(tlsForHost("db.internal", { ...d, host: "db.interna", ...off }), off);
   assert.equal(tlsLabel({ tls: false, tls_verify: false }), "");
   assert.equal(tlsLabel({ tls: true, tls_verify: false }), "TLS");
   assert.equal(tlsLabel({ tls: true, tls_verify: true }), "TLS, verified");

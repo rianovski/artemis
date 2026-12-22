@@ -358,6 +358,7 @@ func (detail *TraceDetail) sourceOf(service string) *SourceRef {
 	for _, sp := range detail.Spans {
 		if sp.Service == service {
 			if ref := SourceOf(sp.Resource); ref != nil {
+				ref.TraceID = detail.TraceID
 				return ref
 			}
 		}

@@ -224,7 +224,9 @@ pub fn parse_time(s: &str) -> Option<u64> {
         _ => return None,
     };
     let secs = days_from_civil(y, mo, d) * 86400 + h * 3600 + mi * 60 + se;
-    u64::try_from(secs * 1_000_000_000 + nanos - offset).ok()
+    // A year past 2262 does not fit: no time, rather than a wrong one.
+    let nanos = secs.checked_mul(1_000_000_000)?.checked_add(nanos)?;
+    u64::try_from(nanos.checked_sub(offset)?).ok()
 }
 
 pub struct CriLine<'a> {
@@ -1531,6 +1533,7 @@ mod tests {
             Some(1_792_989_623_500_000_000)
         );
         assert_eq!(parse_time("nonsense"), None);
+        assert_eq!(parse_time("9999-12-31T23:59:59Z"), None);
     }
 
     #[test]

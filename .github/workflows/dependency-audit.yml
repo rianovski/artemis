@@ -1,0 +1,49 @@
+# Looks for known vulnerabilities in what each part is built from, in the
+# language's own advisory database: some reach Dependabot late or not at all.
+name: Dependency audit
+
+on:
+  schedule:
+    - cron: "17 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: cargo audit (${{ matrix.dir }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: [sensor, platform]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: cargo install cargo-audit --locked
+      # RUSTSEC-2026-0387 (crypto-bigint): reached only through p256 0.13,
+      # which does its secret arithmetic itself. Goes with the next p256.
+      - run: cargo audit --ignore RUSTSEC-2026-0387
+        working-directory: ${{ matrix.dir }}
+
+  go:
+    name: govulncheck (insight/api)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        working-directory: insight/api
+
+  npm:
+    name: npm audit (insight/web)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: npm audit --audit-level=high
+        working-directory: insight/web

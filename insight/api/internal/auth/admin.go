@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"log/slog"
@@ -276,10 +277,23 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request, u *User
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if _, err := s.passwordLogin(r.Context(), u.Username, in.Current); err != nil {
+	// Whoever holds a session must not be able to guess the password with it.
+	key := "password|" + strconv.FormatInt(u.ID, 10)
+	if !s.limiter.begin(key, s.now()) {
+		writeError(w, http.StatusTooManyRequests, "too many attempts; try again in 15 minutes")
+		return
+	}
+	_, err := s.passwordLogin(r.Context(), u.Username, in.Current)
+	if errors.Is(err, errBadLogin) {
 		writeError(w, http.StatusBadRequest, "current password is wrong")
 		return
 	}
+	if err != nil {
+		s.limiter.undo(key)
+		serverError(w, err)
+		return
+	}
+	s.limiter.reset(key)
 	if err := checkPassword(in.New); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -289,7 +303,11 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request, u *User
 		serverError(w, err)
 		return
 	}
-	if _, err := s.db.ExecContext(r.Context(), "UPDATE insight.users SET password_hash = $1 WHERE id = $2", string(h), u.ID); err != nil {
+	// A changed password ends the person's other sessions: one of them may be
+	// why it was changed.
+	current := sha256.Sum256([]byte(tokenOf(r)))
+	if _, err := s.db.ExecContext(r.Context(), `WITH ended AS (DELETE FROM insight.sessions WHERE user_id = $2 AND token_hash <> $3)
+		UPDATE insight.users SET password_hash = $1 WHERE id = $2`, string(h), u.ID, current[:]); err != nil {
 		serverError(w, err)
 		return
 	}

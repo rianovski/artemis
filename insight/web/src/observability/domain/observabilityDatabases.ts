@@ -14,9 +14,11 @@ export const defaultPort = (engine: ObsDatabaseEngine) => ENGINES.find((e) => e.
 
 // TLS starts on: managed servers (AlloyDB, Cloud SQL, Azure, RDS) refuse plain
 // connections, and an AlloyDB on a private IP cannot be told from its host.
-// Verifying starts off: AlloyDB's and Cloud SQL's certificates are self-signed.
+// Verifying starts on too: without it, whoever controls the network can pose as
+// the database. It starts off only where the provider's certificate is known not
+// to verify; connectHint says what to do about the ones no host name gives away.
 export function blankDatabase(cluster: string, project: string): ObsManagedDatabaseInput {
-  return { cluster, project, name: "", engine: "postgres", host: "", port: 5432, database: "", tls: true, tls_verify: false, mode: "existing", username: "", password: "" };
+  return { cluster, project, name: "", engine: "postgres", host: "", port: 5432, database: "", tls: true, tls_verify: true, mode: "existing", username: "", password: "" };
 }
 
 export type TlsChoice = Pick<ObsManagedDatabaseInput, "tls" | "tls_verify">;
@@ -24,12 +26,26 @@ export type TlsChoice = Pick<ObsManagedDatabaseInput, "tls" | "tls_verify">;
 /** TLS after the engine changes: off for MySQL (the agent has no TLS for it), back on when leaving MySQL, else as chosen. */
 export function tlsForEngine(engine: ObsDatabaseEngine, d: ObsManagedDatabaseInput): TlsChoice {
   if (engine === "mysql") return { tls: false, tls_verify: false };
-  return d.engine === "mysql" ? { tls: true, tls_verify: false } : { tls: d.tls, tls_verify: d.tls_verify };
+  return d.engine === "mysql" ? { tls: true, tls_verify: verifiable(d.host, engine) } : { tls: d.tls, tls_verify: d.tls_verify };
 }
 
-/** The TLS switch: turning it off leaves nothing to verify. */
-export function tlsSwitch(on: boolean, d: TlsChoice): TlsChoice {
-  return on ? { tls: true, tls_verify: d.tls_verify } : { tls: false, tls_verify: false };
+/** The TLS switch: turning it off leaves nothing to verify, turning it on verifies where that can work. */
+export function tlsSwitch(on: boolean, d: Pick<ObsManagedDatabaseInput, "host" | "engine">): TlsChoice {
+  return { tls: on, tls_verify: on && verifiable(d.host, d.engine) };
+}
+
+/** TLS after the host changes: a managed service sets what its provider needs, and leaving one verifies again. */
+export function tlsForHost(host: string, d: ObsManagedDatabaseInput): TlsChoice {
+  const next = managedService(host, d.engine);
+  const last = managedService(d.host, d.engine);
+  if (next?.provider === last?.provider) return { tls: d.tls, tls_verify: d.tls_verify };
+  if (next?.tls) return { tls: true, tls_verify: next.verify };
+  return { tls: d.tls, tls_verify: d.tls && verifiable(host, d.engine) };
+}
+
+/** False only for a provider whose certificates no public CA signs. */
+function verifiable(host: string, engine: ObsDatabaseEngine): boolean {
+  return managedService(host, engine)?.verify ?? true;
 }
 
 /** How the list names the connection: "", "TLS" or "TLS, verified". */
@@ -102,7 +118,7 @@ export function connectHint(d: Pick<ObsManagedDatabase, "engine" | "tls" | "tls_
     return "The server refuses connections without TLS: edit the database and turn on Connect over TLS.";
   const certificate = /invalid peer certificate|CaUsedAsEndEntity|UnknownIssuer|NotValidForName|certificate verify failed/i.test(m);
   if (d.tls && d.tls_verify && certificate)
-    return "The server's certificate cannot be verified (self-signed, as on AlloyDB and Cloud SQL, or a private CA): edit the database and turn off Verify the server's certificate.";
+    return "The server's certificate cannot be verified. That is expected for a self-signed one (AlloyDB, Cloud SQL) or a private CA (RDS): edit the database and turn off Verify the server's certificate. For any other server, first check that the host is right: something else may be answering for it.";
   if (d.engine === "postgres" && d.tls && !d.tls_verify && /CaUsedAsEndEntity/.test(m))
     return "Verify is off, but this cluster's agent still verifies the certificate: the agent must be updated to one that reads the setting.";
   return "";

@@ -23,12 +23,12 @@ const SERVER_TYPES: &[u8] = b"RSKZTDCEINAtn123sVGHWcdv";
 
 fn typed(h: &[u8]) -> Option<u64> {
     let len = be32(&h[1..])?;
-    (4..MESSAGE_LIMIT).contains(&len).then_some(len as u64 - 4)
+    (4..MESSAGE_LIMIT).contains(&len).then(|| len as u64 - 4)
 }
 
 fn untyped(h: &[u8]) -> Option<u64> {
     let len = be32(h)?;
-    (8..=10_000).contains(&len).then_some(len as u64 - 4)
+    (8..=10_000).contains(&len).then(|| len as u64 - 4)
 }
 
 const TYPED: Layout = Layout {

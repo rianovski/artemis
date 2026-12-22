@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 
@@ -66,6 +67,10 @@ func (h *ArtemisHostInstallHandler) ServeHTTP(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// installHost is a name or address with an optional port. It is written into
+// a script that root runs, so nothing else gets through.
+var installHost = regexp.MustCompile(`^([A-Za-z0-9]([A-Za-z0-9.-]{0,252})|\[[0-9A-Fa-f:.]{2,45}\])(:[0-9]{1,5})?$`)
+
 // publicBase is the scheme and host the script was fetched from, so the
 // package comes from the same place (TLS is terminated at the gateway).
 func publicBase(r *http.Request) string {
@@ -74,7 +79,7 @@ func publicBase(r *http.Request) string {
 		host = r.Host
 	}
 	host = strings.TrimSpace(strings.Split(host, ",")[0])
-	if strings.ContainsAny(host, "/\\\"'` $;&|<>") || host == "" {
+	if !installHost.MatchString(host) {
 		host = "insight.example.com"
 	}
 	return "https://" + host

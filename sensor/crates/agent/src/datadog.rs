@@ -17,8 +17,6 @@ use crate::intake::{
     accept_request, gunzip, reply, Body, RawKeyValue, RawResource, RawScopeSpans, RawSpan,
     ResourceSpans, Shared, TraceRequest, MAX_BODY,
 };
-use bytes::Bytes;
-use http_body_util::BodyExt;
 use hyper::body::Incoming;
 use hyper::{Request, Response, StatusCode};
 use prost::Message;
@@ -83,10 +81,13 @@ impl Mp {
 
 /// Containers nest at most this deep; a payload that goes deeper is refused.
 const MAX_DEPTH: usize = 16;
+/// Values one payload may hold: each takes more memory decoded than on the wire.
+const MAX_VALUES: usize = 2 << 20;
 
 struct Reader<'a> {
     b: &'a [u8],
     at: usize,
+    values: usize,
 }
 
 impl<'a> Reader<'a> {
@@ -126,7 +127,7 @@ impl<'a> Reader<'a> {
         if n > (self.b.len() - self.at) / 2 {
             return Err("msgpack: map longer than the payload".into());
         }
-        let mut out = Vec::with_capacity(n);
+        let mut out = Vec::with_capacity(n.min(1024));
         for _ in 0..n {
             out.push((self.value(depth + 1)?, self.value(depth + 1)?));
         }
@@ -135,6 +136,10 @@ impl<'a> Reader<'a> {
     fn value(&mut self, depth: usize) -> Result<Mp, String> {
         if depth > MAX_DEPTH {
             return Err("msgpack: nested too deep".into());
+        }
+        self.values += 1;
+        if self.values > MAX_VALUES {
+            return Err("msgpack: too many values".into());
         }
         let t = self.u8()?;
         Ok(match t {
@@ -175,7 +180,12 @@ impl<'a> Reader<'a> {
 }
 
 pub fn decode(b: &[u8]) -> Result<Mp, String> {
-    Reader { b, at: 0 }.value(0)
+    Reader {
+        b,
+        at: 0,
+        values: 0,
+    }
+    .value(0)
 }
 
 // --- Datadog spans -----------------------------------------------------------
@@ -610,17 +620,10 @@ async fn handle(
             INFO.as_bytes().to_vec(),
         ));
     }
-    let Ok(collected) = http_body_util::Limited::new(req.into_body(), MAX_BODY)
-        .collect()
-        .await
-    else {
-        return Ok(reply(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            "text/plain",
-            b"too large".to_vec(),
-        ));
+    let body = match crate::httpd::body(req.into_body(), MAX_BODY, crate::httpd::BODY).await {
+        Ok(body) => body,
+        Err(status) => return Ok(crate::intake::refuse_body(status)),
     };
-    let body: Bytes = collected.to_bytes();
     let body = if gzipped {
         gunzip(&body).unwrap_or_default()
     } else {
@@ -664,15 +667,15 @@ pub async fn serve(listener: tokio::net::TcpListener, shared: Arc<Shared>) {
                 .unwrap_or_default(),
         )],
     );
+    let room = Arc::new(tokio::sync::Semaphore::new(crate::httpd::MAX_CONNECTIONS));
     loop {
-        let Ok((stream, peer)) = listener.accept().await else {
-            continue;
-        };
+        let (stream, peer, permit) = crate::httpd::accept(&listener, &room).await;
         let shared = Arc::clone(&shared);
         tokio::spawn(async move {
+            let _permit = permit;
             let io = hyper_util::rt::TokioIo::new(stream);
             let svc = hyper::service::service_fn(move |req| handle(Arc::clone(&shared), peer, req));
-            let _ = hyper::server::conn::http1::Builder::new()
+            let _ = crate::httpd::http1(crate::httpd::IDLE)
                 .serve_connection(io, svc)
                 .await;
         });

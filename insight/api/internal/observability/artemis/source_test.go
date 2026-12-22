@@ -161,3 +161,24 @@ func TestSourceReaderStaysOnItsHost(t *testing.T) {
 		t.Fatalf("followed a redirect to another host: %+v %v", got, err)
 	}
 }
+
+func TestOnlyCodeATraceRanIsShown(t *testing.T) {
+	const repo, commit = "https://git.example.com/tfs/Shop/_git/orders", "0123456789abcdef0123456789abcdef01234567"
+	detail := &TraceDetail{TraceID: "t1", Spans: []SpanRow{{Service: "web"}, {Service: "orders",
+		Resource: map[string]string{"vcs.repository.url.full": repo + ".git", "vcs.ref.head.revision": strings.ToUpper(commit)}}}}
+	if ref := detail.sourceOf("orders"); ref == nil || ref.TraceID != "t1" || !detail.Ran(*ref) {
+		t.Fatalf("its own code: %+v", ref)
+	}
+	for _, code := range []SourceRef{
+		{Repository: "https://git.example.com/tfs/Shop/_git/payroll", Commit: commit},
+		{Repository: repo, Commit: "ffffffffffffffffffffffffffffffffffffffff"},
+		{Repository: repo, Commit: "main"}, {},
+	} {
+		if detail.Ran(code) {
+			t.Errorf("%+v is not in the trace", code)
+		}
+	}
+	if (*TraceDetail)(nil).Ran(SourceRef{Repository: repo, Commit: commit}) {
+		t.Error("no trace ran anything")
+	}
+}

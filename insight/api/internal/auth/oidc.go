@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
@@ -138,7 +139,7 @@ func (s *Service) oidcStart(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login?error=sso_unavailable", http.StatusFound)
 		return
 	}
-	state, nonce, verifier := randomString(24), randomString(24), randomString(32)
+	state, nonce, verifier := randomString(stateBytes), randomString(24), randomString(32)
 	if _, err := s.db.ExecContext(r.Context(), `DELETE FROM insight.oidc_states WHERE created_at < now() - interval '15 minutes'`); err != nil {
 		writeError(w, http.StatusServiceUnavailable, "sign-in is unavailable")
 		return
@@ -148,6 +149,9 @@ func (s *Service) oidcStart(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "sign-in is unavailable")
 		return
 	}
+	// The browser that starts must be the one that comes back: otherwise a
+	// link to a callback signs someone in as the person who sent it.
+	http.SetCookie(w, s.stateCookie(state, state, int(stateTTL.Seconds())))
 	challenge := sha256.Sum256([]byte(verifier))
 	q := url.Values{
 		"response_type":         {"code"},
@@ -166,6 +170,32 @@ func (s *Service) oidcStart(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, p.Authorization+sep+q.Encode(), http.StatusFound)
 }
 
+const (
+	stateBytes = 24
+	stateTTL   = 15 * time.Minute
+)
+
+// stateCookie remembers a sign-in the browser started. Each has its own
+// name, so two tabs can sign in at once.
+func (s *Service) stateCookie(state, value string, maxAge int) *http.Cookie {
+	return &http.Cookie{Name: "artemis_sso_" + state[:min(len(state), 12)], Value: value, Path: "/api/auth/oidc/", MaxAge: maxAge,
+		HttpOnly: true, Secure: !s.cfg.CookieInsecure, SameSite: http.SameSiteLaxMode}
+}
+
+// startedHere reports whether this browser started the sign-in state names,
+// and forgets it.
+func (s *Service) startedHere(w http.ResponseWriter, r *http.Request, state string) bool {
+	if len(state) != base64.RawURLEncoding.EncodedLen(stateBytes) {
+		return false
+	}
+	c, err := r.Cookie(s.stateCookie(state, "", 0).Name)
+	if err != nil || subtle.ConstantTimeCompare([]byte(c.Value), []byte(state)) != 1 {
+		return false
+	}
+	http.SetCookie(w, s.stateCookie(state, "", -1))
+	return true
+}
+
 type idClaims struct {
 	Issuer   string          `json:"iss"`
 	Subject  string          `json:"sub"`
@@ -175,6 +205,19 @@ type idClaims struct {
 	Email    string          `json:"email"`
 	Name     string          `json:"name"`
 	Username string          `json:"preferred_username"`
+	Verified any             `json:"email_verified"` // true, "true", or absent
+}
+
+// emailRefused: the provider says the person has not shown that the address
+// is theirs. Some providers (Entra ID) never say either way.
+func (c idClaims) emailRefused() bool {
+	switch v := c.Verified.(type) {
+	case bool:
+		return !v
+	case string:
+		return strings.EqualFold(v, "false")
+	}
+	return false
 }
 
 func (c idClaims) hasAudience(id string) bool {
@@ -214,6 +257,10 @@ func (s *Service) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	if !s.startedHere(w, r, r.URL.Query().Get("state")) {
+		fail("sso_expired")
+		return
+	}
 	var nonce, verifier, returnTo string
 	err := s.db.QueryRowContext(ctx, `DELETE FROM insight.oidc_states WHERE state = $1 AND created_at > now() - interval '15 minutes'
 		RETURNING nonce, verifier, return_to`, r.URL.Query().Get("state")).Scan(&nonce, &verifier, &returnTo)
@@ -277,18 +324,23 @@ func (s *Service) oidcCallback(w http.ResponseWriter, r *http.Request) {
 func (s *Service) oidcUser(ctx context.Context, c idClaims) (int64, error) {
 	subject := s.cfg.OIDC.Issuer + "|" + c.Subject
 	email := strings.ToLower(strings.TrimSpace(c.Email))
+	// An unproven address opens nobody's account and makes no administrator.
+	proven := email
+	if c.emailRefused() {
+		proven = ""
+	}
 	admin := false
 	for _, e := range s.cfg.OIDC.AdminEmails {
-		if email != "" && e == email {
+		if proven != "" && e == proven {
 			admin = true
 		}
 	}
 	var id int64
 	var active bool
 	err := s.db.QueryRowContext(ctx, "SELECT id, active FROM insight.users WHERE oidc_subject = $1", subject).Scan(&id, &active)
-	if errors.Is(err, sql.ErrNoRows) && email != "" {
+	if errors.Is(err, sql.ErrNoRows) && proven != "" {
 		err = s.db.QueryRowContext(ctx, `UPDATE insight.users SET oidc_subject = $1 WHERE lower(email) = $2 AND oidc_subject IS NULL
-			RETURNING id, active`, subject, email).Scan(&id, &active)
+			RETURNING id, active`, subject, proven).Scan(&id, &active)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		if !s.cfg.OIDC.AutoCreate {
