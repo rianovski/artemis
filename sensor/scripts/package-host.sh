@@ -11,6 +11,7 @@ case $tag in
   "v$version"|"v$version"-shadow.*) ;;
   *) echo "the tag $tag does not match the workspace version $version" >&2; exit 1 ;;
 esac
+python3 -I scripts/push-host-release.py "$tag" --check-key
 sh scripts/build.sh -q -p artemis-sensor
 cargo zigbuild -q --release --target x86_64-pc-windows-gnu -p artemis-sensor
 out=target/package/host-$tag

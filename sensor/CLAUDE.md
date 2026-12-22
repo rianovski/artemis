@@ -62,6 +62,8 @@ by Artemis Insight (repository `console`,
   (`scripts/push-host-release.py`, registry auth from
   `registry-config.json`). Enrolled hosts update themselves to the newest
   tag, so a tag is never pushed twice; `--dry-run` builds without pushing.
+  Both scripts sign the release once `crates/release/keys.txt` holds a key
+  (README, "Signed releases").
   Clippy covers both targets: `cargo clippy --target
   x86_64-unknown-linux-musl --target x86_64-pc-windows-gnu`.
 - **Validation.** `cargo fmt --check`, `cargo clippy -- -D warnings`,

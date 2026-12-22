@@ -2,6 +2,7 @@ package artemis
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,6 +24,7 @@ type RegistryReleases struct {
 	repository string // registry host and path, e.g. registry.example.com/artemis/artemis-sensor
 	client     *http.Client
 	ttl        time.Duration
+	keys       []ed25519.PublicKey // who signs releases; none: not checked
 
 	mu      sync.Mutex
 	release AgentRelease
@@ -32,6 +34,8 @@ type RegistryReleases struct {
 	// Host packages per version and OS (a release never changes).
 	pkgMu    sync.Mutex
 	packages map[string]HostPackage
+	// Signatures found, per kind, version and digest.
+	signatures map[string]string
 }
 
 // DefaultAgentImage is the repository installed agents pull.
@@ -39,7 +43,7 @@ const DefaultAgentImage = "registry.example.com/artemis/artemis-sensor"
 
 func NewRegistryReleases(repository string) *RegistryReleases {
 	return &RegistryReleases{repository: strings.TrimSuffix(strings.TrimSpace(repository), "/"),
-		client: &http.Client{Timeout: 15 * time.Second}, ttl: 2 * time.Minute}
+		client: &http.Client{Timeout: 15 * time.Second}, ttl: 2 * time.Minute, keys: releaseKeys(releaseKeyFile)}
 }
 
 func (r *RegistryReleases) Latest(ctx context.Context) (AgentRelease, error) {

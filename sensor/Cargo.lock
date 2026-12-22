@@ -64,10 +64,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "artemis-release"
+version = "0.20.6"
+dependencies = [
+ "ring",
+]
+
+[[package]]
 name = "artemis-sensor"
 version = "0.20.6"
 dependencies = [
  "artemis-contract",
+ "artemis-release",
  "aya",
  "bytes",
  "flate2",

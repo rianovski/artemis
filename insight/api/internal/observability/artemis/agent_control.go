@@ -98,9 +98,12 @@ type AgentReport struct {
 
 // AgentControlAnswer tells a controller what to do.
 type AgentControlAnswer struct {
-	State       string `json:"state"`
-	Image       string `json:"image,omitempty"`
-	PollSeconds int    `json:"poll_seconds"`
+	State string `json:"state"`
+	Image string `json:"image,omitempty"`
+	// ImageSignature is the release's signature on Image (release_sign.go);
+	// controllers built without a release key ignore it.
+	ImageSignature string `json:"image_signature,omitempty"`
+	PollSeconds    int    `json:"poll_seconds"`
 	// Namespaces is the cluster's namespace policy; older controllers ignore it.
 	Namespaces *NamespacePolicy `json:"namespaces,omitempty"`
 	// Apm is the cluster's APM choice; older controllers ignore it.
@@ -289,6 +292,10 @@ func (e *Enrollment) Control(ctx context.Context, certPEM, payload, signature st
 	}
 	if answer.State == AgentRun {
 		answer.Image = e.updateImage(ctx, state, report.Image)
+		if signer, ok := e.releases.(ReleaseSignatures); ok && answer.Image != "" {
+			// Without one the controller says why it does not update.
+			answer.ImageSignature, _ = signer.ImageSignature(ctx, answer.Image)
+		}
 	}
 	return answer, nil
 }

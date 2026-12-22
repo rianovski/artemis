@@ -788,6 +788,8 @@ pub(crate) fn signing_key(pem: &str) -> Result<EcdsaKeyPair, String> {
 struct Answer {
     state: String,
     image: String,
+    /// The image's signature (`artemis_release`); empty when it has none.
+    image_signature: String,
     poll: u64,
     /// The cluster's namespace choice; None from an Artemis Insight that does
     /// not send one (nothing is changed then).
@@ -817,6 +819,10 @@ fn ask(
             Ok(Answer {
                 state: answer["state"].as_str().unwrap_or("run").to_string(),
                 image: answer["image"].as_str().unwrap_or_default().to_string(),
+                image_signature: answer["image_signature"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string(),
                 poll: answer["poll_seconds"]
                     .as_u64()
                     .unwrap_or(DEFAULT_POLL)
@@ -936,6 +942,20 @@ fn tick(
                 return Ok(ROLLING_POLL);
             }
             if !answer.image.is_empty() && repository(&answer.image) == repo {
+                let digest = answer
+                    .image
+                    .split_once('@')
+                    .map_or("", |(_, digest)| digest);
+                if let Err(e) = artemis_release::check(
+                    "image",
+                    version(&answer.image),
+                    digest,
+                    &answer.image_signature,
+                ) {
+                    *message = format!("not updating: {e}");
+                    log::warn("not updating", &[("err", &e)]);
+                    return Ok(answer.poll);
+                }
                 let (done, note) = update(kube, cfg, &list, &answer.image)?;
                 *message = note;
                 if !done {
