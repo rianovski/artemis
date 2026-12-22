@@ -5,7 +5,7 @@ Pod::Spec.new do |s|
   s.version = package['version']
   s.summary = 'Consent-gated React Native adapter for an authoritative native Artemis RUM client'
   s.homepage = 'https://localhost/artemis-local-development'
-  s.license = { :type => 'Apache-2.0' }
+  s.license = { :type => 'Proprietary', :text => 'Copyright (c) 2026 Moh. Ferian Fakhrul Zain. All rights reserved. Use requires written permission.' }
   s.author = 'Artemis repository owners'
   s.source = { :git => "file://#{File.expand_path('../..', __dir__)}" }
   s.platform = :ios, '15.1'

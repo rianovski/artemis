@@ -4,7 +4,7 @@ Pod::Spec.new do |s|
   s.summary = 'Flutter adapters sharing the native Artemis client'
   s.description = s.summary
   s.homepage = 'https://localhost/artemis-local-development'
-  s.license = { :type => 'Apache-2.0' }
+  s.license = { :type => 'Proprietary', :text => 'Copyright (c) 2026 Moh. Ferian Fakhrul Zain. All rights reserved. Use requires written permission.' }
   s.author = 'Artemis repository owners'
   s.source = { :path => '.' }
   s.source_files = 'artemis_rum/Sources/artemis_rum/**/*.swift'

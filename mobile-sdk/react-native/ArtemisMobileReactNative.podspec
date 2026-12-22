@@ -6,7 +6,7 @@ Pod::Spec.new do |s|
   s.version       = package['version']
   s.summary       = package['description']
   s.homepage      = 'https://console.example.com'
-  s.license       = { :type => 'Proprietary', :text => 'Proprietary' }
+  s.license       = { :type => 'Proprietary', :text => 'Copyright (c) 2026 Moh. Ferian Fakhrul Zain. All rights reserved. Use requires written permission.' }
   s.author        = package['author']
   s.source        = { :git => 'https://sdk.example.com/react-native/artemis-mobile-react-native.git', :tag => s.version.to_s }
   s.platform      = :ios, '13.4'

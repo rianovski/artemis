@@ -1,5 +1,9 @@
 # Contributing
 
+Artemis is proprietary. Only people with the copyright holder's written
+permission may develop it: see [LICENSE](LICENSE). Pull requests from anyone
+else are not accepted.
+
 Keep changes within the active milestone in the [roadmap](docs/development/roadmap.md).
 Open an ADR for significant dependencies, durability/protocol contracts, storage
 formats, or deployment changes. Do not introduce empty crates for planned features.
