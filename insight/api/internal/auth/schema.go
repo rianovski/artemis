@@ -54,6 +54,18 @@ CREATE TABLE IF NOT EXISTS insight.sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_expires ON insight.sessions (expires_at);
 
+CREATE TABLE IF NOT EXISTS insight.api_tokens (
+	id           BIGSERIAL PRIMARY KEY,
+	user_id      BIGINT NOT NULL REFERENCES insight.users(id) ON DELETE CASCADE,
+	name         TEXT NOT NULL,
+	token_hash   BYTEA NOT NULL UNIQUE,
+	scope        TEXT NOT NULL CHECK (scope IN ('read', 'write')),
+	created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+	expires_at   TIMESTAMPTZ NOT NULL,
+	last_used_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS api_tokens_user ON insight.api_tokens (user_id);
+
 CREATE TABLE IF NOT EXISTS insight.oidc_states (
 	state      TEXT PRIMARY KEY,
 	nonce      TEXT NOT NULL,

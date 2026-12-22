@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import api, { errorMessage } from "../../utils/api";
 import { displayName, useSession } from "../session";
+import { McpAccess } from "../McpAccess";
 import { useToast } from "../toast";
 
 const ROLE_TEXT = { admin: "Administrator", operator: "Operator", viewer: "Viewer" } as const;
@@ -36,7 +37,7 @@ export default function Account() {
   };
 
   return <div className="ai-page ai-page-narrow">
-    <header className="ai-page-head"><div><h1>Account</h1><p className="ai-muted">Your profile and sign-in.</p></div></header>
+    <header className="ai-page-head"><div><h1>Account</h1><p className="ai-muted">Your profile, sign-in and AI assistants.</p></div></header>
     <section className="ai-card ai-pad">
       <div className="ai-person ai-person-lg">
         <span className="ai-avatar" aria-hidden>{(displayName(user)[0] ?? "?").toUpperCase()}</span>
@@ -44,8 +45,10 @@ export default function Account() {
         <span className={`ai-chip ai-role-${user.role}`}>{ROLE_TEXT[user.role]}</span>
       </div>
     </section>
+    <McpAccess />
     {user.has_password ? <section className="ai-card ai-pad">
       <h2>Change password</h2>
+      <p className="ai-muted ai-small ai-card-note">Changing it also revokes your access tokens.</p>
       <form className="ai-form" onSubmit={submit}>
         {error && <p className="ai-alert" role="alert">{error}</p>}
         <label>Current password<input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required /></label>

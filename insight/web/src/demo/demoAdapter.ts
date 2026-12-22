@@ -6,6 +6,7 @@ import * as explore from "./explore";
 import * as incidents from "./incidents";
 import * as infra from "./infra";
 import * as sec from "./security";
+import * as tokens from "./tokens";
 
 // The demo build (VITE_DEMO=1) answers the API itself, so the app can be shown
 // with no server behind it: any username and password sign in, and every page
@@ -70,6 +71,9 @@ function route(method: string, path: string, params: Params, body: unknown): Ans
     const name = sessionStorage.getItem(`${SIGNED_IN}:name`) || "demo";
     return ok({ user: { ...admin.USERS[0], username: name, full_name: name === "demo" ? admin.USERS[0].full_name : name } });
   }
+
+  if (path === "/auth/tokens") return ok(method === "POST" ? tokens.createToken(body as never) : tokens.tokens());
+  if (path.startsWith("/auth/tokens/") && method === "DELETE") return ok(tokens.revokeToken(Number(path.slice("/auth/tokens/".length))));
 
   const obs = path.startsWith("/v1/observability/") ? path.slice("/v1/observability/".length) : "";
   // Incidents can be opened and worked in the demo; the rest is read-only.
