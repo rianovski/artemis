@@ -114,6 +114,9 @@ pub struct Update {
     pub sha256: String,
     #[serde(default)]
     pub size: u64,
+    /// The release's signature (`artemis_release`).
+    #[serde(default)]
+    pub signature: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -213,7 +216,10 @@ pub fn start(host: Host) {
                         match act(&host, answer) {
                             Ok(()) => message.clear(),
                             Err(e) => {
-                                crate::log::warn("acting on Artemis Insight failed", &[("err", &e)]);
+                                crate::log::warn(
+                                    "acting on Artemis Insight failed",
+                                    &[("err", &e)],
+                                );
                                 message = e;
                             }
                         }
@@ -332,6 +338,9 @@ fn binary_name() -> &'static str {
 
 fn apply(host: &Host, update: &Update) -> Result<(), String> {
     let me = exe()?;
+    let platform = if cfg!(windows) { "windows" } else { "linux" };
+    artemis_release::check(platform, &update.version, &update.sha256, &update.signature)
+        .map_err(|e| format!("not updating: {e}"))?;
     crate::log::info("updating", &[("from", &version()), ("to", &update.version)]);
     let layer = download(&update.url)?;
     let sum = hex(ring::digest::digest(&ring::digest::SHA256, &layer).as_ref());

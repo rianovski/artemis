@@ -79,6 +79,8 @@ type HostUpdate struct {
 	URL     string `json:"url"`
 	SHA256  string `json:"sha256"`
 	Size    int64  `json:"size"`
+	// Signature is the release's signature on SHA256 (release_sign.go).
+	Signature string `json:"signature,omitempty"`
 }
 
 // HostPackage is one platform's layer of a host release.
@@ -88,6 +90,8 @@ type HostPackage struct {
 	URL     string `json:"url"`
 	Digest  string `json:"digest"`
 	Size    int64  `json:"size"`
+	// Signature is empty for a release made before releases were signed.
+	Signature string `json:"-"`
 }
 
 // HostReleases finds host packages.
@@ -156,6 +160,9 @@ func (r *RegistryReleases) Package(ctx context.Context, version, osName string) 
 	}
 	layer := manifest.Layers[0]
 	p := HostPackage{Version: version, OS: osName, URL: base + "/blobs/" + layer.Digest, Digest: layer.Digest, Size: layer.Size}
+	if p.Signature, err = r.signature(ctx, osName, version, layer.Digest); err != nil {
+		return HostPackage{}, err
+	}
 	r.pkgMu.Lock()
 	if r.packages == nil {
 		r.packages = map[string]HostPackage{}
@@ -219,7 +226,7 @@ func (e *Enrollment) hostUpdate(ctx context.Context, state AgentCluster, host Ho
 	if err != nil {
 		return nil
 	}
-	return &HostUpdate{Version: p.Version, URL: p.URL, SHA256: strings.TrimPrefix(p.Digest, "sha256:"), Size: p.Size}
+	return &HostUpdate{Version: p.Version, URL: p.URL, SHA256: strings.TrimPrefix(p.Digest, "sha256:"), Size: p.Size, Signature: p.Signature}
 }
 
 // hostCheckIn stores a host's report and returns its group's state.

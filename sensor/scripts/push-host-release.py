@@ -8,8 +8,45 @@ administrator downloads from Manage Observability.
 
   push-host-release.py TAG LINUX_DIR WINDOWS_DIR [--config registry-config.json]
                        [--repo registry.example.com/artemis/artemis-sensor-host] [--out DIR]
+  push-host-release.py TAG --sign-image [--repo registry.example.com/artemis/artemis-sensor]
+  push-host-release.py TAG --check-key
+
+Releases are signed once crates/release/keys.txt holds a public key: the
+signatures go to the tag TAG.sig, as annotations of an empty image. The private
+key is the file $ARTEMIS_RELEASE_KEY, ~/.config/artemis/release-key by
+default. --sign-image signs a cluster image already pushed; --check-key only
+checks that signing would work, before anything is built or pushed.
 """
-import argparse, base64, gzip, hashlib, io, json, os, sys, tarfile, urllib.error, urllib.parse, urllib.request
+import argparse, base64, gzip, hashlib, io, json, os, subprocess, sys, tarfile, urllib.error, urllib.parse, urllib.request
+
+INDEX = "application/vnd.oci.image.index.v1+json"
+IMAGE = "application/vnd.oci.image.manifest.v1+json"
+SENSOR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+def signing():
+    """Whether this tree's agents ask for signatures."""
+    with open(os.path.join(SENSOR, "crates/release/keys.txt")) as f:
+        return any(line.split("#")[0].strip() for line in f)
+
+def signature(kind, tag, digest):
+    key = os.environ.get("ARTEMIS_RELEASE_KEY") or os.path.expanduser("~/.config/artemis/release-key")
+    out = subprocess.run(["cargo", "run", "-q", "-p", "artemis-release", "--", "sign", key, kind, tag, digest],
+                         cwd=SENSOR, stdout=subprocess.PIPE, text=True)
+    if out.returncode:
+        raise SystemExit(f"could not sign {kind} {tag}")
+    return out.stdout.strip()
+
+def push_signatures(reg, tag, digests):
+    """Signs each kind's digest and publishes them under TAG.sig."""
+    if not signing():
+        print("not signed: crates/release/keys.txt holds no key")
+        return
+    signatures = {f"artemis.signature.{kind}": signature(kind, tag, digest) for kind, digest in digests.items()}
+    empty = {"mediaType": "application/vnd.oci.empty.v1+json", "digest": reg.blob(b"{}"), "size": 2}
+    reg.manifest(tag + ".sig", {"schemaVersion": 2, "mediaType": IMAGE,
+                                "artifactType": "application/vnd.artemis.signature.v1",
+                                "config": empty, "layers": [empty], "annotations": signatures}, IMAGE)
+    print(f"signed {', '.join(digests)}: {tag}.sig")
 
 def layer(directory):
     """A reproducible tar.gz of a directory's files (mode kept, no owner, no times)."""
@@ -90,22 +127,36 @@ class Registry:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("tag"); ap.add_argument("linux"); ap.add_argument("windows")
-    ap.add_argument("--repo", default="registry.example.com/artemis/artemis-sensor-host")
+    ap.add_argument("tag"); ap.add_argument("linux", nargs="?"); ap.add_argument("windows", nargs="?")
+    ap.add_argument("--repo")
+    ap.add_argument("--sign-image", action="store_true")
+    ap.add_argument("--check-key", action="store_true")
     ap.add_argument("--config", default=os.path.expanduser("~/Documents/Codex/2026-10-08/bro/work/registry-config.json"))
     ap.add_argument("--out", help="also write each layer here as artemis-sensor-<os>-<tag>.tar.gz")
     a = ap.parse_args()
+    if a.check_key:
+        if signing():
+            signature("image", a.tag, "0" * 64)
+        return
+    a.repo = a.repo or "registry.example.com/artemis/artemis-sensor" + ("" if a.sign_image else "-host")
     reg = Registry(a.repo, a.config)
+    if a.sign_image:
+        _, headers, _ = reg.call("GET", f"/manifests/{a.tag}", headers={"Accept": ", ".join(
+            [INDEX, IMAGE, "application/vnd.docker.distribution.manifest.v2+json"])})
+        push_signatures(reg, a.tag, {"image": headers["Docker-Content-Digest"]})
+        return
+    if not a.windows:
+        ap.error("LINUX_DIR and WINDOWS_DIR are required")
     if a.tag.count("-") == 0 and reg.call("HEAD", f"/manifests/{a.tag}",
             headers={"Accept": "application/vnd.oci.image.index.v1+json"})[0] == 200:
         raise SystemExit(f"release {a.tag} already exists; bump the version")
-    entries = []
+    entries, layers = [], {}
     for os_name, directory in (("linux", a.linux), ("windows", a.windows)):
         data, diff_id = layer(directory)
         if a.out:
             with open(os.path.join(a.out, f"artemis-sensor-{os_name}-{a.tag}.tar.gz"), "wb") as f:
                 f.write(data)
-        layer_digest = reg.blob(data)
+        layers[os_name] = layer_digest = reg.blob(data)
         config = json.dumps({"architecture": "amd64", "os": os_name,
                              "config": {"Labels": {"org.opencontainers.image.version": a.tag}},
                              "rootfs": {"type": "layers", "diff_ids": ["sha256:" + diff_id]}},
@@ -119,6 +170,8 @@ def main():
         entries.append({"mediaType": "application/vnd.oci.image.manifest.v1+json", "digest": digest, "size": size,
                         "platform": {"architecture": "amd64", "os": os_name}})
         print(f"{os_name}: layer {layer_digest} ({len(data)} bytes)")
+    # Before the release itself: hosts take it as soon as its tag exists.
+    push_signatures(reg, a.tag, layers)
     digest, _ = reg.manifest(a.tag, {"schemaVersion": 2, "mediaType": "application/vnd.oci.image.index.v1+json",
                                      "manifests": entries}, "application/vnd.oci.image.index.v1+json")
     print(f"{a.repo}:{a.tag}@{digest}")
