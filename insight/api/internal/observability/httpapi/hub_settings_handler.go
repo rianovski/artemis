@@ -88,13 +88,13 @@ func (h *ArtemisEnrollHandler) WithHubControl(store ArtemisHubControl, key strin
 }
 
 func (h *ArtemisEnrollHandler) hubControlAnswer(w http.ResponseWriter, r *http.Request) {
-	if !h.control.allow(time.Now()) {
-		writeJSONError(w, http.StatusTooManyRequests, "too many requests")
-		return
-	}
 	presented := strings.TrimSpace(r.Header.Get("X-API-Key"))
 	if h.hubControl == nil || h.hubKey == "" || presented == "" || subtle.ConstantTimeCompare([]byte(presented), []byte(h.hubKey)) != 1 {
 		writeJSONError(w, http.StatusForbidden, "this key has no access to the hub's settings")
+		return
+	}
+	if !h.control.allow(time.Now()) {
+		writeJSONError(w, http.StatusTooManyRequests, "too many requests")
 		return
 	}
 	var report artemis.HubControlReport

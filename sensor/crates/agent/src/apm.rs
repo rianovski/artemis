@@ -40,6 +40,11 @@ const JSON_PATCH: &str = "application/json-patch+json";
 /// The namespaceSelector value while no namespace is on: matches none.
 const NONE: &str = "artemis-apm-none";
 const MAX_BODY: usize = 4 << 20;
+/// The request line and headers; the API server sends well under a kilobyte.
+const MAX_HEAD: u64 = 64 << 10;
+/// Requests answered at a time. Past it a connection is closed: the webhook
+/// fails open, and the API server never has this many in flight.
+const MAX_REQUESTS: usize = 128;
 
 /// Registries whose images are someone else's software (nginx, Redis, Solr):
 /// a detected language is not applied to a workload that runs only these.
@@ -1163,8 +1168,9 @@ fn serve_one(
     let conn = rustls::ServerConnection::new(tls).map_err(|e| e.to_string())?;
     let mut stream = rustls::StreamOwned::new(conn, tcp);
     let mut reader = BufReader::new(&mut stream);
+    let mut head = (&mut reader).take(MAX_HEAD);
     let mut line = String::new();
-    reader.read_line(&mut line).map_err(|e| e.to_string())?;
+    head.read_line(&mut line).map_err(|e| e.to_string())?;
     let path = line
         .split_whitespace()
         .nth(1)
@@ -1173,8 +1179,8 @@ fn serve_one(
     let mut length = 0usize;
     loop {
         let mut header = String::new();
-        if reader.read_line(&mut header).map_err(|e| e.to_string())? == 0 {
-            break;
+        if head.read_line(&mut header).map_err(|e| e.to_string())? == 0 {
+            return Err("the request's headers were cut off or too long".into());
         }
         let header = header.trim_end();
         if header.is_empty() {
@@ -1279,9 +1285,16 @@ pub fn run() -> Result<(), String> {
     {
         let (policy, cfg) = (Arc::clone(&policy), Arc::clone(&cfg));
         std::thread::spawn(move || {
+            let serving = Arc::new(());
             for conn in listener.incoming().flatten() {
+                // This loop holds one; the rest are the requests in flight.
+                if Arc::strong_count(&serving) > MAX_REQUESTS {
+                    continue;
+                }
+                let serving = Arc::clone(&serving);
                 let (policy, cfg, tls) = (Arc::clone(&policy), Arc::clone(&cfg), Arc::clone(&tls));
                 std::thread::spawn(move || {
+                    let _serving = serving;
                     if let Err(e) = serve_one(conn, tls, &policy, &cfg) {
                         log::warn("APM webhook request failed", &[("err", &e)]);
                     }

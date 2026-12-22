@@ -54,6 +54,15 @@ func (l *artemisWindow) allow(now time.Time) bool {
 	return l.count <= l.limit
 }
 
+// undo takes back a request that turned out not to be an agent's. These
+// routes are open to the internet, so junk must not use up what the
+// installed agents need.
+func (l *artemisWindow) undo() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.count = max(0, l.count-1)
+}
+
 // ArtemisEnrollHandler answers enrolling agents. Every refusal reads the same.
 type ArtemisEnrollHandler struct {
 	enrollment ArtemisEnrollment
@@ -99,6 +108,7 @@ func (h *ArtemisEnrollHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 		Certificate string `json:"certificate"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&request); err != nil {
+		h.enroll.undo()
 		writeJSONError(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
@@ -114,6 +124,7 @@ func (h *ArtemisEnrollHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	case err == nil:
 		writeJSON(w, r, http.StatusOK, issued)
 	case errors.Is(err, artemis.ErrEnrollRefused):
+		h.enroll.undo()
 		slog.Default().WarnContext(r.Context(), "artemis enrollment refused", slog.String("cluster", request.Cluster), slog.String("from", from))
 		writeJSONError(w, http.StatusForbidden, artemisEnrollRefusal)
 	default:
@@ -134,6 +145,7 @@ func (h *ArtemisEnrollHandler) controlAnswer(w http.ResponseWriter, r *http.Requ
 		Signature   string `json:"signature"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 256<<10)).Decode(&request); err != nil {
+		h.control.undo()
 		writeJSONError(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
@@ -142,6 +154,7 @@ func (h *ArtemisEnrollHandler) controlAnswer(w http.ResponseWriter, r *http.Requ
 	case err == nil:
 		writeJSON(w, r, http.StatusOK, answer)
 	case errors.Is(err, artemis.ErrEnrollRefused):
+		h.control.undo()
 		writeJSONError(w, http.StatusForbidden, artemisEnrollRefusal)
 	default:
 		slog.Default().ErrorContext(r.Context(), "artemis sensor control failed", slog.String("cause", err.Error()))

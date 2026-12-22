@@ -935,7 +935,7 @@ struct Shared {
     queue: SyncSender<(String, Vec<LogRecordOut>)>,
     /// Spans, already labelled with the app's workspace; `None` where this
     /// intake has nowhere to send them.
-    traces: Option<SyncSender<Vec<u8>>>,
+    traces: Option<crate::intake::Batches>,
     ids: Ids,
     cfg: Config,
     /// Browser RUM (Faro payloads), with the app and its workspace.
@@ -1117,16 +1117,10 @@ async fn handle_rum(shared: Arc<Shared>, req: Request<Incoming>) -> Response<Bod
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.eq_ignore_ascii_case("gzip"));
     let limit = shared.cfg.max_payload_bytes;
-    let Ok(collected) = http_body_util::Limited::new(req.into_body(), limit)
-        .collect()
-        .await
-    else {
-        return with_cors(
-            refuse(StatusCode::PAYLOAD_TOO_LARGE, "body too large"),
-            &origin,
-        );
+    let raw = match crate::httpd::body(req.into_body(), limit, crate::httpd::BODY).await {
+        Ok(raw) => raw,
+        Err(status) => return with_cors(refuse_body(status), &origin),
     };
-    let raw = collected.to_bytes();
     let body = if gzipped {
         let mut out = Vec::new();
         if flate2::read::GzDecoder::new(&raw[..])
@@ -1177,6 +1171,18 @@ async fn handle_rum(shared: Arc<Shared>, req: Request<Incoming>) -> Response<Bod
     with_cors(
         reply(StatusCode::ACCEPTED, "text/plain; charset=utf-8", b"ok"),
         &origin,
+    )
+}
+
+/// The answer to a body that did not arrive whole.
+fn refuse_body(status: StatusCode) -> Response<Body> {
+    refuse(
+        status,
+        if status == StatusCode::REQUEST_TIMEOUT {
+            "the body took too long"
+        } else {
+            "body too large"
+        },
     )
 }
 
@@ -1280,13 +1286,10 @@ async fn handle(shared: Arc<Shared>, req: Request<Incoming>) -> Result<Response<
     let (hash_users, _) = shared.settings(&app);
     let gzipped = header("content-encoding") == "gzip";
     let limit = shared.cfg.max_payload_bytes;
-    let Ok(collected) = http_body_util::Limited::new(req.into_body(), limit)
-        .collect()
-        .await
-    else {
-        return Ok(refuse(StatusCode::PAYLOAD_TOO_LARGE, "body too large"));
+    let raw = match crate::httpd::body(req.into_body(), limit, crate::httpd::BODY).await {
+        Ok(raw) => raw,
+        Err(status) => return Ok(refuse_body(status)),
     };
-    let raw = collected.to_bytes();
     let body = if gzipped {
         let mut out = Vec::new();
         if flate2::read::GzDecoder::new(&raw[..])
@@ -1362,15 +1365,15 @@ async fn handle(shared: Arc<Shared>, req: Request<Incoming>) -> Result<Response<
 }
 
 async fn serve(listener: tokio::net::TcpListener, shared: Arc<Shared>) {
+    let room = Arc::new(tokio::sync::Semaphore::new(crate::httpd::MAX_CONNECTIONS));
     loop {
-        let Ok((stream, _)) = listener.accept().await else {
-            continue;
-        };
+        let (stream, _, permit) = crate::httpd::accept(&listener, &room).await;
         let shared = Arc::clone(&shared);
         tokio::spawn(async move {
+            let _permit = permit;
             let io = hyper_util::rt::TokioIo::new(stream);
             let svc = hyper::service::service_fn(move |req| handle(Arc::clone(&shared), req));
-            let _ = hyper::server::conn::http1::Builder::new()
+            let _ = crate::httpd::http1(crate::httpd::IDLE)
                 .serve_connection(io, svc)
                 .await;
         });
@@ -1463,10 +1466,7 @@ fn launch(
             .map_err(|e| e.to_string())?;
     }
     let addr = SocketAddr::from(([0, 0, 0, 0], cfg.port));
-    let rt = tokio::runtime::Builder::new_current_thread()
-        .enable_io()
-        .build()
-        .map_err(|e| e.to_string())?;
+    let rt = crate::httpd::runtime().map_err(|e| e.to_string())?;
     let listener = rt
         .block_on(tokio::net::TcpListener::bind(addr))
         .map_err(|e| format!("{addr}: {e}"))?;
@@ -2056,10 +2056,7 @@ mod tests {
             cfg,
             rum: None,
         });
-        let rt = tokio::runtime::Builder::new_current_thread()
-            .enable_io()
-            .build()
-            .unwrap();
+        let rt = crate::httpd::runtime().unwrap();
         let listener = rt
             .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
             .unwrap();
@@ -2102,10 +2099,7 @@ mod tests {
             cfg,
             rum: Some(tx),
         });
-        let rt = tokio::runtime::Builder::new_current_thread()
-            .enable_io()
-            .build()
-            .unwrap();
+        let rt = crate::httpd::runtime().unwrap();
         let listener = rt
             .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
             .unwrap();

@@ -1504,14 +1504,18 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 			return
 		}
 	case "source":
-		// A frame of a span of this workspace, opened at its commit. The
-		// repository comes from the span, so only allowed hosts are read.
+		// A frame of a span of this workspace, opened at its commit. The trace
+		// it comes from must say it ran that code.
 		if h.sources == nil {
 			writeJSONError(w, http.StatusServiceUnavailable, "source links are not set up")
 			return
 		}
 		line, _ := strconv.Atoi(query.Get("line"))
 		ref := artemis.SourceRef{Repository: strings.TrimSpace(query.Get("repository")), Commit: query.Get("commit")}
+		if !h.ranCode(r.Context(), want, traceIDParam(query.Get("trace_id")), ref) {
+			writeJSONError(w, http.StatusNotFound, "no trace of this workspace ran this code")
+			return
+		}
 		body, err = h.sources.Resolve(r.Context(), ref, query.Get("file"), query.Get("fn"), line)
 		if errors.Is(err, artemis.ErrSourceRepository) {
 			writeJSONError(w, http.StatusBadRequest, "this repository is not linked")
@@ -2552,6 +2556,15 @@ func (h *ObservabilityHandler) publicIntake() string {
 		}
 	}
 	return artemis.DefaultPublicIntake
+}
+
+// ranCode reports whether a trace of the workspace has a span that ran the code.
+func (h *ObservabilityHandler) ranCode(ctx context.Context, w artemis.Workspace, traceID string, code artemis.SourceRef) bool {
+	if traceID == "" {
+		return false
+	}
+	detail, err := h.metrics.TraceDetail(ctx, w, traceID)
+	return err == nil && detail.Ran(code)
 }
 
 // traceIDParam normalises a trace id from the address (pasted traceparent,

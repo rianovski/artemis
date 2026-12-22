@@ -1556,17 +1556,13 @@ async fn handle(shared: Arc<Shared>, req: Request<Incoming>) -> Result<Response<
     }
     let gzipped = header(&req, "content-encoding") == "gzip";
     let limit = shared.cfg.max_payload_bytes;
-    let Ok(collected) = http_body_util::Limited::new(req.into_body(), limit)
-        .collect()
-        .await
-    else {
-        return Ok(error(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            "Request Entity Too Large",
-            &cors,
-        ));
+    let raw = match crate::httpd::body(req.into_body(), limit, crate::httpd::BODY).await {
+        Ok(raw) => raw,
+        Err(StatusCode::REQUEST_TIMEOUT) => {
+            return Ok(error(StatusCode::REQUEST_TIMEOUT, "Request Timeout", &cors))
+        }
+        Err(status) => return Ok(error(status, "Request Entity Too Large", &cors)),
     };
-    let raw = collected.to_bytes();
     let body = if gzipped {
         let mut out = Vec::new();
         match flate2::read::GzDecoder::new(&raw[..])
@@ -1609,15 +1605,15 @@ async fn handle(shared: Arc<Shared>, req: Request<Incoming>) -> Result<Response<
 }
 
 async fn serve(listener: tokio::net::TcpListener, shared: Arc<Shared>) {
+    let room = Arc::new(tokio::sync::Semaphore::new(crate::httpd::MAX_CONNECTIONS));
     loop {
-        let Ok((stream, _)) = listener.accept().await else {
-            continue;
-        };
+        let (stream, _, permit) = crate::httpd::accept(&listener, &room).await;
         let shared = Arc::clone(&shared);
         tokio::spawn(async move {
+            let _permit = permit;
             let io = hyper_util::rt::TokioIo::new(stream);
             let svc = hyper::service::service_fn(move |req| handle(Arc::clone(&shared), req));
-            let _ = hyper::server::conn::http1::Builder::new()
+            let _ = crate::httpd::http1(crate::httpd::IDLE)
                 .serve_connection(io, svc)
                 .await;
         });
@@ -1636,10 +1632,7 @@ pub struct Ids {
 /// spans and sends them every five seconds (today's batch timeout).
 pub fn start(cfg: Config, ids: Ids, logs: Exporter, traces_out: Exporter) -> Result<(), String> {
     let addr = SocketAddr::from(([0, 0, 0, 0], cfg.port));
-    let rt = tokio::runtime::Builder::new_current_thread()
-        .enable_io()
-        .build()
-        .map_err(|e| e.to_string())?;
+    let rt = crate::httpd::runtime().map_err(|e| e.to_string())?;
     let listener = rt
         .block_on(tokio::net::TcpListener::bind(addr))
         .map_err(|e| format!("{addr}: {e}"))?;
