@@ -2,6 +2,13 @@
 
 Releases before 0.21.0 are described in the commit history.
 
+## Next
+
+- Alloy 1.22.1 in the chart and the VM modules (was 1.20.1), which can use an
+  agent's post-quantum certificate. Mirror the new image before upgrading. With
+  `agent.rust.enabled=false`, PostgreSQL instances get a new `server_id` and
+  show up as new ones in Artemis Insight: Alloy computes it differently now.
+
 ## 0.23.0
 
 - Agent certificates can be post-quantum: `ARTEMIS_IDENTITY=ml-dsa-65` enrolls
