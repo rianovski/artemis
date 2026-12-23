@@ -1,0 +1,56 @@
+# Code scanning for the iOS SDKs. CodeQL reads the Swift files a build
+# compiles, so each package is built here by name. Runs when Swift changes and
+# once a week: macOS runners are scarce, and a job that gets none fails.
+name: CodeQL (Swift)
+
+on:
+  push:
+    branches: [main]
+    paths: ["**/*.swift", ".github/workflows/codeql-swift.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["**/*.swift", ".github/workflows/codeql-swift.yml"]
+  schedule:
+    - cron: "41 4 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-swift-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (swift)
+    # Intel: arm64 runners (macos-latest) were often out of capacity.
+    runs-on: macos-15-intel
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: swift
+          build-mode: manual
+      # The Flutter and React Native packages also compile platform/sdk/ios.
+      - name: Build the iOS packages
+        run: |
+          build() {
+            (cd "$1" && xcodebuild build -scheme "$2" \
+              -destination "generic/platform=iOS" \
+              -derivedDataPath "$RUNNER_TEMP/build/$2" \
+              CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+              COMPILATION_CACHE_ENABLE_CACHING=NO \
+              SWIFT_ENABLE_COMPILE_CACHE=NO SWIFT_USE_INTEGRATED_DRIVER=NO)
+          }
+          build mobile-sdk/ios ArtemisMobile
+          build platform/sdk/flutter ArtemisRUMFlutterHost
+          build platform/sdk/react-native ArtemisRUMReactNative
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:swift
