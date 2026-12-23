@@ -1,6 +1,6 @@
 # Artemis website
 
-The marketing site: one page, plain HTML, CSS and JavaScript, with five
+The marketing site: one page, plain HTML, CSS and JavaScript, with six
 Three.js scenes. Vite and `three` come from `insight/web`.
 
 ```bash
@@ -19,6 +19,7 @@ npm run dev:site   # http://localhost:5300
 | `estate.js` | The 3D hosts, hub and web app in "It runs where your systems run" |
 | `gallery.js` | The product screens as 3D sheets, turned by scrolling |
 | `cable.js` | The connection and its two key exchanges, above the protection table |
+| `weight.js` | Memory as piles of blocks, one for each MiB. Its numbers are in `main.js` and in the table of `index.html`, both from `platform/benchmarks/results` |
 | `archer.js` | The archer as a relief, at the end of the page |
 | `look.js` | Shared looks: studio light, building windows, the archer made from `archer.svg` |
 | `stage.js` | Shared by all scenes: size, frame loop, labels |

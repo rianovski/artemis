@@ -27,10 +27,10 @@
     <div class="nav-links">
       <a href="#replay">How it finds the cause</a>
       <a href="#product">Product</a>
+      <a href="#performance">Performance</a>
       <a href="#run">Where it runs</a>
       <a href="#why">Strengths and limits</a>
       <a href="#cryptography">Security</a>
-      <a href="#questions">Questions</a>
     </div>
     <a class="btn btn-small" href="#contact">Get a license</a>
   </div>
@@ -111,7 +111,34 @@
   </div>
 </section>
 
-<section class="band" id="coverage">
+<section class="band" id="performance">
+  <div class="wrap">
+    <div class="head">
+      <h2>Less memory, faster answers</h2>
+      <p>In our own tests against popular open-source tools, Artemis needed 5 to 11 times less memory for logs, traces, profiles and collecting. It answered log, trace and profile queries 7 to 128 times faster.</p>
+    </div>
+    <div class="weight-view">
+      <canvas id="weight" role="img" aria-label="Memory drawn as piles of blocks, one block for each MiB. Artemis has the smaller pile next to Loki, Tempo, Pyroscope and Alloy, and a slightly larger one next to VictoriaMetrics."></canvas>
+      <div class="labels" id="weight-labels" aria-hidden="true"></div>
+    </div>
+    <p class="weight-key">One block is 1 MiB of memory at the largest size we tested.</p>
+    <div class="card crypto speed">
+      <table>
+        <thead><tr><th scope="col">Job</th><th scope="col">Memory while writing</th><th scope="col">Query time</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Logs<small>against Loki 3.7.9</small></th><td><b class="yes">8 times less</b><small>18.4 MiB against 146.8 MiB</small></td><td><b class="yes">7.6 times faster</b><small>0.26 ms against 1.98 ms</small></td></tr>
+          <tr><th scope="row">Traces<small>against Tempo 3.1.1</small></th><td><b class="yes">5.2 times less</b><small>41.3 MiB against 214.8 MiB</small></td><td><b class="yes">114 times faster</b><small>0.107 ms against 12.3 ms</small></td></tr>
+          <tr><th scope="row">Profiles<small>against Pyroscope v1</small></th><td><b class="yes">11.7 times less</b><small>9.0 MiB against 105.6 MiB</small></td><td><b class="yes">128 times faster</b><small>0.14 ms against 18 ms</small></td></tr>
+          <tr><th scope="row">Collecting metrics<small>against Grafana Alloy 1.21.3</small></th><td><b class="yes">7.3 times less</b><small>28.8 MiB against 211.2 MiB</small></td><td><small>No queries: it only forwards.</small></td></tr>
+          <tr><th scope="row">Storing metrics<small>against VictoriaMetrics 1.155.0</small></th><td><b class="no">1.2 times more</b><small>57.7 MiB against 49.7 MiB</small></td><td><b class="no">2.8 times slower</b><small>2.4 ms against 0.85 ms</small></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">Measured by us in November 2026 on one machine, with small made-up data sets already in memory: medians of five runs, and the time that 95% (logs, profiles) or 99% (traces, metrics) of queries stayed under. Tempo confirmed new spans 1.4 times faster than Artemis. Commercial products were not tested, and results on your data will differ. <a href="https://github.com/rianovski/artemis/blob/main/platform/BENCHMARKS.md">Read the method and raw results</a>.</p>
+  </div>
+</section>
+
+<section class="band tint" id="coverage">
   <div class="wrap coverage">
     <h2>What Artemis watches</h2>
     <dl>
@@ -122,6 +149,41 @@
       <div><dt>Response</dt><dd>Monitors, incidents with an owner, time to acknowledge and time to resolve</dd></div>
       <div><dt>Exploration</dt><dd>Log search and patterns, metric explorer, dashboards and notebooks</dd></div>
     </dl>
+  </div>
+</section>
+
+<section class="band" id="languages">
+  <div class="wrap">
+    <div class="head">
+      <h2>Works with the languages you run</h2>
+      <p>The agent reads HTTP, database, cache and Kafka requests from the Linux kernel, whatever the service is written in. Some languages get more.</p>
+    </div>
+    <ol class="layers">
+      <li><h3>Full traces</h3><p>On Kubernetes, Artemis adds OpenTelemetry to new pods for you. No change to your image or code.</p><ul><li>Java</li><li>.NET</li><li>Node.js</li><li>Python</li></ul></li>
+      <li><h3>Compiled</h3><p>CPU profiles down to the function, with no change to your code. Go's encrypted requests are read too.</p><ul><li>Go</li><li>Rust</li><li>C and C++</li></ul></li>
+      <li><h3>Recognised</h3><p>Named on their workloads, with their requests read from the kernel. Add OpenTelemetry for your own spans.</p><ul><li>PHP</li><li>Ruby</li><li>Erlang</li><li>Deno</li><li>Perl</li></ul></li>
+      <li><h3>On devices</h3><p>Artemis SDKs report crashes, slow screens and failed calls.</p><ul><li>Kotlin</li><li>Swift</li><li>React Native</li><li>JavaScript</li></ul></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band ai" id="assistants">
+  <div class="wrap ai-grid">
+    <div>
+      <h2>Ask your AI assistant what broke</h2>
+      <p>Artemis has a Model Context Protocol (MCP) server built in. Your assistant can follow a problem through services, errors, logs, traces, deployments and Kubernetes, on your own data.</p>
+      <ul>
+        <li><b>Setup is included</b> for Claude Code, Cursor and VS Code.</li>
+        <li><b>Read-only unless you say so.</b> A token has the same access as the person who made it, for at most 90 days.</li>
+        <li><b>Your choice.</b> One setting turns it off. What an assistant reads goes to the AI provider you pick.</li>
+      </ul>
+    </div>
+    <figure class="chat">
+      <p class="ask">Why is checkout failing?</p>
+      <ul aria-label="Tools the assistant used"><li>get_health</li><li>get_service_map</li><li>list_deployments</li></ul>
+      <p class="answer"><b>It most likely starts at card-api.</b> card-api began to fail at 09:32. payments and checkout call it, so they fail too. payments 2.14.0 went out 5 minutes before.</p>
+      <figcaption>An example with made-up data.</figcaption>
+    </figure>
   </div>
 </section>
 
@@ -138,7 +200,9 @@
           <div><dt>It names a likely cause</dt><dd>The service map, errors and releases are read together, and the reasoning is on screen for your team to check.</dd></div>
           <div><dt>One place for the whole story</dt><dd>Metrics, logs, traces, profiles, real users and security share one app, so nobody copies timestamps between tools.</dd></div>
           <div><dt>Useful before any code change</dt><dd>The eBPF agent sees HTTP, database, cache and Kafka requests from the kernel.</dd></div>
-          <div><dt>Your data stays with you</dt><dd>The agent, the stores and the web app all run on infrastructure you control.</dd></div>
+          <div><dt>Self-hosted, all of it</dt><dd>The agent, the stores and the web app run on infrastructure you control, so your data can stay there.</dd></div>
+          <div><dt>Light on memory</dt><dd>5 to 11 times less than Loki, Tempo, Pyroscope and Alloy in <a href="#performance">our tests</a>.</dd></div>
+          <div><dt>Ready for AI assistants</dt><dd>A built-in MCP server lets them investigate with the access of the person who asks.</dd></div>
           <div><dt>Writes are on disk before they are confirmed</dt><dd>The metric, log and trace stores sync new data to disk first, then answer the sender.</dd></div>
           <div><dt>Open ways in</dt><dd>OpenTelemetry and Prometheus remote write are supported, so your instrumentation is not tied to us.</dd></div>
         </dl>
@@ -149,6 +213,7 @@
           <div><dt>There is no hosted version</dt><dd>Your team runs it, including storage, upgrades and backups.</dd></div>
           <div><dt>The standard install keeps one copy of each store</dt><dd>The stores can also run as a cluster with two copies of the data, but that takes extra setup.</dd></div>
           <div><dt>Query languages are subsets</dt><dd>Common PromQL, LogQL and TraceQL work. Some existing Grafana panels may need a change.</dd></div>
+          <div><dt>Metrics storage is not the fastest</dt><dd>VictoriaMetrics answered 2.8 times faster than our store in the largest metrics test.</dd></div>
           <div><dt>Windows Server support is early</dt><dd>The agent is built for it but still needs proving on real servers. Database monitoring is not offered there.</dd></div>
           <div><dt>Encryption on disk is off until you turn it on</dt><dd>Give the stores a key to encrypt telemetry. User sessions, replays and index metadata are not covered, so use encrypted volumes for those.</dd></div>
           <div><dt>No independent security audit yet</dt><dd>We review and scan the code ourselves, and you can read the source.</dd></div>

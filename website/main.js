@@ -82,6 +82,12 @@ near($("estate"), () => show($("estate"), async () => (await import("./estate.js
 
 /** 0 when the element comes in from below, 1 when its middle reaches `end` of the window's height. */
 const entered = (element, end) => { const box = element.getBoundingClientRect(); return clamp((innerHeight - box.top) / (box.height / 2 + innerHeight * (1 - end))); };
+/** Memory in MiB while writing: the other tool, then Artemis. The table under the picture has the same numbers. */
+const MEMORY = [["Loki", 146.8, 18.4], ["Tempo", 214.8, 41.3], ["Pyroscope", 105.6, 9], ["Alloy", 211.2, 28.8], ["VictoriaMetrics", 49.7, 57.7]];
+near($("weight"), () => show($("weight"), async () => (await import("./weight.js")).createWeight($("weight"), $("weight-labels"), MEMORY, () => {
+  const box = $("weight").getBoundingClientRect();
+  return clamp((innerHeight * 0.95 - box.top) / (innerHeight * 0.95 - innerHeight * 0.28));
+})));
 near($("cable"), () => show($("cable"), async () => (await import("./cable.js")).createCable($("cable"), $("cable-labels"), () => entered($("cable"), 0.45))));
 near($("archer"), () => show($("archer"), async () => (await import("./archer.js")).createArcher($("archer"), () => entered($("archer"), 0.6))));
 
