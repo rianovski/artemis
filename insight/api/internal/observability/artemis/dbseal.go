@@ -6,6 +6,7 @@ import (
 	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/hkdf"
+	"crypto/mlkem"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
@@ -24,16 +25,60 @@ import (
 // HKDF-SHA256 (salt = ephemeral point || cluster point, info "artemis-dbm-v1")
 // derives an AES-256-GCM key, and the associated data binds the box to the
 // entry it belongs to.
+//
+// Version 2 is hybrid: once the agent has announced an ML-KEM-768 key (agent
+// 0.22), the secret is agreed with both, so a box recorded today does not open
+// for a quantum computer that breaks P-256 later. HKDF takes the ECDH secret ||
+// the ML-KEM secret, the salt also covers the ML-KEM ciphertext and public
+// key, and the info is "artemis-dbm-v2". Older agents get version 1.
 
 // SealedBox is a sealed password as stored and as the agent receives it.
 type SealedBox struct {
-	V     int    `json:"v"`
-	EPK   string `json:"epk"`
+	V   int    `json:"v"`
+	EPK string `json:"epk"`
+	// KEM is the ML-KEM-768 ciphertext, in version 2 only.
+	KEM   string `json:"kem,omitempty"`
 	Nonce string `json:"nonce"`
 	CT    string `json:"ct"`
 }
 
-const sealInfo = "artemis-dbm-v1"
+const (
+	sealInfo       = "artemis-dbm-v1"
+	sealInfoHybrid = "artemis-dbm-v2"
+)
+
+// AgentKey is what a cluster's passwords are sealed to.
+type AgentKey struct {
+	// Point is the P-256 public point of the agent's certificate.
+	Point []byte
+	// KEM is the ML-KEM-768 public key the agent announced; empty before
+	// agent 0.22.
+	KEM []byte
+}
+
+// Fingerprint names what a box sealed now needs to be opened.
+func (k AgentKey) Fingerprint() string {
+	return KeyFingerprint(append(append([]byte{}, k.Point...), k.KEM...))
+}
+
+// Opens tells whether the agent still opens a box sealed under fingerprint: its
+// P-256 key alone opens the boxes from before it had an ML-KEM key.
+func (k AgentKey) Opens(fingerprint string) bool {
+	return fingerprint == k.Fingerprint() || fingerprint == KeyFingerprint(k.Point)
+}
+
+// agentKEMKey reads an announced ML-KEM key; nil when there is none or it is
+// not one, and then passwords are sealed with P-256 alone.
+func agentKEMKey(announced string) []byte {
+	key, err := base64.StdEncoding.DecodeString(announced)
+	if err != nil {
+		return nil
+	}
+	if _, err := mlkem.NewEncapsulationKey768(key); err != nil {
+		return nil
+	}
+	return key
+}
 
 // ErrNoAgentKey: the cluster's agent has not checked in with a certificate yet.
 var ErrNoAgentKey = errors.New("the cluster's agent has not reported its key yet")
@@ -67,9 +112,9 @@ func KeyFingerprint(point []byte) string {
 	return hex.EncodeToString(sum[:8])
 }
 
-// SealForAgent seals plain to the cluster's public point for aad.
-func SealForAgent(plain string, point []byte, aad string) (SealedBox, error) {
-	recipient, err := ecdh.P256().NewPublicKey(point)
+// SealForAgent seals plain to the cluster's key for aad.
+func SealForAgent(plain string, to AgentKey, aad string) (SealedBox, error) {
+	recipient, err := ecdh.P256().NewPublicKey(to.Point)
 	if err != nil {
 		return SealedBox{}, ErrNoAgentKey
 	}
@@ -81,12 +126,25 @@ func SealForAgent(plain string, point []byte, aad string) (SealedBox, error) {
 	if err != nil {
 		return SealedBox{}, err
 	}
-	return sealWith(plain, ephemeral.PublicKey().Bytes(), shared, recipient.Bytes(), aad)
+	epk := ephemeral.PublicKey().Bytes()
+	box := SealedBox{V: 1, EPK: base64.StdEncoding.EncodeToString(epk)}
+	salt, info := append(append([]byte{}, epk...), recipient.Bytes()...), sealInfo
+	if len(to.KEM) > 0 {
+		kem, err := mlkem.NewEncapsulationKey768(to.KEM)
+		if err != nil {
+			return SealedBox{}, err
+		}
+		secret, ct := kem.Encapsulate()
+		box.V, box.KEM = 2, base64.StdEncoding.EncodeToString(ct)
+		shared, info = append(shared, secret...), sealInfoHybrid
+		salt = append(append(salt, ct...), to.KEM...)
+	}
+	return box.seal(plain, shared, salt, info, aad)
 }
 
-func sealWith(plain string, epk, shared, recipient []byte, aad string) (SealedBox, error) {
-	salt := append(append([]byte{}, epk...), recipient...)
-	key, err := hkdf.Key(sha256.New, shared, salt, sealInfo, 32)
+// seal fills in the encrypted part of a box whose key parts are set.
+func (box SealedBox) seal(plain string, shared, salt []byte, info, aad string) (SealedBox, error) {
+	key, err := hkdf.Key(sha256.New, shared, salt, info, 32)
 	if err != nil {
 		return SealedBox{}, err
 	}
@@ -103,6 +161,6 @@ func sealWith(plain string, epk, shared, recipient []byte, aad string) (SealedBo
 		return SealedBox{}, err
 	}
 	ct := gcm.Seal(nil, nonce, []byte(plain), []byte(aad))
-	enc := base64.StdEncoding.EncodeToString
-	return SealedBox{V: 1, EPK: enc(epk), Nonce: enc(nonce), CT: enc(ct)}, nil
+	box.Nonce, box.CT = base64.StdEncoding.EncodeToString(nonce), base64.StdEncoding.EncodeToString(ct)
+	return box, nil
 }

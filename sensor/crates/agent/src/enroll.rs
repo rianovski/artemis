@@ -216,6 +216,29 @@ pub enum Store {
     Dir(std::path::PathBuf),
 }
 
+/// What `Store::read` found; `version` is the Secret's resourceVersion.
+struct Stored {
+    files: std::collections::BTreeMap<String, String>,
+    version: Option<String>,
+}
+
+/// `collector.key` with an ML-KEM key added, or None when it has one or was
+/// not made by `enroll` (which writes PKCS#8).
+fn with_kem_key(key: &str) -> Result<Option<String>, String> {
+    let enrolled = matches!(
+        rustls_pemfile::private_key(&mut key.as_bytes()).map_err(|e| e.to_string())?,
+        Some(rustls_pki_types::PrivateKeyDer::Pkcs8(_))
+    );
+    if !enrolled || crate::dbseal::KemKey::from_pem(key)?.is_some() {
+        return Ok(None);
+    }
+    Ok(Some(format!(
+        "{}\n{}",
+        key.trim_end(),
+        crate::dbseal::new_kem_pem()?
+    )))
+}
+
 const FILES: [&str; 3] = ["collector.crt", "collector.key", "trust-bundle.crt"];
 
 impl Store {
@@ -246,17 +269,20 @@ impl Store {
     }
 
     /// The stored files, or None when there is no certificate yet.
-    fn read(&self) -> Result<Option<std::collections::BTreeMap<String, String>>, String> {
+    fn read(&self) -> Result<Option<Stored>, String> {
         match self {
             Store::Secret {
                 kube,
                 namespace,
                 name,
-            } => Ok(kube.secret(namespace, name)?.map(|secret| {
-                FILES
+            } => Ok(kube.secret(namespace, name)?.map(|secret| Stored {
+                files: FILES
                     .iter()
                     .filter_map(|f| field(&secret, f).map(|v| (f.to_string(), v)))
-                    .collect()
+                    .collect(),
+                version: secret["metadata"]["resourceVersion"]
+                    .as_str()
+                    .map(str::to_string),
             })),
             Store::Dir(dir) => {
                 let found: std::collections::BTreeMap<String, String> = FILES
@@ -267,8 +293,51 @@ impl Store {
                             .map(|v| (f.to_string(), v))
                     })
                     .collect();
-                Ok((!found.is_empty()).then_some(found))
+                Ok((!found.is_empty()).then_some(Stored {
+                    files: found,
+                    version: None,
+                }))
             }
+        }
+    }
+
+    /// Adds the ML-KEM key to an enrolled `collector.key` that has none (made
+    /// before agent 0.22), so database passwords can be sealed hybrid
+    /// (dbseal.rs). A key issued by hand is left alone: whoever keeps it may
+    /// put its file back, and the passwords sealed to it would be lost.
+    fn add_kem_key(&self, stored: &Stored) -> Result<bool, String> {
+        let Some(key) = stored.files.get("collector.key") else {
+            return Ok(false);
+        };
+        let Some(text) = with_kem_key(key)? else {
+            return Ok(false);
+        };
+        match self {
+            Store::Secret {
+                kube,
+                namespace,
+                name,
+            } => {
+                // Refused when the Secret changed since it was read: an
+                // enrollment may have just stored a new key.
+                let version = stored.version.as_deref().ok_or("no resourceVersion")?;
+                kube.patch(
+                    &format!("/api/v1/namespaces/{namespace}/secrets/{name}"),
+                    "application/merge-patch+json",
+                    &json!({"metadata": {"resourceVersion": version}, "stringData": {"collector.key": text}}),
+                )?;
+            }
+            Store::Dir(dir) => write_private(&dir.join("collector.key"), &text)?,
+        }
+        Ok(true)
+    }
+
+    /// `add_kem_key`, where a failure only means it is tried again next time.
+    fn try_kem_key(&self, stored: &Stored) {
+        match self.add_kem_key(stored) {
+            Ok(true) => println!("added a post-quantum key for database passwords"),
+            Ok(false) => {}
+            Err(e) => eprintln!("adding the post-quantum key for database passwords failed: {e}"),
         }
     }
 
@@ -353,7 +422,7 @@ pub fn enroll() -> Result<(), String> {
     let other_cluster = !token.trim().is_empty()
         && existing
             .as_ref()
-            .and_then(|files| files.get("collector.crt"))
+            .and_then(|stored| stored.files.get("collector.crt"))
             .and_then(|c| common_name(c))
             .is_some_and(|cn| {
                 cn != format!(
@@ -363,13 +432,14 @@ pub fn enroll() -> Result<(), String> {
             });
     if other_cluster {
         println!("{place} holds a certificate of another cluster; enrolling again");
-    } else if let Some(files) = &existing {
-        match files.get("collector.crt").map(|c| seconds_left(c)) {
+    } else if let Some(stored) = &existing {
+        match stored.files.get("collector.crt").map(|c| seconds_left(c)) {
             Some(Ok(left)) if left > 0 => {
                 println!(
                     "{place} holds a certificate valid for {} more days",
                     left / 86_400
                 );
+                store.try_kem_key(stored);
                 return Ok(());
             }
             _ => println!("{place} holds no valid certificate; enrolling again"),
@@ -391,7 +461,7 @@ pub fn enroll() -> Result<(), String> {
     let issued = post(&format!("{}/agent/enroll", enroll_url()), &request)?;
     let data = json!({
         "collector.crt": issued.certificate,
-        "collector.key": pem("PRIVATE KEY", pkcs8.as_ref()),
+        "collector.key": pem("PRIVATE KEY", pkcs8.as_ref()) + &crate::dbseal::new_kem_pem()?,
         "trust-bundle.crt": issued.trust_bundle,
     });
     store.write(&data, existing.is_some())?;
@@ -421,9 +491,11 @@ pub fn renew() -> Result<(), String> {
 /// Renews the certificate in `store` when it is within 30 days of expiry.
 pub fn renew_in(store: &Store) -> Result<String, String> {
     let place = store.describe();
-    let files = store
+    let stored = store
         .read()?
         .ok_or_else(|| format!("{place} does not exist"))?;
+    store.try_kem_key(&stored);
+    let files = &stored.files;
     let certificate = files
         .get("collector.crt")
         .ok_or_else(|| format!("{place} holds no collector.crt"))?;
@@ -510,6 +582,30 @@ mod tests {
         UnparsedPublicKey::new(&ECDSA_P256_SHA256_ASN1, pair.public_key().as_ref())
             .verify(info, signature)
             .unwrap();
+    }
+
+    #[test]
+    fn the_kem_key_is_added_once_and_only_to_an_enrolled_key() {
+        let dir = std::env::temp_dir().join(format!("artemis-kem-{}", std::process::id()));
+        let store = Store::Dir(dir.clone());
+        let pkcs8 =
+            EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &SystemRandom::new())
+                .unwrap();
+        let key = pem("PRIVATE KEY", pkcs8.as_ref());
+        store.write(&json!({"collector.key": key}), false).unwrap();
+        let stored = || store.read().unwrap().unwrap();
+        assert!(store.add_kem_key(&stored()).unwrap());
+        let text = stored().files["collector.key"].clone();
+        assert!(text.starts_with(&key), "the first key is unchanged");
+        assert!(!store.add_kem_key(&stored()).unwrap(), "added twice");
+        assert_eq!(stored().files["collector.key"], text);
+        std::fs::remove_dir_all(&dir).unwrap();
+        // Everything that reads the certificate's key still finds it.
+        assert!(crate::control::signing_key(&text).is_ok());
+        assert!(crate::dbseal::Keys::from_pem(&text).unwrap().kem.is_some());
+        // Issued by hand (SEC1): left alone.
+        let sec1 = pem("EC PRIVATE KEY", &[0x30, 0x00]);
+        assert!(with_kem_key(&sec1).unwrap().is_none());
     }
 
     #[test]
