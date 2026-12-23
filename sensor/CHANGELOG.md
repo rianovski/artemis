@@ -2,7 +2,7 @@
 
 Releases before 0.21.0 are described in the commit history.
 
-## 0.22.0 (unreleased)
+## 0.22.0
 
 Security:
 
@@ -14,6 +14,9 @@ Security:
 
 Passwords saved before stay as they are until they are entered again. Going
 back to an older agent, passwords saved since must be entered again.
+
+Update Artemis Insight first or after; until both are updated, passwords are
+sealed with P-256 alone.
 
 ## 0.21.0
 
