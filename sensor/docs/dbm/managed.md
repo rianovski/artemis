@@ -29,7 +29,10 @@ Two kinds of user:
    below. Without one Artemis Insight seals with P-256 alone (version 1), so
    either side can be updated first. Saved boxes are not sealed again: Artemis
    Insight cannot open them, so a password moves to version 2 when it is entered
-   again. An older agent cannot open version 2: after going back to one, the
+   again. A certificate with an ML-DSA key ([identity.md](../identity.md))
+   cannot be sealed to: `collector.key` then keeps a P-256 key of its own for
+   this, the earlier certificate's if there was one, and the agent announces it
+   as `seal_point`. An older agent cannot open version 2: after going back to one, the
    database asks for its password.
 2. The cluster component (artemis-sensor-cluster) asks for the list every
    minute on the control endpoint, signed with the agent certificate

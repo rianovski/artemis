@@ -2,8 +2,6 @@ package artemis
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
@@ -95,6 +93,9 @@ type AgentReport struct {
 	// KEMKey is the ML-KEM-768 public key database passwords are sealed to as
 	// well, in base64 (agent 0.22, component "databases"); see dbseal.go.
 	KEMKey string `json:"kem_key,omitempty"`
+	// SealPoint is the P-256 public point they are sealed to, in base64, from an
+	// agent whose certificate has another kind of key (agent 0.23).
+	SealPoint string `json:"seal_point,omitempty"`
 	// Host is set by a host install's own request (component "host").
 	Host *HostReport `json:"host,omitempty"`
 }
@@ -250,16 +251,11 @@ func (e *Enrollment) Control(ctx context.Context, certPEM, payload, signature st
 	if err != nil {
 		return AgentControlAnswer{}, err
 	}
-	key, ok := leaf.PublicKey.(*ecdsa.PublicKey)
-	if !ok {
-		return AgentControlAnswer{}, ErrEnrollRefused
-	}
 	sig, err := base64.StdEncoding.DecodeString(signature)
 	if err != nil {
 		return AgentControlAnswer{}, ErrEnrollRefused
 	}
-	sum := sha256.Sum256([]byte(payload))
-	if !ecdsa.VerifyASN1(key, sum[:], sig) {
+	if !signedBy(leaf.PublicKey, []byte(payload), sig) {
 		return AgentControlAnswer{}, ErrEnrollRefused
 	}
 	var report AgentReport

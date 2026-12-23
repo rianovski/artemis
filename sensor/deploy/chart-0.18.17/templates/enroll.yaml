@@ -55,6 +55,7 @@ containers:
   - {name: ARTEMIS_ENROLL_URL, value: {{ .url | quote }}}
   {{- if eq .command "enroll" }}
   - {name: ARTEMIS_ENROLL_TOKEN, value: {{ .root.Values.enroll.token | quote }}}
+  - {name: ARTEMIS_IDENTITY, value: {{ .root.Values.enroll.identity | quote }}}
   {{- end }}
   securityContext:
     allowPrivilegeEscalation: false

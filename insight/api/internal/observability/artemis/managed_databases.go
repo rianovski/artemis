@@ -286,12 +286,12 @@ var ManagedDatabasesSchema = []string{
 // rememberAgentKey keeps the cluster's public keys, written only when they
 // changed. An agent that announces no ML-KEM key (an older one, put back) has
 // the stored one forgotten, so what is sealed next is something it opens.
-func (a *SQLAdapter) rememberAgentKey(ctx context.Context, cluster, certPEM, kemKey string) error {
-	point, fingerprint, err := AgentKeyFromCertificate(certPEM)
+func (a *SQLAdapter) rememberAgentKey(ctx context.Context, cluster, certPEM string, report AgentReport) error {
+	point, err := agentPoint(certPEM, report.SealPoint)
 	if err != nil {
 		return nil
 	}
-	key, hybrid := AgentKey{Point: point, KEM: agentKEMKey(kemKey)}, ""
+	key, hybrid := AgentKey{Point: point, KEM: agentKEMKey(report.KEMKey)}, ""
 	if len(key.KEM) > 0 {
 		hybrid = key.Fingerprint()
 	} else {
@@ -302,7 +302,7 @@ func (a *SQLAdapter) rememberAgentKey(ctx context.Context, cluster, certPEM, kem
 		ON CONFLICT (cluster) DO UPDATE SET point = EXCLUDED.point, fingerprint = EXCLUDED.fingerprint,
 			kem = EXCLUDED.kem, hybrid_fingerprint = EXCLUDED.hybrid_fingerprint, updated_at = NOW()
 		WHERE (observability.observability_agent_keys.fingerprint, observability.observability_agent_keys.hybrid_fingerprint)
-			IS DISTINCT FROM (EXCLUDED.fingerprint, EXCLUDED.hybrid_fingerprint)`, cluster, point, fingerprint, key.KEM, hybrid)
+			IS DISTINCT FROM (EXCLUDED.fingerprint, EXCLUDED.hybrid_fingerprint)`, cluster, point, KeyFingerprint(point), key.KEM, hybrid)
 	return err
 }
 
@@ -633,7 +633,7 @@ func (e *Enrollment) databasesAnswer(ctx context.Context, leaf *x509.Certificate
 	if revoked {
 		return AgentControlAnswer{}, ErrEnrollRefused
 	}
-	if err := e.store.rememberAgentKey(ctx, cluster, certPEM, report.KEMKey); err != nil {
+	if err := e.store.rememberAgentKey(ctx, cluster, certPEM, report); err != nil {
 		return AgentControlAnswer{}, err
 	}
 	if report.Databases != nil {

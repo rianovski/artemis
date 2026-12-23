@@ -297,6 +297,10 @@ enroll:
   token: ''
   url: ''  # default https://<gateway.domain>
   renewSchedule: "17 3 * * *"
+  # The certificate's key: p256, or ml-dsa-65 (post-quantum; agent 0.23). Read
+  # docs/identity.md first: the hub's edge and Artemis Insight must be ready for
+  # it, and images.alloy must be 1.22 or newer. Changing it needs a new token.
+  identity: p256
 # The cluster's remote control (templates/control.yaml): pause, resume, update
 # and uninstall from Artemis Insight › Manage Observability.
 control:

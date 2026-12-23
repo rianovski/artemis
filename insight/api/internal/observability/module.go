@@ -166,6 +166,8 @@ func New(db *sql.DB, callers httpapi.CallerResolver) *Module {
 //
 //	ARTEMIS_ENROLL_CA_CERT, ARTEMIS_ENROLL_CA_KEY, ARTEMIS_ENROLL_ROOT_CA,
 //	ARTEMIS_ENROLL_TRUST_BUNDLE   without them enrollment answers 503
+//	ARTEMIS_ENROLL_ML_DSA=on       agents may enroll for post-quantum certificates;
+//	                              only for a hub edge that verifies them
 //	ARTEMIS_HUB_CONTROL_KEY       the hub's controller asks with this key
 //	ARTEMIS_SENSOR_IMAGE           where agent releases are read (default the public repository)
 //	ARTEMIS_HOST_PACKAGE          where host (VM, Windows) packages are read (phase 18)
@@ -192,7 +194,8 @@ func (m *Module) wireControlPlane() {
 	enrollment := artemis.NewEnrollment(m.store, func() (*artemis.EnrollCA, error) {
 		return artemis.NewEnrollCA(pemValue(m.secret("ARTEMIS_ENROLL_CA_CERT")), pemValue(m.secret("ARTEMIS_ENROLL_CA_KEY")),
 			pemValue(m.secret("ARTEMIS_ENROLL_ROOT_CA")), pemValue(m.secret("ARTEMIS_ENROLL_TRUST_BUNDLE")))
-	}).WithReleases(releases).WithHostReleases(hostPackages).WithRuntimes(m.runtimes).WithNamespaceLabels(m.labels)
+	}).WithReleases(releases).WithHostReleases(hostPackages).WithRuntimes(m.runtimes).WithNamespaceLabels(m.labels).
+		WithMLDSA(strings.EqualFold(strings.TrimSpace(m.env("ARTEMIS_ENROLL_ML_DSA")), "on"))
 	if links != nil {
 		enrollment.WithHostPackageLinks(links.Link)
 	} else if login.Password != "" {

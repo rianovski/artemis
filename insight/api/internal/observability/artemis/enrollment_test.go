@@ -1,11 +1,17 @@
 package artemis
 
 import (
+	"bytes"
+	"context"
+	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/asn1"
+	"encoding/base64"
 	"encoding/pem"
 	"errors"
 	"math/big"
@@ -131,6 +137,112 @@ func TestSignedCertificateTakesOnlyTheKeyFromTheRequest(t *testing.T) {
 	}
 	if _, err := issued.Verify(x509.VerifyOptions{Roots: roots, Intermediates: intermediates, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}}); err != nil {
 		t.Errorf("chain does not verify: %v", err)
+	}
+}
+
+func mldsaCSR(t *testing.T, key *mldsa.PrivateKey) string {
+	t.Helper()
+	der, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{}, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der}))
+}
+
+func TestMLDSAEnrollsOnlyWhenAllowed(t *testing.T) {
+	key65, _ := mldsa.GenerateKey(mldsa.MLDSA65())
+	key44, _ := mldsa.GenerateKey(mldsa.MLDSA44())
+	p384, _ := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	off, on := NewEnrollment(nil, nil), NewEnrollment(nil, nil).WithMLDSA(true)
+	if off.enrollable(key65.Public()) || !on.enrollable(key65.Public()) {
+		t.Error("ML-DSA-65 must follow the switch")
+	}
+	for _, e := range []*Enrollment{off, on} {
+		if !e.enrollable(newKey(t).Public()) {
+			t.Error("P-256 refused")
+		}
+		if e.enrollable(key44.Public()) || e.enrollable(p384.Public()) || e.enrollable(nil) {
+			t.Error("a kind of key no agent has was accepted")
+		}
+	}
+	// Refused before anything is read or a token is spent (the store is nil).
+	ca, _ := testEnrollCA(t)
+	refuses := NewEnrollment(nil, func() (*EnrollCA, error) { return ca, nil })
+	if _, err := refuses.Enroll(context.Background(), enrollTokenPrefix+"x", "payments", mldsaCSR(t, key65), ""); !errors.Is(err, ErrEnrollRefused) {
+		t.Errorf("switched off: %v", err)
+	}
+}
+
+func TestEnrollKeyReadsBothMLDSAForms(t *testing.T) {
+	for last, params := range map[int]mldsa.Parameters{17: mldsa.MLDSA44(), 18: mldsa.MLDSA65(), 19: mldsa.MLDSA87()} {
+		key, _ := mldsa.GenerateKey(params)
+		seedOnly, err := x509.MarshalPKCS8PrivateKey(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		inner, _ := asn1.Marshal(struct{ Seed, Expanded []byte }{key.Bytes(), make([]byte, 2560)})
+		openssl, _ := asn1.Marshal(struct {
+			Version   int
+			Algorithm pkix.AlgorithmIdentifier
+			Key       []byte
+		}{Algorithm: pkix.AlgorithmIdentifier{Algorithm: asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, last}}, Key: inner})
+		for name, der := range map[string][]byte{"seed": seedOnly, "OpenSSL": openssl} {
+			got, err := parseEnrollKey(&pem.Block{Bytes: der})
+			if err != nil || !key.Equal(got) {
+				t.Errorf("%v %s: %v", params, name, err)
+			}
+		}
+	}
+	if _, err := parseEnrollKey(&pem.Block{Bytes: []byte("x")}); err == nil {
+		t.Error("read garbage")
+	}
+}
+
+func TestMLDSACertificatesRenewAndSign(t *testing.T) {
+	key, _ := mldsa.GenerateKey(mldsa.MLDSA65())
+	other, _ := mldsa.GenerateKey(mldsa.MLDSA65())
+	ca, _ := testEnrollCA(t)
+	csr, err := parseEnrollCSR(mldsaCSR(t, key))
+	if err != nil {
+		t.Fatal(err)
+	}
+	chain, leaf, err := ca.sign(csr, "payments", 24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cluster, _, err := ca.verifyCurrent(chain, csr); err != nil || cluster != "payments" {
+		t.Errorf("renewal with the same key: %q %v", cluster, err)
+	}
+	strange, _ := parseEnrollCSR(mldsaCSR(t, other))
+	if _, _, err := ca.verifyCurrent(chain, strange); !errors.Is(err, ErrEnrollRefused) {
+		t.Errorf("renewal with another key: %v", err)
+	}
+	payload := []byte(`{"cluster":"payments"}`)
+	signature, err := key.Sign(rand.Reader, payload, crypto.Hash(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !signedBy(leaf.PublicKey, payload, signature) || signedBy(leaf.PublicKey, []byte("{}"), signature) || signedBy(other.Public(), payload, signature) || signedBy(nil, payload, signature) {
+		t.Error("signature check")
+	}
+	// Its database passwords are sealed to the point it announces.
+	seal := newKey(t)
+	point, _ := seal.ECDH()
+	announced := base64.StdEncoding.EncodeToString(point.PublicKey().Bytes())
+	if got, err := agentPoint(chain, announced); err != nil || !bytes.Equal(got, point.PublicKey().Bytes()) {
+		t.Errorf("announced point: %v", err)
+	}
+	for _, bad := range []string{"", "!", "BAEC"} {
+		if _, err := agentPoint(chain, bad); err == nil {
+			t.Errorf("accepted %q as a point", bad)
+		}
+	}
+	// A P-256 certificate's own key counts, whatever is announced.
+	own := newKey(t)
+	classical, _, _ := ca.sign(testCSR(t, own, &x509.CertificateRequest{}), "payments", 24*time.Hour)
+	ownPoint, _ := own.ECDH()
+	if got, err := agentPoint(classical, announced); err != nil || !bytes.Equal(got, ownPoint.PublicKey().Bytes()) {
+		t.Errorf("certificate's point: %v", err)
 	}
 }
 

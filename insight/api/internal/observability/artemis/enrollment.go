@@ -2,12 +2,16 @@ package artemis
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"database/sql"
+	"encoding/asn1"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -133,7 +137,36 @@ func parseEnrollKey(block *pem.Block) (any, error) {
 	if key, err := x509.ParseECPrivateKey(block.Bytes); err == nil {
 		return key, nil
 	}
+	if key, err := parseSeedAndKey(block.Bytes); err == nil {
+		return key, nil
+	}
 	return x509.ParsePKCS1PrivateKey(block.Bytes)
+}
+
+// parseSeedAndKey reads an ML-DSA key as OpenSSL writes it unless told
+// otherwise: the seed and the expanded key together (RFC 9881's "both"). The
+// standard library reads only the seed alone, from which the key follows.
+func parseSeedAndKey(der []byte) (*mldsa.PrivateKey, error) {
+	var pkcs8 struct {
+		Version   int
+		Algorithm pkix.AlgorithmIdentifier
+		Key       []byte
+	}
+	if rest, err := asn1.Unmarshal(der, &pkcs8); err != nil || len(rest) > 0 {
+		return nil, errors.New("not PKCS #8")
+	}
+	var both struct{ Seed, Expanded []byte }
+	if rest, err := asn1.Unmarshal(pkcs8.Key, &both); err != nil || len(rest) > 0 {
+		return nil, errors.New("not a seed and a key")
+	}
+	// id-ml-dsa-44, -65 and -87.
+	arc := asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3}
+	for last, params := range map[int]mldsa.Parameters{17: mldsa.MLDSA44(), 18: mldsa.MLDSA65(), 19: mldsa.MLDSA87()} {
+		if pkcs8.Algorithm.Algorithm.Equal(append(arc[:len(arc):len(arc)], last)) {
+			return mldsa.NewPrivateKey(params, both.Seed)
+		}
+	}
+	return nil, errors.New("not an ML-DSA key")
 }
 
 func parseEnrollCSR(csrPEM string) (*x509.CertificateRequest, error) {
@@ -258,6 +291,42 @@ type Enrollment struct {
 	// hostPackageLink replaces the registry's own address (host_package_link.go).
 	hostPackageLink func(version, osName string) string
 	labels          NamespaceProjectLabels
+	// mldsa lets agents enroll with an ML-DSA-65 key (WithMLDSA).
+	mldsa bool
+}
+
+// WithMLDSA lets agents enroll for post-quantum ML-DSA-65 certificates (agent
+// 0.23 with ARTEMIS_IDENTITY=ml-dsa-65). Off unless asked for: the hub's edge
+// has to verify them, or an agent that enrolled could send nothing. Agents that
+// have such a certificate renew it either way.
+func (e *Enrollment) WithMLDSA(on bool) *Enrollment {
+	e.mldsa = on
+	return e
+}
+
+// enrollable tells whether a certificate is issued for a key: P-256, or
+// ML-DSA-65 when it is allowed.
+func (e *Enrollment) enrollable(key any) bool {
+	switch key := key.(type) {
+	case *ecdsa.PublicKey:
+		return key.Curve == elliptic.P256()
+	case *mldsa.PublicKey:
+		return e.mldsa && key.Parameters() == mldsa.MLDSA65()
+	}
+	return false
+}
+
+// signedBy checks an agent's signature on a payload: ECDSA over its SHA-256, or
+// pure ML-DSA.
+func signedBy(key any, payload, signature []byte) bool {
+	switch key := key.(type) {
+	case *ecdsa.PublicKey:
+		sum := sha256.Sum256(payload)
+		return ecdsa.VerifyASN1(key, sum[:], signature)
+	case *mldsa.PublicKey:
+		return mldsa.Verify(key, payload, signature, nil) == nil
+	}
+	return false
 }
 
 // WithRuntimes reads the language runtimes the agents detected, for APM.
@@ -301,6 +370,10 @@ func (e *Enrollment) EnrollAs(ctx context.Context, token, cluster, host, csrPEM,
 	csr, err := parseEnrollCSR(csrPEM)
 	if err != nil {
 		return EnrollIssued{}, err
+	}
+	// Before the token is claimed, so a refused key does not spend it.
+	if !e.enrollable(csr.PublicKey) {
+		return EnrollIssued{}, ErrEnrollRefused
 	}
 	sum := sha256.Sum256(csr.RawSubjectPublicKeyInfo)
 	id, days, kind, err := e.store.claimEnrollToken(ctx, token, cluster, hex.EncodeToString(sum[:]))

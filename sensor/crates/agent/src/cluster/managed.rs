@@ -485,7 +485,7 @@ pub fn reconcile(
 fn ask(src: &Source, cluster: &str, reports: &[Report]) -> Result<Option<Vec<Item>>, String> {
     let certificate = std::fs::read_to_string(&src.cert).map_err(|e| e.to_string())?;
     let pem = std::fs::read_to_string(&src.key).map_err(|e| e.to_string())?;
-    let key = crate::control::signing_key(&pem)?;
+    let key = crate::identity::Identity::from_pem(&pem)?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -496,11 +496,14 @@ fn ask(src: &Source, cluster: &str, reports: &[Report]) -> Result<Option<Vec<Ite
     if let Some(kem) = crate::dbseal::KemKey::from_pem(&pem)? {
         payload["kem_key"] = json!(kem.announced());
     }
+    // A certificate that is not P-256 says nothing of the P-256 key.
+    if key.algorithm() != crate::identity::Algorithm::P256 {
+        let point = crate::dbseal::public_point(&crate::dbseal::secret_key(&pem)?);
+        payload["seal_point"] = json!(crate::enroll::base64(&point));
+    }
     let payload = payload.to_string();
-    let signature = key
-        .sign(&ring::rand::SystemRandom::new(), payload.as_bytes())
-        .map_err(|e| e.to_string())?;
-    let body = json!({"certificate": certificate, "payload": payload, "signature": crate::enroll::base64(signature.as_ref())});
+    let signature = key.sign(payload.as_bytes())?;
+    let body = json!({"certificate": certificate, "payload": payload, "signature": crate::enroll::base64(&signature)});
     match crate::enroll::public_agent().post(&src.url).send_json(body) {
         Ok(response) => {
             let answer: Value = response.into_json().map_err(|e| e.to_string())?;
