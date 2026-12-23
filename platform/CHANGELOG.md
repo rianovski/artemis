@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 0.2.213
 
 **Before upgrading a traces store, take a backup (OPERATIONS.md). This version
 rewrites the `.rlp` files beside its blocks in a format that 0.2.212 and
