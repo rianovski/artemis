@@ -1250,18 +1250,20 @@ mod tests {
 
     #[test]
     fn tables_share_their_contexts() {
-        let entries = crate::raw::tests::entries("http.route", "url.full");
-        let encoded = &entries[0].context.encoded;
+        // Of its own: the tests beside this one hold those of `entries`.
+        let mut value = crate::raw::tests::entries("http.route", "url.full")[0]
+            .context
+            .value
+            .clone();
+        value.resource_schema_url = "tables_share_their_contexts".into();
+        let encoded = &value.encode_to_vec();
         let first = shared_context(encoded).unwrap();
         assert!(Arc::ptr_eq(&first, &shared_context(encoded).unwrap()));
-        assert_eq!(first.value, entries[0].context.value);
+        assert_eq!(first.value, value);
         let address = Arc::downgrade(&first);
         drop(first);
         assert!(address.upgrade().is_none(), "kept without a table");
-        assert_eq!(
-            shared_context(encoded).unwrap().value,
-            entries[0].context.value
-        );
+        assert_eq!(shared_context(encoded).unwrap().value, value);
     }
 
     /// A span the columns cannot say leaves its frame to be read whole.

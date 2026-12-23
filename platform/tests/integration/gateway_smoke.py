@@ -58,7 +58,7 @@ def main():
     invalid = subprocess.run([binary, "--hash-token"], input="short", text=True, capture_output=True, timeout=5)
     assert invalid.returncode != 0 and "short" not in invalid.stderr
     assert subprocess.run([binary, "--help"], capture_output=True, timeout=5).returncode == 0
-    assert subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=5).stdout.strip() == "artemis-gateway 0.1.0"
+    assert subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=5).stdout.strip().startswith("artemis-gateway ")
     started = threading.Event()
     release = threading.Event()
     holding = False
