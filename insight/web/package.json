@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\"",
     "build": "npm run typecheck && vite build",
-    "build:site": "npm run typecheck && VITE_DEMO=1 vite build --base=/demo/ --outDir=dist/demo && cp -R ../../website/index.html ../../website/styles.css ../../website/main.js ../../website/assets dist/",
+    "build:site": "npm run typecheck && VITE_DEMO=1 vite build --base=/demo/ --outDir=dist/demo && vite build --config vite.site.config.ts",
+    "dev:site": "vite --config vite.site.config.ts",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -28,6 +29,7 @@
     "@types/react": "18.3.31",
     "@types/react-dom": "18.3.7",
     "@vitejs/plugin-react": "^4.3.4",
+    "three": "0.187.0",
     "typescript": "5.9.3",
     "vite": "^6.0.7"
   }

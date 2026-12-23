@@ -21,8 +21,8 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="hero">
-  <nav class="wrap nav" aria-label="Main">
+<nav class="nav" id="nav" aria-label="Main">
+  <div class="wrap">
     <a class="lockup" href="/"><img src="/assets/archer.svg" alt="" width="48" height="43"><span><b>Artemis</b> Insight</span></a>
     <div class="nav-links">
       <a href="#replay">How it finds the cause</a>
@@ -32,46 +32,41 @@
       <a href="#cryptography">Security</a>
       <a href="#questions">Questions</a>
     </div>
-    <a class="btn btn-line btn-small" href="#contact">Get a license</a>
-  </nav>
-
-  <div class="wrap hero-copy">
-    <h1><span>Don't just see it break.</span> <span>See where it starts.</span></h1>
-    <div>
-      <p>One observability platform for your services, servers, apps and users, running on your own infrastructure.</p>
-      <div class="actions">
-        <a class="btn btn-white" href="/demo">Open the live demo</a>
-        <a class="btn btn-line" href="#contact">Ask about a license</a>
-      </div>
-      <small>No sign-up. Any username and password open the demo.</small>
-    </div>
+    <a class="btn btn-small" href="#contact">Get a license</a>
   </div>
-
-  <div class="wrap scene" id="scene" role="img" aria-label="The Artemis archer shoots an arrow over a map of services. Checkout, payments and card-api are failing. The arrow lands on card-api, where the trouble most likely starts."></div>
-</header>
+</nav>
 
 <main id="main">
 
-<section class="band tint" id="replay">
-  <div class="wrap">
-    <div class="head">
-      <h2><span>Three things fail.</span> <span>Only one is the cause.</span></h2>
-      <p>Drag the clock through an incident and watch what Artemis says at each minute. It reads the service map, the errors and the releases together, so your team starts at the cause and not at the loudest alert.</p>
-    </div>
-    <div class="replay card">
-      <div class="lanes-side">
-        <div class="lanes" id="lanes">
-          <div class="lane-rows" id="lane-rows"></div>
-          <div class="lane-track">
-            <span class="playhead" id="playhead"><b id="clock">09:52</b></span>
-            <input id="minute" type="range" min="0" max="59" value="52" step="1" aria-label="Minute of the incident">
-          </div>
+<section class="story" id="story" aria-label="An incident, minute by minute">
+  <span class="story-anchor" id="replay"></span>
+  <div class="story-stage">
+    <picture class="poster"><source media="(max-width: 720px)" srcset="/assets/city-tall.webp"><img src="/assets/city-wide.webp" alt="" width="1600" height="1000" fetchpriority="high"></picture>
+    <canvas id="city" role="img" aria-label="A model city where every tower is a service and requests travel along the roads. card-api, payments and checkout turn red one after another. An arrow lands on card-api, where the trouble most likely starts."></canvas>
+    <div class="labels" id="city-labels" aria-hidden="true"></div>
+
+    <div class="wrap opening" id="opening">
+      <h1><span>Don't just see it break.</span> <span>See where it starts.</span></h1>
+      <div class="opening-side">
+        <p>One observability platform for your services, servers, apps and users, running on your own infrastructure.</p>
+        <div class="actions">
+          <a class="btn btn-white" href="/demo">Open the live demo</a>
+          <a class="btn btn-line" href="#contact">Ask about a license</a>
         </div>
-        <div class="axis" aria-hidden="true"><span>09:00</span><span>09:15</span><span>09:30</span><span>09:45</span><span>10:00</span></div>
+        <small>No sign-up. Any username and password open the demo.</small>
       </div>
-      <div class="verdict" id="verdict"></div>
     </div>
-    <p class="fine">Sample incident with made-up data.</p>
+
+    <div class="wrap hud" id="hud">
+      <div class="verdict" id="verdict"></div>
+      <div class="timeline">
+        <div class="bars" id="bars" aria-hidden="true"></div>
+        <span class="release" id="release" aria-hidden="true">payments 2.14.0</span>
+        <span class="playhead" aria-hidden="true"><b id="clock">09:14</b></span>
+        <input id="minute" type="range" min="14" max="59" value="14" step="1" aria-label="Minute of the incident">
+        <p>Errors per minute. Scroll or drag through a sample incident with made-up data.</p>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -98,31 +93,16 @@
       <p>You host the agent, the stores and the web app. Telemetry does not have to leave your infrastructure.</p>
     </div>
     <div class="estate">
-      <div class="outside">
-        <h3>Your users</h3>
-        <ul class="nodes"><li>Android apps</li><li>iOS apps</li><li>React Native apps</li><li>Web apps</li></ul>
+      <div class="estate-view">
+        <canvas id="estate" role="img" aria-label="Three decks, one above another. Hosts with an agent each send data up to the Artemis hub and its four stores, and the web app sits on top."></canvas>
+        <div class="labels" id="estate-labels" aria-hidden="true"></div>
       </div>
-      <div class="link"><span>Artemis SDKs</span></div>
-      <div class="inside">
-        <h3>Your infrastructure</h3>
-        <div class="flow">
-          <div>
-            <h4>One agent per host</h4>
-            <ul class="nodes"><li>Kubernetes</li><li>Linux VMs</li><li>Windows Server <small>early support</small></li></ul>
-          </div>
-          <div class="link"><span>encrypted, mTLS</span></div>
-          <div class="hub">
-            <h4>Artemis hub</h4>
-            <ul class="stores"><li>Metrics</li><li>Logs</li><li>Traces</li><li>Profiles</li></ul>
-          </div>
-          <div class="link"><span>queries</span></div>
-          <div class="app">
-            <img src="/assets/archer.svg" alt="" width="96" height="85">
-            <h4>Artemis Insight</h4>
-            <p>What your team opens</p>
-          </div>
-        </div>
-      </div>
+      <ol class="decks">
+        <li><h3>Artemis Insight</h3><p>The web app your team opens. It asks the hub, and shows the answer.</p></li>
+        <li><h3>Artemis hub</h3><p>Four stores of our own for metrics, logs, traces and profiles.</p></li>
+        <li><h3>One agent per host</h3><p>For Kubernetes, Linux VMs and Windows Server, which is in early support. It sends over an encrypted connection with its own certificate.</p></li>
+        <li><h3>Your users' devices</h3><p>Artemis SDKs report from Android, iOS, React Native and web apps.</p></li>
+      </ol>
     </div>
     <dl class="reasons">
       <div><dt>Start without touching code</dt><dd>The eBPF agent sees HTTP, PostgreSQL, MySQL, Redis and Kafka requests with no change to your application.</dd></div>
