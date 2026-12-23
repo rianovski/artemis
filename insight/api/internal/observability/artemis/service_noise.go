@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -21,6 +22,15 @@ import (
 const (
 	// noiseTTL is how long a service's detected noise is reused.
 	noiseTTL = 5 * time.Minute
+	// noiseTraceWait is how long a page waits for the trace store's half of
+	// the noise (up to 10 s on a busy hub, before any of the page's own
+	// queries started; 15-20 s service pages on 2026-12-22). Past it the page
+	// answers without that half and is read again within traceFreshMin.
+	noiseTraceWait = traceNamesWait
+	// noiseTraceStale is how long the last half read is used while it is read again.
+	noiseTraceStale = time.Hour
+	// noiseTraceTimeout bounds one trace query of that half.
+	noiseTraceTimeout = 10 * time.Second
 	// noiseSpanMax limits the trace read health checks come from. Tempo
 	// answers TraceQL metrics for little more than the last hour anyway.
 	noiseSpanMax = 6 * time.Hour
@@ -572,65 +582,89 @@ func (s *Service) serviceNoise(ctx context.Context, w Workspace, name string, gr
 		return entry.value.(*noiseSet)
 	}
 	out := &noiseSet{healthChecks: map[string]bool{}, shapePolls: map[string]bool{}}
-	known := map[string]bool{}
-	if overview, err := s.Overview(ctx, w, r); err == nil {
-		known = knownServices(overview)
-	}
-	failed := false
-	done := make(chan struct{}, 3)
-
-	var shape, health map[string]bool
+	// The trace store's half is waited for noiseTraceWait only.
+	traced := make(chan *traceNoise, 1)
 	go func() {
-		defer func() { done <- struct{}{} }()
-		b := s.newBatch(ctx, r)
-		b.instant("buckets", fmt.Sprintf("sum by (span_name, le) (%s)", bucketIncrease(durationMetric+apmSelector(w, sel...), r.Duration)))
-		if err := b.wait(); err != nil {
-			failed = true
+		traceKey := "noise-traces|" + w.Key() + "|" + name + "|" + strconv.FormatBool(group) + "|" + r.Key
+		value, ok := s.sharedWithin(ctx, traceKey, noiseTTL, noiseTraceStale, noiseTraceWait, func(ctx context.Context) (any, error) {
+			return s.traceNoiseRead(ctx, w, name, group, r, traceKey), nil
+		})
+		if !ok {
+			traced <- nil
 			return
 		}
-		shape = shapePollNames(b.samples["buckets"])
+		traced <- value.(*traceNoise)
 	}()
-	go func() {
-		defer func() { done <- struct{}{} }()
-		if s.lt == nil {
-			return
+	b := s.newBatch(ctx, r)
+	b.instant("buckets", fmt.Sprintf("sum by (span_name, le) (%s)", bucketIncrease(durationMetric+apmSelector(w, sel...), "span_name", r.Duration)))
+	failed := b.wait() != nil
+	if !failed {
+		for n := range shapePollNames(b.samples["buckets"]) {
+			out.shapePolls[n] = true
 		}
+	}
+	if half := <-traced; half != nil {
+		for n := range half.health {
+			out.healthChecks[n] = true
+		}
+		out.outgoing = half.outgoing
+	} else {
+		failed = true
+	}
+	if !failed {
+		s.mu.Lock()
+		s.cache[key] = cacheEntry{at: s.now(), value: out}
+		s.mu.Unlock()
+	}
+	return out
+}
+
+// traceNoise is what the trace store tells of a service's noise: the
+// operations only the nodes call, and where its unnamed client calls go.
+type traceNoise struct {
+	health   map[string]bool
+	outgoing []OutgoingOperation
+}
+
+// traceNoiseRead reads both parts at once; health checks that cannot be read
+// stay as last known until the next read (noiseTTL).
+func (s *Service) traceNoiseRead(ctx context.Context, w Workspace, name string, group bool, r Range, key string) *traceNoise {
+	out := &traceNoise{}
+	if last, ok := s.lastAnswer(key).(*traceNoise); ok {
+		out.health = last.health
+	}
+	if s.lt == nil {
+		return out
+	}
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
 		nodes, pods := s.nodeAddresses(ctx, w), s.podAddresses(ctx, w)
 		span := r.Duration
 		if span > noiseSpanMax {
 			span = noiseSpanMax
 		}
 		end := s.endOf(r)
-		tctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		tctx, cancel := context.WithTimeout(ctx, noiseTraceTimeout)
 		defer cancel()
 		q := "{ " + traceQLWorkspace(w) + " && " + traceServiceCond(name, group) + " && kind=server } | rate() by (name, span.client.address, span.network.peer.address, span.user_agent.original)"
 		series, err := s.lt.TempoMetrics(tctx, q, end.Add(-span), end, stepFor(span))
 		if err != nil {
 			return
 		}
-		health = healthCheckNames(series, nodes, pods, stepFor(span))
+		out.health = healthCheckNames(series, nodes, pods, stepFor(span))
 	}()
-	var outgoing []OutgoingOperation
 	go func() {
-		defer func() { done <- struct{}{} }()
-		octx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer wg.Done()
+		known := map[string]bool{}
+		if overview, err := s.Overview(ctx, w, r); err == nil {
+			known = knownServices(overview)
+		}
+		octx, cancel := context.WithTimeout(ctx, noiseTraceTimeout)
 		defer cancel()
-		outgoing = s.outgoingOperations(octx, w, name, group, r, known)
+		out.outgoing = s.outgoingOperations(octx, w, name, group, r, known)
 	}()
-	for i := 0; i < 3; i++ {
-		<-done
-	}
-	for n := range shape {
-		out.shapePolls[n] = true
-	}
-	for n := range health {
-		out.healthChecks[n] = true
-	}
-	out.outgoing = outgoing
-	if !failed {
-		s.mu.Lock()
-		s.cache[key] = cacheEntry{at: s.now(), value: out}
-		s.mu.Unlock()
-	}
+	wg.Wait()
 	return out
 }

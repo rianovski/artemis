@@ -73,6 +73,10 @@ struct Meta {
     /// Per frame, a bloom filter of the index keys its spans carry.
     #[prost(bytes = "vec", repeated, tag = "10")]
     frame_keys: Vec<Vec<u8>>,
+    /// Only the traces `thin::choose` kept are left. Versions before
+    /// 0.2.214 do not know it and read the block as any other.
+    #[prost(bool, tag = "11")]
+    thinned: bool,
 }
 
 /// A frame's payload: the contexts once, then the spans grouped by context
@@ -118,6 +122,21 @@ struct KeySpan {
     span_id: Vec<u8>,
 }
 
+/// `Frame` and `Spans` with the contexts and spans left encoded: a lookup
+/// decodes only what it returns.
+#[derive(Clone, PartialEq, Message)]
+struct RawFrame {
+    #[prost(bytes = "bytes", repeated, tag = "1")]
+    contexts: Vec<prost::bytes::Bytes>,
+    #[prost(message, repeated, tag = "3")]
+    groups: Vec<Group>,
+}
+#[derive(Clone, PartialEq, Message)]
+struct RawSpans {
+    #[prost(bytes = "bytes", repeated, tag = "1")]
+    spans: Vec<prost::bytes::Bytes>,
+}
+
 #[derive(Clone, PartialEq, Message)]
 struct Spans {
     #[prost(message, repeated, tag = "1")]
@@ -141,6 +160,11 @@ fn hashes(trace: &TraceId) -> (u64, u64) {
     let low = u64::from_le_bytes(trace[8..].try_into().expect("trace ID length"));
     let first = mix(low ^ mix(high));
     (first, mix(first ^ 0x9e37_79b9_7f4a_7c15) | 1)
+}
+
+/// An even spread of trace IDs, whatever made them.
+pub(crate) fn trace_hash(trace: &TraceId) -> u64 {
+    hashes(trace).0
 }
 
 fn key_hashes(key: &[u8]) -> (u64, u64) {
@@ -221,6 +245,38 @@ pub(crate) fn directory(root: &Path, tenant: &str) -> PathBuf {
     root.join("blocks").join(tenant)
 }
 
+/// Bytes on disk of the blocks under `root` per kind of file, by extension:
+/// how much of the volume are spans and how much is kept beside them to read
+/// them fast. Walked again after ten minutes on a thread of its own; until
+/// the first walk is over there is nothing to say.
+pub(crate) fn bytes_by_kind(root: &Path) -> BTreeMap<String, u64> {
+    type Walked = (Option<std::time::Instant>, BTreeMap<String, u64>);
+    static LAST: std::sync::Mutex<Walked> = std::sync::Mutex::new((None, BTreeMap::new()));
+    let last = || LAST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut now = last();
+    if now.0.is_none_or(|at| at.elapsed().as_secs() >= 600) {
+        now.0 = Some(std::time::Instant::now());
+        let blocks = root.join("blocks");
+        let _ = std::thread::Builder::new()
+            .name("trace-disk-kinds".into())
+            .spawn(move || last().1 = walk(&blocks));
+    }
+    now.1.clone()
+}
+
+pub(crate) fn walk(blocks: &Path) -> BTreeMap<String, u64> {
+    let mut bytes = BTreeMap::new();
+    let entries = |dir: &Path| std::fs::read_dir(dir).into_iter().flatten().flatten();
+    for file in entries(blocks).flat_map(|tenant| entries(&tenant.path())) {
+        if let Some(kind) = file.path().extension().and_then(|kind| kind.to_str())
+            && let Ok(meta) = file.metadata()
+        {
+            *bytes.entry(kind.to_owned()).or_default() += meta.len();
+        }
+    }
+    bytes
+}
+
 /// Writes whole traces (ascending trace ID) as one block.
 struct Writer<'a> {
     writer: BlockWriter,
@@ -241,6 +297,7 @@ struct Writer<'a> {
     max_time: u64,
     rollup: crate::rollup::Builder,
     summaries: crate::summary::Writer,
+    timeline: crate::timeline::Writer,
 }
 
 impl<'a> Writer<'a> {
@@ -269,6 +326,7 @@ impl<'a> Writer<'a> {
             max_time: 0,
             rollup: crate::rollup::Builder::default(),
             summaries: crate::summary::Writer::create(&directory(root, tenant).join(name)),
+            timeline: crate::timeline::Writer::default(),
         })
     }
 
@@ -308,6 +366,7 @@ impl<'a> Writer<'a> {
             self.groups[context as usize].push(span.clone());
             self.rollup.add(entry);
             self.summaries.add(entry);
+            self.timeline.add(entry);
             self.frame_spans += 1;
         }
         Ok(())
@@ -340,6 +399,7 @@ impl<'a> Writer<'a> {
         self.min_time = self.min_time.min(start);
         self.max_time = self.max_time.max(end);
         self.writer.add(&key, (start, end), count, &payload)?;
+        self.timeline.flush();
         let keys = std::mem::take(&mut self.frame_keys);
         let mut bloom = Bloom::new(keys.len());
         for key in &keys {
@@ -356,6 +416,7 @@ impl<'a> Writer<'a> {
         (through, level): (u64, u32),
         replaces: Vec<String>,
         traces: u64,
+        thinned: bool,
     ) -> Result<PathBuf, Error> {
         self.flush()?;
         let meta = Meta {
@@ -369,6 +430,7 @@ impl<'a> Writer<'a> {
             bloom: self.bloom.encode(),
             traces,
             frame_keys: self.frame_blooms,
+            thinned,
         };
         let rollup = std::mem::take(&mut self.rollup);
         let path = self
@@ -376,6 +438,7 @@ impl<'a> Writer<'a> {
             .finish(&BTreeMap::new(), &meta.encode_to_vec())?;
         crate::rollup::write(&path, rollup);
         self.summaries.finish(&path);
+        self.timeline.finish(&path);
         Ok(path)
     }
 }
@@ -399,19 +462,21 @@ pub(crate) fn write(
     for (trace, spans) in traces {
         writer.trace(*trace, spans.iter().copied())?;
     }
-    writer.finish(tenant, (through, 0), Vec::new(), traces.len() as u64)
+    writer.finish(tenant, (through, 0), Vec::new(), traces.len() as u64, false)
 }
 
 /// Merges `inputs` (blocks of one tenant) into one block, walking their
 /// frames in trace-ID order, one decoded frame per input at a time. A trace
 /// held by several inputs is joined; a span held twice is kept once. Its
 /// spans are written as they are read, never all held: one trace may be
-/// hundreds of megabytes.
+/// hundreds of megabytes. With `keep`, only those traces are written, and
+/// of a trace over `thin::TRACE_SPANS` the rest only where it failed.
 pub(crate) fn merge(
     root: &Path,
     tenant: &str,
     inputs: &[&Sealed],
     policy: &IndexPolicy,
+    keep: Option<&HashSet<TraceId>>,
 ) -> Result<PathBuf, Error> {
     let (Some(first), Some(last)) = (
         inputs.iter().map(|block| block.through).min(),
@@ -419,12 +484,18 @@ pub(crate) fn merge(
     ) else {
         return Err(Error::Limit("empty block merge"));
     };
-    let traces: u64 = inputs.iter().map(|block| block.traces).sum();
+    let traces = keep.map_or_else(
+        || inputs.iter().map(|block| block.traces).sum::<u64>() as usize,
+        HashSet::len,
+    );
+    // Its own name: a merged hour thinned alone would else replace its file
+    // and then be deleted as its own input.
+    let suffix = if keep.is_some() { "-thin" } else { "" };
     let mut writer = Writer::create(
         root,
         tenant,
-        &format!("{first:020}-{last:020}.blk"),
-        traces as usize,
+        &format!("{first:020}-{last:020}{suffix}.blk"),
+        traces,
         policy,
     )?;
     // Per input: its decoded frame (traces in ascending ID) and next frame.
@@ -468,19 +539,27 @@ pub(crate) fn merge(
     let mut written = 0;
     while let Some(Reverse((id, _))) = heap.peek().copied() {
         let mut seen: HashSet<SpanId> = HashSet::new();
+        let wanted = keep.is_none_or(|keep| keep.contains(&id));
         while let Some(&Reverse((next, index))) = heap.peek() {
             if next != id {
                 break;
             }
             heap.pop();
             let (_, mut entries) = pending[index].take().expect("pending trace");
-            entries.retain(|entry| seen.insert(entry.span_id));
-            writer.trace(id, &entries)?;
+            if wanted {
+                entries.retain(|entry| {
+                    seen.insert(entry.span_id)
+                        && (keep.is_none()
+                            || seen.len() <= crate::thin::TRACE_SPANS
+                            || crate::thin::failed(entry))
+                });
+                writer.trace(id, &entries)?;
+            }
             if let Some(next) = advance(index, &mut cursors, &mut pending)? {
                 heap.push(Reverse((next, index)));
             }
         }
-        written += 1;
+        written += u64::from(wanted);
     }
     writer.finish(
         tenant,
@@ -490,6 +569,7 @@ pub(crate) fn merge(
             .filter_map(|block| block.file_name().map(str::to_owned))
             .collect(),
         written,
+        keep.is_some(),
     )
 }
 
@@ -516,6 +596,8 @@ pub(crate) struct Sealed {
     /// 0 for a seal, 1 for a merge.
     pub(crate) level: u32,
     pub(crate) traces: u64,
+    /// Only the traces `thin::choose` kept are left.
+    pub(crate) thinned: bool,
     replaces: Vec<String>,
     bloom: Bloom,
     frame_keys: Vec<Bloom>,
@@ -528,7 +610,8 @@ pub(crate) struct Sealed {
 /// the head) for `blocks` on a background thread, oldest first so the
 /// newest stay when a cache is full: the first metrics query after a
 /// restart read them all itself (4.6 s against 0.5 s warm, 2026-12-05).
-/// Only blocks ending within `WARM_WINDOW` of the newest are read.
+/// Only blocks ending within `WARM_WINDOW` of the newest are read. Rollups
+/// are read a section at a time, quickly enough to need no warming.
 pub(crate) fn warm(mut blocks: Vec<Arc<Sealed>>) {
     let Some(newest) = blocks.iter().map(|block| block.max_time).max() else {
         return;
@@ -551,13 +634,7 @@ pub(crate) fn warm(mut blocks: Vec<Arc<Sealed>>) {
             if written > 0 {
                 tracing::info!(written, "trace summaries written for older blocks");
             }
-            let mut outdated = Vec::new();
             for block in &blocks {
-                if crate::rollup::Rollup::cached(block.path())
-                    .is_some_and(|rollup| rollup.outdated())
-                {
-                    outdated.push(block.clone());
-                }
                 if block.level == 0 && block.max_time + KEYS_WINDOW >= newest {
                     let _ = block.all_span_keys();
                 }
@@ -566,7 +643,6 @@ pub(crate) fn warm(mut blocks: Vec<Arc<Sealed>>) {
                     let _ = block.frame_times();
                 }
             }
-            rewrite_outdated(&outdated);
         });
     if let Err(error) = spawned {
         tracing::warn!(%error, "trace cache warm-up not started");
@@ -585,24 +661,39 @@ pub(crate) fn rewrite_outdated(blocks: &[Arc<Sealed>]) {
         return;
     }
     let mut rewritten = 0usize;
-    // `warm` found them outdated while filling the cache oldest first; a
-    // second read here, newest first, left the oldest rollups of the day in
-    // the cache and the last hour's out (2026-12-06).
     for block in blocks.iter().rev() {
         if !block.path().exists() {
             continue;
         }
+        let began = std::time::Instant::now();
         let mut builder = crate::rollup::Builder::default();
-        let read = (0..block.frame_count() as u32).try_for_each(|frame| {
-            block
-                .entries_once(frame)
-                .map(|entries| entries.iter().for_each(|entry| builder.add(entry)))
+        // The columns hold all a rollup counts, in a few percent of the bytes.
+        let counted = crate::columns::every(block, &crate::rollup::reads(), |entry| {
+            builder.add(entry);
         });
+        let read = if counted {
+            Ok(())
+        } else {
+            builder = crate::rollup::Builder::default();
+            (0..block.frame_count() as u32).try_for_each(|frame| {
+                block
+                    .entries_once(frame)
+                    .map(|entries| entries.iter().for_each(|entry| builder.add(entry)))
+            })
+        };
         // A merge may have replaced the block meanwhile; its rollup went with it.
         if read.is_ok() && block.path().exists() {
             crate::rollup::write(block.path(), builder);
+            if !block.path().exists() {
+                let _ = std::fs::remove_file(crate::rollup::path_of(block.path()));
+            }
             rewritten += 1;
+            if rewritten.is_multiple_of(100) {
+                tracing::info!(rewritten, "trace rollups counted again");
+            }
         }
+        // Queries and ingest come first.
+        std::thread::sleep(began.elapsed() / 2);
     }
     if rewritten > 0 {
         tracing::info!(rewritten, "trace rollups rewritten to the current version");
@@ -659,6 +750,20 @@ impl FrameTimes {
             .map(|(starts, ends)| 4 * (starts.len() + ends.len()) + 48)
             .sum::<usize>()
             + 64
+    }
+
+    /// One frame's traces' (start, end): sorted, with the running maximum
+    /// of the ends.
+    fn frame(mut spans: Vec<(u32, u32)>) -> (Vec<u32>, Vec<u32>) {
+        spans.sort_unstable();
+        let mut most = 0;
+        spans
+            .into_iter()
+            .map(|(start, end)| {
+                most = most.max(end);
+                (start, most)
+            })
+            .unzip()
     }
 
     pub(crate) fn meets(&self, frame: u32, start: u64, end: u64) -> bool {
@@ -778,10 +883,12 @@ pub(crate) fn open_all(root: &Path, tenant: &str) -> Result<Vec<Arc<Sealed>>, Er
     };
     // A rollup whose block is gone (a crash between the two deletes, or a
     // version that knew no rollups deleted the block) is removed.
-    for path in paths
-        .iter()
-        .filter(|path| crate::rollup::is_rollup(path) || crate::summary::is_summary(path))
-    {
+    for path in paths.iter().filter(|path| {
+        crate::rollup::is_rollup(path)
+            || crate::summary::is_summary(path)
+            || crate::columns::is_columns(path)
+            || crate::timeline::is_timeline(path)
+    }) {
         if !path.with_extension("blk").exists() {
             remove_file(path)?;
         }
@@ -854,6 +961,7 @@ pub(crate) fn open_one(path: &Path, tenant: &str) -> Result<Sealed, Error> {
         through: meta.through,
         level: meta.level,
         traces: meta.traces,
+        thinned: meta.thinned,
         replaces: meta.replaces,
         bloom,
         frame_keys,
@@ -867,6 +975,8 @@ pub(crate) fn open_one(path: &Path, tenant: &str) -> Result<Sealed, Error> {
 pub(crate) fn retire(block: &Sealed) -> Result<(), Error> {
     crate::rollup::forget(block.path());
     let id = block.id;
+    crate::columns::forget(id);
+    crate::timeline::forget(id);
     {
         let mut cache = KEY_CACHE
             .lock()
@@ -900,10 +1010,12 @@ pub(crate) fn retire(block: &Sealed) -> Result<(), Error> {
     remove(block.path())
 }
 
-/// Deletes a block file, its rollup and its summaries; one already gone counts as deleted.
+/// Deletes a block file, its rollup, summaries and columns; one already gone counts as deleted.
 pub(crate) fn remove(path: &Path) -> Result<(), Error> {
     remove_file(&crate::rollup::path_of(path))?;
     remove_file(&crate::summary::path_of(path))?;
+    remove_file(&crate::columns::path_of(path))?;
+    remove_file(&crate::timeline::path_of(path))?;
     remove_file(path)
 }
 
@@ -974,6 +1086,11 @@ impl Sealed {
         if !self.bloom.may_contain(trace) {
             return 0..0;
         }
+        self.frames_between(trace)
+    }
+
+    /// `frames_of` by the frames' ID ranges alone.
+    fn frames_between(&self, trace: &TraceId) -> std::ops::Range<u32> {
         let from = self.ranges.partition_point(|(_, last)| last < trace);
         let to = self.ranges.partition_point(|(first, _)| first <= trace);
         from as u32..to.max(from) as u32
@@ -1027,14 +1144,81 @@ impl Sealed {
     /// The block's `FrameTimes`, read once per process (span IDs and times
     /// only) and kept (`TIME_CACHE_BYTES`, oldest out).
     pub(crate) fn frame_times(&self) -> Result<Arc<FrameTimes>, Error> {
-        if let Some(times) = TIME_CACHE
+        if let Some(times) = self.cached_times() {
+            return Ok(times);
+        }
+        let times = match self.summary_times() {
+            Some(times) => times,
+            None => self.span_times()?,
+        };
+        let times = Arc::new(times);
+        let size = times.bytes();
+        let mut cache = TIME_CACHE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if size <= TIME_CACHE_BYTES / 4 && !cache.entries.contains_key(&self.id) {
+            cache.entries.insert(self.id, times.clone());
+            cache.order.push_back((self.id, size));
+            cache.bytes += size;
+            while cache.bytes > TIME_CACHE_BYTES {
+                let Some((oldest, gone)) = cache.order.pop_front() else {
+                    break;
+                };
+                cache.entries.remove(&oldest);
+                cache.bytes -= gone;
+            }
+        }
+        Ok(times)
+    }
+
+    /// `frame_times`, when it was read before.
+    pub(crate) fn cached_times(&self) -> Option<Arc<FrameTimes>> {
+        TIME_CACHE
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .entries
             .get(&self.id)
-        {
-            return Ok(times.clone());
+            .cloned()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn forget_times(&self) {
+        let mut cache = TIME_CACHE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(times) = cache.entries.remove(&self.id) {
+            cache.bytes -= times.bytes();
+            cache.order.retain(|(id, _)| *id != self.id);
         }
+    }
+
+    /// `FrameTimes` from the block's summary file, a small part of the
+    /// block: each trace's first start and last end, in every frame that
+    /// may hold it. None unless the file holds every trace of the block.
+    fn summary_times(&self) -> Option<FrameTimes> {
+        let mut times = FrameTimes {
+            base: self.min_time,
+            frames: Vec::with_capacity(self.frame_count()),
+        };
+        let mut frames: Vec<Vec<(u32, u32)>> = vec![Vec::new(); self.frame_count()];
+        let mut traces = 0u64;
+        crate::summary::times(self.path(), |trace, first, last| {
+            traces += 1;
+            for frame in self.frames_between(&trace) {
+                frames[frame as usize].push((times.floor(first), times.ceil(last)));
+            }
+        })?;
+        if traces != self.traces || frames.iter().any(Vec::is_empty) {
+            return None;
+        }
+        times
+            .frames
+            .extend(frames.into_iter().map(FrameTimes::frame));
+        Some(times)
+    }
+
+    /// `FrameTimes` from the spans themselves: the whole block is read.
+    fn span_times(&self) -> Result<FrameTimes, Error> {
         let corrupt = || Error::Storage(StorageError::Corrupt("sealed trace frame"));
         let mut times = FrameTimes {
             base: self.min_time,
@@ -1052,38 +1236,11 @@ impl Sealed {
                     times.1 = times.1.max(span.end_time_unix_nano);
                 }
             }
-            let mut spans: Vec<(u32, u32)> = traces
+            let spans = traces
                 .into_values()
                 .map(|(first, last)| (times.floor(first), times.ceil(last)))
                 .collect();
-            spans.sort_unstable();
-            let starts = spans.iter().map(|span| span.0).collect();
-            let mut most = 0;
-            let ends = spans
-                .iter()
-                .map(|span| {
-                    most = most.max(span.1);
-                    most
-                })
-                .collect();
-            times.frames.push((starts, ends));
-        }
-        let times = Arc::new(times);
-        let size = times.bytes();
-        let mut cache = TIME_CACHE
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if size <= TIME_CACHE_BYTES / 4 && !cache.entries.contains_key(&self.id) {
-            cache.entries.insert(self.id, times.clone());
-            cache.order.push_back((self.id, size));
-            cache.bytes += size;
-            while cache.bytes > TIME_CACHE_BYTES {
-                let Some((oldest, gone)) = cache.order.pop_front() else {
-                    break;
-                };
-                cache.entries.remove(&oldest);
-                cache.bytes -= gone;
-            }
+            times.frames.push(FrameTimes::frame(spans));
         }
         Ok(times)
     }
@@ -1114,19 +1271,33 @@ impl Sealed {
 
     /// Frame `id` decompressed, from `FRAME_CACHE` when it is there.
     fn frame(&self, id: u32) -> Result<prost::bytes::Bytes, Error> {
+        if let Some(bytes) = self.cached_frame(id) {
+            return Ok(bytes);
+        }
+        let bytes = prost::bytes::Bytes::from(self.block.read(id)?);
+        self.keep_frame(id, &bytes);
+        Ok(bytes)
+    }
+
+    fn cached_frame(&self, id: u32) -> Option<prost::bytes::Bytes> {
         use std::sync::atomic::Ordering::Relaxed;
-        let key = (self.id, id);
-        if let Some(bytes) = FRAME_CACHE
+        let found = FRAME_CACHE
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .entries
-            .get(&key)
-        {
-            FRAME_HITS.fetch_add(1, Relaxed);
-            return Ok(bytes.clone());
-        }
-        FRAME_MISSES.fetch_add(1, Relaxed);
-        let bytes = prost::bytes::Bytes::from(self.block.read(id)?);
+            .get(&(self.id, id))
+            .cloned();
+        let counter = if found.is_some() {
+            &FRAME_HITS
+        } else {
+            &FRAME_MISSES
+        };
+        counter.fetch_add(1, Relaxed);
+        found
+    }
+
+    fn keep_frame(&self, id: u32, bytes: &prost::bytes::Bytes) {
+        let key = (self.id, id);
         let size = bytes.len();
         let mut cache = FRAME_CACHE
             .lock()
@@ -1144,13 +1315,12 @@ impl Sealed {
                 cache.bytes -= gone;
             }
         }
-        Ok(bytes)
     }
 
     /// Decodes frame `id`'s spans, in trace-ID order.
     /// Frame `id`'s spans in trace order.
     pub(crate) fn entries(&self, id: u32) -> Result<Vec<Entry>, Error> {
-        self.sorted(self.entries_where(id, &|_| true)?)
+        self.sorted(self.decode_frame(id, self.frame(id)?)?)
     }
 
     /// `entries` for a pass that reads every frame once (merge, rollup
@@ -1159,7 +1329,7 @@ impl Sealed {
     /// 512 MiB right after a restart, 2026-12-08).
     pub(crate) fn entries_once(&self, id: u32) -> Result<Vec<Entry>, Error> {
         let bytes = prost::bytes::Bytes::from(self.block.read(id)?);
-        self.sorted(self.decode_where(id, bytes, &|_| true)?)
+        self.sorted(self.decode_frame(id, bytes)?)
     }
 
     #[cfg(test)]
@@ -1178,22 +1348,147 @@ impl Sealed {
         Ok(entries)
     }
 
-    /// Frame `id`'s spans whose context `keep` accepts, grouped by context.
-    /// `keep` sees a probe entry carrying only the context.
-    pub(crate) fn entries_where(
+    /// Frame `id`'s spans that `sieve` lets through, and how many it looked
+    /// at. The rest are never decoded (`raw`).
+    pub(crate) fn sifted(
         &self,
         id: u32,
-        keep: &(dyn Fn(&Entry) -> bool + Sync),
-    ) -> Result<Vec<Entry>, Error> {
-        self.decode_where(id, self.frame(id)?, keep)
+        sieve: &crate::raw::Sieve<'_>,
+    ) -> Result<(Vec<Entry>, usize), Error> {
+        let mut looked = 0;
+        let mut found = Vec::new();
+        self.each_group(id, |context, spans| {
+            if !sieve.takes_context(context) {
+                return Ok(());
+            }
+            looked += spans.len();
+            for bytes in spans {
+                if crate::raw::RawSpan::read(bytes).is_none_or(|span| sieve.may(&span, context)) {
+                    found.push(self.entry(id, context, bytes)?);
+                }
+            }
+            Ok(())
+        })?;
+        Ok((found, looked))
     }
 
-    fn decode_where(
+    /// Frame `id`'s traces that have, for each of `sieves`, a span it lets
+    /// through, each whole: what a structural query needs to follow parents.
+    pub(crate) fn sifted_traces(
         &self,
         id: u32,
-        bytes: prost::bytes::Bytes,
-        keep: &(dyn Fn(&Entry) -> bool + Sync),
-    ) -> Result<Vec<Entry>, Error> {
+        sieves: &[crate::raw::Sieve<'_>],
+    ) -> Result<(Vec<Entry>, usize), Error> {
+        let all = (1u64 << sieves.len().min(63)) - 1;
+        let mut looked = 0;
+        // Which sieves each trace has passed; every bit for one whose spans
+        // cannot be read in place.
+        let mut passed: std::collections::HashMap<Vec<u8>, u64> = std::collections::HashMap::new();
+        let mut unread = false;
+        self.each_group(id, |context, spans| {
+            looked += spans.len();
+            let takes: Vec<bool> = sieves.iter().map(|s| s.takes_context(context)).collect();
+            for bytes in spans {
+                let Some(span) = crate::raw::RawSpan::read(bytes) else {
+                    unread = true;
+                    continue;
+                };
+                let mut bits = 0;
+                for (at, sieve) in sieves.iter().take(63).enumerate() {
+                    if takes[at] && sieve.may(&span, context) {
+                        bits |= 1 << at;
+                    }
+                }
+                if bits != 0 {
+                    match passed.get_mut(span.trace) {
+                        Some(kept) => *kept |= bits,
+                        None => {
+                            passed.insert(span.trace.to_vec(), bits);
+                        }
+                    }
+                }
+            }
+            Ok(())
+        })?;
+        passed.retain(|_, bits| *bits == all);
+        let mut found = Vec::new();
+        if unread || !passed.is_empty() {
+            self.each_group(id, |context, spans| {
+                for bytes in spans {
+                    let wanted = unread
+                        || crate::raw::RawSpan::read(bytes)
+                            .is_none_or(|span| passed.contains_key(span.trace));
+                    if wanted {
+                        found.push(self.entry(id, context, bytes)?);
+                    }
+                }
+                Ok(())
+            })?;
+        }
+        Ok((found, looked))
+    }
+
+    /// Calls `visit` with each of frame `id`'s groups: an entry carrying only
+    /// the group's context, and its encoded spans.
+    fn each_group(
+        &self,
+        id: u32,
+        mut visit: impl FnMut(&Entry, &[prost::bytes::Bytes]) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        let corrupt = || Error::Storage(StorageError::Corrupt("sealed trace frame"));
+        let frame = RawFrame::decode(self.frame(id)?).map_err(|_| corrupt())?;
+        let total: u64 = frame
+            .groups
+            .iter()
+            .map(|group| u64::from(group.count))
+            .sum();
+        if total != u64::from(self.block.frames()[id as usize].count) {
+            return Err(corrupt());
+        }
+        let mut contexts: Vec<Option<Entry>> = vec![None; frame.contexts.len()];
+        for group in frame.groups {
+            let at = group.context as usize;
+            let encoded = frame.contexts.get(at).ok_or_else(corrupt)?;
+            let context = match &mut contexts[at] {
+                Some(context) => context,
+                empty => empty.insert(Entry {
+                    context: Arc::new(SharedContext {
+                        value: Context::decode(encoded.clone()).map_err(|_| corrupt())?,
+                        encoded: encoded.to_vec(),
+                    }),
+                    span: Span::default(),
+                    trace_id: [0; 16],
+                    span_id: [0; 8],
+                    charge: 0,
+                }),
+            };
+            let spans = RawSpans::decode(group.spans).map_err(|_| corrupt())?.spans;
+            if spans.len() != group.count as usize {
+                return Err(corrupt());
+            }
+            visit(context, &spans)?;
+        }
+        Ok(())
+    }
+
+    fn entry(&self, id: u32, context: &Entry, span: &prost::bytes::Bytes) -> Result<Entry, Error> {
+        let corrupt = || Error::Storage(StorageError::Corrupt("sealed trace frame"));
+        let span = Span::decode(span.clone()).map_err(|_| corrupt())?;
+        let entry = Entry {
+            trace_id: model::id(&span.trace_id).map_err(|_| corrupt())?,
+            span_id: model::id(&span.span_id).map_err(|_| corrupt())?,
+            context: Arc::clone(&context.context),
+            span,
+            charge: 0,
+        };
+        let (first, last) = self.ranges[id as usize];
+        if entry.trace_id < first || entry.trace_id > last {
+            return Err(corrupt());
+        }
+        Ok(entry)
+    }
+
+    fn decode_frame(&self, id: u32, bytes: prost::bytes::Bytes) -> Result<Vec<Entry>, Error> {
         let corrupt = || Error::Storage(StorageError::Corrupt("sealed trace frame"));
         let frame = Frame::decode(bytes).map_err(|_| corrupt())?;
         let contexts: Vec<Arc<SharedContext>> = frame
@@ -1218,16 +1513,6 @@ impl Sealed {
         let mut entries = Vec::new();
         for group in frame.groups {
             let context = contexts.get(group.context as usize).ok_or_else(corrupt)?;
-            let probe = Entry {
-                context: Arc::clone(context),
-                span: Span::default(),
-                trace_id: [0; 16],
-                span_id: [0; 8],
-                charge: 0,
-            };
-            if !keep(&probe) {
-                continue;
-            }
             let spans = Spans::decode(group.spans).map_err(|_| corrupt())?.spans;
             if spans.len() != group.count as usize {
                 return Err(corrupt());
@@ -1255,14 +1540,76 @@ impl Sealed {
         Ok(entries)
     }
 
+    #[cfg(test)]
     pub(crate) fn trace(&self, trace: &TraceId) -> Result<Vec<Entry>, Error> {
         let mut found = Vec::new();
         for frame in self.frames_of(trace) {
-            let entries = self.entries(frame)?;
-            found.extend(entries.into_iter().filter(|entry| entry.trace_id == *trace));
+            found.extend(self.trace_in(frame, trace)?);
         }
         Ok(found)
     }
+
+    /// The spans of `trace` in frame `id` (one of `frames_of`). The block's
+    /// filter lets about one trace in a hundred through wrongly: across
+    /// 18,000 blocks a lookup decoded some 150 frames whole for nothing,
+    /// 2-6 s (2026-12-22). Only the spans returned are decoded here, and a
+    /// frame without any does not enter `FRAME_CACHE`.
+    pub(crate) fn trace_in(&self, id: u32, trace: &TraceId) -> Result<Vec<Entry>, Error> {
+        let corrupt = || Error::Storage(StorageError::Corrupt("sealed trace frame"));
+        let (bytes, cached) = match self.cached_frame(id) {
+            Some(bytes) => (bytes, true),
+            None => (prost::bytes::Bytes::from(self.block.read(id)?), false),
+        };
+        let frame = RawFrame::decode(bytes.clone()).map_err(|_| corrupt())?;
+        let mut found = Vec::new();
+        for group in frame.groups {
+            let spans = RawSpans::decode(group.spans).map_err(|_| corrupt())?.spans;
+            if spans.len() != group.count as usize {
+                return Err(corrupt());
+            }
+            let mut context = None;
+            for encoded in spans {
+                if !of_trace(&encoded, trace).map_err(|_| corrupt())? {
+                    continue;
+                }
+                let context = match &context {
+                    Some(context) => context,
+                    None => {
+                        let encoded = frame
+                            .contexts
+                            .get(group.context as usize)
+                            .ok_or_else(corrupt)?;
+                        let value = Context::decode(encoded.clone()).map_err(|_| corrupt())?;
+                        context.insert(Arc::new(SharedContext {
+                            encoded: value.encode_to_vec(),
+                            value,
+                        }))
+                    }
+                };
+                let span = Span::decode(encoded).map_err(|_| corrupt())?;
+                found.push(Entry {
+                    trace_id: *trace,
+                    span_id: model::id(&span.span_id).map_err(|_| corrupt())?,
+                    context: Arc::clone(context),
+                    span,
+                    charge: 0,
+                });
+            }
+        }
+        if !cached && !found.is_empty() {
+            self.keep_frame(id, &bytes);
+        }
+        Ok(found)
+    }
+}
+
+/// Whether an encoded `Span` is one of `trace`: its ID is the first field
+/// (tag 1, 16 bytes) as this store writes spans.
+fn of_trace(span: &prost::bytes::Bytes, trace: &TraceId) -> Result<bool, prost::DecodeError> {
+    if let Some([0x0a, 16, id @ ..]) = span.get(..18) {
+        return Ok(id == trace);
+    }
+    Ok(KeySpan::decode(span.clone())?.trace_id == trace)
 }
 
 #[cfg(test)]
@@ -1400,6 +1747,9 @@ mod tests {
             );
             assert!(block.narrow(start, end));
         }
+        let spans = block.span_times().unwrap();
+        let summaries = block.summary_times().expect("a summary file");
+        assert_eq!(spans.frames, summaries.frames);
         assert!(!block.narrow(0, u64::MAX));
         // Traces seconds apart: a window keeps exactly the frames it meets.
         const S: u64 = 1_000_000_000;
@@ -1414,22 +1764,11 @@ mod tests {
             frames: Vec::new(),
         };
         for spans in frames {
-            let mut spans: Vec<(u32, u32)> = spans
+            let spans = spans
                 .iter()
                 .map(|(a, b)| (times.floor(*a), times.ceil(*b)))
                 .collect();
-            spans.sort_unstable();
-            let mut most = 0;
-            let ends = spans
-                .iter()
-                .map(|span| {
-                    most = most.max(span.1);
-                    most
-                })
-                .collect();
-            times
-                .frames
-                .push((spans.iter().map(|span| span.0).collect(), ends));
+            times.frames.push(FrameTimes::frame(spans));
         }
         let kept = |start: u64, end: u64| -> Vec<u32> {
             (0..3)
@@ -1536,7 +1875,7 @@ mod tests {
             "alpha",
         )
         .unwrap();
-        let path = merge(dir.path(), "alpha", &[&a, &b], &policy()).unwrap();
+        let path = merge(dir.path(), "alpha", &[&a, &b], &policy(), None).unwrap();
         let merged = open_one(&path, "alpha").unwrap();
         assert_eq!((merged.through, merged.level, merged.traces), (20, 1, 2500));
         let all: Vec<Entry> = (0..merged.frame_count() as u32)
@@ -1576,7 +1915,7 @@ mod tests {
         };
         let (a, b) = (block(0), block(1));
         assert!(a.frames_of(&huge).len() > 1, "not split");
-        let path = merge(dir.path(), "alpha", &[&a, &b], &policy()).unwrap();
+        let path = merge(dir.path(), "alpha", &[&a, &b], &policy(), None).unwrap();
         let merged = open_one(&path, "alpha").unwrap();
         assert!(merged.frames_of(&huge).len() > 2);
         assert!(

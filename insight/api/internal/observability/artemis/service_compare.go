@@ -172,9 +172,8 @@ func (s *Service) compareFor(ctx context.Context, w Workspace, r Range, mode str
 
 // rangeStats are the figures of the whole range ending at end.
 func (s *Service) rangeStats(ctx context.Context, w Workspace, r Range, end time.Time, sels compareSelectors) CompareStats {
-	d := promDuration(r.Duration)
 	total := func(extra ...string) string {
-		return fmt.Sprintf("sum(increase(%s%s[%s]))", callsMetric, apmSelector(w, extra...), d)
+		return fmt.Sprintf("sum(%s)", callIncrease(callsMetric, apmSelector(w, extra...), "", r.Duration, ""))
 	}
 	var stats CompareStats
 	var mu sync.Mutex
@@ -211,7 +210,7 @@ func (s *Service) rangeStats(ctx context.Context, w Workspace, r Range, end time
 			mu.Unlock()
 		}
 	}()
-	p95Increase, _ := spanIncrease(durationMetric, apmSelector(w, sels.latency...), r.Duration)
+	p95Increase, _ := spanIncrease(durationMetric, apmSelector(w, sels.latency...), "le", r.Duration)
 	read(fmt.Sprintf("histogram_quantile(0.95, sum by (le) (%s))", p95Increase),
 		func(v float64) { stats.P95Ms = number(v * 1000) })
 	if sels.apdex != nil {
@@ -268,7 +267,12 @@ func (s *Service) heatmapFor(ctx context.Context, w Workspace, r Range, latency 
 		step = time.Minute
 	}
 	at := s.batchEnd(r)
-	increase, _ := spanIncrease(durationMetric, apmSelector(w, latency...), step)
+	increase, _ := spanIncrease(durationMetric, apmSelector(w, latency...), "le", step)
+	// A column of an hour or more is made of the hours' counts: per minute, a
+	// week of them took 12 s.
+	if sel, ok := rollupSelector(durationMetric, apmSelector(w, latency...)); ok && step >= time.Hour && step%time.Hour == 0 {
+		increase = fmt.Sprintf("sum_over_time(%s%s[%s])", hoursRollup(sel, "le"), sel, promDuration(step))
+	}
 	expr := fmt.Sprintf("sum by (le) (%s)", increase)
 	series, err := s.q.QueryRange(ctx, expr, at.Add(-r.Duration), at, step)
 	if err != nil {

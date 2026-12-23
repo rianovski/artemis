@@ -316,17 +316,101 @@ pub(crate) fn read(block: &Path, traces: &[TraceId]) -> Option<Vec<(TraceId, Sum
             wanted.insert(at as u32);
         }
     }
+    let traces: HashSet<&TraceId> = traces.iter().collect();
     let mut found = Vec::new();
     for frame in wanted {
-        let decoded = File::decode(file.read(frame).ok()?.as_slice()).ok()?;
-        for summary in decoded.traces {
-            let id = TraceId::try_from(summary.trace.as_slice()).ok()?;
-            if traces.contains(&id) {
-                found.push((id, summary));
+        pick(&file.read(frame).ok()?, &traces, &mut found)?;
+    }
+    Some(found)
+}
+
+/// Decodes of a frame (a `File`) the summaries of `traces` alone. A list of
+/// 300 traces meets nearly every frame of a merged block: decoding all 1024
+/// summaries of each took 0.4-2.3 s a search (2026-12-23).
+fn pick(
+    mut frame: &[u8],
+    traces: &HashSet<&TraceId>,
+    found: &mut Vec<(TraceId, Summary)>,
+) -> Option<()> {
+    // Field 1, length-delimited: of the file a summary, of a summary its
+    // trace, which is written first.
+    const FIRST: u8 = 0x0a;
+    while let Some((&tag, rest)) = frame.split_first() {
+        frame = rest;
+        let length = prost::decode_length_delimiter(&mut frame).ok()?;
+        let summary = frame.get(..length).filter(|_| tag == FIRST)?;
+        frame = &frame[length..];
+        let id: &TraceId = match summary.split_first_chunk::<2>()? {
+            ([FIRST, 16], rest) => rest.first_chunk()?,
+            _ => return None,
+        };
+        if traces.contains(id) {
+            found.push((*id, Summary::decode(summary).ok()?));
+        }
+    }
+    Some(())
+}
+
+/// Calls `visit` with every summary of `block`; what a missing or damaged
+/// file holds is passed over.
+pub(crate) fn each(block: &Path, mut visit: impl FnMut(TraceId, &Summary)) {
+    let Ok(file) = Block::open(&path_of(block)) else {
+        return;
+    };
+    if file.meta() != META {
+        return;
+    }
+    for frame in 0..file.frames().len() as u32 {
+        let Some(decoded) = file
+            .read(frame)
+            .ok()
+            .and_then(|bytes| File::decode(bytes.as_slice()).ok())
+        else {
+            return;
+        };
+        for summary in &decoded.traces {
+            if let Ok(id) = TraceId::try_from(summary.trace.as_slice()) {
+                visit(id, summary);
             }
         }
     }
-    Some(found)
+}
+
+/// `Summary` read for its trace and times only.
+#[derive(Clone, PartialEq, Message)]
+struct Times {
+    #[prost(bytes = "bytes", tag = "1")]
+    trace: prost::bytes::Bytes,
+    #[prost(fixed64, tag = "2")]
+    start: u64,
+    #[prost(fixed64, tag = "3")]
+    end: u64,
+}
+#[derive(Clone, PartialEq, Message)]
+struct TimesFile {
+    #[prost(message, repeated, tag = "1")]
+    traces: Vec<Times>,
+}
+
+/// Calls `visit` with the first start and last end of every trace of
+/// `block`, or returns None (after some calls, perhaps) when it has no
+/// usable file.
+pub(crate) fn times(block: &Path, mut visit: impl FnMut(TraceId, u64, u64)) -> Option<()> {
+    let file = Block::open(&path_of(block)).ok()?;
+    if file.meta() != META {
+        return None;
+    }
+    for frame in 0..file.frames().len() as u32 {
+        let bytes = prost::bytes::Bytes::from(file.read(frame).ok()?);
+        for trace in TimesFile::decode(bytes).ok()?.traces {
+            visit(
+                TraceId::try_from(&trace.trace[..]).ok()?,
+                trace.start,
+                trace.end,
+            );
+        }
+    }
+    Some(())
 }
 
 /// Writes the summaries of a block an older version sealed.
@@ -346,4 +430,97 @@ pub(crate) fn write_missing(block: &crate::sealed::Sealed) -> Result<bool, Error
         let _ = std::fs::remove_file(path_of(block.path()));
     }
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn summaries(count: u64, services: u64) -> Vec<Summary> {
+        (0..count)
+            .map(|n| Summary {
+                trace: (u128::from(n) << 64 | 7).to_be_bytes().to_vec(),
+                start: n,
+                end: n + 5,
+                services: (0..services)
+                    .map(|k| Service {
+                        name: format!("service-{k}"),
+                        spans: k + 1,
+                        errors: 0,
+                    })
+                    .collect(),
+                root: n.is_multiple_of(3).then(|| Named {
+                    start: n,
+                    service: "gateway".into(),
+                    name: "GET /".into(),
+                }),
+                orphan: None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_frame_gives_the_traces_asked_for_alone() {
+        let traces = summaries(300, 3);
+        let payload = File {
+            traces: traces.clone(),
+        }
+        .encode_to_vec();
+        let ids: Vec<TraceId> = [0u64, 7, 8, 299, 5000]
+            .iter()
+            .map(|n| (u128::from(*n) << 64 | 7).to_be_bytes())
+            .collect();
+        let wanted: HashSet<&TraceId> = ids.iter().collect();
+        let mut found = Vec::new();
+        pick(&payload, &wanted, &mut found).unwrap();
+        let expected: Vec<_> = [0usize, 7, 8, 299]
+            .iter()
+            .map(|n| (ids_of(&traces[*n]), traces[*n].clone()))
+            .collect();
+        assert_eq!(found, expected);
+        // Cut anywhere, it says so or gives whole summaries only.
+        for cut in 1..200 {
+            let mut found = Vec::new();
+            let _ = pick(&payload[..payload.len() - cut], &wanted, &mut found);
+            assert!(found.iter().all(|one| expected.contains(one)));
+        }
+        assert!(pick(b"\x12\x01a", &wanted, &mut found).is_none());
+    }
+
+    fn ids_of(summary: &Summary) -> TraceId {
+        summary.trace.as_slice().try_into().unwrap()
+    }
+
+    /// 300 traces of a merged block's 200 000.
+    #[test]
+    #[ignore]
+    fn bench_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.blk");
+        let mut writer = Writer::create(&path);
+        for summary in summaries(200_000, 3) {
+            writer.frame.push(summary);
+            writer.end_trace();
+        }
+        writer.finish(&path);
+        let ids: Vec<TraceId> = (0..300u64)
+            .map(|n| (u128::from(n * 661) << 64 | 7).to_be_bytes())
+            .collect();
+        for _ in 0..3 {
+            let began = std::time::Instant::now();
+            assert_eq!(read(&path, &ids).unwrap().len(), 300);
+            println!("read: {:.1?}", began.elapsed());
+            let began = std::time::Instant::now();
+            let file = Block::open(&path_of(&path)).unwrap();
+            println!("open: {:.1?}", began.elapsed());
+            let mut all = 0;
+            for frame in 0..file.frames().len() as u32 {
+                all += File::decode(file.read(frame).unwrap().as_slice())
+                    .unwrap()
+                    .traces
+                    .len();
+            }
+            println!("decoding {all}: {:.1?}", began.elapsed());
+        }
+    }
 }

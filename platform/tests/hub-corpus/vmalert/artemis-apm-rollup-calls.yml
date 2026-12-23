@@ -1,0 +1,36 @@
+# Requests and dependencies per service and minute (2026-12-23). The span
+# counters are kept every few seconds with a series per endpoint and HTTP
+# status: a day of one workspace took 1-5 s for each of the ~20 charts and
+# totals the service page asks. These keep what the pages group by.
+# Each point is what a minute added, one minute late so its last samples are
+# in: the points of a window sum to the raw increase. A rate() over two
+# minutes counted a burst from new series almost twice (30k errors for 16k).
+# Artemis Insight reads them for windows of 10 minutes or more (callrollup.go). The
+# probe regex must match Artemis Insight' probeSpanRegex (service_kinds.go).
+groups:
+- name: artemis-apm-rollup-calls
+  interval: 1m
+  rules:
+  - record: artemis:service_calls:increase1m
+    expr: |
+      sum by (k8s_cluster_name, artemis_project, deployment_environment_name, k8s_namespace_name, service_name, service_version, span_kind, status_code) (
+        increase(traces_span_metrics_calls_total[1m] offset 1m)
+      )
+  - record: artemis:service_calls_noprobe:increase1m
+    expr: |
+      sum by (k8s_cluster_name, artemis_project, deployment_environment_name, k8s_namespace_name, service_name, service_version, span_kind, status_code) (
+        increase(traces_span_metrics_calls_total{span_kind=~"SPAN_KIND_SERVER|SPAN_KIND_CONSUMER",span_name!~"(?i:.*(/[.](env|git|aws|ssh|svn|htaccess|htpasswd|ds_store)|/wp-|wordpress|phpmyadmin|[.]php|cgi-bin|/admin/config|/server-status|/actuator/env|/hnap1|boaform).*|(CONNECT|PROPFIND)( .*)?)"}[1m] offset 1m)
+      )
+- name: artemis-apm-rollup-graph
+  interval: 1m
+  rules:
+  - record: artemis:service_graph_calls:increase1m
+    expr: |
+      sum by (client, server, client_k8s_cluster_name, client_artemis_project, server_k8s_cluster_name, server_artemis_project, connection_type, failed) (
+        increase(traces_service_graph_request_total[1m] offset 1m)
+      )
+  - record: artemis:service_graph_bucket:increase1m
+    expr: |
+      sum by (client, server, client_k8s_cluster_name, client_artemis_project, server_k8s_cluster_name, server_artemis_project, le) (
+        increase(traces_service_graph_request_server_seconds_bucket[1m] offset 1m)
+      )

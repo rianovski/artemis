@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -19,10 +20,71 @@ func (b *busyTempo) TempoSearch(_ context.Context, _ string, start, end time.Tim
 	out := []TraceSummary{}
 	for t := b.now.Add(-2 * time.Hour); t.Before(b.now) && len(out) < limit; t = t.Add(time.Second) {
 		if !t.Before(start) && t.Before(end) {
-			out = append(out, TraceSummary{TraceID: fmt.Sprintf("%032x", t.Unix()), Start: t})
+			out = append(out, TraceSummary{TraceID: fmt.Sprintf("%032x", t.Unix()), Start: t, Spans: 3})
 		}
 	}
 	return out, nil
+}
+
+// chattyTempo has a pool's lone query every second and a real request every
+// ten, and answers with the lone ones first.
+type chattyTempo struct {
+	fakeLogsTraces
+	now      time.Time
+	noTopUp  bool
+	searches atomic.Int32
+}
+
+func (c *chattyTempo) TempoSearch(_ context.Context, q string, start, end time.Time, limit int) ([]TraceSummary, error) {
+	c.searches.Add(1)
+	work := strings.Contains(q, workCondition+" }")
+	if work && c.noTopUp {
+		return nil, ErrUnavailable
+	}
+	out := []TraceSummary{}
+	add := func(step time.Duration, id string, spans int, ms float64) {
+		for t := c.now.Add(-time.Hour); t.Before(c.now) && len(out) < limit; t = t.Add(step) {
+			if !t.Before(start) && t.Before(end) {
+				out = append(out, TraceSummary{TraceID: fmt.Sprintf("%s%031x", id, t.Unix()), Start: t, Spans: spans, DurationMs: ms})
+			}
+		}
+	}
+	if !work {
+		add(time.Second, "a", 1, 1)
+	}
+	add(10*time.Second, "b", 4, 40)
+	return out, nil
+}
+
+func TestLoneSpansDoNotCrowdOutTheTracesThatDidWork(t *testing.T) {
+	now := time.Date(2026, 12, 23, 8, 0, 0, 0, time.UTC)
+	r, _ := ParseRange("1h")
+	read := func(c *chattyTempo, f TraceFilter) (work int, got *Traces) {
+		t.Helper()
+		got, err := NewService(c).WithClock(func() time.Time { return now }).Traces(context.Background(), demo, r, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, trace := range got.Traces {
+			if !trace.loneSpan() {
+				work++
+			}
+		}
+		return work, got
+	}
+	// Every request of the hour is listed (18 in each of the 20 slices), beside the sample of lone spans.
+	if work, got := read(&chattyTempo{now: now}, TraceFilter{}); work != 360 || !got.Sampled || len(got.Traces) != 360+spreadSlices*spreadPerSlice {
+		t.Errorf("%d traces that did work of %d, %+v", work, len(got.Traces), got.TraceSample)
+	}
+	// Without the second read the slice is still listed, and is not a failed one.
+	if _, got := read(&chattyTempo{now: now, noTopUp: true}, TraceFilter{}); len(got.Traces) != spreadSlices*spreadPerSlice || got.Failed != 0 {
+		t.Errorf("%d traces, %+v", len(got.Traces), got.TraceSample)
+	}
+	// A search lists what it names, lone spans included: one read a slice.
+	c := &chattyTempo{now: now}
+	if read(c, TraceFilter{Query: "service:api"}); c.searches.Load() != spreadSlices {
+		t.Errorf("%d searches", c.searches.Load())
+	}
 }
 
 func TestTraceListSpreadsOverTheWholeRange(t *testing.T) {

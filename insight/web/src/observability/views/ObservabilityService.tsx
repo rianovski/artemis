@@ -65,11 +65,11 @@ import { logPages, samplePages, useMorePages } from "../components/OlderPages.ts
 // --- Pieces ---
 
 
-function DependencyTable({ title, hint, rows, onOpen }: { title: string; hint: string; rows: ObsDependency[]; onOpen: (name: string) => void }) {
+function DependencyTable({ title, hint, rows, reading, onOpen }: { title: string; hint: string; rows: ObsDependency[]; reading?: boolean; onOpen: (name: string) => void }) {
   const sorted = [...rows].sort((x, y) => (y.rps ?? -1) - (x.rps ?? -1) || x.service.localeCompare(y.service));
   return <div className="obs-section">
-    <div className="obs-section-head"><h3>{title} <span className="obs-tab-count">{rows.length}</span></h3><small className="muted">{hint}</small></div>
-    {!rows.length ? <EmptyState kind="no-data" what="No peers in this range." /> : <div className="table-wrap ui-analytics-table-shell">
+    <div className="obs-section-head"><h3>{title} {!reading && <span className="obs-tab-count">{rows.length}</span>}</h3><small className="muted">{hint}</small></div>
+    {reading ? <Skeleton lines={4} label={`Loading ${title.toLowerCase()}`} /> : !rows.length ? <EmptyState kind="no-data" what="No peers in this range." /> : <div className="table-wrap ui-analytics-table-shell">
       <table className="ui-analytics-table obs-table obs-dependency-table">
         <thead><tr><th>Peer</th><th className="num" title="Last 5 minutes; the line is the range">Requests/s</th><th className="num" title="Last 5 minutes; the line is the range">Error</th><th className="num" title="Last 5 minutes; the line is the range">p95</th></tr></thead>
         <tbody>{sorted.map((row) => <tr key={row.id ?? row.service}>
@@ -168,6 +168,7 @@ function Endpoints({ data, onEndpoint, limit }: { data: ObsServiceDetail; onEndp
   const ranged = data.endpoints.some((row) => row.requests !== undefined && row.requests !== null);
   const [sort, setSort] = useState<EndpointSort>(ranged ? "total_s" : "rps");
   const rows = sortEndpoints(data.endpoints, sort).slice(0, limit ?? data.endpoints.length);
+  if (data.pending?.includes("endpoints")) return <Skeleton lines={limit ?? 6} label="Loading resources" />;
   if (!data.endpoints.length) return <EmptyState kind="no-data" what="No requests in this range." />;
   const top = (key: (row: ObsEndpoint) => number | null | undefined) => Math.max(...data.endpoints.map((row) => key(row) ?? 0), 0);
   const most = { requests: top((r) => r.requests), total: top((r) => r.total_s), p95: top((r) => r.range_p95_ms ?? r.p95_ms), errors: top((r) => r.errors) };
@@ -242,9 +243,10 @@ function RedCharts({ data }: { data: ObsServiceDetail }) {
   const [view, setView] = useState<"percentiles" | "heatmap">("percentiles");
   const heatmap = data.heatmap && data.heatmap.points.length ? data.heatmap : null;
   const showHeatmap = view === "heatmap" && heatmap !== null;
+  const reading = data.pending?.includes("charts");
   return <div className="obs-chart-grid is-three">
     <TimeChart title="Requests/s" series={data.requests} rangeKey={data.range} format={(v) => v.toFixed(2)} markers={markers} compare={chartCompare(data.compare, "requests")} />
-    <TimeChart title="Error rate" series={data.error_pct} rangeKey={data.range} format={(v) => `${v.toFixed(1)}%`} markers={markers} compare={chartCompare(data.compare, "error_pct")} />
+    {reading ? <Skeleton lines={5} label="Loading the error rate" /> : <TimeChart title="Error rate" series={data.error_pct} rangeKey={data.range} format={(v) => `${v.toFixed(1)}%`} markers={markers} compare={chartCompare(data.compare, "error_pct")} />}
     <div className={`obs-latency-switch${showHeatmap ? " is-wide" : ""}`}>
       {heatmap && <div className="obs-subtabs" role="group" aria-label="Latency view">
         <button type="button" aria-pressed={!showHeatmap} className={!showHeatmap ? "active" : ""} onClick={() => setView("percentiles")}>Percentiles</button>
@@ -255,6 +257,7 @@ function RedCharts({ data }: { data: ObsServiceDetail }) {
           <div className="obs-chart-heading"><h3>Latency heatmap</h3><small className="muted">requests per duration bucket over time</small></div>
           <LatencyHeatmap heatmap={heatmap} rangeKey={data.range} />
         </article>
+        : reading ? <Skeleton lines={5} label="Loading latency" />
         : <TimeChart title="Latency" hint="p50 · p95 · p99" series={data.latency} rangeKey={data.range} format={(v) => ms(v)} markers={markers} compare={chartCompare(data.compare, "latency")} />}
     </div>
   </div>;
@@ -309,6 +312,8 @@ function SummaryTab({ data, insights, onEndpoint, api, workspace, service, range
   // distribution cover the range: the requests tile says the range's average
   // too, so 0.88/s here and 5,935 requests below do not look contradictory.
   const rangeRps = avgOf(data.requests[0]?.points);
+  // Errors and latency land after the requests: "…" until then, not "-".
+  const reading = data.pending?.includes("charts");
   const rpsNote = quietNow || rangeRps === null ? tile.note : `last 5 min · ${rps(rangeRps)} avg over range`;
   // The same row the SLO page shows, so the tile and that page never disagree.
   // A multi-day window barely moves in seconds and the read is heavy (every
@@ -319,8 +324,8 @@ function SummaryTab({ data, insights, onEndpoint, api, workspace, service, range
     <AttentionCard insights={insights.data} error={insights.error} actions={{ onEndpoint, onTrace, onOpen, onTab }} />
     <div className="card-grid obs-stats obs-stats-five">
       <Stat label="Requests/s" value={rps(tile.rps)} note={rpsNote} trend={data.requests[0]?.points} delta={compare && <DeltaChip mode={compare.mode} delta={delta(compare.current.rps, compare.previous.rps, "neither")} />} />
-      <Stat label="Error rate" value={pct(tile.error_pct)} note={tile.note} state={errorState(tile.error_pct)} trend={data.error_pct[0]?.points} delta={compare && <DeltaChip mode={compare.mode} delta={delta(compare.current.error_pct, compare.previous.error_pct, "higher")} />} />
-      <Stat label="Latency p95" value={ms(tile.p95_ms)} note={tile.note} trend={seriesOf(data.latency, "p95")} color="var(--purple-500)" delta={compare && <DeltaChip mode={compare.mode} delta={delta(compare.current.p95_ms, compare.previous.p95_ms, "higher")} />} />
+      <Stat label="Error rate" value={reading && tile.error_pct === null ? "…" : pct(tile.error_pct)} note={tile.note} state={errorState(tile.error_pct)} trend={data.error_pct[0]?.points} delta={compare && <DeltaChip mode={compare.mode} delta={delta(compare.current.error_pct, compare.previous.error_pct, "higher")} />} />
+      <Stat label="Latency p95" value={reading && tile.p95_ms === null ? "…" : ms(tile.p95_ms)} note={tile.note} trend={seriesOf(data.latency, "p95")} color="var(--purple-500)" delta={compare && <DeltaChip mode={compare.mode} delta={delta(compare.current.p95_ms, compare.previous.p95_ms, "higher")} />} />
       <Stat label="Apdex (T = 500 ms)" title={APDEX_HINT} delta={compare && <DeltaChip mode={compare.mode} delta={delta(compare.current.apdex, compare.previous.apdex, "lower")} />} value={apdex?.score == null ? "-" : apdex.score.toFixed(2)}
         note={apdex?.score == null ? (insights.error ? "not available" : undefined) : [apdexLabel(apdex.score), trend?.text].filter(Boolean).join(" · ")}
         state={apdex?.score == null ? undefined : apdex.score < 0.5 ? "bad" : apdex.score < 0.7 ? "warn" : undefined}
@@ -335,10 +340,10 @@ function SummaryTab({ data, insights, onEndpoint, api, workspace, service, range
         : <Stat label="1h SLO" value={s.slo_error_ratio_1h === null ? "-" : pct((1 - s.slo_error_ratio_1h) * 100)} note="success (target 99.5%)" state={s.slo_error_ratio_1h !== null && s.slo_error_ratio_1h > 0.005 ? "bad" : undefined} />}
     </div>
     <RedCharts data={data} />
-    <LatencyDistribution buckets={data.latency_buckets ?? []} />
+    {data.pending?.includes("latency") ? <Skeleton lines={3} label="Loading latency distribution" /> : <LatencyDistribution buckets={data.latency_buckets ?? []} />}
     <StatusCodesSection insights={insights.data} rangeKey={range} onEndpoint={onEndpoint} />
     <div className="obs-columns is-wide-first">
-      <div className="obs-section"><div className="obs-section-head"><h3>Top resources <span className="obs-tab-count">{data.endpoints.length}</span></h3></div><Endpoints data={data} onEndpoint={onEndpoint} limit={5} /></div>
+      <div className="obs-section"><div className="obs-section-head"><h3>Top resources {!data.pending?.includes("endpoints") && <span className="obs-tab-count">{data.endpoints.length}</span>}</h3></div><Endpoints data={data} onEndpoint={onEndpoint} limit={5} /></div>
       <div className="obs-section"><div className="obs-section-head"><h3>Latest error traces</h3></div>
         {failing.error ? <LoadError message={failing.error} /> : !failing.data ? <Skeleton lines={3} /> : !failing.data.traces.length ? <EmptyState kind="no-data" what="No failing requests." />
           : <ul className="obs-event-list">{failing.data.traces.slice(0, 6).map((t) => <li key={t.trace_id}><button type="button" onClick={() => onTrace(t.trace_id)}><code title={traceLabel(t)}>{traceLabel(t)}</code><small>{t.status && <span className={`obs-chip obs-event-status is-${t.status.startsWith("5") ? "bad" : "warn"}`}>{t.status}</span>}{clock(t.start)}</small><span className="obs-event-dur">{ms(t.duration_ms)}</span></button></li>)}</ul>}
@@ -348,10 +353,10 @@ function SummaryTab({ data, insights, onEndpoint, api, workspace, service, range
   </div>;
 }
 
-function DeploymentsTab({ api, workspace, service, range, tick, deployments }: Props & { deployments: ObsServiceDeployment[] }) {
+function DeploymentsTab({ api, workspace, service, range, tick, deployments, reading }: Props & { deployments: ObsServiceDeployment[]; reading?: boolean }) {
   const { data, error } = usePageData<ObsDeployments>(() => api.deployments(workspace.cluster, workspace.project, range), [api, workspace.cluster, workspace.project, range, tick]);
   if (error) return <LoadError message={error} />;
-  if (!data) return <Skeleton lines={4} />;
+  if (!data || reading) return <Skeleton lines={4} />;
   // Versions a trace names come from the page; the image's versions come with the service.
   const versions = data.versions.filter((v) => v.service === service && v.source !== "image");
   const traffic = data.traffic.filter((line) => line.name.startsWith(`${service} `) || line.name === service);
@@ -450,10 +455,10 @@ function InfrastructureTab({ api, workspace, service, range, tick, namespace, on
   // ReplicaSet hash, in the namespace the service reports.
   const mine = data.pods.filter((p) => (!namespace || p.namespace === namespace) && (p.pod === service || p.pod.startsWith(`${service}-`)));
   return <div className="obs-page">
-    <div className="obs-chart-grid">
+    {data.pending?.includes("charts") ? <div className="obs-chart-grid"><Skeleton lines={5} label="Loading CPU" /><Skeleton lines={5} label="Loading memory" /></div> : <div className="obs-chart-grid">
       <TimeChart title="CPU" series={podLines(mine, data.pod_cpu, data.cpu)} rangeKey={data.range} format={millicores} />
       <TimeChart title="Memory" series={podLines(mine, data.pod_memory, data.memory)} rangeKey={data.range} format={(v) => bytes(v)} />
-    </div>
+    </div>}
     {!mine.length ? <EmptyState kind="not-collected" what={`No pod named ${service} in namespace ${namespace || "this service"}.`} /> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
       <thead><tr><th>Pod</th><th>Phase</th><th className="num">CPU</th><th className="num">Memory</th><th className="num">Restart</th></tr></thead>
       <tbody>{mine.map((p) => <tr key={p.pod}><td><EntityLink entity={{ kind: "pod", namespace: p.namespace, name: p.pod }} code /></td><td><span className="obs-chip">{p.phase}</span></td>
@@ -525,7 +530,7 @@ export function ServiceWorkspace({ api, workspace, service, range, tick, tab, on
   const links = usePageData<ObsServiceLinks>(() => api.serviceLinks(workspace.cluster, workspace.project, range, service), [api, workspace.cluster, workspace.project, service, range, tick]);
   const linked = { data: links.data && links.data.service.name === service ? links.data : null, error: links.error };
   const current = data && data.service.name === service ? data : null;
-  const health = serviceHealth(insights.data?.findings, current?.service.rps, current?.service.error_pct, !current || (!insights.data && !insights.error));
+  const health = serviceHealth(insights.data?.findings, current?.service.rps, current?.service.error_pct, !current || (!insights.data && !insights.error), Boolean(insights.data?.pending?.length));
   const versions = usePageData<ObsDeployments>(() => api.deployments(workspace.cluster, workspace.project, range), [api, workspace.cluster, workspace.project, range]);
   const versionList = [...new Set(versions.data?.versions.filter((v) => v.service === service && v.version && v.source !== "image").map((v) => v.version) ?? [])];
   // The language comes with the Service Directory's rows; read once per workspace.
@@ -567,17 +572,17 @@ export function ServiceWorkspace({ api, workspace, service, range, tick, tab, on
           {tab === "summary" && <SummaryTab {...props} data={data} insights={insights} onEndpoint={onEndpoint} onTrace={onTrace} onOpen={onOpen} onTab={onTab} />}
           {tab === "linked" && <ServiceLinksTab service={service} links={linked} onOpen={onOpen} onJump={onTab} onCatalog={onCatalog} />}
           {tab === "resources" && <div className="obs-page"><p className="muted">Every operation {service} serves over the range, the ones taking most of its time first. Click one for its resource page.</p><Endpoints data={data} onEndpoint={onEndpoint} /></div>}
-          {tab === "deployments" && <DeploymentsTab {...props} deployments={data.deployments ?? []} />}
+          {tab === "deployments" && <DeploymentsTab {...props} deployments={data.deployments ?? []} reading={data.pending?.includes("deployments")} />}
           {tab === "dependencies" && <DependencyMap service={service} upstream={data.upstream} downstream={data.downstream} rps={data.service.rps} errorPct={data.service.error_pct} onOpen={onOpen} />}
           {tab === "dependencies" && <div className="obs-page">
-            <DependencyTable title="Called by" hint="Upstream: who calls this service." rows={data.upstream} onOpen={onOpen} />
-            <DependencyTable title="Calls" hint="Downstream: the services, databases and queues it calls." rows={data.downstream} onOpen={onOpen} />
+            <DependencyTable title="Called by" hint="Upstream: who calls this service." rows={data.upstream} reading={data.pending?.includes("dependencies")} onOpen={onOpen} />
+            <DependencyTable title="Calls" hint="Downstream: the services, databases and queues it calls." rows={data.downstream} reading={data.pending?.includes("dependencies")} onOpen={onOpen} />
             <ServiceCallsSection api={api} workspace={workspace} service={service} range={range} tick={tick} onOpen={onOpen} onEndpoint={onEndpoint} onTrace={onTrace} />
           </div>}
           {tab === "traces" && <TracesTab {...props} onTrace={onTrace} />}
           {tab === "errors" && <ErrorsTab {...props} />}
           {tab === "infrastructure" && <InfrastructureTab {...props} namespace={data.service.namespace} onPod={(ns, p) => setPod({ ns, pod: p })} />}
-          {tab === "databases" && <DependencyTable title="Databases and queues" hint={`What ${service} calls, from the service graph. Open a resource to see queries per request.`} rows={data.downstream.filter((d) => d.kind === "database" || d.kind === "cache" || d.kind === "queue")} onOpen={onOpen} />}
+          {tab === "databases" && <DependencyTable title="Databases and queues" hint={`What ${service} calls, from the service graph. Open a resource to see queries per request.`} rows={data.downstream.filter((d) => d.kind === "database" || d.kind === "cache" || d.kind === "queue")} reading={data.pending?.includes("dependencies")} onOpen={onOpen} />}
           {tab === "logs" && <LogsTab {...props} onTrace={onTrace} />}
           {tab === "scorecard" && <ScorecardTab {...props} />}
           {tab === "security" && <SecurityTab {...props} />}

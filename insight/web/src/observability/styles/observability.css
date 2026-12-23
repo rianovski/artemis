@@ -103,8 +103,11 @@
 .obs-link:hover { text-decoration: underline; }
 /* An overview item's title opens it; ids in it (a binding's hash) wrap instead of widening the table. */
 .obs-action-title { overflow-wrap: anywhere; }
-/* By check: the fix keeps a readable width while the check title wraps (a laptop screen showed it off the side). */
-.obs-table td.obs-check-fix { min-width: 220px; }
+/* By check: on a laptop screen the title and the fix share the table's width, instead of one of them taking a word per line or going off the side. */
+.obs-table :is(td.obs-check-title, td.obs-check-fix) { min-width: 220px; }
+/* Runtime: a workload's programs, one path after another; a long path wraps instead of widening the table. */
+.obs-table td.obs-programs-cell { min-width: 220px; }
+.obs-programs { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 /* scope.css dresses every button; a link-styled one keeps its plain look ((0,1,1) beats its (0,1,0), media-query touch targets still win). */
 :where(.obs-root, .observability) button.obs-link { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--accent-color-strong); }
 :where(.obs-root, .observability) button.obs-link:hover:not(:disabled) { background: none; }
@@ -1497,6 +1500,7 @@ button.obs-map-open:hover strong { text-decoration: underline; }
 .hub-settings-field { display: inline-flex; align-items: center; gap: 8px; }
 .hub-settings-field input { width: 77px; }
 .hub-settings-status { margin: 0; }
+.hub-thin-fields { display: flex; flex-wrap: wrap; gap: 12px 24px; }
 .hub-settings h4 { margin: 8px 0 0; }
 .hub-settings > p { margin: 0; }
 .hub-alerts .hub-signal { min-width: 84px; }
@@ -4147,4 +4151,17 @@ button.obs-act-seek:hover { background: var(--bg-secondary); }
 @media (max-width: 640px) {
   .observability .obs-rc-fig { flex-direction: column; align-items: flex-start; }
   .observability .obs-rc-spark { top: 10px; bottom: auto; height: 34px; }
+}
+
+/* Traces end where their facets do: the list shows as many rows as reach that far
+   (useFillRows), and the card takes the few pixels left, its footer at the bottom. The page is
+   at least as tall as <main>, so neither column stops halfway down the window. */
+@media (min-width: 900px) {
+  .obs-root:has(.obs-explorer-side) { min-height: 100%; }
+  .obs-root:has(.obs-explorer-side), .obs-root > .observability:has(.obs-explorer-side), .observability :is(.obs-layout, .obs-content):has(.obs-explorer-side) { display: flex; flex-direction: column; }
+  .obs-root > .observability:has(.obs-explorer-side), .observability :is(.obs-layout, .obs-content):has(.obs-explorer-side) { flex: 1 0 auto; min-height: 0; }
+  .obs-root > .observability .obs-content:has(.obs-explorer-side) { padding-bottom: 0; }
+  .observability .obs-explorer:has(> .obs-explorer-side) { flex: 1 0 auto; }
+  .obs-explorer:has(> .obs-explorer-side) > .obs-explorer-main { display: flex; flex-direction: column; align-self: stretch; }
+  .obs-explorer-side + .obs-explorer-main > .obs-trace-card { flex: 1 0 auto; grid-template-rows: auto 1fr auto; }
 }

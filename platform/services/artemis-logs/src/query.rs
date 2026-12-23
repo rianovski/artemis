@@ -522,6 +522,19 @@ pub(crate) struct MetricQuery {
     pub(crate) window_ns: u64,
     pub(crate) grouping: MetricGrouping,
     pub(crate) op: RangeOp,
+    /// The whole expression this is the range aggregation of.
+    pub(crate) source: std::sync::Arc<str>,
+}
+
+impl MetricQuery {
+    /// What decides which group an event counts for and its sample: the
+    /// pipeline and grouping, whatever streams and windows are read.
+    pub(crate) fn tally_key(&self, replace_metadata: bool) -> String {
+        format!(
+            "{replace_metadata}|{:?}|{:?}",
+            self.grouping, self.stream.filters
+        )
+    }
 }
 
 #[derive(Debug)]
@@ -578,13 +591,22 @@ impl MetricExpr {
         }
     }
 
+    pub(crate) fn range_mut(&mut self) -> &mut MetricQuery {
+        match self {
+            Self::Range(range) => range,
+            Self::Vector { inner, .. } => inner.range_mut(),
+        }
+    }
+
     pub(crate) fn parse(source: &str) -> Result<Self, Error> {
         let mut parser = Parser::new(source)?;
         let expression = Self::parse_inner(&mut parser, 0)?;
         if !parser.finished() {
             return Err(Error("unexpected log metric suffix"));
         }
-        Ok(expression.push_down())
+        let mut expression = expression.push_down();
+        expression.range_mut().source = source.into();
+        Ok(expression)
     }
 
     fn parse_inner(parser: &mut Parser<'_>, depth: usize) -> Result<Self, Error> {
@@ -667,6 +689,7 @@ impl MetricExpr {
             window_ns,
             grouping: grouping.unwrap_or(MetricGrouping::Stream),
             op,
+            source: "".into(),
         }))
     }
 

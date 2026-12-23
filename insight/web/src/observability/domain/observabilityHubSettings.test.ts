@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { hubGrowDefault, hubGrowProblem, hubAlertOverrides, hubAlertProblem, hubMetricRetentionDays, hubMetricRetentionProblem, hubGuardProblem, hubGuardStoresShown, hubRetentionNote, hubRetentionProblem, hubSettingsStatus, hubVolumeGrowth, hubVolumeProblem, hubVolumeState } from "./observabilityHubSettings.ts";
+import { hubGrowDefault, hubGrowProblem, hubAlertOverrides, hubAlertProblem, hubMetricRetentionDays, hubMetricRetentionProblem, hubGuardProblem, hubGuardStoresShown, hubRetentionNote, hubRetentionProblem, hubTraceThinDefault, hubTraceThinProblem, hubSettingsStatus, hubVolumeGrowth, hubVolumeProblem, hubVolumeState } from "./observabilityHubSettings.ts";
 import type { ObsHubClaim, ObsHubSettingsState, ObsHubVolume } from "../api/observability.ts";
 
 const good = { enabled: true, high_percent: 85, low_percent: 75, min_age_minutes: 360 };
@@ -75,3 +75,12 @@ assert.deepEqual(hubGrowDefault(claim10), { at_percent: 85, step_gib: 10, max_gi
 assert.equal(hubGrowProblem({ at_percent: 85, step_gib: 10, max_gib: 80 }, claim10), "");
 assert.match(hubGrowProblem({ at_percent: 40, step_gib: 10, max_gib: 80 }, claim10), /Grow from/);
 assert.match(hubGrowProblem({ at_percent: 85, step_gib: 10, max_gib: 40 }, claim10), /Grow up to/);
+
+// Older traces: kept whole for fewer days than traces are kept at all.
+const thinOn = { ...hubTraceThinDefault(), enabled: true };
+assert.equal(hubTraceThinDefault().enabled, false);
+assert.equal(hubTraceThinProblem(thinOn, 720), "");
+assert.equal(hubTraceThinProblem({ ...thinOn, enabled: false, full_days: 40 }, 360), "");
+assert.match(hubTraceThinProblem({ ...thinOn, full_days: 30 }, 720), /fewer than the 30 days/);
+assert.match(hubTraceThinProblem({ ...thinOn, slow_ms: 0 }, 720), /slow trace/);
+assert.match(hubTraceThinProblem({ ...thinOn, sample_percent: 101 }, 720), /Sample between/);

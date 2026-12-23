@@ -227,7 +227,7 @@ func (s *Service) LogAnalyticsOf(ctx context.Context, w Workspace, r Range, f Lo
 		return value.(*LogAnalytics), nil
 	}
 	end := s.endOf(r)
-	selector := logSelector(w, f)
+	selector := logSelectorBy(w, f, groupBy)
 	var (
 		series []Series
 		totals []Sample

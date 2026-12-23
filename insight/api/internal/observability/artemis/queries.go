@@ -152,15 +152,16 @@ func apmSelector(w Workspace, extra ...string) string {
 
 func serviceLabel(service string) string { return "service_name=" + quote(service) }
 
-// bucketIncrease is increase() of histogram buckets over window. Past 6 hours
+// bucketIncrease is increase() of histogram buckets over window, to be summed
+// by the labels in by. Past 6 hours
 // it is the counters now minus window ago (new series count from 0, resets
 // clamp to 0): the hub keeps span metrics at a few seconds' resolution, and
 // increase() over 24 hours of ~48k bucket series selected over a billion
 // samples, which VictoriaMetrics refuses (Deployments 24h failed, Scorecards
 // waited for it). Two points per series give the same quantiles.
-func bucketIncrease(series string, window time.Duration) string {
+func bucketIncrease(series, by string, window time.Duration) string {
 	if i := strings.Index(series, "{"); i > 0 {
-		if expr, rolled := spanIncrease(series[:i], series[i:], window); rolled {
+		if expr, rolled := spanIncrease(series[:i], series[i:], by, window); rolled {
 			return expr
 		}
 	}
@@ -208,7 +209,7 @@ func rateExpr(metric, selector string, window time.Duration) string {
 
 // requestRate is requests per second grouped by the labels in by.
 func requestRate(w Workspace, by string, window time.Duration, extra ...string) string {
-	return fmt.Sprintf("sum by (%s) (%s)", by, rateExpr(callsMetric, apmSelector(w, extra...), window))
+	return fmt.Sprintf("sum by (%s) (%s)", by, callRate(callsMetric, apmSelector(w, extra...), by, window))
 }
 
 // errorPercent is 100 * errors / requests, grouped by the labels in by.
@@ -218,18 +219,34 @@ func errorPercent(w Workspace, by string, window time.Duration, extra ...string)
 		requestRate(w, by, window, errorsOnly...), requestRate(w, by, window, extra...), requestRate(w, by, window, extra...))
 }
 
+// requestMean is requestRate as the requests of the window over its length.
+// The store divides rate() by the time each series lived, so a pod of one day
+// counted for all 22 of a version: 291 million requests for 74 (2026-12-23).
+func requestMean(w Workspace, by string, window time.Duration, extra ...string) string {
+	return fmt.Sprintf("sum by (%s) (%s)", by, callMean(callsMetric, apmSelector(w, extra...), by, window))
+}
+
+// errorPercentMean is errorPercent of the window's requests (requestMean).
+func errorPercentMean(w Workspace, by string, window time.Duration, extra ...string) string {
+	errorsOnly := append(append([]string{}, extra...), errorSpans)
+	return fmt.Sprintf("100 * (%s or %s * 0) / %s",
+		requestMean(w, by, window, errorsOnly...), requestMean(w, by, window, extra...), requestMean(w, by, window, extra...))
+}
+
 // latencyQuantile is the q-quantile of request duration in seconds.
 func latencyQuantile(w Workspace, q float64, by string, window time.Duration, extra ...string) string {
 	sel := apmSelector(w, extra...)
-	inner := rateExpr(durationMetric, sel, window)
-	if rollupGroupable(by) {
-		inner = spanRate(durationMetric, sel, window)
-	}
-	return fmt.Sprintf("histogram_quantile(%g, sum by (%s, le) (%s))", q, by, inner)
+	return fmt.Sprintf("histogram_quantile(%g, sum by (%s, le) (%s))", q, by, spanRate(durationMetric, sel, by, window))
 }
 
-// servicesSeen lists every service that answered a request during the range.
+// servicesSeen lists every service that answered a request during the range:
+// over days from the hourly points, and the last two hours from the counters.
 func servicesSeen(w Workspace, r Range) string {
+	const by = "service_name, k8s_namespace_name, deployment_environment_name"
+	if hours, sel, ok := callRollupFor(callsMetric, apmSelector(w), by, r.Duration, hourlyFrom); ok && hours.hours && hasDays(r, 0) {
+		return fmt.Sprintf("group by (%s) (last_over_time(%s%s[%s]) or last_over_time(%s%s[2h]))",
+			by, hours.name, sel, promDuration(r.Duration), callsMetric, apmSelector(w))
+	}
 	return fmt.Sprintf("group by (service_name, k8s_namespace_name, deployment_environment_name) (last_over_time(%s%s[%s]))",
 		callsMetric, apmSelector(w), promDuration(r.Duration))
 }
@@ -246,8 +263,8 @@ func servicesDeployed(w Workspace) string {
 // outboundRate is each service's calls out per second, averaged over the
 // range: spans it sends as a client or producer.
 func outboundRate(w Workspace, r Range) string {
-	return fmt.Sprintf(`sum by (service_name) (rate(%s{k8s_cluster_name=%s,artemis_project=%s,span_kind=~"SPAN_KIND_CLIENT|SPAN_KIND_PRODUCER"}[%s]))`,
-		callsMetric, quote(w.Cluster), quote(w.Project), promDuration(r.Duration))
+	sel := fmt.Sprintf(`{k8s_cluster_name=%s,artemis_project=%s,span_kind=~"SPAN_KIND_CLIENT|SPAN_KIND_PRODUCER"}`, quote(w.Cluster), quote(w.Project))
+	return fmt.Sprintf("sum by (service_name) (%s)", callMean(callsMetric, sel, "service_name", r.Duration))
 }
 
 func sloRatio(w Workspace, record string) string {
@@ -261,13 +278,13 @@ const graphRequests = "traces_service_graph_request_total"
 func downstreamRate(w Workspace, service string, window time.Duration, failedOnly bool) string {
 	sel := fmt.Sprintf(`{client=%s,client_k8s_cluster_name=%s,client_artemis_project=%s%s}`,
 		quote(service), quote(w.Cluster), quote(w.Project), failedSelector(failedOnly))
-	return fmt.Sprintf("sum by (server, connection_type) (%s)", rateExpr(graphRequests, sel, window))
+	return fmt.Sprintf("sum by (server, connection_type) (%s)", callRate(graphRequests, sel, "server, connection_type", window))
 }
 
 func upstreamRate(w Workspace, service string, window time.Duration, failedOnly bool) string {
 	sel := fmt.Sprintf(`{server=%s,server_k8s_cluster_name=%s,server_artemis_project=%s%s}`,
 		quote(service), quote(w.Cluster), quote(w.Project), failedSelector(failedOnly))
-	return fmt.Sprintf("sum by (client, connection_type) (%s)", rateExpr(graphRequests, sel, window))
+	return fmt.Sprintf("sum by (client, connection_type) (%s)", callRate(graphRequests, sel, "client, connection_type", window))
 }
 
 func failedSelector(failedOnly bool) string {
@@ -288,6 +305,16 @@ func podScope(w Workspace) string {
 
 func namespaceScope(w Workspace) string {
 	return fmt.Sprintf("group by (cluster, namespace) (artemis_pod_tags{cluster=%s,project=%s})", quote(w.Cluster), quote(w.Project))
+}
+
+// namespaceScopes is namespaceScope of any workspace.
+var namespaceScopes = regexp.MustCompile(`group by \(cluster, namespace\) \((artemis_pod_tags\{[^{}]*\})\)`)
+
+// namespacesOnce reads the namespaces a chart of days is of at its two ends:
+// worked out at each point they read every pod of the range, 5.5 s over a
+// month for 11 namespaces (2026-12-23).
+func namespacesOnce(expr string) string {
+	return namespaceScopes.ReplaceAllString(expr, "group by (cluster, namespace) ($1 @ end() or $1 @ start())")
 }
 
 func inPods(w Workspace, expr string) string {
@@ -311,6 +338,32 @@ func podMemory(w Workspace) string {
 	return inPods(w, fmt.Sprintf("sum by (cluster, namespace, pod) (container_memory_working_set_bytes%s)", containerSelector(w)))
 }
 
+// podCPUChart and podMemoryChart are podCPU and podMemory for the points of a
+// chart, a week of them from the hourly points.
+func (b *batch) podCPUChart(w Workspace) string {
+	if !b.daysBy(b.r.Window) {
+		return podCPU(w, b.r.Window)
+	}
+	return inPods(w, fmt.Sprintf("sum by (cluster, namespace, pod) (avg_over_time(%s%s[%s]))", dayCPU, nodeSelector(w), promDuration(b.r.Window)))
+}
+
+func (b *batch) podMemoryChart(w Workspace) string {
+	if !b.daysBy(b.r.Step) {
+		return podMemory(w)
+	}
+	return inPods(w, fmt.Sprintf("sum by (cluster, namespace, pod) (avg_over_time(%s%s[%s]))", dayMemory, nodeSelector(w), promDuration(b.r.Step)))
+}
+
+// oomKills is each container's memory kills in the window, with the hour not
+// in the hourly points yet when those are read (days).
+func oomKills(w Workspace, window time.Duration, days bool) string {
+	raw := "container_oom_events_total" + nodeSelector(w, `container!=""`, `container!="POD"`)
+	if !days {
+		return fmt.Sprintf("increase(%s[%s])", raw, promDuration(window))
+	}
+	return fmt.Sprintf(`label_replace(sum_over_time(%s%s[%s]), "part", "hours", "", "") or increase(%s[1h])`, dayOOM, nodeSelector(w), promDuration(window), raw)
+}
+
 func podLimit(w Workspace, resource string) string {
 	return inPods(w, fmt.Sprintf(`sum by (cluster, namespace, pod) (kube_pod_container_resource_limits{cluster=%s,resource=%s})`,
 		quote(w.Cluster), quote(resource)))
@@ -321,8 +374,25 @@ func podPhase(w Workspace) string {
 }
 
 func podRestarts(w Workspace, r Range) string {
-	return inPods(w, fmt.Sprintf("sum by (cluster, namespace, pod) (increase(kube_pod_container_status_restarts_total{cluster=%s}[%s]))",
-		quote(w.Cluster), promDuration(r.Duration)))
+	return inPods(w, fmt.Sprintf("sum by (cluster, namespace, pod) (%s)", restartsOver(w, r.Duration)))
+}
+
+// restartsOver is how often each container was restarted in the window, for one
+// point in time (a chart reads every sample anyway: use increase there). The
+// count is Kubernetes' own and only grows while the pod lives, so over an hour
+// or more it is the count now less the count then, for pods that still run:
+// increase() over a week read every sample of every container for it, 8-20 s
+// (2026-12-23). A pod created since then counts from 0; one with no count then
+// for another reason (a gap in the metrics) is left out, not given its whole
+// life's restarts.
+func restartsOver(w Workspace, window time.Duration) string {
+	const by = "max by (cluster, namespace, pod, container)"
+	count := fmt.Sprintf("kube_pod_container_status_restarts_total{cluster=%s}", quote(w.Cluster))
+	if window < time.Hour {
+		return fmt.Sprintf("increase(%s[%s])", count, promDuration(window))
+	}
+	young := fmt.Sprintf("(%s (%s) * 0 and on (cluster, namespace, pod) kube_pod_created{cluster=%s} > time() - %d)", by, count, quote(w.Cluster), int(window.Seconds()))
+	return fmt.Sprintf("clamp_min(%s (%s) - (%s (%s offset %s) or %s), 0)", by, count, by, count, promDuration(window), young)
 }
 
 func deploymentGauge(w Workspace, metric string) string {

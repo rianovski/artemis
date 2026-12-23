@@ -74,6 +74,64 @@ func TestMetricCatalogPicksTheStrongestScope(t *testing.T) {
 	}
 }
 
+// slowHosts answers the hosts' part of a catalog when told to.
+type slowHosts struct {
+	*fakeMetadata
+	gate chan struct{}
+}
+
+func (f *slowHosts) Query(ctx context.Context, expr string, at time.Time) ([]Sample, error) {
+	if strings.HasPrefix(expr, "group by (namespace) (") {
+		return []Sample{{Labels: map[string]string{"namespace": "demo.b"}}, {Labels: map[string]string{"namespace": "demo-a"}}}, nil
+	}
+	if strings.Contains(expr, "and on (cluster, node)") {
+		<-f.gate
+	}
+	return f.fakeMetadata.Query(ctx, expr, at)
+}
+
+// The hosts' metrics take longest: the others are given before them, and the
+// pods' are read from the workspace's namespaces alone.
+func TestMetricCatalogComesInParts(t *testing.T) {
+	shortPartials(t)
+	f := &slowHosts{fakeMetadata: explorerFake(), gate: make(chan struct{})}
+	s := NewService(f)
+	names := func(c *MetricCatalog) string {
+		out := []string{}
+		for _, m := range c.Metrics {
+			out = append(out, m.Name+"/"+m.Scope)
+		}
+		return strings.Join(out, " ")
+	}
+	const before = "container_memory_working_set_bytes/pod probe_success/project traces_span_metrics_calls_total/apm"
+	waitFor(t, "the pods and what comes before them", func() bool {
+		part, err := s.MetricCatalog(WithPartial(context.Background()), demo)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return names(part) == before
+	})
+	close(f.gate)
+	whole, err := s.MetricCatalog(context.Background(), demo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := names(whole); got != strings.Replace(before, " probe", " node_load1/node probe", 1) {
+		t.Fatalf("whole = %s", got)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	named := 0
+	for _, expr := range f.asked {
+		if strings.Contains(expr, `namespace=~"demo-a|demo\\.b",pod!=""`) {
+			named++
+		}
+	}
+	if named != 2 {
+		t.Fatalf("the pods' series are not limited to the workspace's namespaces: %q", f.asked)
+	}
+}
+
 func TestMetricQueriesAreScopedAndChecked(t *testing.T) {
 	f := explorerFake()
 	s := NewService(f)

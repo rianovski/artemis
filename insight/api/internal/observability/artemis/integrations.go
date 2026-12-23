@@ -104,14 +104,13 @@ func edgeRate(w Workspace, window time.Duration, failedOnly bool) string {
 	sel := edgeSelectors(w, failedSelector(failedOnly))
 	by := "client, server, connection_type"
 	return fmt.Sprintf("(sum by (%s) (%s)) or (sum by (%s) (%s))",
-		by, rateExpr(graphRequests, sel[0], window), by, rateExpr(graphRequests, sel[1], window))
+		by, callRate(graphRequests, sel[0], by, window), by, callRate(graphRequests, sel[1], by, window))
 }
 
 func edgeLatency(w Workspace, window time.Duration) string {
 	sel := edgeSelectors(w, "")
-	metric := "traces_service_graph_request_server_seconds_bucket"
 	q := func(s string) string {
-		return fmt.Sprintf("histogram_quantile(0.95, sum by (client, server, le) (%s))", rateExpr(metric, s, window))
+		return fmt.Sprintf("histogram_quantile(0.95, sum by (client, server, le) (%s))", callIncrease(graphLatency, s, "client, server, le", window, ""))
 	}
 	return fmt.Sprintf("(%s) or (%s)", q(sel[0]), q(sel[1]))
 }

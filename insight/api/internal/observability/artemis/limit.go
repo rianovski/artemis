@@ -323,8 +323,8 @@ func (l limitedLogsTraces) TempoSearch(ctx context.Context, traceQL string, star
 	return limitedRead(ctx, l, func() ([]TraceSummary, error) { return l.LogsTraces.TempoSearch(ctx, traceQL, start, end, limit) })
 }
 
-func (l limitedLogsTraces) TempoTrace(ctx context.Context, traceID string) (*OTLPTrace, error) {
-	return limitedRead(ctx, l, func() (*OTLPTrace, error) { return l.LogsTraces.TempoTrace(ctx, traceID) })
+func (l limitedLogsTraces) TempoTrace(ctx context.Context, traceID string, when TraceTime) (*OTLPTrace, error) {
+	return limitedRead(ctx, l, func() (*OTLPTrace, error) { return l.LogsTraces.TempoTrace(ctx, traceID, when) })
 }
 
 func (l limitedLogsTraces) TempoMetrics(ctx context.Context, traceQL string, start, end time.Time, step time.Duration) ([]Series, error) {

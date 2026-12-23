@@ -4,9 +4,10 @@ import type { ObsRepeatedCall, ObsRequestBreakdown, ObsSpan } from "../api/obser
 export const REPEATED_CALL_MIN = 5;
 
 /** What the joined numbers stand on, in one line. */
-export function breakdownBasis(b: Pick<ObsRequestBreakdown, "sampled" | "joined" | "partial">): string {
+export function breakdownBasis(b: Pick<ObsRequestBreakdown, "sampled" | "joined" | "partial" | "pending">): string {
   const of = `${b.joined} of the last hour's ${b.sampled} sampled request${b.sampled === 1 ? "" : "s"}`;
   const base = `From ${of}, each joined to the calls it made. Averages are per joined request; calls made in parallel each count fully.`;
+  if (b.pending) return `${base} More requests are still being joined.`;
   return b.partial ? `${base} Some calls may be missing: a search read as many spans as it asks for.` : base;
 }
 

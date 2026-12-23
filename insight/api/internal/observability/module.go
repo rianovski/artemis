@@ -38,6 +38,11 @@ const (
 	// SpanRollupEnv "true": the hub records artemis:span_duration_bucket:rate1m
 	// (artemis/spanrollup.go); set it only once the rule's history is replayed.
 	SpanRollupEnv = "ARTEMIS_SPAN_ROLLUP"
+	// ServiceRollupsEnv is the time (RFC 3339) since which the hub also
+	// records the rollups per service, endpoint and hour
+	// (artemis/callrollup.go, dayrollup.go). Reads from before it, and all
+	// while it is unset, use the raw series.
+	ServiceRollupsEnv = "ARTEMIS_SERVICE_ROLLUPS_SINCE"
 )
 
 // SourceHostsEnv lists the Git hosts stack frames may link to (comma
@@ -61,6 +66,19 @@ func sourceHosts(env func(string) string) []string {
 		}
 	}
 	return hosts
+}
+
+// rollupsSince reads ServiceRollupsEnv; the zero time when it is unset or not
+// a time, which leaves the rollups unread.
+func rollupsSince(value string) time.Time {
+	if value = strings.TrimSpace(value); value == "" {
+		return time.Time{}
+	}
+	since, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		slog.Warn("service rollups not read: not an RFC 3339 time", "variable", ServiceRollupsEnv)
+	}
+	return since
 }
 
 // Path is where the module's API is mounted.
@@ -107,6 +125,7 @@ func New(db *sql.DB, callers httpapi.CallerResolver) *Module {
 	// The hub records the latency rollup (artemis-apm-rollup) with its history
 	// replayed: latency queries read it instead of the raw histogram.
 	artemis.EnableSpanRollup(env(SpanRollupEnv) == "true")
+	artemis.EnableServiceRollups(rollupsSince(env(ServiceRollupsEnv)))
 	store := artemis.NewSQLAdapter(db)
 	metrics := artemis.NewService(&lazyArtemisQuerier{secret: env}).
 		WithMobileSettings(store).WithIssueStates(store.IssueStates)

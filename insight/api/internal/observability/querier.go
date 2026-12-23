@@ -148,12 +148,12 @@ func (l *lazyArtemisQuerier) TempoSearch(ctx context.Context, traceQL string, st
 	return client.TempoSearch(ctx, traceQL, start, end, limit)
 }
 
-func (l *lazyArtemisQuerier) TempoTrace(ctx context.Context, traceID string) (*artemis.OTLPTrace, error) {
+func (l *lazyArtemisQuerier) TempoTrace(ctx context.Context, traceID string, when artemis.TraceTime) (*artemis.OTLPTrace, error) {
 	client, err := l.get(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return client.TempoTrace(ctx, traceID)
+	return client.TempoTrace(ctx, traceID, when)
 }
 
 func (l *lazyArtemisQuerier) TempoMetrics(ctx context.Context, traceQL string, start, end time.Time, step time.Duration) ([]artemis.Series, error) {

@@ -32,10 +32,11 @@ export function security(params: URLSearchParams) {
     }),
     cluster_findings: sev(0, 2, 4, 1),
     runtime: [
-      { namespace: "orders", workload: "payments", node: "node-2", binary: "/app/payments", execs: 3, new: false },
-      { namespace: "orders", workload: "orders-api", node: "node-3", binary: "/usr/bin/curl", execs: 2, new: true },
-      { namespace: "storefront", workload: "web-frontend", node: "node-1", binary: "/usr/local/bin/node", execs: 3 },
-      { namespace: "messaging", workload: "notifications", node: "node-4", binary: "/bin/sh", execs: 41, new: true },
+      { namespace: "orders", workload: "payments", node: "", binary: "", execs: 63, new: false },
+      { namespace: "messaging", workload: "notifications", node: "", binary: "", execs: 41, new: true },
+      { namespace: "orders", workload: "orders-api", node: "", binary: "", execs: 27, new: false },
+      { namespace: "storefront", workload: "web-frontend", node: "", binary: "", execs: 3, new: false },
+      { namespace: "", workload: "", node: "node-4", binary: "/usr/bin/curl", execs: 2, new: true },
     ],
     runtime_by_type: [{ name: "process", count: 49 }, { name: "file", count: 12 }, { name: "network", count: 7 }], host_events: 18,
     activity: [series("process", 2, r, { spread: 0.8 }), series("network", 0.5, r, { spread: 0.8 })],
@@ -45,6 +46,20 @@ export function security(params: URLSearchParams) {
       { key: "t2", namespace: "orders", workload: "orders-api", rule: "unexpected-network-tool", title: "Network tool run (curl)", severity: "medium", count: 2 },
     ],
     can_triage: false,
+  };
+}
+
+/** What the workloads of `runtime` started, as their exec log would say. */
+export function securityPrograms() {
+  const programs = (...rows: [string, number][]) => rows.map(([name, count]) => ({ name, count }));
+  return {
+    window_seconds: 3600,
+    workloads: [
+      { namespace: "orders", workload: "payments", programs: programs(["/usr/bin/pg_isready", 30], ["/bin/sh", 18], ["/app/payments", 3], ["/usr/bin/id", 2], ["/proc/self/fd/6", 9], ["/pause", 1]) },
+      { namespace: "messaging", workload: "notifications", programs: programs(["/bin/sh", 21], ["/usr/bin/wget", 17], ["/app/notifications", 3]) },
+      { namespace: "orders", workload: "orders-api", programs: programs(["/usr/bin/curl", 24], ["/app/orders-api", 2], ["/pause", 1]) },
+      { namespace: "storefront", workload: "web-frontend", programs: programs(["/usr/local/bin/node", 2], ["/pause", 1]) },
+    ],
   };
 }
 

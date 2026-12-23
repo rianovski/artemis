@@ -202,34 +202,36 @@ export function RumTab({ api, workspace, range, tick, onTrace, onExplorer }: Tab
   const msVitals = (data.vital_trend ?? []).filter((line) => line.name !== "CLS");
   const failedTotal = data.failed_total ?? data.failed_requests.length;
   const pageName = pageNames((data.top_pages ?? []).map((p) => p.name));
+  const reading = (part: string) => data.pending?.includes(part) ?? false;
+  const still = "still being read";
   return <div className="obs-page obs-web">
     <div className="obs-web-head">
       <span className="obs-web-product"><GlobeMark size={18} />Web Experience</span>
-      <span className="obs-web-apps" aria-label="Applications">{data.apps.length ? data.apps.map((app) => <span key={app} className="obs-web-app">{app}</span>) : <span className="muted">No application name sent</span>}</span>
+      <span className="obs-web-apps" aria-label="Applications">{data.apps.length ? data.apps.map((app) => <span key={app} className="obs-web-app">{app}</span>) : <span className="muted">{reading("apps") ? "Reading applications…" : "No application name sent"}</span>}</span>
       {onExplorer && <button type="button" className="btn btn-secondary obs-web-explore" onClick={onExplorer}>Open Web Explorer</button>}
     </div>
     <div className="card-grid obs-stats">
-      <Stat label="Sessions" value={sessions.toLocaleString("en-GB")} note={span} />
-      <Stat label="Page views" value={Math.round(sumOf(data.page_views)).toLocaleString("en-GB")} note={span} />
+      {reading("sessions") ? <Stat label="Sessions" value="…" note={still} /> : <Stat label="Sessions" value={sessions.toLocaleString("en-GB")} note={span} />}
+      {reading("pages") ? <Stat label="Page views" value="…" note={still} /> : <Stat label="Page views" value={Math.round(sumOf(data.page_views)).toLocaleString("en-GB")} note={span} />}
       <Stat label="JavaScript errors" value={Math.round(errors).toLocaleString("en-GB")} note={span} state={errors ? "warn" : undefined} />
-      <Stat label="Failed requests" value={Math.round(failedTotal).toLocaleString("en-GB")} note={data.failed_total === undefined ? "max. 50 latest" : "fetch, XHR and documents, 4xx/5xx"} state={failedTotal ? "warn" : undefined} />
+      {reading("failed") ? <Stat label="Failed requests" value="…" note={still} /> : <Stat label="Failed requests" value={Math.round(failedTotal).toLocaleString("en-GB")} note={data.failed_total === undefined ? "max. 50 latest" : "fetch, XHR and documents, 4xx/5xx"} state={failedTotal ? "warn" : undefined} />}
     </div>
     {data.vitals.length > 0 && <section className="obs-web-vitals" aria-label="Web Vitals at p75">
       <h3>Web Vitals <small className="muted">75th percentile · empty when browsers sent none in this range</small></h3>
-      <div className="obs-web-vital-grid">{data.vitals.map((vital) => <VitalMeter key={vital.name} vital={vital} />)}</div>
+      {reading("vitals") ? <Skeleton lines={3} label="Loading Web Vitals" /> : <div className="obs-web-vital-grid">{data.vitals.map((vital) => <VitalMeter key={vital.name} vital={vital} />)}</div>}
     </section>}
     <div className="obs-chart-grid">
-      <TimeChart title="Active sessions" hint="distinct sessions per point" series={(data.sessions ?? []).map((l) => ({ ...l, name: "Session" }))} rangeKey={data.range} format={(value) => String(Math.round(value))} integer />
-      <TimeChart title="Page views" series={(data.page_views ?? []).map((l) => ({ ...l, name: "Page views" }))} rangeKey={data.range} format={(value) => String(Math.round(value))} integer />
-      <TimeChart title="Web Vitals p75" hint="LCP and INP" series={msVitals} rangeKey={data.range} format={(value) => ms(value)} />
+      {reading("sessions") ? <Skeleton lines={5} label="Loading sessions" /> : <TimeChart title="Active sessions" hint="distinct sessions per point" series={(data.sessions ?? []).map((l) => ({ ...l, name: "Session" }))} rangeKey={data.range} format={(value) => String(Math.round(value))} integer />}
+      {reading("pages") ? <Skeleton lines={5} label="Loading page views" /> : <TimeChart title="Page views" series={(data.page_views ?? []).map((l) => ({ ...l, name: "Page views" }))} rangeKey={data.range} format={(value) => String(Math.round(value))} integer />}
+      {reading("vitals") ? <Skeleton lines={5} label="Loading Web Vitals" /> : <TimeChart title="Web Vitals p75" hint="LCP and INP" series={msVitals} rangeKey={data.range} format={(value) => ms(value)} />}
       <TimeChart title="Browser activity" hint="events, measurements and errors per point" series={data.activity} rangeKey={data.range} format={(value) => String(Math.round(value))} integer />
     </div>
     <div className="obs-rank-grid">
-      <RankList title="Top pages" hint="page views" rows={mergeByName((data.top_pages ?? []).map((p) => ({ name: pageName(p.name), count: p.count })))} empty="No page views yet." />
-      <RankList title="Browser" rows={data.browsers ?? []} empty="No sessions yet." icon={(name) => <BrowserLogo name={name} />} />
-      <RankList title="Operating system" rows={data.systems ?? []} empty="No sessions yet." icon={(name) => <SystemLogo name={name} />} />
+      {reading("pages") ? <Skeleton lines={5} label="Loading top pages" /> : <RankList title="Top pages" hint="page views" rows={mergeByName((data.top_pages ?? []).map((p) => ({ name: pageName(p.name), count: p.count })))} empty="No page views yet." />}
+      {reading("sessions") ? <Skeleton lines={5} label="Loading browsers" /> : <RankList title="Browser" rows={data.browsers ?? []} empty="No sessions yet." icon={(name) => <BrowserLogo name={name} />} />}
+      {reading("sessions") ? <Skeleton lines={5} label="Loading operating systems" /> : <RankList title="Operating system" rows={data.systems ?? []} empty="No sessions yet." icon={(name) => <SystemLogo name={name} />} />}
     </div>
-    <RumTable title="Failed requests" hint="Browser requests (fetch, XHR, documents) answered with 4xx/5xx; the trace ID links to the backend." rows={data.failed_requests} total={failedTotal} onTrace={onTrace} />
-    <RumTable title="JavaScript errors" hint="Exceptions caught in the browser." rows={data.exceptions} total={errors} onTrace={onTrace} />
+    {reading("failed") ? <Skeleton lines={4} label="Loading failed requests" /> : <RumTable title="Failed requests" hint="Browser requests (fetch, XHR, documents) answered with 4xx/5xx; the trace ID links to the backend." rows={data.failed_requests} total={failedTotal} onTrace={onTrace} />}
+    {reading("exceptions") ? <Skeleton lines={4} label="Loading JavaScript errors" /> : <RumTable title="JavaScript errors" hint="Exceptions caught in the browser." rows={data.exceptions} total={errors} onTrace={onTrace} />}
   </div>;
 }

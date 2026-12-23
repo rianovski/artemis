@@ -1,0 +1,27 @@
+# Hourly counts of the request and dependency rollups (2026-12-23), as
+# artemis-apm-rollup-1h: each point at hour H counts (H-62m, H-2m], so hours
+# tile without gaps. A week of a service's requests read from the raw counters
+# took 8 s a chart, of a dependency's p95 12 s. Artemis Insight reads them for the
+# points of charts of days and for totals over days (callrollup.go).
+groups:
+- name: artemis-apm-rollup-calls-1h
+  interval: 1h
+  rules:
+  - record: artemis:service_calls:increase1h
+    expr: sum_over_time(artemis:service_calls:increase1m[1h] offset 2m)
+  - record: artemis:service_calls_noprobe:increase1h
+    expr: sum_over_time(artemis:service_calls_noprobe:increase1m[1h] offset 2m)
+  - record: artemis:service_graph_calls:increase1h
+    expr: sum_over_time(artemis:service_graph_calls:increase1m[1h] offset 2m)
+  - record: artemis:service_graph_seconds_bucket:increase1h
+    expr: sum_over_time(artemis:service_graph_bucket:increase1m[1h] offset 2m)
+  # artemis-apm-rollup-1h without endpoint, status and version: a week of p95
+  # per service reads ~20x fewer series.
+  - record: artemis:service_duration_bucket:increase1h
+    expr: 60 * sum_over_time(artemis:service_duration_bucket:rate1m[1h] offset 2m)
+  # By endpoint too: the endpoint tables of days, and services with health
+  # checks and polls left out by name. An hour of the raw counters is quick.
+  - record: artemis:endpoint_calls:increase1h
+    expr: sum by (k8s_cluster_name, artemis_project, deployment_environment_name, k8s_namespace_name, service_name, service_version, span_kind, status_code, span_name) (increase(traces_span_metrics_calls_total[1h] offset 2m))
+  - record: artemis:endpoint_duration_sum:increase1h
+    expr: sum by (k8s_cluster_name, artemis_project, deployment_environment_name, k8s_namespace_name, service_name, service_version, span_kind, status_code, span_name) (increase(traces_span_metrics_duration_seconds_sum[1h] offset 2m))

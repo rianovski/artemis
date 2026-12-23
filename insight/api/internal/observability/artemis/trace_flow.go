@@ -3,6 +3,7 @@ package artemis
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"sort"
@@ -18,7 +19,7 @@ import (
 // both are read from the latest matching traces themselves.
 
 // flowWorkers is how many traces are read from Tempo at once.
-const flowWorkers = 3
+const flowWorkers = 8
 
 // FlowNode is a service, or something only its callers report (Inferred): a
 // database, a queue, an HTTP host.
@@ -290,24 +291,27 @@ func (s *Service) traceFlowRead(ctx context.Context, w Workspace, r Range, f Tra
 		found = &cut
 	}
 	read := make([][]SpanRow, len(found.Traces))
+	absent := make([]bool, len(found.Traces))
 	var wait sync.WaitGroup
 	slots := make(chan struct{}, flowWorkers)
 	for i, t := range found.Traces {
 		wait.Add(1)
 		slots <- struct{}{}
-		go func(i int, id string) {
+		go func() {
 			defer wait.Done()
 			defer func() { <-slots }()
-			if trace, err := s.lt.TempoTrace(ctx, id); err == nil {
+			trace, err := s.lt.TempoTrace(ctx, t.TraceID, t.when())
+			if err == nil {
 				read[i] = traceSpans(trace, w)
 			}
-		}(i, t.TraceID)
+			absent[i] = errors.Is(err, ErrNotFound)
+		}()
 	}
 	wait.Wait()
 	// Tempo refuses some reads under load; what failed gets one quiet retry in turn.
 	for i, t := range found.Traces {
-		if read[i] == nil {
-			if trace, err := s.lt.TempoTrace(ctx, t.TraceID); err == nil {
+		if read[i] == nil && !absent[i] {
+			if trace, err := s.lt.TempoTrace(ctx, t.TraceID, t.when()); err == nil {
 				read[i] = traceSpans(trace, w)
 			}
 		}

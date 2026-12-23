@@ -13,7 +13,6 @@ import type {
   ObsWorkspace,
 } from "../api/observability.ts";
 import { CoverageChip, EmptyCard, Stat, TimeChart, errorState, ms, pct, rps, usePageData, LoadError } from "./observabilityShared.tsx";
-import { cappedNote } from "../domain/observabilityCoverage.ts";
 import { EMPTY_QUERY, MetricChart, QueryBuilder } from "./ObservabilityExplore.tsx";
 import { LogTable } from "./ObservabilityTelemetry.tsx";
 import { EntityLink } from "./observabilityEntity.tsx";
@@ -141,6 +140,8 @@ export function EndpointPage({ api, workspace, service, endpoint, range, tick, o
   const recent = "Last hour";
   const slow = data.slow_traces ?? [], failing = data.failing_traces ?? [];
   const samples = sample === "slowest" ? slow : sample === "failing" ? failing : data.traces;
+  const readingTraces = Boolean(data.pending?.includes("traces")), noTraces = Boolean(data.unavailable?.includes("traces"));
+  const readingCalls = Boolean(data.pending?.includes("calls")), noCalls = Boolean(data.unavailable?.includes("calls"));
   return <div className="obs-page">
     <div className="obs-dash-head"><p className="muted obs-meta">{service} · <code title={isUnnamedOperation(endpoint, data.display_name) ? UNNAMED_OPERATION_HINT : undefined}>{label}</code></p>
       <CompareSelect value={compareChoice} onChange={setCompare} /></div>
@@ -156,10 +157,12 @@ export function EndpointPage({ api, workspace, service, endpoint, range, tick, o
       <TimeChart title="Latency" hint="p50 · p95 · p99" series={data.latency} rangeKey={data.range} format={(v) => ms(v)} compare={chartCompare(compare, "latency")} />
     </div>
     <LatencyDistribution buckets={data.latency_buckets ?? []} />
-    <EndpointStatusCodes status={data.status_codes} recent={recent} />
+    {readingTraces ? <div className="obs-section"><div className="obs-section-head"><h3>Status codes</h3><span className="obs-chip">{recent}</span></div><Skeleton lines={3} /></div>
+      : <EndpointStatusCodes status={data.status_codes} recent={recent} />}
     <EndpointTimeBreakdown api={api} workspace={workspace} service={service} endpoint={endpoint} range={range} onTrace={onTrace}
-      fallback={!data.calls.length ? null : <>
-        {(data.calls_capped || data.covered_from) && <p className="muted">{data.calls_capped ? cappedNote(true, "This breakdown") : ""} <CoverageChip coveredFrom={data.covered_from} /></p>}
+      fallback={readingCalls && !data.calls.length ? <Skeleton lines={3} /> : noCalls && !data.calls.length ? <p className="muted obs-empty">The calls could not be read right now. It tries again at the next refresh.</p> : !data.calls.length ? null : <>
+        {(readingCalls || noCalls) && <p className="muted obs-meta" aria-live="polite">{readingCalls ? "Last hour so far. The rest is still being read." : "Last hour only. The rest could not be read right now. It tries again at the next refresh."}</p>}
+        {!data.calls_from && (data.calls_capped || data.covered_from) && <p className="muted">{data.calls_capped ? "These calls cover the last 24 hours of this range." : ""} <CoverageChip coveredFrom={data.covered_from} /></p>}
         <div className="table-wrap ui-analytics-table-shell">
         <table className="ui-analytics-table obs-table">
           <thead><tr><th>Calls</th><th>Type</th><th className="num">Per request</th><th className="num">Median</th><th>Time per request</th></tr></thead>
@@ -181,7 +184,7 @@ export function EndpointPage({ api, workspace, service, endpoint, range, tick, o
         </div>
       </div>
       {sample !== "latest" && <p className="muted obs-meta">Searched among the last hour's stored requests, so a slow or failing one outside it is not listed.</p>}
-      <TraceList traces={samples} onTrace={onTrace} empty={sample === "latest" ? "No traces in this range." : sample === "slowest" ? "No requests found in the last hour." : "No failing requests found in the last hour."} />
+      {readingTraces ? <Skeleton lines={4} /> : <TraceList traces={samples} onTrace={onTrace} empty={noTraces ? "The traces could not be read right now. It tries again at the next refresh." : sample === "latest" ? "No traces in this range." : sample === "slowest" ? "No requests found in the last hour." : "No failing requests found in the last hour."} />}
     </div>
   </div>;
 }
@@ -203,7 +206,7 @@ export function UniversalServicesTab({ api, workspace, range, tick, onOpen }: Ta
       <Stat label={azure ? "App Services" : "Workloads with HTTP"} value={String(data.services.length)} />
       {!azure && <Stat label="Without traces" value={String(data.untraced)} note="seen only on the network" state={data.untraced ? "warn" : undefined} />}
     </div>
-    <TimeChart title="Requests/s per workload" series={data.requests} rangeKey={data.range} format={(v) => v.toFixed(2)} />
+    {data.pending?.includes("requests") ? <Skeleton lines={5} label="Loading requests per workload" /> : data.unavailable?.includes("requests") ? <p className="muted">Requests per workload could not be read right now. It tries again at the next refresh.</p> : <TimeChart title="Requests/s per workload" series={data.requests} rangeKey={data.range} format={(v) => v.toFixed(2)} />}
     <div className="obs-filter-bar obs-host-filter">
       <input type="search" className="obs-filter" aria-label="Filter workloads" placeholder="Filter by workload or namespace" value={f.q ?? ""} onChange={(e) => setF({ ...f, q: e.target.value || undefined })} />
       <div className="obs-state-pills" role="group" aria-label="Show">

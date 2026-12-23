@@ -65,6 +65,8 @@ server (`ARTEMIS_API`, default http://localhost:8080).
 | `ARTEMIS_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET` | Single sign-on; the redirect URI is `<ARTEMIS_PUBLIC_URL>/api/auth/oidc/callback` |
 | `ARTEMIS_OIDC_NAME`, `_SCOPES`, `_ADMIN_EMAILS`, `_DEFAULT_ROLE`, `_AUTO_CREATE` | Button label, scopes, who becomes administrator, the role of new users, and whether unknown people get an account (`false`: only users made here, linked by email) |
 | `ARTEMIS_QUERY_URL`, `ARTEMIS_QUERY_CLIENT_CERT`, `ARTEMIS_QUERY_CLIENT_KEY` | The hub's PromQL route and its mTLS client pair |
+| `ARTEMIS_SPAN_ROLLUP` | `true` once the hub evaluates `artemis-apm-rollup.yml` and `artemis-apm-rollup-1h.yml` (in `platform/tests/hub-corpus/vmalert`) with their history filled in: latency is read from them |
+| `ARTEMIS_SERVICE_ROLLUPS_SINCE` | With `ARTEMIS_SPAN_ROLLUP`: the time (`2026-12-23T00:00:00Z`) since which the hub also evaluates `artemis-apm-rollup-service.yml`, `artemis-apm-rollup-calls.yml`, `artemis-apm-rollup-calls-1h.yml` and `artemis-days-1h.yml` from the same folder. Pages of days are much faster for the time they cover; earlier times, and all of them while this is unset, are read from the raw series |
 | `ARTEMIS_OBSERVABILITY_CONTROL_PLANE` | On by default: agents enroll here and the hub reads its settings here. `false` on a second, read-only instance |
 | `ARTEMIS_ENROLL_CA_CERT`, `ARTEMIS_ENROLL_CA_KEY`, `ARTEMIS_ENROLL_ROOT_CA`, `ARTEMIS_ENROLL_TRUST_BUNDLE` | The CA agents enroll against (each may be `<NAME>_FILE`); without them enrollment answers 503 |
 | `ARTEMIS_HUB_CONTROL_KEY` | Key the hub's controller uses |

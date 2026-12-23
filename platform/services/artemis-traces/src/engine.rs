@@ -4,6 +4,7 @@ use std::{
     sync::Arc,
 };
 
+use artemis_storage::settings::Thin;
 use artemis_storage::{Compression, Journal, Options, SnapshotBlock, Source, StorageError};
 use opentelemetry_proto::tonic::{
     collector::trace::v1::ExportTraceServiceRequest,
@@ -41,6 +42,55 @@ pub enum Error {
 /// to dr-storage2's local disk and the pod to 6 cores (2026-12-02): the one
 /// query slot at three threads leaves ingest three cores.
 const QUERY_DECODE_THREADS: usize = 6;
+/// Frames a query reads at a time, per thread (about 1 MiB each).
+const QUERY_BATCH_FRAMES: usize = 4;
+/// The same for a query the span columns answer (tens of KB each).
+const QUERY_BATCH_COLUMNS: usize = 32;
+/// Threads all queries together read frames with. The workers filter what
+/// they read, so a scan keeps every one of them busy: without a common limit
+/// a few scans at once would use up the pod's 6 cores and ingest would be
+/// throttled with them, as on 2026-12-02. Five leave it one.
+const ALL_DECODE_THREADS: usize = 5;
+static DECODING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Threads one batch of frames may use, given back when it is read.
+struct DecodeThreads(usize);
+
+/// A part of a scan that one thread answers.
+enum Job<'a> {
+    Frame(&'a Sealed, u32),
+    /// A group of a block's timeline.
+    Group(&'a Sealed, std::sync::Arc<crate::timeline::Plan<'a>>, usize),
+    /// All of a block's timeline, for a structural query.
+    Traces(&'a Sealed, std::sync::Arc<crate::timeline::Plan<'a>>),
+}
+
+impl DecodeThreads {
+    /// Up to `most` of those free; one when none is, so a query always goes on.
+    fn take(most: usize) -> Self {
+        use std::sync::atomic::Ordering::Relaxed;
+        let share = |used: usize| {
+            ALL_DECODE_THREADS
+                .saturating_sub(used)
+                .clamp(1, most.max(1))
+        };
+        let used = DECODING
+            .try_update(Relaxed, Relaxed, |used| Some(used + share(used)))
+            .unwrap_or_default();
+        Self(share(used))
+    }
+}
+
+impl Drop for DecodeThreads {
+    fn drop(&mut self) {
+        DECODING.fetch_sub(self.0, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+/// Frames a scan decodes before it asks a block for its frame times. A
+/// search for ten traces finds them in its first frames, yet read the times
+/// of every block in its window first: 10-47 s for 72 minutes of old, not
+/// yet cached blocks (2026-12-22).
+const UNTIMED_FRAMES: usize = 24;
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -618,6 +668,25 @@ fn tag_value(attr: &KeyValue) -> Option<TagValue<'_>> {
     })
 }
 
+pub(crate) fn status_name(code: Option<i32>) -> &'static str {
+    match code {
+        Some(1) => "ok",
+        Some(2) => "error",
+        _ => "unset",
+    }
+}
+
+pub(crate) fn kind_name(kind: i32) -> &'static str {
+    match kind {
+        1 => "internal",
+        2 => "server",
+        3 => "client",
+        4 => "producer",
+        5 => "consumer",
+        _ => "unspecified",
+    }
+}
+
 pub(crate) fn entry_value<'a>(entry: &'a Entry, scope: Scope, key: &str) -> Option<TagValue<'a>> {
     if scope == Scope::Intrinsic {
         return Some(match key {
@@ -625,13 +694,9 @@ pub(crate) fn entry_value<'a>(entry: &'a Entry, scope: Scope, key: &str) -> Opti
             "duration" => {
                 TagValue::Duration(entry.span.end_time_unix_nano - entry.span.start_time_unix_nano)
             }
-            "status" => {
-                TagValue::Status(match entry.span.status.as_ref().map(|status| status.code) {
-                    Some(1) => "ok",
-                    Some(2) => "error",
-                    _ => "unset",
-                })
-            }
+            "status" => TagValue::Status(status_name(
+                entry.span.status.as_ref().map(|status| status.code),
+            )),
             "statusMessage" => TagValue::String(
                 entry
                     .span
@@ -641,18 +706,22 @@ pub(crate) fn entry_value<'a>(entry: &'a Entry, scope: Scope, key: &str) -> Opti
                     .unwrap_or_default()
                     .into(),
             ),
-            "kind" => TagValue::Kind(match entry.span.kind {
-                1 => "internal",
-                2 => "server",
-                3 => "client",
-                4 => "producer",
-                5 => "consumer",
-                _ => "unspecified",
-            }),
+            "kind" => TagValue::Kind(kind_name(entry.span.kind)),
             _ => return None,
         });
     }
-    let attrs = attributes(entry, scope);
+    find_value(attributes(entry, scope), key)
+}
+
+/// A resource attribute of `context`, as `entry_value` gives it.
+pub(crate) fn resource_value<'a>(
+    context: &'a model::SharedContext,
+    key: &str,
+) -> Option<TagValue<'a>> {
+    find_value(&context.value.resource.as_ref()?.attributes, key)
+}
+
+fn find_value<'a>(attrs: &'a [KeyValue], key: &str) -> Option<TagValue<'a>> {
     let index = attrs
         .binary_search_by(|attr| attr.key.as_str().cmp(key))
         .ok()?;
@@ -660,8 +729,7 @@ pub(crate) fn entry_value<'a>(entry: &'a Entry, scope: Scope, key: &str) -> Opti
 }
 
 impl Filter {
-    fn matches(&self, entry: &Entry) -> bool {
-        use std::cmp::Ordering::{Equal, Greater, Less};
+    pub(crate) fn matches(&self, entry: &Entry) -> bool {
         if self.ancestors.is_some() {
             return true;
         }
@@ -671,7 +739,12 @@ impl Filter {
         if !self.all.is_empty() {
             return self.all.iter().all(|filter| filter.matches(entry));
         }
-        let value = entry_value(entry, self.scope, &self.key);
+        self.accepts(entry_value(entry, self.scope, &self.key))
+    }
+
+    /// Whether this single condition holds for `value`, the span's for its key.
+    pub(crate) fn accepts(&self, value: Option<TagValue<'_>>) -> bool {
+        use std::cmp::Ordering::{Equal, Greater, Less};
         match self.operator {
             Operator::Exists => return value.is_some(),
             Operator::Missing => return value.is_none(),
@@ -704,7 +777,7 @@ impl Filter {
 
 /// Whether `entry`'s ancestors satisfy a structural chain (nearest first).
 /// Walks at most 256 parents, which also stops on a parent cycle.
-fn ancestors_match(
+pub(crate) fn ancestors_match(
     spans: &BTreeMap<SpanId, Entry>,
     entry: &Entry,
     chain: &[(bool, Vec<Filter>)],
@@ -1135,6 +1208,8 @@ pub struct Engine {
     /// Tenant hours whose merge failed, left as they are until a restart:
     /// one that cannot be merged must not keep the others from it.
     unmergeable: BTreeSet<(String, u64)>,
+    /// The same for hours that could not be thinned.
+    unthinnable: BTreeSet<(String, u64)>,
 }
 
 impl std::ops::Deref for Engine {
@@ -1166,7 +1241,17 @@ impl Reader {
         tenant: &str,
         trace: TraceId,
     ) -> Result<Option<ExportTraceServiceRequest>, Error> {
-        let entries = self.trace_spans(tenant, &trace)?;
+        self.trace_near(tenant, trace, (0, u64::MAX))
+    }
+
+    /// `trace`, from the blocks whose time overlaps `near` only.
+    pub fn trace_near(
+        &self,
+        tenant: &str,
+        trace: TraceId,
+        near: (u64, u64),
+    ) -> Result<Option<ExportTraceServiceRequest>, Error> {
+        let entries = self.trace_spans_near(tenant, &trace, near)?;
         if entries.is_empty() {
             return Ok(None);
         }
@@ -1183,6 +1268,7 @@ impl Reader {
 
     /// A trace's spans from the head and every sealed block that may hold
     /// it; a span held twice (a resend after its trace was sealed) once.
+    #[cfg(test)]
     fn trace_spans(
         &self,
         tenant: &str,
@@ -1209,14 +1295,46 @@ impl Reader {
             .flatten()
             .map(|(id, entry)| (*id, Held::Borrowed(entry)))
             .collect();
-        for block in self.sealed.get(tenant).into_iter().flatten() {
-            if block.max_time < self.state.floor
-                || block.max_time < near.0
-                || block.min_time > near.1
-            {
-                continue;
+        let frames: Vec<(&Sealed, u32)> = self
+            .sealed
+            .get(tenant)
+            .into_iter()
+            .flatten()
+            .filter(|block| {
+                block.max_time >= self.state.floor
+                    && block.max_time >= near.0
+                    && block.min_time <= near.1
+            })
+            .flat_map(|block| block.frames_of(trace).map(move |frame| (&**block, frame)))
+            .collect();
+        // Most of these frames do not hold the trace (`Sealed::trace_in`).
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let work = || -> Vec<(usize, Result<Vec<Entry>, Error>)> {
+            let mut found = Vec::new();
+            loop {
+                let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some((block, frame)) = frames.get(at) else {
+                    return found;
+                };
+                found.push((at, block.trace_in(*frame, trace)));
             }
-            for entry in block.trace(trace)? {
+        };
+        let threads = QUERY_DECODE_THREADS.min(frames.len().div_ceil(8));
+        let mut found = if threads <= 1 {
+            work()
+        } else {
+            std::thread::scope(|scope| {
+                let workers: Vec<_> = (0..threads).map(|_| scope.spawn(work)).collect();
+                workers
+                    .into_iter()
+                    .flat_map(|worker| worker.join().expect("trace lookup panicked"))
+                    .collect()
+            })
+        };
+        // In block order: of a span held twice the first is kept.
+        found.sort_by_key(|(at, _)| *at);
+        for (_, entries) in found {
+            for entry in entries? {
                 if entry.span.end_time_unix_nano >= self.state.floor {
                     spans
                         .entry(entry.span_id)
@@ -1364,7 +1482,7 @@ impl Reader {
             return Err(model::Error::Invalid("search bounds").into());
         }
         let mut traces = BTreeSet::new();
-        self.visit(tenant, filters, start, end, |entry| {
+        self.visit(tenant, filters, start, end, Some(&[]), |entry| {
             traces.insert(entry.trace_id);
             traces.len() < limit
         })?;
@@ -1377,9 +1495,10 @@ impl Reader {
         filters: &[Filter],
         start: u64,
         end: u64,
+        reads: Option<&[&str]>,
         visit: impl FnMut(&Entry) -> bool,
     ) -> Result<(), Error> {
-        self.visit_except(tenant, filters, start, end, &BTreeSet::new(), visit)
+        self.visit_except(tenant, filters, start, end, &BTreeSet::new(), reads, visit)
     }
 
     /// Whether the head may hold a span `block` holds. `visit` skips a
@@ -1450,7 +1569,10 @@ impl Reader {
     }
 
     /// `visit`, without the sealed blocks whose `Sealed::id` is in `skip`
-    /// (their spans were counted from their rollups).
+    /// (their spans were counted from their rollups). `reads` names the span
+    /// attributes `visit` takes from an entry, None for any of them: an entry
+    /// may come without its others, its events and its links (`columns`).
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn visit_except(
         &self,
         tenant: &str,
@@ -1458,6 +1580,7 @@ impl Reader {
         start: u64,
         end: u64,
         skip: &BTreeSet<u64>,
+        reads: Option<&[&str]>,
         mut visit: impl FnMut(&Entry) -> bool,
     ) -> Result<(), Error> {
         let target = self.state.tenants.get(tenant).ok_or(Error::Tenant)?;
@@ -1521,124 +1644,239 @@ impl Reader {
                 _ => None,
             })
             .collect();
-        let ancestors = filters.iter().any(|filter| filter.ancestors.is_some());
-        // Without structural filters, a frame's span groups whose context
-        // fails a resource-only filter are never decoded.
-        let resource: Vec<&Filter> = if ancestors {
-            Vec::new()
-        } else {
-            filters
-                .iter()
-                .filter(|filter| filter.resource_only())
-                .collect()
-        };
-        let keep = |probe: &Entry| resource.iter().all(|filter| filter.matches(probe));
-        let mut visited = 0usize;
-        let mut remaining = self.limits.max_query_spans;
         let start = start.max(self.state.floor);
-        let frames: Vec<(&Sealed, u32)> = self
+        // Spans the filters refuse are not decoded where their bytes already
+        // say so (`raw`). A structural query needs whole traces, but only
+        // those with a span for each selector of its chain.
+        let chains: Vec<&Ancestry> = filters
+            .iter()
+            .filter_map(|filter| filter.ancestors.as_deref())
+            .collect();
+        let sieve = crate::raw::Sieve::new(filters, (start, end));
+        let links: Vec<crate::raw::Sieve> = chains
+            .iter()
+            .flat_map(|chain| chain.iter())
+            .map(|(_, filters)| crate::raw::Sieve::new(filters, (0, u64::MAX)))
+            .chain((!chains.is_empty()).then(|| crate::raw::Sieve::new(filters, (start, end))))
+            .collect();
+        // The span columns answer first, where a block has them.
+        let scan = crate::columns::Scan::new(
+            if chains.is_empty() {
+                vec![(filters, (start, end))]
+            } else {
+                chains
+                    .iter()
+                    .flat_map(|chain| chain.iter())
+                    .map(|(_, filters)| (filters.as_slice(), (0, u64::MAX)))
+                    .chain([(filters, (start, end))])
+                    .collect()
+            },
+            !chains.is_empty(),
+            reads,
+        );
+        let accepts = |entry: &Entry| {
+            entry.span.start_time_unix_nano <= end
+                && entry.span.end_time_unix_nano >= start
+                && filters.iter().all(|filter| filter.matches(entry))
+        };
+        let mut remaining = self.limits.max_query_spans;
+        // Frames are found as they are read: a search that stops early asks
+        // nothing of the blocks after it. A block with a timeline is asked a
+        // group of it at a time, or whole by a structural query, and for
+        // frames only where the timeline cannot say it all.
+        let links_direct: Vec<Vec<bool>> = chains
+            .iter()
+            .map(|chain| chain.iter().map(|(direct, _)| *direct).collect())
+            .collect();
+        let given = std::cell::Cell::new(0usize);
+        let mut jobs = self
             .sealed
             .get(tenant)
             .into_iter()
             .flatten()
             .filter(|block| block.overlaps(start, end) && !skip.contains(&block.id))
-            .flat_map(|block| {
+            .flat_map(|block| -> Box<dyn Iterator<Item = Job<'_>> + '_> {
+                if let Some(plan) = crate::timeline::Plan::new(block, &scan, &links_direct) {
+                    let frame = move |frame: u32| Job::Frame(block, frame);
+                    if !scan.complete {
+                        if let Some(frames) = plan.frames() {
+                            return Box::new(frames.into_iter().map(frame));
+                        }
+                    } else {
+                        let plan = std::sync::Arc::new(plan);
+                        let whole = plan.whole().to_vec().into_iter().map(frame);
+                        if !chains.is_empty() {
+                            return Box::new(
+                                std::iter::once(Job::Traces(block, plan)).chain(whole),
+                            );
+                        }
+                        let groups = plan.groups().into_iter();
+                        return Box::new(
+                            groups
+                                .map(move |group| Job::Group(block, plan.clone(), group))
+                                .chain(whole),
+                        );
+                    }
+                }
                 // A window narrower than the block reads only the frames
                 // holding a trace that meets it.
-                let times = block
-                    .narrow(start, end)
-                    .then(|| block.frame_times().ok())
-                    .flatten();
-                block
+                let narrow = block.narrow(start, end);
+                let mut times = narrow.then(|| block.cached_times()).flatten().map(Some);
+                let given = &given;
+                let frames = block
                     .matching(&indexed, start, end)
                     .into_iter()
                     .filter(move |&frame| {
+                        if !narrow || (times.is_none() && given.get() < UNTIMED_FRAMES) {
+                            return true;
+                        }
                         times
+                            .get_or_insert_with(|| block.frame_times().ok())
                             .as_ref()
                             .is_none_or(|times| times.meets(frame, start, end))
                     })
-                    .map(move |frame| (&**block, frame))
-            })
-            .collect();
-        let decode = |&(block, frame): &(&Sealed, u32)| {
-            if ancestors {
-                block.entries(frame)
+                    .inspect(|_| given.set(given.get() + 1))
+                    .map(move |frame| Job::Frame(block, frame));
+                Box::new(frames)
+            });
+        // Decoded and filtered in the workers: only spans that match come
+        // back, in span-ID order. One thread filtering for six left them
+        // waiting: 2 of 6 cores busy through a 16 s query (2026-12-23).
+        let read = |block: &Sealed, frame: u32| -> Result<(Vec<Entry>, usize), Error> {
+            let columns = match scan.frame(block, frame) {
+                Some(crate::columns::Found::Spans(spans, looked)) => Some((spans, looked)),
+                Some(crate::columns::Found::Read) | None => None,
+            };
+            let (mut found, looked) = if chains.is_empty() {
+                match columns {
+                    // Filtered already.
+                    Some(answer) => answer,
+                    None => {
+                        let (mut found, looked) = block.sifted(frame, &sieve)?;
+                        found.retain(accepts);
+                        (found, looked)
+                    }
+                }
             } else {
-                block.entries_where(frame, &keep)
-            }
+                let (entries, looked) = match columns {
+                    Some(answer) => answer,
+                    None => block.sifted_traces(frame, &links)?,
+                };
+                let mut traces: BTreeMap<TraceId, BTreeMap<SpanId, Entry>> = BTreeMap::new();
+                for entry in entries {
+                    traces
+                        .entry(entry.trace_id)
+                        .or_default()
+                        .insert(entry.span_id, entry);
+                }
+                let found = traces
+                    .values()
+                    .flat_map(|spans| {
+                        spans.values().filter(|entry| {
+                            accepts(entry)
+                                && chains
+                                    .iter()
+                                    .all(|chain| ancestors_match(spans, entry, chain))
+                        })
+                    })
+                    .cloned()
+                    .collect();
+                (found, looked)
+            };
+            found.sort_by_key(|entry| (entry.span_id, entry.trace_id));
+            Ok((found, looked))
         };
-        // Frames are decoded in parallel, a batch at a time, and visited in
+        // Rows a timeline refuses cost little, so only the spans it gives
+        // count as visited. One that cannot be read gives way to the frames.
+        let decode = |job: &Job<'_>| -> Result<(Vec<Entry>, usize), Error> {
+            let (block, whole, found, starts) = match job {
+                Job::Frame(block, frame) => return read(block, *frame),
+                Job::Group(block, plan, group) => {
+                    (block, plan.whole(), plan.spans(*group), plan.starts(*group))
+                }
+                Job::Traces(block, plan) => (block, plan.whole(), plan.traces(), (0, u64::MAX)),
+            };
+            let mut found = match found {
+                Some(found) => found,
+                None => {
+                    let mut found = Vec::new();
+                    for frame in 0..block.frame_count() as u32 {
+                        if !whole.contains(&frame) {
+                            found.extend(read(block, frame)?.0);
+                        }
+                    }
+                    found.retain(|entry| {
+                        (starts.0..=starts.1).contains(&entry.span.start_time_unix_nano)
+                    });
+                    found
+                }
+            };
+            found.sort_by_key(|entry| (entry.span_id, entry.trace_id));
+            let looked = found.len();
+            Ok((found, looked))
+        };
+        // Frames are read in parallel, a batch at a time, and visited in
         // order. Batches start at one frame and double, so a search that
-        // stops early decodes little more than it reads.
+        // stops early reads little more than it returns. Within a batch a
+        // free thread takes the next frame.
         // At 8, two Traces-page queries took the 4-core pod's whole CPU
         // quota and throttled ingest to a stop (2026-12-02); see
         // QUERY_DECODE_THREADS. server::QUERY_THREADS bounds the queries.
         let threads = QUERY_DECODE_THREADS;
+        let most = if scan.complete {
+            QUERY_BATCH_COLUMNS
+        } else {
+            QUERY_BATCH_FRAMES
+        };
         let mut batch = 1;
-        let mut rest = &frames[..];
-        while !rest.is_empty() {
-            let (now, later) = rest.split_at(batch.min(rest.len()));
-            rest = later;
-            batch = (batch * 2).min(threads);
-            let decoded: Vec<Result<Vec<Entry>, Error>> = if now.len() == 1 {
-                vec![decode(&now[0])]
+        loop {
+            let now: Vec<Job<'_>> = jobs.by_ref().take(batch).collect();
+            if now.is_empty() {
+                break;
+            }
+            batch = (batch * 2).min(threads * most);
+            let next = std::sync::atomic::AtomicUsize::new(0);
+            let work = || {
+                let mut done = Vec::new();
+                loop {
+                    let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(job) = now.get(at) else {
+                        return done;
+                    };
+                    done.push((at, decode(job)));
+                }
+            };
+            let workers = DecodeThreads::take(threads.min(now.len()));
+            let mut decoded = if workers.0 == 1 {
+                work()
             } else {
                 std::thread::scope(|scope| {
-                    let workers: Vec<_> = now
-                        .iter()
-                        .map(|job| scope.spawn(move || decode(job)))
-                        .collect();
+                    let workers: Vec<_> = (0..workers.0).map(|_| scope.spawn(work)).collect();
                     workers
                         .into_iter()
-                        .map(|worker| worker.join().expect("frame decode panicked"))
+                        .flat_map(|worker| worker.join().expect("frame decode panicked"))
                         .collect()
                 })
             };
-            for entries in decoded {
-                let entries = entries?;
-                let traces: BTreeMap<TraceId, BTreeMap<SpanId, Entry>> = if ancestors {
-                    let mut traces: BTreeMap<TraceId, BTreeMap<SpanId, Entry>> = BTreeMap::new();
-                    for entry in entries {
-                        traces
-                            .entry(entry.trace_id)
-                            .or_default()
-                            .insert(entry.span_id, entry);
-                    }
-                    traces
-                } else {
-                    BTreeMap::from([(
-                        [0; 16],
-                        entries.into_iter().map(|e| (e.span_id, e)).collect(),
-                    )])
-                };
-                for spans in traces.values() {
-                    for entry in spans.values() {
-                        remaining = remaining
-                            .checked_sub(1)
-                            .ok_or(Error::Limit("search visited spans"))?;
-                        visited += 1;
-                        if entry.span.start_time_unix_nano <= end
-                            && entry.span.end_time_unix_nano >= start
-                            && !target
-                                .traces
-                                .get(&entry.trace_id)
-                                .is_some_and(|head| head.contains_key(&entry.span_id))
-                            && filters.iter().all(|filter| filter.matches(entry))
-                            && filters.iter().all(|filter| {
-                                filter
-                                    .ancestors
-                                    .as_ref()
-                                    .is_none_or(|chain| ancestors_match(spans, entry, chain))
-                            })
-                            && !visit(entry)
-                        {
-                            return Ok(());
-                        }
+            drop(workers);
+            decoded.sort_by_key(|(at, _)| *at);
+            for (_, entries) in decoded {
+                let (entries, looked) = entries?;
+                remaining = remaining
+                    .checked_sub(looked)
+                    .ok_or(Error::Limit("search visited spans"))?;
+                for entry in &entries {
+                    if !target
+                        .traces
+                        .get(&entry.trace_id)
+                        .is_some_and(|head| head.contains_key(&entry.span_id))
+                        && !visit(entry)
+                    {
+                        return Ok(());
                     }
                 }
             }
         }
-        let _ = visited;
         Ok(())
     }
 
@@ -1686,6 +1924,7 @@ impl Reader {
             discovery.start,
             discovery.end,
             &skip,
+            None,
             |entry| {
                 let mut added = false;
                 for (&scope, result) in scopes.iter().zip(&mut names) {
@@ -1805,73 +2044,97 @@ impl Reader {
             }
             let mut skip = BTreeSet::new();
             if let Some(keys) = &keys {
-                for block in self.blocks_between(tenant, from, to - 1) {
-                    if !crate::rollup::whole_minutes(block.min_time, block.max_time, (from, to)) {
-                        continue;
-                    }
-                    let Some(rollup) = crate::rollup::Rollup::cached(block.path()) else {
-                        continue;
-                    };
+                let mut blocks = self.blocks_between(tenant, from, to - 1);
+                blocks.retain(|block| {
+                    crate::rollup::whole_minutes(block.min_time, block.max_time, (from, to))
+                });
+                let read = |block: &Arc<Sealed>| {
+                    let rollup = crate::rollup::Rollup::cached(block.path())?;
                     if !keys.iter().flatten().all(|key| rollup.has(*key)) {
-                        continue;
+                        return None;
                     }
-                    if keys.iter().any(Option::is_none) {
-                        let names = block_tag_names(
-                            std::slice::from_ref(&block),
-                            self.limits.max_query_spans,
-                        )?;
-                        let carries = keys.iter().zip(scopes).any(|(index, scope)| {
-                            index.is_none()
-                                && match scope {
-                                    Scope::Resource => &names[0].resource,
-                                    _ => &names[0].span,
-                                }
-                                .may_carry(key)
-                        });
-                        if carries {
-                            continue;
-                        }
-                    }
-                    for (&index, &scope) in keys.iter().zip(scopes) {
-                        let Some(index) = index else {
+                    keys.iter()
+                        .map(|key| match key {
+                            Some(key) => rollup.counts(
+                                *key,
+                                &Default::default(),
+                                (from, to),
+                                None,
+                                None,
+                                |_| (),
+                            ),
+                            None => Some(Vec::new()),
+                        })
+                        .collect::<Option<Vec<_>>>()
+                };
+                for blocks in blocks.chunks(64) {
+                    for (block, counts) in blocks.iter().zip(crate::rollup::each(blocks, read)) {
+                        let Some(counts) = counts else {
                             continue;
                         };
-                        for count in rollup.counts(index, &Default::default(), (from, to), None) {
-                            if let Some(value) = count.value {
+                        if keys.iter().any(Option::is_none) {
+                            let names = block_tag_names(
+                                std::slice::from_ref(block),
+                                self.limits.max_query_spans,
+                            )?;
+                            let carries = keys.iter().zip(scopes).any(|(index, scope)| {
+                                index.is_none()
+                                    && match scope {
+                                        Scope::Resource => &names[0].resource,
+                                        _ => &names[0].span,
+                                    }
+                                    .may_carry(key)
+                            });
+                            if carries {
+                                continue;
+                            }
+                        }
+                        for (counts, &scope) in counts.into_iter().zip(scopes) {
+                            for value in counts.into_iter().filter_map(|count| count.value) {
                                 values.insert(rolled_tag(value, scope, key));
                                 if values.len() >= discovery.limit {
                                     return Ok(values);
                                 }
                             }
                         }
+                        skip.insert(block.id);
                     }
-                    skip.insert(block.id);
                 }
             }
-            self.visit_except(tenant, &discovery.filters, from, to - 1, &skip, |entry| {
-                let time = entry.span.start_time_unix_nano;
-                if time < from || time >= to {
-                    return true;
-                }
-                let mut added = false;
-                for &scope in scopes {
-                    if scope == Scope::Resource
-                        && !resource_contexts.insert(std::sync::Arc::as_ptr(&entry.context))
-                    {
-                        continue;
+            let reads = [key];
+            let reads = Some(reads.as_slice());
+            self.visit_except(
+                tenant,
+                &discovery.filters,
+                from,
+                to - 1,
+                &skip,
+                reads,
+                |entry| {
+                    let time = entry.span.start_time_unix_nano;
+                    if time < from || time >= to {
+                        return true;
                     }
-                    if let Some(value) = entry_value(entry, scope, key) {
-                        added |= values.insert(value.wire());
-                        if values.len() >= discovery.limit {
-                            stopped = true;
-                            return false;
+                    let mut added = false;
+                    for &scope in scopes {
+                        if scope == Scope::Resource
+                            && !resource_contexts.insert(std::sync::Arc::as_ptr(&entry.context))
+                        {
+                            continue;
+                        }
+                        if let Some(value) = entry_value(entry, scope, key) {
+                            added |= values.insert(value.wire());
+                            if values.len() >= discovery.limit {
+                                stopped = true;
+                                return false;
+                            }
                         }
                     }
-                }
-                stale = if added { 0 } else { stale + 1 };
-                stopped = discovery.max_stale.is_some_and(|limit| stale >= limit);
-                !stopped
-            })?;
+                    stale = if added { 0 } else { stale + 1 };
+                    stopped = discovery.max_stale.is_some_and(|limit| stale >= limit);
+                    !stopped
+                },
+            )?;
         }
         Ok(values)
     }
@@ -1926,7 +2189,12 @@ impl Reader {
         };
         let mut matched: BTreeMap<TraceId, SpanSet> = BTreeMap::new();
         let began = std::time::Instant::now();
-        self.visit(tenant, filters, start, end, |entry| {
+        let reads: Vec<&str> = named
+            .iter()
+            .filter(|(scope, _)| *scope == Scope::Span)
+            .map(|(_, key)| *key)
+            .collect();
+        self.visit(tenant, filters, start, end, Some(&reads), |entry| {
             if matched.len() < limit || matched.contains_key(&entry.trace_id) {
                 let set = matched.entry(entry.trace_id).or_insert_with(|| SpanSet {
                     spans: Vec::new(),
@@ -2064,6 +2332,8 @@ impl Engine {
         }
         for blocks in sealed.values() {
             sealed::warm(blocks.clone());
+            crate::rollup::repack_apart(blocks.clone());
+            crate::columns::fill_apart(blocks.clone());
         }
         let mut covered = Covered::default();
         let journal = Journal::open(
@@ -2181,6 +2451,7 @@ impl Engine {
             sampling_ppm,
             root: path.into(),
             unmergeable: BTreeSet::new(),
+            unthinnable: BTreeSet::new(),
         })
     }
     /// Ingests and syncs: durable on return.
@@ -2433,7 +2704,7 @@ impl Engine {
             let mut hours = BTreeMap::<u64, Vec<Arc<Sealed>>>::new();
             for block in blocks {
                 let hour = block.min_time / HOUR_NS;
-                if hour < settled {
+                if hour < settled && !block.thinned {
                     hours.entry(hour).or_default().push(block.clone());
                 }
             }
@@ -2457,8 +2728,61 @@ impl Engine {
                     tenant: tenant.clone(),
                     inputs,
                     indexes: self.indexes.clone(),
+                    thin: None,
                 });
             }
+        }
+        None
+    }
+
+    /// The next hour to thin, if any: the oldest whose blocks hold nothing
+    /// newer than `before` and are not thinned yet. Blocks go by their
+    /// latest span, as retention does: one sealed today with a single span
+    /// of that hour waits until all of it is old.
+    ///
+    /// The journal is checkpointed first: it may still hold spans of these
+    /// blocks, and a replay would bring back the ones dropped.
+    pub fn thinning(&mut self, before: u64, rules: Thin) -> Result<Option<Compaction>, Error> {
+        let job = self.next_thinning(before, rules);
+        if job.is_some() {
+            self.checkpoint()?;
+        }
+        Ok(job)
+    }
+
+    fn next_thinning(&self, before: u64, rules: Thin) -> Option<Compaction> {
+        for (tenant, blocks) in &self.sealed {
+            let mut hours = BTreeMap::<u64, Vec<Arc<Sealed>>>::new();
+            for block in blocks {
+                let hour = block.min_time / HOUR_NS;
+                if !block.thinned
+                    && block.max_time < before
+                    && !self.unthinnable.contains(&(tenant.clone(), hour))
+                {
+                    hours.entry(hour).or_default().push(block.clone());
+                }
+            }
+            let Some((_, mut inputs)) = hours.pop_first() else {
+                continue;
+            };
+            inputs.truncate(MERGE_INPUTS);
+            let start = inputs.iter().map(|block| block.min_time).min()?;
+            let end = inputs.iter().map(|block| block.max_time).max()?;
+            let neighbours = blocks
+                .iter()
+                .filter(|block| {
+                    block.overlaps(start.saturating_sub(HOUR_NS), end.saturating_add(HOUR_NS))
+                        && !inputs.iter().any(|input| Arc::ptr_eq(block, input))
+                })
+                .cloned()
+                .collect();
+            return Some(Compaction {
+                root: self.root.clone(),
+                tenant: tenant.clone(),
+                inputs,
+                indexes: self.indexes.clone(),
+                thin: Some((rules, neighbours)),
+            });
         }
         None
     }
@@ -2466,8 +2790,12 @@ impl Engine {
     /// Leaves the hour of a failed merge alone from now on.
     pub fn give_up(&mut self, job: &Compaction) {
         if let Some(block) = job.inputs.first() {
-            self.unmergeable
-                .insert((job.tenant.clone(), block.min_time / HOUR_NS));
+            let failed = if job.thin.is_some() {
+                &mut self.unthinnable
+            } else {
+                &mut self.unmergeable
+            };
+            failed.insert((job.tenant.clone(), block.min_time / HOUR_NS));
         }
     }
 
@@ -2738,6 +3066,8 @@ pub struct Compaction {
     tenant: String,
     inputs: Vec<Arc<Sealed>>,
     indexes: IndexPolicy,
+    /// Keep only the traces these rules choose, given the blocks around.
+    thin: Option<(Thin, Vec<Arc<Sealed>>)>,
 }
 
 /// A merge's block, open and ready to be searched.
@@ -2750,11 +3080,24 @@ impl Compaction {
     pub fn run(&self) -> Result<Merged, Error> {
         let began = std::time::Instant::now();
         let inputs: Vec<&Sealed> = self.inputs.iter().map(Arc::as_ref).collect();
-        let path = sealed::merge(&self.root, &self.tenant, &inputs, &self.indexes)?;
+        let keep = self
+            .thin
+            .as_ref()
+            .map(|(rules, around)| crate::thin::choose(&self.inputs, around, rules))
+            .transpose()?;
+        let path = sealed::merge(
+            &self.root,
+            &self.tenant,
+            &inputs,
+            &self.indexes,
+            keep.as_ref(),
+        )?;
         tracing::info!(
             tenant = self.tenant,
             inputs = inputs.len(),
             merge_ms = began.elapsed().as_millis() as u64,
+            traces = inputs.iter().map(|block| block.traces).sum::<u64>(),
+            kept = keep.as_ref().map(std::collections::HashSet::len),
             "wrote merged trace block"
         );
         let merged = Arc::new(sealed::open_one(&path, &self.tenant)?);
@@ -2964,6 +3307,9 @@ mod seal_tests {
             "{ span.http.status_code = 500 }",
             "{ status = error }",
             "{ name = \"op-3\" && resource.service.name = \"svc-2\" }",
+            "{ name =~ \"op-[12]\" && span.http.status_code >= 500 }",
+            "{ span.http.status_code != 500 && (kind = server || status = error) }",
+            "{ span.nothing = \"x\" }",
         ] {
             let raw = format!(
                 "q={}&start={from}&end={to}&limit=1000&spss=10",
@@ -2993,6 +3339,7 @@ mod seal_tests {
             "{ } | count_over_time() by (resource.service.name)",
             "{ span.http.status_code = 500 } | rate()",
             "{ } | quantile_over_time(duration, .5, .9) by (name)",
+            "{ name = \"op-3\" && kind = server } | rate() by (span.http.status_code)",
         ] {
             let raw = format!(
                 "q={}&start={}&end={}&step=300&exemplars=0",
@@ -3223,6 +3570,162 @@ mod seal_tests {
     }
 
     #[test]
+    fn queries_share_the_decode_threads_and_always_get_one() {
+        // Other tests query at the same time: only bounds hold here.
+        let held: Vec<DecodeThreads> = (0..8).map(|_| DecodeThreads::take(6)).collect();
+        assert!(held.iter().all(|threads| (1..=5).contains(&threads.0)));
+        assert_eq!(held.last().unwrap().0, 1);
+        assert!(held.iter().map(|threads| threads.0).sum::<usize>() <= 5 + held.len());
+        assert_eq!(DecodeThreads::take(0).0, 1);
+    }
+
+    /// What `visit` finds in sealed blocks is what decoding every span and
+    /// filtering afterwards finds. Structural queries are compared here and
+    /// not in `answers`: parents are followed within a block, so a trace
+    /// split between two blocks answers less than one held in memory.
+    #[test]
+    fn sieved_frames_answer_as_decoded_ones() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut engine = filled(&dir.path().join("sealed"), sealing_limits());
+        engine.seal_head().unwrap();
+        for merged in [false, true] {
+            if merged {
+                compact_all(&mut engine);
+            }
+            let mut matched = 0;
+            for query in [
+                "{}",
+                "{ resource.service.name = \"svc-1\" }",
+                "{ name =~ \"op-[12]\" && span.http.status_code >= 500 }",
+                "{ span.http.status_code != 500 && (kind = server || status = error) }",
+                "{ resource.service.name = \"svc-1\" } >> { status = error }",
+                "{ resource.service.name = \"svc-1\" } > { resource.service.name = \"svc-1\" }",
+                "{ } > { name = \"op-3\" }",
+                "{ span.http.status_code = 500 } >> { }",
+                "{ name = \"op-0\" } >> { name = \"op-1\" } >> { duration > 1ms }",
+                "{ span.nothing = \"x\" } >> { }",
+            ] {
+                for (from, to) in [(0, 4 * 3600), (1800, 2400)] {
+                    let raw = format!(
+                        "q={}&start={}&end={}&limit=1000&spss=10",
+                        url::form_urlencoded::byte_serialize(query.as_bytes()).collect::<String>(),
+                        BASE / SECOND + from,
+                        BASE / SECOND + to,
+                    );
+                    let search = crate::tempo::search(&raw).unwrap();
+                    let mut expected = BTreeSet::new();
+                    for block in engine.sealed.get("alpha").unwrap() {
+                        for frame in 0..block.frame_count() as u32 {
+                            let mut traces: BTreeMap<TraceId, BTreeMap<SpanId, Entry>> =
+                                BTreeMap::new();
+                            for entry in block.entries(frame).unwrap() {
+                                traces
+                                    .entry(entry.trace_id)
+                                    .or_default()
+                                    .insert(entry.span_id, entry);
+                            }
+                            for spans in traces.values() {
+                                for entry in spans.values() {
+                                    if entry.span.start_time_unix_nano <= search.end
+                                        && entry.span.end_time_unix_nano >= search.start
+                                        && search.filters.iter().all(|f| f.matches(entry))
+                                        && search.filters.iter().all(|f| {
+                                            f.ancestors.as_ref().is_none_or(|chain| {
+                                                ancestors_match(spans, entry, chain)
+                                            })
+                                        })
+                                    {
+                                        expected.insert((entry.trace_id, entry.span_id));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // From the frames, from the columns, and from the
+                    // frames the columns point at.
+                    for reads in [None, Some([].as_slice()), Some(["custom"].as_slice())] {
+                        let mut found = BTreeSet::new();
+                        let visit = |entry: &Entry| {
+                            assert!(found.insert((entry.trace_id, entry.span_id)));
+                            true
+                        };
+                        engine
+                            .visit(
+                                "alpha",
+                                &search.filters,
+                                search.start,
+                                search.end,
+                                reads,
+                                visit,
+                            )
+                            .unwrap();
+                        assert_eq!(found, expected, "{query} {from}-{to} {merged} {reads:?}");
+                    }
+                    matched += usize::from(!expected.is_empty());
+                }
+            }
+            assert!(matched >= 14, "{matched} of 20 cases had a match");
+        }
+    }
+
+    #[test]
+    fn a_search_that_fills_early_reads_no_frame_times() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut engine = filled(&dir.path().join("sealed"), sealing_limits());
+        compact_all(&mut engine);
+        let blocks = engine.sealed.get("alpha").unwrap().clone();
+        // A window inside one merged block, as a slice of a day is.
+        let block = blocks
+            .iter()
+            .max_by_key(|block| block.max_time - block.min_time)
+            .unwrap();
+        let quarter = (block.max_time - block.min_time) / 4;
+        let (start, end) = (block.min_time + quarter, block.min_time + 2 * quarter);
+        assert!(block.narrow(start, end));
+        // A merge leaves them cached; a restart or newer blocks drop them.
+        for block in &blocks {
+            block.forget_times();
+        }
+        let mut found = 0;
+        engine
+            .visit("alpha", &[], start, end, Some(&[]), |_| {
+                found += 1;
+                found < 10
+            })
+            .unwrap();
+        assert_eq!(found, 10);
+        assert!(blocks.iter().all(|block| block.cached_times().is_none()));
+    }
+
+    #[test]
+    fn a_trace_read_near_its_time_is_whole_and_far_from_it_is_absent() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut engine = filled(&dir.path().join("sealed"), sealing_limits());
+        engine.seal_head().unwrap();
+        compact_all(&mut engine);
+        let mut absent = 0;
+        for n in 0..TRACES {
+            let at = BASE + n * 5 * SECOND;
+            let whole = engine.trace("alpha", trace_id(n)).unwrap();
+            assert!(whole.is_some(), "trace {n}");
+            let near = (at - 3_600 * SECOND, at + 3_600 * SECOND);
+            assert_eq!(
+                engine.trace_near("alpha", trace_id(n), near).unwrap(),
+                whole,
+                "trace {n}"
+            );
+            let far = (at + 24 * 3_600 * SECOND, u64::MAX);
+            absent += u64::from(
+                engine
+                    .trace_near("alpha", trace_id(n), far)
+                    .unwrap()
+                    .is_none(),
+            );
+        }
+        assert_eq!(absent, TRACES);
+    }
+
+    #[test]
     fn merged_blocks_answer_as_memory_does_and_survive_reopening() {
         let dir = tempfile::tempdir().unwrap();
         let expected = answers(&filled(&dir.path().join("memory"), memory_limits()));
@@ -3262,8 +3765,93 @@ mod seal_tests {
             rollups, after,
             "every block has its rollup, no input's is left"
         );
-        assert_eq!(files.len(), blocks + rollups + summaries);
+        let columns = files
+            .iter()
+            .filter(|path| crate::timeline::is_timeline(path))
+            .count();
+        assert_eq!(columns, after, "every block has its columns");
+        assert_eq!(files.len(), blocks + rollups + summaries + columns);
         assert_same(&expected, &answers(&reopened));
+    }
+
+    #[test]
+    fn answers_are_the_same_with_and_without_column_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("sealed");
+        let engine = filled(&path, sealing_limits());
+        let blocks: Vec<_> = engine.sealed["alpha"].clone();
+        let forget = || {
+            blocks
+                .iter()
+                .for_each(|block| crate::timeline::forget(block.id))
+        };
+        // Chains too: a block's own spans only, so no engine without blocks
+        // says what they are to be.
+        let answers = |engine: &Engine| {
+            let mut out = answers(engine);
+            for query in [
+                "{ name = \"op-0\" } >> { kind = client } | rate() by (span.server.address)",
+                "{ span.http.status_code = 500 } > { } | quantile_over_time(duration, .5) by (name)",
+                "{ kind = server } >> { kind = client && span.server.address = \"db-1\" } | rate()",
+            ] {
+                let raw = format!(
+                    "q={}&start={}&end={}&step=300&exemplars=0",
+                    url::form_urlencoded::byte_serialize(query.as_bytes()).collect::<String>(),
+                    BASE / SECOND,
+                    BASE / SECOND + 3 * 3600,
+                );
+                let parsed = crate::metrics::Query::parse(&raw, false).unwrap();
+                let response = parsed.run(engine, "alpha").unwrap();
+                let response = serde_json::to_string(&response).unwrap();
+                assert!(response.contains("samples"), "{query}");
+                out.push(response);
+            }
+            out
+        };
+        let expected = answers(&engine);
+        for block in &blocks {
+            std::fs::remove_file(crate::timeline::path_of(block.path())).unwrap();
+        }
+        forget();
+        assert_same(&expected, &answers(&engine));
+        // Written again from the blocks or from the columns an earlier
+        // version left, or damaged, they change nothing.
+        for block in &blocks {
+            assert!(crate::columns::write_missing(block).unwrap());
+            assert!(!crate::columns::write_missing(block).unwrap());
+        }
+        assert_same(&expected, &answers(&engine));
+        for block in &blocks {
+            let file = crate::timeline::path_of(block.path());
+            std::fs::remove_file(&file).unwrap();
+            crate::columns::Writer::write(block);
+            crate::timeline::forget(block.id);
+        }
+        assert_same(&expected, &answers(&engine));
+        let kinds = || {
+            let kinds = sealed::walk(&path.join("blocks"));
+            (kinds.contains_key("col"), kinds.contains_key("tcl"))
+        };
+        assert_eq!(kinds(), (true, false));
+        for block in &blocks {
+            assert!(crate::columns::write_missing(block).unwrap());
+        }
+        assert_eq!(kinds(), (false, true), "replaced columns are left");
+        assert_same(&expected, &answers(&engine));
+        let damaged = crate::timeline::usage().3;
+        for (at, block) in blocks.iter().enumerate() {
+            let file = crate::timeline::path_of(block.path());
+            let mut bytes = artemis_vault::read(&file, u64::MAX).unwrap().unwrap();
+            // The columns of the first groups; every fifth, the footer.
+            let place = if at % 5 == 0 { bytes.len() - 60 } else { 40 };
+            for byte in &mut bytes[place..place + 8] {
+                *byte ^= 0x55;
+            }
+            artemis_vault::write(&file, &bytes).unwrap();
+        }
+        forget();
+        assert_same(&expected, &answers(&engine));
+        assert!(crate::timeline::usage().3 > damaged, "read and refused");
     }
 
     #[test]
@@ -3301,6 +3889,78 @@ mod seal_tests {
             let merged = job.run().unwrap();
             engine.finish_compaction(job, merged).unwrap();
         }
+    }
+
+    #[test]
+    fn thinned_hours_keep_failed_traces_whole_examples_and_the_sample() {
+        let dir = tempfile::tempdir().unwrap();
+        let full = filled(&dir.path().join("memory"), memory_limits());
+        let path = dir.path().join("sealed");
+        let mut engine = filled(&path, sealing_limits());
+        compact_all(&mut engine);
+        let rules = Thin {
+            after_secs: 86_400,
+            slow_ms: 60_000,
+            sample_ppm: 50_000,
+        };
+        assert!(
+            engine.thinning(BASE, rules).unwrap().is_none(),
+            "nothing is that old"
+        );
+        // Up to the second hour: a block newer than that stays whole.
+        let before = BASE + 7_200 * SECOND;
+        let whole = |engine: &Engine, n: u64| {
+            let trace = |engine: &Engine| engine.trace_spans("alpha", &trace_id(n)).unwrap().len();
+            (trace(engine), trace(&full))
+        };
+        let thin = |engine: &mut Engine, before: u64| {
+            while let Some(job) = engine.thinning(before, rules).unwrap() {
+                let thinned = job.run().unwrap();
+                engine.finish_compaction(job, thinned).unwrap();
+            }
+        };
+        thin(&mut engine, before);
+        let newer = (0..TRACES)
+            .filter(|n| n * 5 > 7_200 + 60)
+            .collect::<Vec<_>>();
+        assert!(!newer.is_empty());
+        for n in newer {
+            let (left, all) = whole(&engine, n);
+            assert_eq!(left, all, "{n} is newer");
+        }
+        thin(&mut engine, u64::MAX);
+        let mut kept = Vec::new();
+        for n in 0..TRACES {
+            let (left, all) = whole(&engine, n);
+            let sampled = sealed::trace_hash(&trace_id(n)) % 1_000_000 < 50_000;
+            if n.is_multiple_of(11) || sampled {
+                assert_eq!(left, all, "{n} failed or is sampled");
+            }
+            if left > 0 {
+                kept.push(n);
+            }
+        }
+        let share = kept.len() as f64 / TRACES as f64;
+        assert!((0.1..0.25).contains(&share), "{share} kept");
+        // Every service has a trace that neither failed nor is slow in each
+        // quarter hour.
+        for quarter in 1..11 {
+            for service in 0..3 {
+                assert!(
+                    kept.iter()
+                        .any(|n| n * 5 / 900 == quarter && n % 3 == service)
+                );
+            }
+        }
+        assert!(engine.compaction().is_none());
+        assert!(engine.thinning(u64::MAX, rules).unwrap().is_none());
+        let expected = answers(&engine);
+        let blocks = engine.sealed_blocks().0;
+        drop(engine);
+        let mut reopened = open(&path, sealing_limits());
+        assert_eq!(reopened.sealed_blocks().0, blocks);
+        assert!(reopened.thinning(u64::MAX, rules).unwrap().is_none());
+        assert_same(&expected, &answers(&reopened));
     }
 
     #[test]
@@ -3747,6 +4407,156 @@ mod seal_tests {
         assert_eq!(rolled, answer());
     }
 
+    /// Facets under filters, calls and requests with their quantiles: the
+    /// wide rows, counted while a block is written or again from its columns,
+    /// answer as decoding the blocks does.
+    #[test]
+    fn wide_rollups_answer_as_decoded_spans() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut engine = open(&dir.path().join("wide"), sealing_limits());
+        let word = |words: &[&str], n: usize| words[n % words.len()].to_owned();
+        let string = |key: &str, value: String| text(key, any_value::Value::StringValue(value));
+        for batch in 0..12usize {
+            let spans = |service: usize| {
+                (0..60usize)
+                    .map(|n| {
+                        let seed = batch * 7919 + service * 104_729 + n * 31;
+                        let start = BASE + (batch * 300 + seed % 290) as u64 * SECOND;
+                        let mut attributes = vec![
+                            string("server.address", word(&["db", "api", "10.0.0.9"], seed / 3)),
+                            text(
+                                "server.port",
+                                any_value::Value::IntValue(80 + (seed % 3) as i64),
+                            ),
+                            string("client.address", format!("10.1.0.{}", seed % 9)),
+                            string("http.method", word(&["GET", "POST"], seed / 5)),
+                        ];
+                        if n % 3 > 0 {
+                            attributes.push(text(
+                                "http.response.status_code",
+                                any_value::Value::IntValue([200, 404, 500][seed % 3]),
+                            ));
+                        }
+                        if n % 4 == 0 {
+                            attributes.push(string(
+                                "db.operation.name",
+                                word(&["SELECT", "INSERT"], seed),
+                            ));
+                        }
+                        Span {
+                            trace_id: trace_id((batch * 1000 + n / 4) as u64).to_vec(),
+                            span_id: ((batch * 100_000 + service * 1000 + n + 1) as u64)
+                                .to_be_bytes()
+                                .to_vec(),
+                            name: word(&["GET /a", "GET /b", "poll", "SELECT x"], seed / 2),
+                            kind: (seed % 6) as i32,
+                            start_time_unix_nano: start,
+                            end_time_unix_nano: start
+                                + (seed % 13) as u64 * 777_777
+                                + (seed % 2) as u64,
+                            attributes,
+                            status: (!seed.is_multiple_of(4)).then(|| Status {
+                                code: (seed % 4) as i32 - 1,
+                                message: if seed % 4 == 3 {
+                                    "failed".into()
+                                } else {
+                                    String::new()
+                                },
+                            }),
+                            ..Default::default()
+                        }
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let request = ExportTraceServiceRequest {
+                resource_spans: (0..3)
+                    .map(|service| ResourceSpans {
+                        resource: Some(Resource {
+                            attributes: vec![
+                                string("service.name", format!("svc-{service}")),
+                                string("k8s.cluster.name", word(&["c1", "c2"], service)),
+                                string("artemis.project", "p".into()),
+                                string("service.version", format!("v{}", batch % 2)),
+                            ],
+                            ..Default::default()
+                        }),
+                        scope_spans: vec![ScopeSpans {
+                            spans: spans(service),
+                            ..Default::default()
+                        }],
+                        ..Default::default()
+                    })
+                    .collect(),
+            };
+            engine.ingest("alpha", request).unwrap();
+            engine.seal_head().unwrap();
+        }
+        let blocks: Vec<Arc<Sealed>> = engine.sealed["alpha"].clone();
+        assert!(blocks.len() > 2);
+        let base = BASE / SECOND;
+        let rolled = || crate::metrics::ROLLED_BLOCKS.load(std::sync::atomic::Ordering::Relaxed);
+        let answers = |expect_rolled: bool| -> Vec<serde_json::Value> {
+            let mut out = Vec::new();
+            for q in [
+                "{ status = error } | count_over_time() by (span.http.method)",
+                "{ status = error && resource.k8s.cluster.name = \"c1\" } | count_over_time() by (kind)",
+                "{ resource.service.name = \"svc-1\" && name = \"GET /a\" && (kind = server || kind = consumer) } | rate()",
+                "{ kind = server && span.http.response.status_code >= 400 && name !~ \"poll.*\" } | rate() by (name, span.http.response.status_code)",
+                "{ (status = error || span.http.response.status_code >= 500) && resource.service.version != \"v0\" } | rate() by (resource.service.name, status)",
+                "{ kind = client && name =~ \"GET.*\" } | rate() by (name, span.server.address, span.server.port)",
+                "{ kind = client && span.db.operation.name != nil } | count_over_time() by (span.db.operation.name)",
+                "{ kind = client && name =~ \"GET.*\" } | histogram_over_time(duration) by (name, span.server.address)",
+                "{ (kind = client || kind = producer) } | histogram_over_time(duration)",
+                "{ kind = server } | rate() by (name, span.client.address)",
+                "{ (kind = server || kind = consumer) && status != error } | histogram_over_time(duration) by (name)",
+            ] {
+                for (start, end, step) in [
+                    (base, base + 3600, 3600),
+                    (base + 300, base + 2400, 60),
+                    (base + 77, base + 3001, 300),
+                ] {
+                    let raw = format!(
+                        "q={}&start={start}&end={end}&step={step}&exemplars=0",
+                        url::form_urlencoded::byte_serialize(q.as_bytes()).collect::<String>()
+                    );
+                    let before = rolled();
+                    let response = crate::metrics::Query::parse(&raw, false)
+                        .unwrap()
+                        .run(&engine, "alpha")
+                        .unwrap();
+                    assert!(!expect_rolled || rolled() > before, "{q}");
+                    out.push(rounded(serde_json::to_value(&response).unwrap()));
+                }
+            }
+            out
+        };
+        let written = answers(true);
+        let series = |answer: &serde_json::Value| answer["series"].as_array().unwrap().len();
+        assert!(written.iter().all(|answer| series(answer) > 0));
+        for block in &blocks {
+            std::fs::remove_file(crate::rollup::path_of(block.path())).unwrap();
+        }
+        let columns = answers(false);
+        assert_eq!(written, columns);
+        // Counted again, from the columns: nothing of the frames is read.
+        for block in &blocks {
+            let mut builder = crate::rollup::Builder::default();
+            assert!(crate::columns::every(
+                block,
+                &crate::rollup::reads(),
+                |entry| builder.add(entry)
+            ));
+            crate::rollup::write(block.path(), builder);
+        }
+        assert_eq!(written, answers(true));
+        for block in &blocks {
+            std::fs::remove_file(crate::rollup::path_of(block.path())).unwrap();
+            std::fs::remove_file(crate::timeline::path_of(block.path())).unwrap();
+            crate::timeline::forget(block.id);
+        }
+        assert_eq!(written, answers(false));
+    }
+
     /// Tag values of rollup keys read from sealed blocks' rollups answer
     /// as decoding every span does.
     #[test]
@@ -3812,7 +4622,7 @@ mod seal_tests {
             let kept = engine.tag_names("alpha", &discovery, &scopes).unwrap();
             let mut decoded = [BTreeSet::new(), BTreeSet::new()];
             engine
-                .visit("alpha", &[], start, end, |entry| {
+                .visit("alpha", &[], start, end, None, |entry| {
                     for (scope, keys) in scopes.iter().zip(&mut decoded) {
                         for attr in attributes(entry, *scope) {
                             if tag_value(attr).is_some() {

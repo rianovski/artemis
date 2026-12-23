@@ -174,6 +174,9 @@ func (s *Service) sharedFresh(ctx context.Context, key string, r Range, fresh, s
 	}
 	entry, ok := s.cache[key]
 	age := now.Sub(entry.at)
+	if ok && age <= staleFor && entry.holes {
+		leftOut(ctx)
+	}
 	if ok && age <= min(fresh, entry.fresh()) {
 		s.mu.Unlock()
 		return entry.value, nil
@@ -209,14 +212,18 @@ func (s *Service) startSharedFor(ctx context.Context, key string, fresh, staleFo
 func (s *Service) runShared(parent context.Context, key string, fresh, staleFor time.Duration, call *sharedCall, read func(context.Context) (any, error)) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), sharedReadTimeout)
 	defer cancel()
+	// A read inside this one waits for whole answers: kept as part of this
+	// answer, a part would pass for all there is.
+	ctx = context.WithValue(ctx, allowPartialKey{}, false)
 	call.value, call.err = read(context.WithValue(ctx, sharedCallKey{}, call.progress))
-	if holes, ok := call.value.(shortLived); ok && call.err == nil && holes.hasHoles() {
+	left := call.progress.hasHoles()
+	if holes, ok := call.value.(shortLived); left || ok && call.err == nil && holes.hasHoles() {
 		fresh = min(fresh, traceFreshMin)
 	}
 	s.mu.Lock()
 	delete(s.inflight, key)
 	if call.err == nil {
-		entry := cacheEntry{at: s.now(), value: call.value, ttl: fresh, keep: staleFor}
+		entry := cacheEntry{at: s.now(), value: call.value, ttl: fresh, keep: staleFor, holes: left}
 		s.store(key, entry)
 		// Kept for the next API start too (kept_answers.go).
 		if s.keeper != nil {
@@ -287,7 +294,10 @@ func (s *Service) sharedNoWaitFor(ctx context.Context, key string, r Range, stal
 	}
 	entry, ok := s.cache[key]
 	age := now.Sub(entry.at)
-	if ok && age <= fresh {
+	if ok && age <= staleFor && entry.holes {
+		leftOut(ctx)
+	}
+	if ok && age <= min(fresh, entry.fresh()) {
 		return entry.value, true
 	}
 	s.startSharedFor(ctx, key, fresh, staleFor, read)
@@ -296,6 +306,50 @@ func (s *Service) sharedNoWaitFor(ctx context.Context, key string, r Range, stal
 		return entry.value, true
 	}
 	return nil, false
+}
+
+// sharedWithin is shared for a part a page waits for only a little: the
+// answer if one is fresh or no older than staleFor (while it is read again),
+// else what the read brings within wait. ok is false when it has not by then;
+// the read goes on, a later call has it, and the answer being made is marked
+// as lacking it (leftOut).
+func (s *Service) sharedWithin(ctx context.Context, key string, fresh, staleFor, wait time.Duration, read func(context.Context) (any, error)) (value any, ok bool) {
+	s.mu.Lock()
+	if s.inflight == nil {
+		s.inflight = map[string]*sharedCall{}
+	}
+	entry, kept := s.cache[key]
+	age := s.now().Sub(entry.at)
+	if kept && age <= staleFor && entry.holes {
+		leftOut(ctx)
+	}
+	if kept && age <= min(fresh, entry.fresh()) {
+		s.mu.Unlock()
+		return entry.value, true
+	}
+	call := s.startSharedFor(ctx, key, fresh, staleFor, read)
+	s.mu.Unlock()
+	if kept && age <= staleFor {
+		return entry.value, true
+	}
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-call.done:
+		value, err := call.answer(ctx)
+		return value, err == nil
+	case <-timer.C:
+	case <-ctx.Done():
+	}
+	leftOut(ctx)
+	return nil, false
+}
+
+// lastAnswer is what was last read for key, however old; nil when nothing was.
+func (s *Service) lastAnswer(key string) any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cache[key].value
 }
 
 // keepWarm records that a page asked for key now, so the warmer repeats it;

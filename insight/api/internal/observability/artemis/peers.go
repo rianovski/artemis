@@ -50,6 +50,16 @@ type Peer struct {
 // peerTTL is how long the resolver's two reads are reused.
 const peerTTL = 60 * time.Second
 
+const (
+	// traceNamesWait is how long a page waits for what only names or sorts
+	// its rows and comes from the trace store (peer names, health checks): up
+	// to 8-10 s on a busy hub, on top of the page's own reads. Past it the
+	// page answers without and is read again within traceFreshMin (leftOut).
+	traceNamesWait = 1500 * time.Millisecond
+	// peerSpansStale is how long the last span names are used while they are read again.
+	peerSpansStale = 6 * time.Hour
+)
+
 // addrInfo is what the client spans say about calls to one address.
 type addrInfo struct {
 	Port   int
@@ -96,8 +106,9 @@ func newPeerTable(w Workspace) *peerTable {
 
 // peerResolver reads the two things names come from (pod addresses and client
 // spans), cached for a minute per workspace. It always returns a usable
-// table: a failed read leaves that part empty, so classification falls back
-// to the address and port, and err says what failed.
+// table: a read that failed or takes too long leaves that part empty, so
+// classification falls back to the address and port; err is a failed metrics
+// read.
 func (s *Service) peerResolver(ctx context.Context, w Workspace, r Range) (*peerTable, error) {
 	key := "peers|" + w.Key()
 	s.mu.Lock()
@@ -112,82 +123,102 @@ func (s *Service) peerResolver(ctx context.Context, w Workspace, r Range) (*peer
 	if !r.End.IsZero() {
 		at = r.End
 	}
-	// firstErr is a failed metrics read (pods, tags, owners): without those the
-	// table is not kept. tempoErr is a failed span read: the table is kept for a
-	// shorter while, or every page re-ran the reads that had just timed out.
-	var firstErr, tempoErr error
 	cluster := quote(w.Cluster)
 	// Only the workspace's own pods are named: another project's services
 	// are not this workspace's to see.
-	pods, err := s.q.Query(ctx, inPods(w, fmt.Sprintf(`max by (cluster, namespace, pod, pod_ip) (kube_pod_info{cluster=%s,pod_ip!=""})`, cluster)), at)
-	if err != nil {
-		firstErr = err
+	queries := []string{
+		inPods(w, fmt.Sprintf(`max by (cluster, namespace, pod, pod_ip) (kube_pod_info{cluster=%s,pod_ip!=""})`, cluster)),
+		fmt.Sprintf(`group by (namespace, pod, service) (artemis_pod_tags{cluster=%s,project=%s,service!=""})`, cluster, quote(w.Project)),
+		inPods(w, fmt.Sprintf(`max by (cluster, namespace, pod, owner_kind, owner_name) (artemis_pod_owner{cluster=%s})`, cluster)),
+		fmt.Sprintf(`group by (namespace, k8s_service, service) (artemis_service_backend{cluster=%s,project=%s,service!=""})`, cluster, quote(w.Project)),
 	}
-	tags, err := s.q.Query(ctx, fmt.Sprintf(`group by (namespace, pod, service) (artemis_pod_tags{cluster=%s,project=%s,service!=""})`, cluster, quote(w.Project)), at)
-	if err != nil && firstErr == nil {
-		firstErr = err
+	read := make([][]Sample, len(queries))
+	failed := make([]error, len(queries))
+	var spans *peerSpans
+	named := true
+	var wg sync.WaitGroup
+	for i, q := range queries {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			read[i], failed[i] = s.q.Query(ctx, q, at)
+		}()
 	}
-	table.loadPods(pods, tags)
-	owners, err := s.q.Query(ctx, inPods(w, fmt.Sprintf(`max by (cluster, namespace, pod, owner_kind, owner_name) (artemis_pod_owner{cluster=%s})`, cluster)), at)
-	if err != nil && firstErr == nil {
-		firstErr = err
-	}
-	table.loadOwners(owners)
-	backends, err := s.q.Query(ctx, fmt.Sprintf(`group by (namespace, k8s_service, service) (artemis_service_backend{cluster=%s,project=%s,service!=""})`, cluster, quote(w.Project)), at)
-	if err != nil && firstErr == nil {
-		firstErr = err
-	}
-	table.loadAliases(backends)
 	if s.lt != nil {
-		// The last hour of client spans names the peers, whatever the range: the
-		// table is kept per workspace, not per range, and 24 hours of span
-		// metrics timed out (peers took 9-10 s of a 24h service page).
-		span := time.Hour
-		end := s.endOf(r)
-		// Every Tempo read at once inside one 8 s budget: one after another (8 s
-		// for the peer spans, 8 more for hairpins) the service page waited 12-16 s.
-		queries := append(peerSpansTraceQL(w), hairpinServerTraceQL(w), hairpinClientTraceQL(w))
-		results := make([][]Series, len(queries))
-		failed := make([]error, len(queries))
-		tctx, cancel := context.WithTimeout(ctx, 8*time.Second)
-		var wg sync.WaitGroup
-		for i, q := range queries {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				results[i], failed[i] = s.lt.TempoMetrics(tctx, q, end.Add(-span), end, stepFor(span))
-			}()
-		}
-		wg.Wait()
-		cancel()
-		spans := len(queries) - 2
-		for i := 0; i < spans; i++ {
-			if failed[i] != nil {
-				log.Printf("observability: peer names without span attributes for %s: %v", w.Key(), failed[i])
-				tempoErr = failed[i]
-				continue
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			spanKey := "peer-spans|" + w.Key()
+			value, ok := s.sharedWithin(ctx, spanKey, peerTTL, peerSpansStale, traceNamesWait, func(ctx context.Context) (any, error) {
+				return s.peerSpansRead(ctx, w, s.endOf(r), spanKey), nil
+			})
+			if named = ok; ok {
+				spans = value.(*peerSpans)
 			}
-			table.loadSpans(results[i])
+		}()
+	}
+	wg.Wait()
+	table.loadPods(read[0], read[1])
+	table.loadOwners(read[2])
+	table.loadAliases(read[3])
+	if spans != nil {
+		for _, series := range spans.clients {
+			table.loadSpans(series)
 		}
-		if failed[spans] == nil && failed[spans+1] == nil {
-			applyHairpins(table, results[spans], results[spans+1])
-		} else if tempoErr == nil {
-			tempoErr = cmp.Or(failed[spans], failed[spans+1])
+		if spans.hairpinServers != nil && spans.hairpinClients != nil {
+			applyHairpins(table, spans.hairpinServers, spans.hairpinClients)
 		}
 	}
-	// A table with nothing from the first read is not worth a minute; one
-	// without span names is kept three quarters of it (45 s), so a trace store
-	// that keeps timing out is not asked again by every page.
-	if firstErr == nil {
-		at := s.now()
-		if tempoErr != nil {
-			at = at.Add(-peerTTL / 4)
-		}
+	err := cmp.Or(failed...)
+	// A table with nothing from the metrics is not worth a minute, and one
+	// whose span names are still being read is made again with them.
+	if err == nil && named {
 		s.mu.Lock()
-		s.cache[key] = cacheEntry{at: at, value: table}
+		s.cache[key] = cacheEntry{at: s.now(), value: table}
 		s.mu.Unlock()
 	}
-	return table, cmp.Or(firstErr, tempoErr)
+	return table, err
+}
+
+// peerSpans is what the last hour of client spans says of the peers.
+type peerSpans struct {
+	clients                        [][]Series
+	hairpinServers, hairpinClients []Series
+}
+
+// peerSpansRead reads the last hour whatever the page's range: names are kept
+// per workspace, and 24 hours of span metrics timed out. Every query runs at
+// once inside one 8 s budget; one that fails keeps what it last said, so a
+// trace store that keeps timing out is neither asked by every page nor
+// costs the names already known.
+func (s *Service) peerSpansRead(ctx context.Context, w Workspace, end time.Time, key string) *peerSpans {
+	const span = time.Hour
+	queries := append(peerSpansTraceQL(w), hairpinServerTraceQL(w), hairpinClientTraceQL(w))
+	results := make([][]Series, len(queries))
+	if last, ok := s.lastAnswer(key).(*peerSpans); ok {
+		copy(results, append(append([][]Series{}, last.clients...), last.hairpinServers, last.hairpinClients))
+	}
+	tctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	var wg sync.WaitGroup
+	for i, q := range queries {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			series, err := s.lt.TempoMetrics(tctx, q, end.Add(-span), end, stepFor(span))
+			if err != nil {
+				log.Printf("observability: peer names without span attributes for %s: %v", w.Key(), err)
+				return
+			}
+			if series == nil {
+				series = []Series{}
+			}
+			results[i] = series
+		}()
+	}
+	wg.Wait()
+	n := len(queries) - 2
+	return &peerSpans{clients: results[:n], hairpinServers: results[n], hairpinClients: results[n+1]}
 }
 
 // peerSpanGroups is the most attributes Tempo groups a metrics query by; a

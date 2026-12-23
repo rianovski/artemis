@@ -360,7 +360,7 @@ func (s *Service) IssueSamples(ctx context.Context, w Workspace, r Range, i Issu
 		parts = append(parts, statusCondition(i.HTTPStatus))
 	}
 	end := s.endOf(r)
-	found, err := s.lt.TempoSearch(ctx, "{ "+strings.Join(parts, " && ")+" }", end.Add(-r.Duration), end, 20)
+	found, err := s.newestTraces(ctx, "{ "+strings.Join(parts, " && ")+" }", end.Add(-r.Duration), end, 20)
 	if err != nil {
 		return nil, err
 	}

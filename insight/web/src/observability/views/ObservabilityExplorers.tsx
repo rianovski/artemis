@@ -29,6 +29,7 @@ import { sharedPrefix } from "../domain/sharedPrefix.ts";
 import { useServiceLanguages } from "./useServiceLanguages.ts";
 import { Paged, usePaged } from "../components/Pager.tsx";
 import { logPages, samplePages, useMorePages } from "../components/OlderPages.tsx";
+import { useFillRows } from "../components/useFillRows.ts";
 
 // Observability phase 10.3: Datadog's explorers. A search bar with
 // key:value syntax and facets with counts on the left; the result as a list,
@@ -184,7 +185,7 @@ function TraceFlowTab({ api, workspace, range, tick, search, onService }: TabPro
   return <FlowMap flow={flow.data} error={flow.error} onService={onService} />;
 }
 
-/** One span, under 5 ms, no error, whose request is not in the trace store. */
+/** One span, under 5 ms, no error, whose request is not in the trace store (loneSpan in the API, which reads past these). */
 const isStray = (t: { spans: number; errors: number; duration_ms: number; root_missing?: boolean }) =>
   t.spans <= 1 && t.errors === 0 && t.duration_ms < 5 && t.root_missing !== false;
 
@@ -207,7 +208,9 @@ function TraceList({ api, workspace, range, tick, search, onTrace }: TabProps & 
   const strays = useMemo(() => search.trim() ? 0 : all.filter(isStray).length, [all, search]);
   const hideStray = strays > 0 && strays < all.length && !showStray;
   const rows = useMemo(() => (hideStray ? all.filter((t) => !isStray(t)) : [...all]).sort((a, b) => dir * (sort === "start" ? a.start.localeCompare(b.start) : a[sort] - b[sort])), [all, hideStray, sort, dir]);
-  const { page: shownRows, pager } = usePaged(rows, `${search}|${polls}|${showStray}|${sort}|${dir}|${range}`);
+  // As many rows as reach the end of the facets; the rest are on the next pages.
+  const fill = useFillRows(rows.length);
+  const { page: shownRows, pager } = usePaged(rows, `${search}|${polls}|${showStray}|${sort}|${dir}|${range}`, fill.size);
   const legend = useMemo(() => {
     const sums = new Map<string, number>();
     for (const t of flow.data?.traces ?? []) for (const s of t.services) sums.set(s.service, (sums.get(s.service) ?? 0) + s.self_ms);
@@ -224,7 +227,7 @@ function TraceList({ api, workspace, range, tick, search, onTrace }: TabProps & 
   const onSort = (id: TraceSort) => { if (id === sort) setDir(dir > 0 ? -1 : 1); else { setSort(id); setDir(-1); } };
   return <>
     {flow.data && allCapturedAlone(rows.map((t) => costs.get(t.trace_id)?.spans ?? data.traces.find((x) => x.trace_id === t.trace_id)?.spans)) && <div className="obs-callout" role="note">{ALONE_NOTE}</div>}
-    <section className={`card obs-trace-card${stale ? " is-stale" : ""}`} aria-label="Traces" aria-busy={stale}>
+    <section ref={fill.ref} className={`card obs-trace-card${stale ? " is-stale" : ""}`} aria-label="Traces" aria-busy={stale}>
       <header>
         <h3>Traces</h3>
         {(stale || isPending(data)) && <span className="obs-chip" role="status">{stale ? "Searching…" : "Reading more…"}</span>}
@@ -251,13 +254,14 @@ function SpanList({ api, workspace, range, tick, search, onTrace }: TabProps & {
   const pages = useMorePages(data, samplePages(spansOf, spanKey, (round) => api.spans(workspace.cluster, workspace.project, range, search, round)), `${workspace.cluster}|${workspace.project}|${range}|${search}`);
   const languages = useServiceLanguages(api, workspace);
   const prefix = useMemo(() => sharedPrefix(pages.rows.map((s) => s.service)), [pages.rows]);
+  const fill = useFillRows(pages.rows.length);
   if (error) return <LoadError message={error} />;
   if (!data) return <Skeleton lines={8} />;
   if (!data.spans.length) return <p className="muted obs-empty">No spans match this search in the selected range. Widen the range or remove a filter.</p>;
   return <>
-    <section className="card obs-trace-card" aria-label="Spans">
+    <section ref={fill.ref} className="card obs-trace-card" aria-label="Spans">
       <header><h3>Spans</h3>{isPending(data) && <span className="obs-chip" role="status">Reading more…</span>}<span className="muted">{plural(pages.rows.length, "match").replace("matchs", "matches")}, newest first</span></header>
-      <Paged rows={pages.rows} reset={`${search}|${range}`}>{(page, pager) => <><div className="table-wrap"><table className="obs-trace-table">
+      <Paged rows={pages.rows} reset={`${search}|${range}`} size={fill.size}>{(page, pager) => <><div className="table-wrap"><table className="obs-trace-table">
         <colgroup><col className="is-status" /><col className="is-date" /><col className="is-service" /><col /><col className="is-kind" /><col className="is-num" /></colgroup>
         <thead><tr><th aria-label="Status"></th><th>Date</th><ServiceHeader label="Service" prefix={prefix} /><th>Resource</th><th>Kind</th><th className="num">Duration</th></tr></thead>
         <tbody>{page.map((s) => <tr key={`${s.trace_id}/${s.span_id}`} tabIndex={0} onClick={() => onTrace(s.trace_id)} onKeyDown={(e) => { if (e.key === "Enter") onTrace(s.trace_id); }}>
@@ -383,7 +387,7 @@ function LogList({ api, workspace, range, tick, search, onOpen, onTrace }: TabPr
   return <>
     <label className="obs-check"><input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> Live (last 5 minutes, every 5 seconds)</label>
     {error ? <LoadError message={error} /> : !data ? <Skeleton lines={8} /> : <>
-      {!live && <LogVolume volume={data.volume} rangeKey={data.range} byLevel={data.volume_by_level ?? true} note={data.volume_note} />}
+      {!live && (data.pending?.includes("volume") ? <Skeleton lines={4} label="Loading log volume" /> : <LogVolume volume={data.volume} rangeKey={data.range} byLevel={data.volume_by_level ?? true} note={data.volume_note} />)}
       {!data.lines.length ? <p className="muted obs-empty">No matching logs in this range.</p> : <>
         <Paged rows={pages.rows} reset={`${search}|${range}|${live}`}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table obs-log-table">
           <thead><tr><th>Time</th><th>Service</th><th>Level</th><th>Message</th><th>Trace</th></tr></thead>

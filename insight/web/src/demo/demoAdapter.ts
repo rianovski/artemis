@@ -41,7 +41,7 @@ const OBSERVABILITY: Record<string, (p: Params) => unknown> = {
   "mobile-explorer": explore.mobileExplorer, "mobile-replay": explore.emptyReplay, "mobile-replay-data": explore.emptyReplay, "web-replay": explore.emptyReplay, "web-replay-data": explore.emptyReplay,
   synthetics: explore.synthetics,
   // Security and Azure
-  security: sec.security, "security-workload": sec.securityWorkload, "security-priorities": sec.securityPriorities, "security-trend": sec.securityTrend,
+  security: sec.security, "security-workload": sec.securityWorkload, "security-programs": sec.securityPrograms, "security-priorities": sec.securityPriorities, "security-trend": sec.securityTrend,
   "security-overview": sec.securityOverview, "security-cluster": sec.securityCluster, "security-checks": sec.securityChecks, "security-check": sec.securityCheck,
   "security-decisions": sec.securityDecisions, vulnerability: sec.vulnerability, advisory: sec.advisory, image: sec.image,
   "siem-signals": sec.siemSignals, "siem-signal": sec.siemSignal, "siem-rules": sec.siemRules,

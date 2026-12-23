@@ -63,7 +63,7 @@ func traceHasKind(t *OTLPTrace, kind string) bool {
 	return false
 }
 
-func (f *stitchTempo) TempoTrace(_ context.Context, id string) (*OTLPTrace, error) {
+func (f *stitchTempo) TempoTrace(_ context.Context, id string, _ TraceTime) (*OTLPTrace, error) {
 	if t, ok := f.traces[id]; ok {
 		return t, nil
 	}

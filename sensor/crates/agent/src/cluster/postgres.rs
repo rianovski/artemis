@@ -17,7 +17,7 @@
 use crate::model::{Labels, Out};
 use postgres::{Client, NoTls, Row};
 use serde::Deserialize;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Deserialize, Clone)]
@@ -77,7 +77,7 @@ fn tls_mode(dsn: &str) -> Tls {
 
 /// The DSN as a config. The postgres crate knows no `verify-ca` or
 /// `verify-full`, so they read as `require`; `tls_mode` keeps the difference.
-fn parse(dsn: &str) -> Result<postgres::Config, String> {
+pub(super) fn parse(dsn: &str) -> Result<postgres::Config, String> {
     let dsn = dsn
         .replace("sslmode=verify-full", "sslmode=require")
         .replace("sslmode=verify-ca", "sslmode=require");
@@ -141,7 +141,7 @@ fn server(c: &mut Client, dsn: &str) -> Result<Server, String> {
         .map_err(|e| e.to_string())?;
     let raw = format!("{}:{}:{}", text(&r, 0), text(&r, 1), text(&r, 2));
     let digest = ring::digest::digest(&ring::digest::SHA256, raw.as_bytes());
-    let cfg: postgres::Config = dsn.parse().map_err(|e: postgres::Error| e.to_string())?;
+    let cfg = parse(dsn)?;
     let host = match cfg.get_hosts().first() {
         Some(postgres::config::Host::Tcp(h)) => h.clone(),
         _ => String::new(),
@@ -463,64 +463,187 @@ fn statio_user_tables(c: &mut Client, e: &mut Emit, _: &Server) -> Result<(), St
     Ok(())
 }
 
-/// How many statements each database keeps, by total time, and how many an
-/// instance sends at most. Ranked per database: one busy database would
-/// otherwise take every place and the others' statements never show.
-const STATEMENTS_PER_DB: u32 = 50;
-const STATEMENTS_MAX: u32 = 500;
+/// How many statements each database always sends, by total time. Ranked per
+/// database: one busy database would otherwise take every place and the
+/// others' statements never show.
+const STATEMENTS_PER_DB: usize = 50;
+/// What an instance sends at most, with every statement that ran lately: the
+/// hub matches a trace's query against these, and a request's query is mostly
+/// a cheap one that total time never ranks (2026-12-23: one database's
+/// 100 heaviest statements were 127 of the 1530 calls it answered).
+const STATEMENTS_MAX: usize = 2000;
+/// How long a statement is sent after it last ran: the hub looks back a day.
+const STATEMENT_KEPT: f64 = 86400.0;
 /// The same for the statements explained each round (each is an EXPLAIN).
 const EXPLAINS_PER_DB: u32 = 10;
 const EXPLAINS_MAX: u32 = 50;
 
+/// Users whose statements are not an application's: our own monitoring user
+/// (the hub hides it too) and the ones a cloud provider runs its service as.
+const INTERNAL_USERS: &[&str] = &[
+    "artemis_monitor",
+    "alloydbadmin",
+    "azuresu",
+    "cloudsqladmin",
+    "cloudsqlagent",
+    "rdsadmin",
+];
+
 /// pg_stat_statements with each statement's rank in its database (`rank`),
-/// those matching `filter` (a condition on `s`) only.
+/// those matching `filter` (a condition on `s`) only, without the internal
+/// users' statements.
 fn ranked_statements(filter: &str) -> String {
+    let internal = INTERNAL_USERS
+        .iter()
+        .map(|u| format!("'{u}'"))
+        .collect::<Vec<_>>()
+        .join(", ");
     format!(
         "(SELECT s.*, ROW_NUMBER() OVER (PARTITION BY s.dbid ORDER BY s.total_exec_time DESC) AS rank
-          FROM pg_stat_statements s WHERE {filter})"
+          FROM pg_stat_statements s
+          WHERE {filter} AND s.userid NOT IN (SELECT oid FROM pg_roles WHERE rolname IN ({internal})))"
     )
 }
 
-fn stat_statements(c: &mut Client, e: &mut Emit, _: &Server) -> Result<(), String> {
-    let ranked = ranked_statements("true");
+/// A statement: (user, database, query id).
+type StatementKey = (String, String, String);
+
+/// What pg_stat_statements counts of one statement.
+#[derive(Clone, Copy, Default)]
+struct Counts {
+    calls: f64,
+    secs: f64,
+    rows: f64,
+    read_secs: f64,
+    write_secs: f64,
+}
+
+/// Every statement's counts. Without the texts (`showtext` false): those are
+/// read from a file, which is the slow part of the view. A statement run both
+/// at top level and in a function has a row for each, added up here.
+fn read_statements(c: &mut Client) -> Result<HashMap<StatementKey, Counts>, String> {
+    let sql = |read: &str, write: &str| {
+        format!(
+            "SELECT pg_get_userbyid(s.userid)::text, d.datname::text, s.queryid::text, s.calls::float8, (s.total_exec_time / 1000)::float8, s.rows::float8,
+                (s.{read} / 1000)::float8, (s.{write} / 1000)::float8
+             FROM pg_stat_statements(false) s JOIN pg_database d ON d.oid = s.dbid WHERE s.queryid IS NOT NULL"
+        )
+    };
     let rows = c
         .query(
-            format!("SELECT pg_get_userbyid(s.userid)::text, d.datname::text, s.queryid::text, s.calls::float8, (s.total_exec_time / 1000)::float8, s.rows::float8,
-                (s.shared_blk_read_time / 1000)::float8, (s.shared_blk_write_time / 1000)::float8
-             FROM {ranked} s JOIN pg_database d ON d.oid = s.dbid
-             WHERE s.rank <= {STATEMENTS_PER_DB} ORDER BY s.total_exec_time DESC LIMIT {STATEMENTS_MAX}").as_str(),
+            sql("shared_blk_read_time", "shared_blk_write_time").as_str(),
             &[],
         )
-        .or_else(|_| {
-            // Before PostgreSQL 17 the block times are blk_read_time/blk_write_time.
-            c.query(
-                format!("SELECT pg_get_userbyid(s.userid)::text, d.datname::text, s.queryid::text, s.calls::float8, (s.total_exec_time / 1000)::float8, s.rows::float8,
-                    (s.blk_read_time / 1000)::float8, (s.blk_write_time / 1000)::float8
-                 FROM {ranked} s JOIN pg_database d ON d.oid = s.dbid
-                 WHERE s.rank <= {STATEMENTS_PER_DB} ORDER BY s.total_exec_time DESC LIMIT {STATEMENTS_MAX}").as_str(),
-                &[],
-            )
-        })
+        // Before PostgreSQL 17 the block times are blk_read_time/blk_write_time.
+        .or_else(|_| c.query(sql("blk_read_time", "blk_write_time").as_str(), &[]))
         .map_err(|x| x.to_string())?;
+    let mut out: HashMap<StatementKey, Counts> = HashMap::with_capacity(rows.len());
     for r in rows {
-        let l = [
-            ("user", text(&r, 0)),
-            ("datname", text(&r, 1)),
-            ("queryid", text(&r, 2)),
-        ];
-        e.g("pg_stat_statements_calls_total", &l, num(&r, 3));
-        e.g("pg_stat_statements_seconds_total", &l, num(&r, 4));
-        e.g("pg_stat_statements_rows_total", &l, num(&r, 5));
+        let n = |i| num(&r, i).unwrap_or(0.0);
+        let t = out
+            .entry((text(&r, 0), text(&r, 1), text(&r, 2)))
+            .or_default();
+        t.calls += n(3);
+        t.secs += n(4);
+        t.rows += n(5);
+        t.read_secs += n(6);
+        t.write_secs += n(7);
+    }
+    Ok(out)
+}
+
+/// Which statements ran lately, learned from one pass to the next.
+#[derive(Default)]
+struct Recent {
+    calls: HashMap<StatementKey, f64>,
+    /// When a statement was last seen to have run (epoch seconds).
+    ran: HashMap<StatementKey, f64>,
+}
+
+impl Recent {
+    /// The statements to send: each database's heaviest, then those that ran
+    /// in the last day, the latest first.
+    fn choose(&mut self, all: &HashMap<StatementKey, Counts>, now: f64) -> HashSet<StatementKey> {
+        let first = self.calls.is_empty();
+        self.ran
+            .retain(|k, t| now - *t < STATEMENT_KEPT && all.contains_key(k));
+        let mut by_db: HashMap<&str, Vec<(&StatementKey, f64)>> = HashMap::new();
+        for (key, n) in all {
+            if INTERNAL_USERS.contains(&key.0.as_str()) {
+                continue;
+            }
+            let ran = match self.calls.get(key) {
+                Some(before) => *before != n.calls,
+                None => !first,
+            };
+            if ran {
+                self.ran.insert(key.clone(), now);
+            }
+            by_db.entry(&key.1).or_default().push((key, n.secs));
+        }
+        self.calls = all.iter().map(|(k, n)| (k.clone(), n.calls)).collect();
+        // (rank in its database, statement): every database gets its share first.
+        let mut heaviest: Vec<(usize, &StatementKey)> = Vec::new();
+        for list in by_db.values_mut() {
+            list.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+            heaviest.extend(
+                list.iter()
+                    .take(STATEMENTS_PER_DB)
+                    .enumerate()
+                    .map(|(i, (k, _))| (i, *k)),
+            );
+        }
+        heaviest.sort();
+        let mut out: HashSet<StatementKey> = heaviest
+            .into_iter()
+            .take(STATEMENTS_MAX)
+            .map(|(_, k)| k.clone())
+            .collect();
+        let mut ran: Vec<(&StatementKey, f64)> = self.ran.iter().map(|(k, t)| (k, *t)).collect();
+        ran.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+        for (key, _) in ran {
+            if out.len() >= STATEMENTS_MAX {
+                break;
+            }
+            out.insert(key.clone());
+        }
+        out
+    }
+}
+
+/// The chosen statements' numbers, and every statement's calls and time per
+/// user and database, so Queries/s and average latency cover the whole server.
+fn statements(c: &mut Client, e: &mut Emit, state: &mut State, now: f64) -> Result<(), String> {
+    let all = read_statements(c)?;
+    let mut chosen: Vec<StatementKey> = state.recent.choose(&all, now).into_iter().collect();
+    chosen.sort();
+    for key in chosen {
+        let n = all[&key];
+        let l = [("user", key.0), ("datname", key.1), ("queryid", key.2)];
+        e.g("pg_stat_statements_calls_total", &l, Some(n.calls));
+        e.g("pg_stat_statements_seconds_total", &l, Some(n.secs));
+        e.g("pg_stat_statements_rows_total", &l, Some(n.rows));
         e.g(
             "pg_stat_statements_block_read_seconds_total",
             &l,
-            num(&r, 6),
+            Some(n.read_secs),
         );
         e.g(
             "pg_stat_statements_block_write_seconds_total",
             &l,
-            num(&r, 7),
+            Some(n.write_secs),
         );
+    }
+    add_statements(
+        state,
+        all.into_iter()
+            .map(|(k, n)| (k, (n.calls, n.secs)))
+            .collect(),
+    );
+    for ((user, db), (calls, secs)) in &state.all {
+        let l = [("user", user.clone()), ("datname", db.clone())];
+        e.g("pg_stat_statements_all_calls_total", &l, Some(*calls));
+        e.g("pg_stat_statements_all_seconds_total", &l, Some(*secs));
     }
     Ok(())
 }
@@ -549,7 +672,6 @@ const COLLECTORS: &[(&str, Collector)] = &[
     ("replication", replication),
     ("stat_bgwriter", stat_bgwriter),
     ("stat_database", stat_database),
-    ("stat_statements", stat_statements),
     ("stat_user_tables", stat_user_tables),
     ("statio_user_tables", statio_user_tables),
 ];
@@ -719,6 +841,7 @@ pub struct State {
     statements: HashMap<(String, String, String), (f64, f64)>,
     /// Calls and seconds of every statement since the agent started, by (user, database).
     all: BTreeMap<(String, String), (f64, f64)>,
+    recent: Recent,
 }
 
 impl Default for State {
@@ -727,6 +850,7 @@ impl Default for State {
             scrapes: 0.0,
             statements: HashMap::new(),
             all: BTreeMap::new(),
+            recent: Recent::default(),
         }
     }
 }
@@ -760,33 +884,32 @@ fn add_statements(state: &mut State, rows: Vec<StatementRow>) {
     state.statements = seen;
 }
 
-/// Every statement's calls and time, not only the ranked ones `stat_statements`
-/// keeps, so Queries/s and average latency cover the whole server.
-fn all_statements(c: &mut Client, e: &mut Emit, state: &mut State) {
-    let Ok(rows) = c.query(
-        "SELECT pg_get_userbyid(s.userid)::text, d.datname::text, s.queryid::text, s.calls::float8, (s.total_exec_time / 1000)::float8
-         FROM pg_stat_statements s JOIN pg_database d ON d.oid = s.dbid
-         WHERE s.queryid IS NOT NULL",
-        &[],
-    ) else {
-        return;
-    };
-    add_statements(
-        state,
-        rows.iter()
-            .map(|r| {
-                (
-                    (text(r, 0), text(r, 1), text(r, 2)),
-                    (num(r, 3).unwrap_or(0.0), num(r, 4).unwrap_or(0.0)),
-                )
-            })
-            .collect(),
-    );
-    for ((user, db), (calls, secs)) in &state.all {
-        let l = [("user", user.clone()), ("datname", db.clone())];
-        e.g("pg_stat_statements_all_calls_total", &l, Some(*calls));
-        e.g("pg_stat_statements_all_seconds_total", &l, Some(*secs));
+fn epoch_seconds() -> f64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|x| x.as_secs_f64())
+        .unwrap_or(0.0)
+}
+
+/// How long a collector took and whether it worked.
+fn collected(e: &mut Emit, name: &str, t: Instant, result: Result<(), String>) {
+    if let Err(err) = &result {
+        crate::log::warn(
+            "postgres collector failed",
+            &[("collector", name), ("err", err)],
+        );
     }
+    let l = [("collector", name.to_string())];
+    e.g(
+        "pg_scrape_collector_duration_seconds",
+        &l,
+        Some(t.elapsed().as_secs_f64()),
+    );
+    e.g(
+        "pg_scrape_collector_success",
+        &l,
+        Some(if result.is_ok() { 1.0 } else { 0.0 }),
+    );
 }
 
 pub fn collect(inst: &Instance, project: &str, state: &mut State, out: &mut Out) {
@@ -811,29 +934,15 @@ pub fn collect(inst: &Instance, project: &str, state: &mut State, out: &mut Out)
             };
             for (name, collector) in COLLECTORS {
                 let t = Instant::now();
-                let ok = collector(&mut c, &mut e, &s)
-                    .map_err(|err| {
-                        crate::log::warn(
-                            "postgres collector failed",
-                            &[("collector", name), ("err", &err)],
-                        )
-                    })
-                    .is_ok();
-                e.g(
-                    "pg_scrape_collector_duration_seconds",
-                    &[("collector", name.to_string())],
-                    Some(t.elapsed().as_secs_f64()),
-                );
-                e.g(
-                    "pg_scrape_collector_success",
-                    &[("collector", name.to_string())],
-                    Some(if ok { 1.0 } else { 0.0 }),
-                );
+                let result = collector(&mut c, &mut e, &s);
+                collected(&mut e, name, t, result);
             }
+            let t = Instant::now();
+            let result = statements(&mut c, &mut e, state, epoch_seconds());
+            collected(&mut e, "stat_statements", t, result);
             defaults(&mut c, &mut e, &s);
             dbo_stats(&mut c, &mut e);
             other_databases(&dsn, &inst.ca_env, &mut c, &mut e, &s);
-            all_statements(&mut c, &mut e, state);
             e.g(
                 "database_observability_connection_info",
                 &[
@@ -995,6 +1104,7 @@ pub struct Dbm {
     explain_calls: HashMap<i64, (f64, f64)>,
     last_health: f64,
     associated: HashMap<String, f64>,
+    recent: Recent,
     last_activity: f64,
 }
 
@@ -1002,7 +1112,8 @@ const DETAILS_EVERY: f64 = 60.0;
 const SCHEMA_EVERY: f64 = 600.0;
 const EXPLAIN_EVERY: f64 = 60.0;
 const HEALTH_EVERY: f64 = 3600.0;
-const ASSOCIATE_EVERY: f64 = 300.0;
+/// Under the 20 minutes the hub looks back first for a text.
+const ASSOCIATE_EVERY: f64 = 900.0;
 /// How often a blocking snapshot may be written while sessions are blocked
 /// (Datadog takes activity snapshots every 10 s).
 const ACTIVITY_EVERY: f64 = 10.0;
@@ -1249,26 +1360,31 @@ pub fn tables(sql: &str) -> Vec<String> {
 }
 
 fn details(c: &mut Client, d: &mut Dbm, now: f64, lines: &mut Vec<LogLine>) -> Result<(), String> {
+    // The statements whose numbers `statements` sends, by the same rule. Once
+    // per query per ASSOCIATE_EVERY: the text rarely changes.
+    let all = read_statements(c)?;
+    d.associated.retain(|_, t| now - *t < ASSOCIATE_EVERY);
+    let due: HashSet<i64> = d
+        .recent
+        .choose(&all, now)
+        .into_iter()
+        .filter(|k| !d.associated.contains_key(&k.2))
+        .filter_map(|k| k.2.parse().ok())
+        .collect();
+    if due.is_empty() {
+        return Ok(());
+    }
     let rows = c
         .query(
-            format!("SELECT s.queryid::text, s.query, d.datname::text FROM {} s JOIN pg_database d ON d.oid = s.dbid
-             WHERE s.rank <= {STATEMENTS_PER_DB} ORDER BY s.total_exec_time DESC LIMIT {STATEMENTS_MAX}",
-                // The statements whose numbers stat_statements sends: a quiet database's
-                // queries still get their text (no cut on the whole instance's times).
-                ranked_statements("s.queryid IS NOT NULL AND s.query IS NOT NULL")).as_str(),
-            &[],
+            "SELECT DISTINCT ON (s.queryid, s.dbid) s.queryid::text, s.query, d.datname::text
+             FROM pg_stat_statements s JOIN pg_database d ON d.oid = s.dbid
+             WHERE s.queryid = ANY($1) AND s.query IS NOT NULL",
+            &[&due.into_iter().collect::<Vec<i64>>()],
         )
         .map_err(|e| e.to_string())?;
     let t = now_ns();
     for r in rows {
         let (id, text_q, db) = (text(&r, 0), text(&r, 1), text(&r, 2));
-        // Once per query per five minutes: the text rarely changes.
-        if d.associated
-            .get(&id)
-            .is_some_and(|t| now - t < ASSOCIATE_EVERY)
-        {
-            continue;
-        }
         d.associated.insert(id.clone(), now);
         lines.push(LogLine {
             op: "query_association",
@@ -1795,10 +1911,7 @@ pub fn dbm_pass(inst: &Instance, d: &mut Dbm) -> Result<(String, Vec<LogLine>), 
     let dsn = inst.dsn();
     let mut c = connect(&dsn, &inst.ca_env)?;
     let s = server(&mut c, &dsn)?;
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|x| x.as_secs_f64())
-        .unwrap_or(0.0);
+    let now = epoch_seconds();
     let mut lines = Vec::new();
     samples(&mut c, d, &mut lines)?;
     if now - d.last_details >= DETAILS_EVERY {
@@ -1884,8 +1997,12 @@ pub fn streams(
 }
 
 /// Connects as the instance and names the server (managed databases' check).
+/// `server` is what every pass starts with: a database it fails on sends
+/// nothing, so it is not reported as connected.
 pub fn probe(inst: &Instance) -> Result<String, String> {
-    let mut client = connect(&inst.dsn(), &inst.ca_env)?;
+    let dsn = inst.dsn();
+    let mut client = connect(&dsn, &inst.ca_env)?;
+    server(&mut client, &dsn)?;
     let row = client
         .query_one("SHOW server_version", &[])
         .map_err(|e| describe(&e))?;
@@ -2040,6 +2157,135 @@ mod tests {
         assert!(dbs.len() > 1, "{dbs:?}");
     }
 
+    fn counted(user: &str, db: &str, id: usize, calls: f64, secs: f64) -> (StatementKey, Counts) {
+        (
+            (user.into(), db.into(), id.to_string()),
+            Counts {
+                calls,
+                secs,
+                ..Counts::default()
+            },
+        )
+    }
+
+    #[test]
+    fn a_cheap_statement_is_sent_once_it_ran() {
+        let mut recent = Recent::default();
+        // 100 heavy statements of the past, a cheap one, and our own.
+        let mut all: HashMap<_, _> = (0..100)
+            .map(|i| counted("app", "pay", i, 5.0, 1000.0 - i as f64))
+            .collect();
+        all.extend([
+            counted("app", "pay", 500, 9.0, 0.001),
+            counted("alloydbadmin", "pay", 600, 9.0, 9999.0),
+        ]);
+        let cheap = counted("app", "pay", 500, 0.0, 0.0).0;
+        let sent = recent.choose(&all, 1000.0);
+        assert_eq!(
+            sent.len(),
+            STATEMENTS_PER_DB,
+            "the first pass knows only the heaviest"
+        );
+        assert!(!sent.contains(&cheap));
+        // It ran, and so did a statement never seen before.
+        all.extend([
+            counted("app", "pay", 500, 10.0, 0.002),
+            counted("app", "pay", 501, 1.0, 0.001),
+            counted("alloydbadmin", "pay", 600, 10.0, 9999.0),
+        ]);
+        let sent = recent.choose(&all, 1060.0);
+        assert_eq!(sent.len(), STATEMENTS_PER_DB + 2);
+        assert!(sent.contains(&cheap));
+        // It is still sent within the day, and not after it.
+        assert!(recent.choose(&all, 1060.0 + 3600.0).contains(&cheap));
+        assert!(!recent
+            .choose(&all, 1060.0 + STATEMENT_KEPT)
+            .contains(&cheap));
+    }
+
+    #[test]
+    fn a_full_instance_keeps_each_database_and_the_latest() {
+        let mut recent = Recent::default();
+        let at = |calls: f64, upto: usize| -> HashMap<_, _> {
+            (0..STATEMENTS_MAX + 500)
+                .map(|i| counted("app", "big", i, if i < upto { calls } else { 1.0 }, 1e6))
+                .chain([counted("app", "small", 1, 1.0, 0.1)])
+                .collect()
+        };
+        recent.choose(&at(1.0, 0), 0.0);
+        recent.choose(&at(2.0, STATEMENTS_MAX + 500), 60.0);
+        let last = at(3.0, 1500);
+        let mut last = last;
+        for i in 1500..STATEMENTS_MAX + 500 {
+            last.extend([counted("app", "big", i, 2.0, 1e6)]);
+        }
+        let sent = recent.choose(&last, 120.0);
+        assert_eq!(sent.len(), STATEMENTS_MAX);
+        assert!(sent.contains(&counted("app", "small", 1, 0.0, 0.0).0));
+        for i in 0..1500 {
+            assert!(
+                sent.contains(&counted("app", "big", i, 0.0, 0.0).0),
+                "{i} ran last"
+            );
+        }
+    }
+
+    /// Against a local superuser server with pg_stat_statements loaded:
+    /// ARTEMIS_TEST_PG_STATEMENTS_DSN. Creates and drops its own roles.
+    #[test]
+    #[ignore]
+    fn statements_that_ran_are_sent_with_their_text() {
+        let dsn = std::env::var("ARTEMIS_TEST_PG_STATEMENTS_DSN").unwrap();
+        let mut c = connect(&dsn, "").unwrap();
+        c.batch_execute(
+            "CREATE EXTENSION IF NOT EXISTS pg_stat_statements; SELECT pg_stat_statements_reset();
+            CREATE ROLE artemis_monitor; CREATE ROLE shop_app;",
+        )
+        .unwrap();
+        // Distinct column counts make distinct statements.
+        let run = |c: &mut Client, role: &str, from: usize, to: usize| {
+            c.batch_execute(&format!("SET ROLE {role}")).unwrap();
+            for n in from..to {
+                c.batch_execute(&format!("SELECT {}", vec!["1"; n].join(", ")))
+                    .unwrap();
+            }
+            c.batch_execute("RESET ROLE").unwrap();
+        };
+        run(&mut c, "artemis_monitor", 1, 40);
+        run(&mut c, "shop_app", 1, 260);
+        let (mut state, mut d) = (State::default(), Dbm::default());
+        let mut pass = |c: &mut Client, now: f64| {
+            let mut out = Out::default();
+            let mut e = Emit {
+                out: &mut out,
+                base: vec![],
+            };
+            statements(c, &mut e, &mut state, now).unwrap();
+            let mut lines = Vec::new();
+            details(c, &mut d, now, &mut lines).unwrap();
+            let users: Vec<String> = out.families["pg_stat_statements_calls_total"]
+                .points
+                .iter()
+                .map(|(l, _)| l.iter().find(|(k, _)| *k == "user").unwrap().1.clone())
+                .collect();
+            assert!(!users.contains(&"artemis_monitor".to_string()));
+            let texts = lines.iter().filter(|l| l.op == "query_association").count();
+            (users.iter().filter(|u| *u == "shop_app").count(), texts)
+        };
+        let (sent, texts) = pass(&mut c, 1e9);
+        assert!(
+            sent <= STATEMENTS_PER_DB && texts <= STATEMENTS_PER_DB,
+            "{sent} {texts}"
+        );
+        run(&mut c, "shop_app", 1, 260);
+        let (sent, texts) = pass(&mut c, 1e9 + 60.0);
+        c.batch_execute("DROP ROLE artemis_monitor; DROP ROLE shop_app")
+            .unwrap();
+        // 259 SELECTs, and RESET ROLE, which runs as the application too.
+        assert_eq!(sent, 260, "every statement that ran");
+        assert!(texts >= 259 - STATEMENTS_PER_DB, "{texts} new texts");
+    }
+
     /// Against a TLS server: ARTEMIS_TEST_PG_TLS_DSN with sslmode=verify-full,
     /// its CA in ARTEMIS_TEST_PG_TLS_CA.
     #[test]
@@ -2047,6 +2293,9 @@ mod tests {
     fn connects_over_verified_tls() {
         let dsn = std::env::var("ARTEMIS_TEST_PG_TLS_DSN").unwrap();
         let mut c = connect(&dsn, "ARTEMIS_TEST_PG_TLS_CA").unwrap();
+        // What every pass does next; 0.20.6 connected and then failed here.
+        let host = server(&mut c, &dsn).unwrap().host_port;
+        assert!(host.starts_with("localhost:"), "{host}");
         let row = c
             .query_one(
                 "SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()",

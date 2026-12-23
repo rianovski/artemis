@@ -206,6 +206,7 @@ func TestMergedJobServicePageMatchesEveryRun(t *testing.T) {
 	}
 	f := &fakeQuerier{instant: []rule{
 		{contains: "group by (service_name, k8s_namespace_name", samples: []Sample{run("29897220"), run("29897221"), svcSample("orders", 1)}},
+		{contains: `service_name=~"cronjob-solr-index-[0-9]{8,}"`, samples: []Sample{{Value: 2}}},
 	}}
 	s := NewService(f)
 	r, _ := ParseRange("1h")
@@ -214,6 +215,10 @@ func TestMergedJobServicePageMatchesEveryRun(t *testing.T) {
 	}
 	if s.isJobGroup(context.Background(), demo, r, "orders") || s.isJobGroup(context.Background(), demo, r, "cronjob-solr-index-29897220") {
 		t.Error("an application or a single run is not a group")
+	}
+	// Two small reads, not the whole Overview: that held a week's page back.
+	if len(f.asked) != 2 {
+		t.Errorf("asked %d queries: %q", len(f.asked), f.asked)
 	}
 	_, _ = s.ServiceDetailFor(context.Background(), demo, "cronjob-solr-index", r, ServiceFilter{})
 	f.mu.Lock()

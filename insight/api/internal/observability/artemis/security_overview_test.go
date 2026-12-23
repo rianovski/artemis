@@ -171,7 +171,7 @@ func TestRiskyWorkloadsWeighExposure(t *testing.T) {
 
 // A source that stopped says since when; one that never reported is off.
 func TestOverviewSourcesSayWhatStopped(t *testing.T) {
-	got := overviewSources(ScannerStatus{LastMatchAt: at(72 * time.Hour)}, overviewNow, true, nil)
+	got := overviewSources(ScannerStatus{LastMatchAt: at(72 * time.Hour)}, overviewNow, overviewNow, true, nil)
 	state := map[string]string{}
 	for _, s := range got {
 		state[s.Name] = s.State
@@ -202,5 +202,41 @@ func TestOverviewChartsAreNeverNull(t *testing.T) {
 	got := BuildSecurityOverview(OverviewInput{Workspace: demo, Now: overviewNow, Security: &Security{}, Trend: &SecurityTrend{}, Extra: &SecurityOverviewTrend{}})
 	if got.Trend.Vulnerabilities == nil || got.Trend.Misconfigs == nil || got.Trend.Detections == nil {
 		t.Fatalf("trend = %+v", got.Trend)
+	}
+}
+
+func TestSecurityOverviewSaysTheKEVListIsMissing(t *testing.T) {
+	in := overviewInput()
+	in.Missing = []string{"cluster"}
+	in.Priorities.Sources = map[string]string{"kev": "ok", "epss": "unavailable"}
+	if got := BuildSecurityOverview(in).Missing; len(got) != 1 {
+		t.Fatalf("missing = %v", got)
+	}
+	in.Priorities.Sources["kev"] = "unavailable"
+	if got := BuildSecurityOverview(in).Missing; len(got) != 2 || got[1] != "kev" {
+		t.Fatalf("missing = %v", got)
+	}
+}
+
+// The first answer after a while is one kept for hours, shown while a newer
+// one is read: its scans had not stopped when it was read.
+func TestOverviewJudgesScansWhenTheyWereRead(t *testing.T) {
+	states := func(read *time.Time) string {
+		in := overviewInput()
+		in.Security.GeneratedAt = *read
+		in.Security.Scanners.PostureAt, in.Security.Scanners.MatchedAt, in.Security.Scanners.VulnDBAt = at(3*time.Hour+5*time.Minute), at(3*time.Hour+10*time.Minute), at(4*time.Hour)
+		in.SiemUntil = at(3 * time.Hour)
+		out := []string{}
+		for _, s := range BuildSecurityOverview(in).Sources {
+			out = append(out, s.Name+":"+s.State)
+		}
+		return strings.Join(out, " ")
+	}
+	// The signals' cursor is read with the page, so it is judged by the clock.
+	if got, want := states(at(3*time.Hour)), "posture:"+SourceOK+" vulnerabilities:"+SourceOK+" threat:"+SourceOK+" signals:"+SourceStopped; got != want {
+		t.Errorf("an answer of 3 hours ago: %s, want %s", got, want)
+	}
+	if got, want := states(at(0)), "posture:"+SourceStopped+" vulnerabilities:"+SourceStopped+" threat:"+SourceOK+" signals:"+SourceStopped; got != want {
+		t.Errorf("the same scans read now: %s, want %s", got, want)
 	}
 }

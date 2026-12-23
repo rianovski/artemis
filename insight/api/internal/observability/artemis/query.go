@@ -396,14 +396,13 @@ func (s *Service) LogFacetsOf(ctx context.Context, w Workspace, r Range, search 
 
 // logFacetsRead counts the log facets; keep stores them in the short cache.
 func (s *Service) logFacetsRead(ctx context.Context, w Workspace, r Range, f LogFilter, key string, keep bool) (*Facets, error) {
-	selector := logSelector(w, f)
 	end := s.endOf(r)
 	out := &Facets{Workspace: w, Range: r.Key, GeneratedAt: end.UTC(), Facets: make([]Facet, len(logFacetKeys))}
 	jobs := make([]func() error, len(logFacetKeys))
 	for i, pair := range logFacetKeys {
 		i, pair := i, pair
 		jobs[i] = func() error {
-			samples, err := s.lt.LokiVector(ctx, fmt.Sprintf("sum by (%s) (count_over_time(%s [%s]))", pair[1], selector, promDuration(r.Duration)), end)
+			samples, err := s.lt.LokiVector(ctx, fmt.Sprintf("sum by (%s) (count_over_time(%s [%s]))", pair[1], logSelectorBy(w, f, pair[1]), promDuration(r.Duration)), end)
 			if err != nil {
 				return err
 			}

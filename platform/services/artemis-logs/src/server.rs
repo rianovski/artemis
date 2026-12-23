@@ -70,6 +70,11 @@ struct Admission {
     _tenant: OwnedSemaphorePermit,
 }
 
+/// How often merged blocks to count are looked for, and the least rest
+/// between two.
+const COUNT_EVERY: std::time::Duration = std::time::Duration::from_secs(10);
+const COUNT_NEXT: std::time::Duration = std::time::Duration::from_millis(20);
+
 impl Logs {
     pub fn open(config: Config) -> Result<Self, Box<dyn std::error::Error>> {
         config.validate()?;
@@ -139,6 +144,34 @@ impl Logs {
     pub fn start_cluster(&self) {
         if let Some(distributor) = &self.0.distributor {
             distributor.start();
+        }
+    }
+
+    /// Counts merged blocks for the queries that read many hours (`tallies`),
+    /// on a thread of its own that rests as long as it worked: reads and
+    /// writes come first.
+    pub fn start_counting(&self) {
+        let logs = self.clone();
+        std::thread::spawn(move || {
+            let mut rest = COUNT_EVERY;
+            while logs.0.admitting.load(Ordering::Acquire) {
+                std::thread::sleep(rest);
+                rest = COUNT_EVERY;
+                if let Ok(Some(merged)) = logs.with_engine(|engine| Ok(engine.due_counts())) {
+                    let began = std::time::Instant::now();
+                    merged.count_known();
+                    rest = began.elapsed().max(COUNT_NEXT);
+                }
+            }
+        });
+    }
+
+    /// Returns when a distributor's queues can no longer be written; never
+    /// for the other roles.
+    pub async fn spool_failed(&self) {
+        match &self.0.distributor {
+            Some(distributor) => distributor.disk_failed().await,
+            None => std::future::pending().await,
         }
     }
 
@@ -768,7 +801,8 @@ fn failure(error: Status, otlp: bool, override_status: Option<StatusCode>) -> Re
 }
 
 async fn readiness(State(logs): State<Logs>) -> Response {
-    if logs.available() {
+    let spool = logs.0.distributor.as_ref().is_none_or(|d| d.ready());
+    if logs.available() && spool {
         axum::Json(json!({"status": "ready"})).into_response()
     } else {
         failure(
@@ -802,6 +836,13 @@ async fn metrics(State(logs): State<Logs>) -> Response {
         let (blocks, footer_bytes) = engine.sealed_blocks();
         body.push_str(&format!(
             "# TYPE artemis_logs_sealed_blocks gauge\nartemis_logs_sealed_blocks {blocks}\n# TYPE artemis_logs_sealed_footer_bytes gauge\nartemis_logs_sealed_footer_bytes {footer_bytes}\n"
+        ));
+        let tallies = engine.tallies();
+        body.push_str(&format!(
+            "# TYPE artemis_logs_kept_count_files gauge\nartemis_logs_kept_count_files {}\n# TYPE artemis_logs_counted_frames_total counter\nartemis_logs_counted_frames_total{{from=\"kept\"}} {}\nartemis_logs_counted_frames_total{{from=\"lines\"}} {}\n",
+            tallies.files(),
+            tallies.kept.load(Ordering::Relaxed),
+            tallies.read.load(Ordering::Relaxed),
         ));
     }
     body.push_str(

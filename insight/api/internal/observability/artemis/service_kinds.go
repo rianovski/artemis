@@ -2,6 +2,7 @@ package artemis
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"strings"
 )
@@ -181,20 +182,24 @@ func traceServiceCond(service string, group bool) string {
 }
 
 // isJobGroup says whether name is the merged row of a CronJob's runs in the
-// Overview. A name that is itself a run, or is not in the Overview, is not.
-// A failed read is "no": the exact match then answers as it did before.
+// Overview: runs of it answered requests during the range. A name that is
+// itself a run is not. A failed read is "no": the exact match then answers as
+// it did before. It asks for the runs alone: reading the whole Overview for
+// it held a week's service page back 5-20 s (2026-12-23).
 func (s *Service) isJobGroup(ctx context.Context, w Workspace, r Range, name string) bool {
 	if name == "" || cronJobRun.MatchString(name) {
 		return false
 	}
-	overview, err := s.Overview(ctx, w, r)
+	key := fmt.Sprintf("job-group|%s|%s|%s", w.Key(), r.Key, name)
+	if value, ok := s.cached(key); ok {
+		return value.(bool)
+	}
+	runs := "service_name=~" + quote(regexp.QuoteMeta(name)+"-[0-9]{8,}")
+	samples, err := s.q.Query(ctx, fmt.Sprintf("count(last_over_time(%s%s[%s]))", callsMetric, apmSelector(w, runs), promDuration(r.Duration)), s.endOf(r))
 	if err != nil {
 		return false
 	}
-	for _, row := range overview.Services {
-		if row.Name == name {
-			return row.Kind == KindJob && row.Group == name
-		}
-	}
-	return false
+	group := len(samples) > 0 && samples[0].Value > 0
+	s.remember(key, group)
+	return group
 }

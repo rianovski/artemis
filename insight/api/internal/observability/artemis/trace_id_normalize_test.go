@@ -110,10 +110,10 @@ func TestDBCallNameFromStatement(t *testing.T) {
 }
 
 func TestBucketIncrease(t *testing.T) {
-	if got := bucketIncrease("m{a=\"b\"}", time.Hour); got != `increase(m{a="b"}[1h])` {
+	if got := bucketIncrease("m{a=\"b\"}", "", time.Hour); got != `increase(m{a="b"}[1h])` {
 		t.Errorf("1h = %s", got)
 	}
-	if got := bucketIncrease("m", 24*time.Hour); got != "(clamp_min(m - m offset 1d, 0) or m)" && got != "(clamp_min(m - m offset 24h, 0) or m)" {
+	if got := bucketIncrease("m", "", 24*time.Hour); got != "(clamp_min(m - m offset 1d, 0) or m)" && got != "(clamp_min(m - m offset 24h, 0) or m)" {
 		t.Errorf("24h = %s", got)
 	}
 }

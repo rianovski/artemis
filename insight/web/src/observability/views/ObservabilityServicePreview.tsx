@@ -75,7 +75,9 @@ export function ServicePreviewPanel({ api, workspace, range, service, teams, onC
   const row = d?.service ?? overview.data?.services.find((r) => r.name === service) ?? listedRow(workspace, range, service);
   const l = links.data && links.data.service.name === service ? links.data : null;
   const findings = insights.data?.findings ?? null;
-  const health = row ? serviceHealth(findings, row.rps, row.error_pct, !insights.data && !insights.error) : null;
+  const checking = Boolean(insights.data?.pending?.length);
+  const readingEndpoints = Boolean(d?.pending?.includes("endpoints"));
+  const health = row ? serviceHealth(findings, row.rps, row.error_pct, !insights.data && !insights.error, checking) : null;
   const top = useMemo(() => topEndpointsByTime(d?.endpoints ?? [], 5), [d]);
   const owner = ownerName(l?.catalog?.team_id, teams ?? new Map());
   const language = languageMark(useServiceLanguages(api, workspace).get(service));
@@ -99,7 +101,7 @@ export function ServicePreviewPanel({ api, workspace, range, service, teams, onC
   function openTraces() { nav?.view?.("traces", { search: `service:${service}` }); }
   const topTotal = Math.max(0, ...top.map((e) => e.total_s ?? 0));
   // Nothing in the current window but requests earlier in the range: show the range's numbers.
-  const quiet = row && !row.rps && d ? rangeNumbers(d.endpoints ?? [], range) : null;
+  const quiet = row && !row.rps && d && !readingEndpoints ? rangeNumbers(d.endpoints ?? [], range) : null;
   const shown = quiet ?? row;
   const quietNote = quiet ? `No request in the last few minutes; ${range} average` : undefined;
   return <SidePanel label={`Service preview ${service}`} onClose={onClose} header={header} wide={false}>
@@ -114,7 +116,7 @@ export function ServicePreviewPanel({ api, workspace, range, service, teams, onC
       <section className="obs-preview-section">
         <h3>What needs attention {findings && findings.length > 0 && <span className="obs-tab-count">{findings.length}</span>}</h3>
         {insights.error ? <EmptyState kind="no-data" what="This could not be read right now." />
-          : !insights.data ? <Skeleton lines={2} />
+          : !insights.data || (checking && !findings!.length) ? <Skeleton lines={2} />
           : !findings!.length ? <p className="muted">Nothing needs attention in this range.</p>
           : <ul className="obs-preview-findings">{topFindings(findings, 2).map((f) => <li key={f.id} className={`is-${f.severity}`}>
             <Badge tone={f.severity === "critical" ? "bad" : f.severity === "warning" ? "warn" : "info"}>{f.severity === "info" ? "Note" : f.severity === "critical" ? "Critical" : "Warning"}</Badge>
@@ -125,7 +127,7 @@ export function ServicePreviewPanel({ api, workspace, range, service, teams, onC
 
       <section className="obs-preview-section">
         <h3>Top resources by time</h3>
-        {detail.error ? <EmptyState kind="no-data" what="This could not be read right now." /> : !d ? <Skeleton lines={3} label="Loading resources" /> : !top.length ? <EmptyState kind="no-data" what="No requests in this range." /> : <ol className="obs-preview-list obs-preview-ranked" data-hue="latency">{top.map((e) => <li key={e.name}>
+        {detail.error ? <EmptyState kind="no-data" what="This could not be read right now." /> : !d || readingEndpoints ? <Skeleton lines={3} label="Loading resources" /> : !top.length ? <EmptyState kind="no-data" what="No requests in this range." /> : <ol className="obs-preview-list obs-preview-ranked" data-hue="latency">{top.map((e) => <li key={e.name}>
           <code title={e.name}>{e.display_name || e.name}</code>
           <span className="obs-preview-num"><strong>{spentText(e.total_s)}</strong> <span className="muted">{countText(e.requests)} req</span></span>
           <span className="obs-preview-share" aria-hidden="true"><span style={{ width: `${topTotal ? Math.max(3, ((e.total_s ?? 0) / topTotal) * 100) : 0}%` }} /></span>

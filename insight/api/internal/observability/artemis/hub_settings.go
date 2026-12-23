@@ -46,6 +46,8 @@ const (
 	// can shorten it, never lengthen it.
 	hubRetentionMax     = 30 * 24
 	hubRetentionDefault = 15 * 24
+	// The longest a trace may take before it counts as slow: an hour.
+	hubSlowMaxMs = 3_600_000
 	// The largest size a volume can be set to, in GiB.
 	hubVolumeMaxGiB = 2048
 
@@ -108,6 +110,9 @@ type HubSettings struct {
 	MetricRetentionDays int `json:"metric_retention_days"`
 	// AutoGrow is what grows on its own, by claim; a volume not listed only alerts.
 	AutoGrow map[string]HubAutoGrow `json:"auto_grow"`
+	// TraceThin is nil until an administrator sets it: the trace store then
+	// keeps what it was started with.
+	TraceThin *HubTraceThin `json:"trace_thin,omitempty"`
 }
 
 // HubAutoGrow grows a volume by StepGiB once it is AtPercent full, never past MaxGiB.
@@ -115,6 +120,16 @@ type HubAutoGrow struct {
 	AtPercent int `json:"at_percent"`
 	StepGiB   int `json:"step_gib"`
 	MaxGiB    int `json:"max_gib"`
+}
+
+// HubTraceThin is what stays of traces older than FullDays, up to their
+// retention: those with an error, those of SlowMs or more that are slow for
+// their endpoint, examples of every endpoint, and SamplePercent of the rest.
+type HubTraceThin struct {
+	Enabled       bool    `json:"enabled"`
+	FullDays      int     `json:"full_days"`
+	SlowMs        int     `json:"slow_ms"`
+	SamplePercent float64 `json:"sample_percent"`
 }
 
 // HubVolumeAlert is how full a volume gets before the hub alerts.
@@ -182,6 +197,7 @@ type HubControlAnswer struct {
 	// controller writes the disk alert rules from it.
 	VolumeAlerts        map[string]HubVolumeAlert `json:"volume_alerts"`
 	MetricRetentionDays int                       `json:"metric_retention_days,omitempty"`
+	TraceThin           *HubTraceThin             `json:"trace_thin,omitempty"`
 	PollSeconds         int                       `json:"poll_seconds"`
 	// MobileApps is every mobile and web project with an active key, and its
 	// revision. Left out when it cannot be read, so the hub keeps what it has.
@@ -226,7 +242,7 @@ func (s HubSettings) withDefaults() HubSettings {
 	for name, g := range s.AutoGrow {
 		grow[name] = g
 	}
-	return HubSettings{Guards: guards, RetentionHours: retention, VolumeGiB: volumes, VolumeAlerts: alerts, MetricRetentionDays: s.MetricRetentionDays, AutoGrow: grow}
+	return HubSettings{Guards: guards, RetentionHours: retention, VolumeGiB: volumes, VolumeAlerts: alerts, MetricRetentionDays: s.MetricRetentionDays, AutoGrow: grow, TraceThin: s.TraceThin}
 }
 
 // ValidateHubSettings checks every store is known and its limits make sense:
@@ -266,6 +282,18 @@ func ValidateHubSettings(s HubSettings) error {
 		}
 		if guard, ok := hubGuardOfRetention[store]; ok && hours*60 < full.Guards[guard].MinAgeMinutes {
 			return fmt.Errorf("%w: %s are kept at least as long as their disk guard never deletes", ErrInvalidHubSettings, store)
+		}
+	}
+	if thin := s.TraceThin; thin != nil {
+		switch {
+		case thin.FullDays < 1 || thin.FullDays > hubRetentionMax/24:
+			return fmt.Errorf("%w: every trace is kept for 1 to %d days", ErrInvalidHubSettings, hubRetentionMax/24)
+		case thin.Enabled && thin.FullDays*24 >= full.RetentionHours["traces"]:
+			return fmt.Errorf("%w: every trace is kept for fewer days than traces are kept at all", ErrInvalidHubSettings)
+		case thin.SlowMs < 1 || thin.SlowMs > hubSlowMaxMs:
+			return fmt.Errorf("%w: a slow trace takes 1 to %d ms", ErrInvalidHubSettings, hubSlowMaxMs)
+		case !(thin.SamplePercent >= 0 && thin.SamplePercent <= 100):
+			return fmt.Errorf("%w: the sample is between 0%% and 100%%", ErrInvalidHubSettings)
 		}
 	}
 	for name, alert := range s.VolumeAlerts {
@@ -570,6 +598,7 @@ func (a *SQLAdapter) HubCheckIn(ctx context.Context, report HubControlReport) (H
 		Revision:       state.Revision,
 		Guards:         state.Settings.Guards,
 		RetentionHours: state.Settings.RetentionHours,
+		TraceThin:      state.Settings.TraceThin,
 		VolumeGiB:      grownVolumes(state.Settings.VolumeGiB, state.Volumes),
 		VolumeAlerts:   state.Settings.VolumeAlerts,
 		PollSeconds:    HubControlPoll,

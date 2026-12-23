@@ -350,7 +350,7 @@ impl Integrations {
 
 /// The DSN without credentials or options: Alloy's `instance` label on DBM logs.
 pub fn dsn_instance(dsn: &str) -> String {
-    let Ok(cfg) = dsn.parse::<::postgres::Config>() else {
+    let Ok(cfg) = postgres::parse(dsn) else {
         return String::new();
     };
     let host = match cfg.get_hosts().first() {
@@ -428,6 +428,23 @@ pub fn spawn_engine(
     }
 }
 
+/// How many lines one request carries: the log store refuses a request of more
+/// than 4096 records whole, and a pass can send a thousand statements with
+/// their tables.
+const LINES_PER_REQUEST: usize = 1000;
+
+fn requests(mut lines: Vec<postgres::LogLine>) -> Vec<Vec<postgres::LogLine>> {
+    let mut out = Vec::new();
+    while lines.len() > LINES_PER_REQUEST {
+        let rest = lines.split_off(LINES_PER_REQUEST);
+        out.push(std::mem::replace(&mut lines, rest));
+    }
+    if !lines.is_empty() {
+        out.push(lines);
+    }
+    out
+}
+
 fn spawn_dbm<D: Default + 'static>(
     inst: postgres::Instance,
     instance_label: String,
@@ -448,25 +465,26 @@ fn spawn_dbm<D: Default + 'static>(
             while !stopped() {
                 let t = Instant::now();
                 match pass(&inst, &mut d) {
-                    Ok((server_id, lines)) if !lines.is_empty() => {
-                        let batch = postgres::streams(
-                            &inst,
-                            (&ids.0, &ids.1, &ids.2),
-                            &server_id,
-                            &instance_label,
-                            lines,
-                        );
-                        let body = crate::export::gzip(&crate::otlp::encode_log_batch(
-                            &batch,
-                            crate::logs::now_ns(),
-                        ));
-                        if let Ok(mut e) = exporter.lock() {
-                            if let Err(err) = e.post(&body) {
-                                crate::log::warn("sending DBM logs failed", &[("err", &err)]);
+                    Ok((server_id, lines)) => {
+                        for lines in requests(lines) {
+                            let batch = postgres::streams(
+                                &inst,
+                                (&ids.0, &ids.1, &ids.2),
+                                &server_id,
+                                &instance_label,
+                                lines,
+                            );
+                            let body = crate::export::gzip(&crate::otlp::encode_log_batch(
+                                &batch,
+                                crate::logs::now_ns(),
+                            ));
+                            if let Ok(mut e) = exporter.lock() {
+                                if let Err(err) = e.post(&body) {
+                                    crate::log::warn("sending DBM logs failed", &[("err", &err)]);
+                                }
                             }
                         }
                     }
-                    Ok(_) => {}
                     Err(err) => crate::log::warn(
                         "DBM pass failed",
                         &[("instance", &inst.instance), ("err", &err)],
@@ -477,6 +495,46 @@ fn spawn_dbm<D: Default + 'static>(
         });
     if let Err(e) = spawned {
         crate::log::warn("starting DBM failed", &[("err", &e.to_string())]);
+    }
+}
+
+#[cfg(test)]
+mod dbm_tests {
+    use super::{dsn_instance, postgres::LogLine, requests, LINES_PER_REQUEST};
+
+    #[test]
+    fn a_big_pass_goes_out_in_several_requests() {
+        let lines = |n: usize| {
+            (0..n)
+                .map(|i| LogLine {
+                    op: "query_association",
+                    time_ns: i as u64,
+                    line: String::new(),
+                })
+                .collect::<Vec<_>>()
+        };
+        assert!(requests(lines(0)).is_empty());
+        assert_eq!(requests(lines(LINES_PER_REQUEST)).len(), 1);
+        let sent = requests(lines(2 * LINES_PER_REQUEST + 1));
+        assert_eq!(
+            sent.iter().map(Vec::len).collect::<Vec<_>>(),
+            [LINES_PER_REQUEST, LINES_PER_REQUEST, 1]
+        );
+        let order: Vec<u64> = sent.iter().flatten().map(|l| l.time_ns).collect();
+        assert!(order.windows(2).all(|w| w[0] < w[1]));
+    }
+
+    #[test]
+    fn a_verified_dsn_names_its_instance() {
+        for mode in ["verify-full", "verify-ca", "require"] {
+            assert_eq!(
+                dsn_instance(&format!(
+                    "postgresql://u:p@db.example:5433/app?sslmode={mode}"
+                )),
+                "postgresql://db.example:5433/app",
+                "{mode}"
+            );
+        }
     }
 }
 

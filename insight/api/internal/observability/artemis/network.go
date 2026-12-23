@@ -36,6 +36,8 @@ type Network struct {
 	Pods        []PodTraffic  `json:"pods"`
 	Receive     []NamedSeries `json:"receive"`
 	Transmit    []NamedSeries `json:"transmit"`
+	// Pending names the parts still being read: traffic (the charts).
+	Pending []string `json:"pending,omitempty"`
 }
 
 // pixieWindow is the rolling window Pixie's HTTP gauges count over.
@@ -74,12 +76,14 @@ func (s *Service) networkRead(ctx context.Context, w Workspace, r Range) (*Netwo
 	// Mean latency weighted by each status's request count.
 	b.instant("http_latency", pixieInPods(w, fmt.Sprintf("sum by (%s) (unified_pixie_http_latency_mean_seconds_30s%s * ignoring(__name__) unified_pixie_http_requests_30s%s) / sum by (%s) (unified_pixie_http_requests_30s%s)",
 		by, pixieSel, pixieSel, by, pixieSel)))
-	b.rangeQuery("rx", podRate("container_network_receive_bytes_total", r.Window))
-	b.rangeQuery("tx", podRate("container_network_transmit_bytes_total", r.Window))
+	// The charts read the range, 4 s over a week and 15 over a month; the
+	// numbers and the table read five minutes and are shown meanwhile.
+	charts := s.newBatch(ctx, r)
+	charts.rangeQuery("rx", podRate("container_network_receive_bytes_total", r.Window))
+	charts.rangeQuery("tx", podRate("container_network_transmit_bytes_total", r.Window))
 	if err := b.wait(); err != nil {
 		return nil, err
 	}
-	b.series["rx"], b.series["tx"] = topSeries(b.series["rx"], chartPods), topSeries(b.series["tx"], chartPods)
 	index := func(name string) map[string]float64 {
 		m := map[string]float64{}
 		for _, sample := range b.samples[name] {
@@ -151,8 +155,14 @@ func (s *Service) networkRead(ctx context.Context, w Workspace, r Range) (*Netwo
 		out.HTTPStatus = append(out.HTTPStatus, NameCount{Name: status, Count: rps})
 	}
 	sort.Slice(out.HTTPStatus, func(i, j int) bool { return out.HTTPStatus[i].Name < out.HTTPStatus[j].Name })
-	out.Receive = named(b.series["rx"], "pod", 1)
-	out.Transmit = named(b.series["tx"], "pod", 1)
+	soFar := *out
+	soFar.Receive, soFar.Transmit, soFar.Pending = []NamedSeries{}, []NamedSeries{}, []string{"traffic"}
+	publishPart(ctx, &soFar)
+	if err := charts.wait(); err != nil {
+		return nil, err
+	}
+	out.Receive = named(topSeries(charts.series["rx"], chartPods), "pod", 1)
+	out.Transmit = named(topSeries(charts.series["tx"], chartPods), "pod", 1)
 	return out, nil
 }
 

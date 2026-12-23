@@ -77,6 +77,11 @@ pub const SEARCH_QUEUE: usize = 64;
 /// passed the API's 30 s (499, 2026-12-03).
 pub const LONG_THREADS: usize = 2;
 pub const LONG_QUEUE: usize = 32;
+/// Metrics queries that block rollups answer have slots of their own, also
+/// apart by range: each takes a fraction of a second, but behind the scans
+/// of queries no rollup answers they waited 16-33 s (2026-12-23).
+pub const ROLLED_THREADS: usize = 3;
+pub const LONG_ROLLED_THREADS: usize = 2;
 const LONG_RANGE_SECONDS: u64 = 6 * 3600;
 /// Lookups of one trace by ID (the trace view, and the Traces page's list
 /// fetching each row) read only that trace. Behind a cold metrics query
@@ -114,6 +119,8 @@ struct Shared {
     searches: Arc<Semaphore>,
     search_queue: Arc<Semaphore>,
     longs: Arc<Semaphore>,
+    /// For metrics queries rollups answer: short ones, then long ones.
+    rolled: [Arc<Semaphore>; 2],
     long_queue: Arc<Semaphore>,
     admitting: AtomicBool,
     healthy: AtomicBool,
@@ -240,6 +247,8 @@ impl Traces {
                 searches: Arc::new(Semaphore::new(SEARCH_THREADS)),
                 search_queue: Arc::new(Semaphore::new(SEARCH_QUEUE)),
                 longs: Arc::new(Semaphore::new(LONG_THREADS)),
+                rolled: [ROLLED_THREADS, LONG_ROLLED_THREADS]
+                    .map(|slots| Arc::new(Semaphore::new(slots))),
                 long_queue: Arc::new(Semaphore::new(LONG_QUEUE)),
                 config,
                 admitting: AtomicBool::new(true),
@@ -563,7 +572,18 @@ impl Traces {
                     return Err("trace disk guard checkpoint failed");
                 }
             }
-            let Some(job) = engine.compaction() else {
+            let mut job = engine.compaction();
+            if job.is_none()
+                && let Some(rules) = this.shared.runtime.get().thin
+            {
+                let before = retention_floor(rules.after_secs)?;
+                job = engine.thinning(before, rules).map_err(|error| {
+                    tracing::warn!(%error, "trace checkpoint before thinning failed");
+                    this.shared.healthy.store(false, Ordering::Release);
+                    "trace checkpoint before thinning failed"
+                })?;
+            }
+            let Some(job) = job else {
                 return Ok(false);
             };
             drop(engine);
@@ -905,10 +925,20 @@ async fn handle(this: Traces, request: Request, otlp: bool) -> Result<Response, 
             (&this.shared.lookup_queue, &this.shared.lookups)
         } else if search {
             (&this.shared.search_queue, &this.shared.searches)
-        } else if long_range(&path, &query) {
-            (&this.shared.long_queue, &this.shared.longs)
         } else {
-            (&this.shared.query_queue, &this.shared.queries)
+            let long = long_range(&path, &query);
+            let rolled = path == "/api/metrics/query_range" && crate::metrics::rolled_up(&query);
+            let slots = match (rolled, long) {
+                (true, _) => &this.shared.rolled[usize::from(long)],
+                (false, true) => &this.shared.longs,
+                (false, false) => &this.shared.queries,
+            };
+            let queue = if long {
+                &this.shared.long_queue
+            } else {
+                &this.shared.query_queue
+            };
+            (queue, slots)
         };
         let queued = queue
             .clone()
@@ -1032,7 +1062,7 @@ async fn cluster_read(
         let id = model::trace_id(id)
             .map_err(|_| Status::invalid_argument("trace ID requires 32 nonzero hex digits"))?;
         let trace = querier
-            .trace(tenant, &id)
+            .trace(tenant, &id, query)
             .await?
             .ok_or_else(|| Status::not_found("trace not found"))?;
         if wants_protobuf {
@@ -1297,7 +1327,8 @@ fn query_trace(
     if !wants_json && !wants_protobuf {
         return Ok(StatusCode::NOT_ACCEPTABLE.into_response());
     }
-    // ID lookup uses time bounds as hints and returns every retained span of the trace.
+    // Time bounds choose the blocks read, an hour wider on each side, as in
+    // Tempo; without them every retained span is returned.
     let mut parameters = tempo::parameters(query)?;
     let start = tempo::seconds(&mut parameters, "start", 0)?;
     let end = tempo::seconds(&mut parameters, "end", u64::MAX)?;
@@ -1306,6 +1337,8 @@ fn query_trace(
             "unsupported trace query parameter or bounds",
         ));
     }
+    const NEAR: u64 = 3_600 * 1_000_000_000;
+    let near = (start.saturating_sub(NEAR), end.saturating_add(NEAR));
     let history = &this.shared.config.history_fallback;
     let id = match model::trace_id(id) {
         Ok(id) => id,
@@ -1318,7 +1351,7 @@ fn query_trace(
         }
     };
     let trace = this.read_snapshot(tenant, (0, u64::MAX), Some(id), |engine| {
-        engine.trace(tenant, id)
+        engine.trace_near(tenant, id, near)
     })?;
     // A trace missing here, or begun before the history start, may be (more)
     // complete in the legacy store.
@@ -1612,16 +1645,35 @@ async fn stats(State(this): State<Traces>) -> Response {
         text.push_str(&format!(
             "artemis_traces_cache_bytes{{cache=\"rollup\"}} {rollup_bytes}\nartemis_traces_cache_bytes{{cache=\"span_ids\"}} {key_bytes}\nartemis_traces_cache_bytes{{cache=\"frame_times\"}} {time_bytes}\n"
         ));
+        let (column_bytes, column_tables, column_frames) = crate::columns::usage();
+        text.push_str(&format!(
+            "artemis_traces_cache_bytes{{cache=\"columns\"}} {column_bytes}\n# TYPE artemis_traces_column_frames_total counter\n"
+        ));
+        for (result, frames) in column_frames {
+            text.push_str(&format!(
+                "artemis_traces_column_frames_total{{result=\"{result}\"}} {frames}\n"
+            ));
+        }
+        let (timeline_bytes, timelines, rows, damaged) = crate::timeline::usage();
+        text.push_str(&format!(
+            "artemis_traces_cache_bytes{{cache=\"timelines\"}} {timeline_bytes}\n# TYPE artemis_traces_timeline_rows_total counter\nartemis_traces_timeline_rows_total {rows}\n# TYPE artemis_traces_timeline_damaged_total counter\nartemis_traces_timeline_damaged_total {damaged}\n"
+        ));
         let (minute_entries, minute_cells) = crate::metrics::cache_usage();
         text.push_str(&format!(
             "# TYPE artemis_traces_minute_cache_cells gauge\nartemis_traces_minute_cache_cells {minute_cells}\n"
         ));
         text.push_str("# TYPE artemis_traces_cache_entries gauge\n");
         text.push_str(&format!(
-            "artemis_traces_cache_entries{{cache=\"minutes\"}} {minute_entries}\n"
+            "artemis_traces_cache_entries{{cache=\"minutes\"}} {minute_entries}\nartemis_traces_cache_entries{{cache=\"columns\"}} {column_tables}\nartemis_traces_cache_entries{{cache=\"timelines\"}} {timelines}\n"
         ));
         text.push_str(&format!(
             "artemis_traces_cache_entries{{cache=\"rollup\"}} {rollups}\nartemis_traces_cache_entries{{cache=\"span_ids\"}} {keys}\nartemis_traces_cache_entries{{cache=\"frame_times\"}} {times}\nartemis_traces_cache_entries{{cache=\"frames\"}} {frames}\n"
+        ));
+    }
+    text.push_str("# TYPE artemis_traces_block_bytes gauge\n");
+    for (kind, bytes) in crate::sealed::bytes_by_kind(&this.shared.config.data_dir) {
+        text.push_str(&format!(
+            "artemis_traces_block_bytes{{kind=\"{kind}\"}} {bytes}\n"
         ));
     }
     text.push_str("# TYPE artemis_traces_rejected_by_reason_total counter\n");

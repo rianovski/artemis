@@ -418,3 +418,105 @@ func TestApdexCountsAFailedRequestAsFrustrated(t *testing.T) {
 		t.Fatalf("the Apdex monitor must follow the same rule: %s", m)
 	}
 }
+
+// slowInsights holds the status code reads until let go.
+type slowInsights struct {
+	*insightsLT
+	gate chan struct{}
+}
+
+func (q *slowInsights) TempoMetrics(ctx context.Context, query string, from, to time.Time, step time.Duration) ([]Series, error) {
+	if strings.Contains(query, "rate() by ("+statusCodeKey) {
+		select {
+		case <-q.gate:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	return q.insightsLT.TempoMetrics(ctx, query, from, to, step)
+}
+
+func TestServiceInsightsComeCheckByCheck(t *testing.T) {
+	shortPartials(t)
+	q := &slowInsights{insightsLT: &insightsLT{fakeLogsTraces: fakeLogsTraces{fakeQuerier: *insightsQuerier()}}, gate: make(chan struct{})}
+	s := NewService(q)
+	r, _ := ParseRange("1h")
+	ask := func() (*ServiceInsights, bool) {
+		ctx, note := WithStaleNote(WithPartial(context.Background()))
+		got, err := s.ServiceInsightsOf(ctx, demo, "orders", r, ServiceFilter{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got, note.Pending()
+	}
+	part, pending := ask()
+	for i := 0; i < 100 && len(part.Pending) > 1; i++ {
+		part, pending = ask()
+	}
+	if !pending || len(part.Pending) != 1 || part.Pending[0] != "status codes" || part.StatusCodes != nil || part.Apdex == nil || len(part.Findings) == 0 {
+		t.Fatalf("part = %+v, pending %t", part, pending)
+	}
+	close(q.gate)
+	whole, err := s.ServiceInsightsOf(context.Background(), demo, "orders", r, ServiceFilter{}, nil)
+	if err != nil || len(whole.Pending) != 0 || whole.StatusCodes == nil || len(whole.Findings) < len(part.Findings) {
+		t.Fatalf("whole = %+v, %v", whole, err)
+	}
+}
+
+// slowSearches holds every trace search until gate is closed.
+type slowSearches struct {
+	*insightsLT
+	gate chan struct{}
+}
+
+func (q *slowSearches) TempoSearch(ctx context.Context, traceQL string, start, end time.Time, limit int) ([]TraceSummary, error) {
+	select {
+	case <-q.gate:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	return q.insightsLT.TempoSearch(ctx, traceQL, start, end, limit)
+}
+
+// One operation fails, so there is a finding with a request behind it.
+func (q *slowSearches) TempoMetrics(ctx context.Context, query string, from, to time.Time, step time.Duration) ([]Series, error) {
+	if strings.Contains(query, "count_over_time() by ("+issueService) {
+		return []Series{{Labels: map[string]string{issueService: "orders", issueOperation: "GET /a", issueMessage: "boom"},
+			Points: []Point{{T: to.Add(-10 * time.Minute).Unix(), V: 40}}}}, nil
+	}
+	return q.insightsLT.TempoMetrics(ctx, query, from, to, step)
+}
+
+func TestServiceInsightsDoNotWaitForTheRequestsBehindThem(t *testing.T) {
+	shortPartials(t)
+	q := &slowSearches{insightsLT: &insightsLT{fakeLogsTraces: fakeLogsTraces{fakeQuerier: *insightsQuerier()}, found: []TraceSummary{{TraceID: "t1"}}}, gate: make(chan struct{})}
+	s := NewService(q)
+	r, _ := ParseRange("1h")
+	var part *ServiceInsights
+	pending := false
+	for i := 0; i < 100 && (part == nil || len(part.Pending) > 0); i++ {
+		ctx, note := WithStaleNote(WithPartial(context.Background()))
+		got, err := s.ServiceInsightsOf(ctx, demo, "orders", r, ServiceFilter{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		part, pending = got, note.Pending()
+	}
+	traces := func(in *ServiceInsights) int {
+		n := 0
+		for _, f := range in.Findings {
+			if f.Trace != nil && f.Trace.ID == "t1" {
+				n++
+			}
+		}
+		return n
+	}
+	if !pending || len(part.Pending) != 0 || len(part.Findings) == 0 || traces(part) != 0 {
+		t.Fatalf("part = %+v, pending %t", part, pending)
+	}
+	close(q.gate)
+	whole, err := s.ServiceInsightsOf(context.Background(), demo, "orders", r, ServiceFilter{}, nil)
+	if err != nil || len(whole.Findings) != len(part.Findings) || traces(whole) == 0 || traces(part) != 0 {
+		t.Fatalf("whole = %+v, %v", whole, err)
+	}
+}

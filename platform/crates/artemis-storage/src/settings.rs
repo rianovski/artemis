@@ -28,6 +28,21 @@ pub struct Settings {
     /// for the whole retention whatever the disk.
     #[serde(default)]
     pub disk_guard: Option<DiskGuard>,
+    /// Past an age, keeping only the traces worth it; none keeps every one
+    /// for the whole retention. Only the trace store has it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thin: Option<Thin>,
+}
+
+/// Traces older than `after_secs` stay only if they failed, were slow for
+/// their endpoint (and took `slow_ms` or more), are an example of one, or
+/// fall in the sample.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Thin {
+    pub after_secs: u64,
+    pub slow_ms: u64,
+    pub sample_ppm: u32,
 }
 
 /// Above `high_pct` of the filesystem in use, the oldest data is dropped
@@ -48,6 +63,16 @@ impl Settings {
             && !(1 <= guard.low_pct && guard.low_pct < guard.high_pct && guard.high_pct <= 99)
         {
             return Err("disk guard needs 1 <= low_pct < high_pct <= 99");
+        }
+        if let Some(thin) = self.thin
+            && !((86_400..self.retention_secs).contains(&thin.after_secs)
+                && (1..=3_600_000).contains(&thin.slow_ms)
+                && thin.sample_ppm <= 1_000_000)
+        {
+            return Err(
+                "thin needs 86400 <= after_secs < retention_secs, slow_ms 1..=3600000 \
+                 and sample_ppm <= 1000000",
+            );
         }
         Ok(())
     }
@@ -174,6 +199,7 @@ impl Runtime {
         let current = Settings::load(dir)?.unwrap_or(Settings {
             retention_secs,
             disk_guard: None,
+            thin: None,
         });
         Ok(Self {
             dir: dir.to_path_buf(),
@@ -376,6 +402,7 @@ mod tests {
                 high_pct: 85,
                 low_pct: 75,
             }),
+            thin: None,
         };
         settings.save(dir.path()).unwrap();
         assert_eq!(Settings::load(dir.path()).unwrap(), Some(settings));
@@ -383,6 +410,7 @@ mod tests {
             Settings {
                 retention_secs: 59,
                 disk_guard: None,
+                thin: None,
             },
             Settings {
                 retention_secs: 3600,
@@ -390,6 +418,7 @@ mod tests {
                     high_pct: 75,
                     low_pct: 75,
                 }),
+                thin: None,
             },
             Settings {
                 retention_secs: 3600,
@@ -397,6 +426,7 @@ mod tests {
                     high_pct: 100,
                     low_pct: 75,
                 }),
+                thin: None,
             },
         ] {
             assert!(bad.save(dir.path()).is_err());
@@ -405,6 +435,21 @@ mod tests {
         fs::write(dir.path().join(FILE), b"{\"retention_secs\":1}").unwrap();
         assert!(Settings::load(dir.path()).is_err());
         assert!(disk_used_pct(dir.path()).unwrap() > 0.0);
+    }
+
+    #[test]
+    fn thinning_starts_before_the_retention_ends_and_is_optional() {
+        let parse = |text: &str| serde_json::from_str::<Settings>(text).unwrap();
+        let plain = r#"{"retention_secs":2592000,"disk_guard":null}"#;
+        assert_eq!(serde_json::to_string(&parse(plain)).unwrap(), plain);
+        let with = |after: u64| {
+            parse(&format!(
+                r#"{{"retention_secs":2592000,"thin":{{"after_secs":{after},"slow_ms":1000,"sample_ppm":10000}}}}"#
+            ))
+        };
+        assert!(with(1_296_000).validate().is_ok());
+        assert!(with(2_592_000).validate().is_err());
+        assert!(with(3_600).validate().is_err());
     }
 
     #[test]

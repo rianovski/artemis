@@ -89,6 +89,7 @@ var ObservabilityRoutes = []string{
 	observabilityPath + "/security-trend",
 	observabilityPath + "/security-cluster",
 	observabilityPath + "/security-overview",
+	observabilityPath + "/security-programs",
 	observabilityPath + "/security-checks",
 	observabilityPath + "/security-check",
 	observabilityPath + "/security-decisions",
@@ -216,7 +217,7 @@ type ObservabilityMetrics interface {
 	QueryDetailOf(ctx context.Context, w artemis.Workspace, r artemis.Range, queryID string) (*artemis.QueryDetail, error)
 	QueryMetricsOf(ctx context.Context, w artemis.Workspace, r artemis.Range) (*artemis.QueryMetrics, error)
 	DatabaseInstanceOf(ctx context.Context, w artemis.Workspace, r artemis.Range, instance string) (*artemis.DatabaseInstance, error)
-	QueryMatchOf(ctx context.Context, w artemis.Workspace, r artemis.Range, traceID, spanID string) (*artemis.QueryMatch, error)
+	QueryMatchOf(ctx context.Context, w artemis.Workspace, also []artemis.Workspace, r artemis.Range, traceID, spanID string) (*artemis.QueryMatch, error)
 	NetworkFlowsOf(ctx context.Context, w artemis.Workspace, r artemis.Range) (*artemis.NetworkFlows, error)
 	DNSOf(ctx context.Context, w artemis.Workspace, r artemis.Range) (*artemis.DNS, error)
 }
@@ -272,6 +273,12 @@ type observabilitySecurityMore interface {
 // view (security_posture.go).
 type observabilitySecurityChecks interface {
 	PostureFailuresOf(ctx context.Context, w artemis.Workspace, r artemis.Range) (*artemis.PostureFailures, error)
+}
+
+// observabilitySecurityPrograms names the programs in the Runtime table
+// (security_runtime.go).
+type observabilitySecurityPrograms interface {
+	RuntimePrograms(ctx context.Context, w artemis.Workspace, r artemis.Range) (*artemis.RuntimePrograms, error)
 }
 
 // ObservabilityFindingDecisions lists decisions and stores one on many
@@ -449,6 +456,7 @@ type ObservabilityGrants interface {
 //	PUT|DELETE /api/v1/observability/slo-target?cluster&project[&service]   {service, availability_target, latency_target, latency_threshold_ms, window_days} (leaders and admins)
 //	PUT /api/v1/observability/security-state?cluster&project {key | keys[], status, reason, expires_at} (not guests)
 //	GET /api/v1/observability/security-overview?cluster&project&range   what to do first, riskiest workloads, sources (observability_security_overview.go)
+//	GET /api/v1/observability/security-programs?cluster&project&range   what the Runtime table's workloads started, from the exec log
 //	logs, traces, log-patterns, log-analytics and trace-analytics also take search=<Datadog-style search>
 //	GET /api/v1/observability/mobile?cluster&project&range&app&session_id&search   mobile apps' sessions and crashes (a sample of lines)
 //	GET /api/v1/observability/mobile-counts?cluster&project&range&app&session_id&search   the same counted over the whole range, with the period before
@@ -808,7 +816,7 @@ func (h *ObservabilityHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	case "workspaces":
 		h.workspaces(w, r, caller)
 	case "overview", "service", "workloads", "map", "synthetics", "databases", "queues", "logs", "traces", "spans", "trace-flow", "trace", "rum", "rum-explorer", "mobile", "mobile-counts", "mobile-facets", "mobile-issues", "mobile-issue", "mobile-summary", "mobile-vital", "mobile-explorer", "mobile-replay", "mobile-replay-data", "web-replay", "web-replay-data",
-		"errors", "error-samples", "hosts", "processes", "profiling", "profile", "deployments", "slos", "security", "security-overview", "security-workload", "security-priorities", "security-trend", "security-cluster", "security-checks", "security-check", "security-decisions", "vulnerability", "image", "advisory", "pod-detail", "service-links", "service-insights", "host-detail", "network", "kubernetes", "events", "watchdog",
+		"errors", "error-samples", "hosts", "processes", "profiling", "profile", "deployments", "slos", "security", "security-overview", "security-workload", "security-priorities", "security-trend", "security-cluster", "security-programs", "security-checks", "security-check", "security-decisions", "vulnerability", "image", "advisory", "pod-detail", "service-links", "service-insights", "host-detail", "network", "kubernetes", "events", "watchdog",
 		"metrics-catalog", "metrics-labels", "dashboards", "log-patterns", "log-analytics", "trace-analytics",
 		"endpoint", "endpoint-breakdown", "service-calls", "usm", "notebooks", "span-percentile", "pod", "trace-facets", "log-facets", "issue", "source", "db-query", "db-queries", "db-instance", "db-query-match", "network-flows", "dns", "azure-endpoints":
 		h.page(w, r, caller, sub)
@@ -971,7 +979,7 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 			body, err = h.metrics.Overview(r.Context(), want, rng)
 		}
 	case "workloads":
-		body, err = h.metrics.Workloads(r.Context(), want, rng)
+		body, err = h.metrics.Workloads(artemis.WithPartial(r.Context()), want, rng)
 	case "map":
 		body, err = h.metrics.ServiceMap(r.Context(), want, rng)
 	case "synthetics":
@@ -981,7 +989,7 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 	case "queues":
 		body, err = h.metrics.Queues(r.Context(), want, rng)
 	case "rum":
-		body, err = h.metrics.RUM(r.Context(), want, rng)
+		body, err = h.metrics.RUM(artemis.WithPartial(r.Context()), want, rng)
 	case "rum-explorer":
 		filter := artemis.RumFilter{App: query.Get("app"), Session: query.Get("session_id")}
 		if filter.Validate() != nil {
@@ -1258,6 +1266,13 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 			}
 			body = map[string]any{"findings": list}
 		}
+	case "security-programs":
+		reader, ok := h.metrics.(observabilitySecurityPrograms)
+		if !ok {
+			writeJSONError(w, http.StatusNotFound, "not found")
+			return
+		}
+		body, err = reader.RuntimePrograms(r.Context(), want, rng)
 	case "security-checks", "security-check":
 		reader, ok := h.metrics.(observabilitySecurityChecks)
 		if !ok {
@@ -1330,15 +1345,15 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 			body = &copied
 		}
 	case "network":
-		body, err = h.metrics.Network(r.Context(), want, rng)
+		body, err = h.metrics.Network(artemis.WithPartial(r.Context()), want, rng)
 	case "kubernetes":
 		body, err = h.metrics.Kubernetes(r.Context(), want, rng)
 	case "events":
-		body, err = h.metrics.Events(r.Context(), want, rng)
+		body, err = h.metrics.Events(artemis.WithPartial(r.Context()), want, rng)
 	case "watchdog":
 		body, err = h.metrics.Watchdog(r.Context(), want)
 	case "metrics-catalog":
-		body, err = h.metrics.MetricCatalog(r.Context(), want)
+		body, err = h.metrics.MetricCatalog(artemis.WithPartial(r.Context()), want)
 	case "metrics-labels":
 		body, err = h.metrics.MetricLabelsOf(r.Context(), want, strings.TrimSpace(query.Get("metric")))
 		if errors.Is(err, artemis.ErrInvalidQuery) {
@@ -1392,7 +1407,7 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 			return
 		}
 		filter.Before = before
-		body, err = h.metrics.Logs(r.Context(), want, rng, filter)
+		body, err = h.metrics.Logs(artemis.WithPartial(r.Context()), want, rng, filter)
 	case "traces", "spans", "trace-flow":
 		filter := artemis.TraceFilter{Service: strings.TrimSpace(query.Get("service")), ErrorsOnly: query.Get("errors") == "1", Query: strings.TrimSpace(query.Get("search")), Polls: query.Get("polls") == "1"}
 		if _, searchErr := artemis.ParseSearch(filter.Query); searchErr != nil {
@@ -1445,7 +1460,7 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 			writeJSONError(w, http.StatusBadRequest, "invalid compare")
 			return
 		}
-		body, err = h.metrics.EndpointWith(r.Context(), want, strings.TrimSpace(query.Get("service")), query.Get("endpoint"), rng, compare)
+		body, err = h.metrics.EndpointWith(artemis.WithPartial(r.Context()), want, strings.TrimSpace(query.Get("service")), query.Get("endpoint"), rng, compare)
 		if errors.Is(err, artemis.ErrUnknownService) {
 			writeJSONError(w, http.StatusNotFound, "endpoint not found")
 			return
@@ -1456,7 +1471,7 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 			writeJSONError(w, http.StatusNotFound, "not found")
 			return
 		}
-		body, err = reader.EndpointBreakdownOf(r.Context(), want, strings.TrimSpace(query.Get("service")), query.Get("endpoint"), rng)
+		body, err = reader.EndpointBreakdownOf(artemis.WithPartial(r.Context()), want, strings.TrimSpace(query.Get("service")), query.Get("endpoint"), rng)
 		if errors.Is(err, artemis.ErrUnknownService) {
 			writeJSONError(w, http.StatusNotFound, "endpoint not found")
 			return
@@ -1473,7 +1488,7 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 			return
 		}
 	case "usm":
-		body, err = h.metrics.UniversalServicesOf(r.Context(), want, rng)
+		body, err = h.metrics.UniversalServicesOf(artemis.WithPartial(r.Context()), want, rng)
 	case "trace-facets", "log-facets":
 		search := strings.TrimSpace(query.Get("search"))
 		if page == "trace-facets" {
@@ -1492,7 +1507,15 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 	case "db-queries":
 		body, err = h.metrics.QueryMetricsOf(r.Context(), want, rng)
 	case "db-query-match":
-		body, err = h.metrics.QueryMatchOf(r.Context(), want, rng, traceIDParam(query.Get("trace_id")), strings.TrimSpace(query.Get("span_id")))
+		// The database may be monitored in another project: only those the
+		// caller may open are looked in.
+		also := make([]artemis.Workspace, 0, len(list))
+		for _, summary := range list {
+			if summary.Cluster == want.Cluster && summary.Workspace != want {
+				also = append(also, summary.Workspace)
+			}
+		}
+		body, err = h.metrics.QueryMatchOf(r.Context(), want, also, rng, traceIDParam(query.Get("trace_id")), strings.TrimSpace(query.Get("span_id")))
 		if errors.Is(err, artemis.ErrNotFound) || errors.Is(err, artemis.ErrInvalidQuery) {
 			writeJSONError(w, http.StatusNotFound, "span not found")
 			return
@@ -1571,7 +1594,7 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 			writeJSONError(w, http.StatusNotFound, "not found")
 			return
 		}
-		body, err = reader.HostDetailOf(r.Context(), want, rng, strings.TrimSpace(query.Get("node")))
+		body, err = reader.HostDetailOf(artemis.WithPartial(r.Context()), want, rng, strings.TrimSpace(query.Get("node")))
 		if errors.Is(err, artemis.ErrNotFound) {
 			writeJSONError(w, http.StatusNotFound, "host not found")
 			return
@@ -1593,7 +1616,7 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 			writeJSONError(w, http.StatusNotFound, "not found")
 			return
 		}
-		links, linksErr := reader.ServiceLinksOf(r.Context(), want, strings.TrimSpace(query.Get("service")), rng)
+		links, linksErr := reader.ServiceLinksOf(artemis.WithPartial(r.Context()), want, strings.TrimSpace(query.Get("service")), rng)
 		if errors.Is(linksErr, artemis.ErrUnknownService) {
 			writeJSONError(w, http.StatusNotFound, "service not found")
 			return
@@ -1630,7 +1653,7 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 				h.logFailure(r, "slo targets", targetErr)
 			}
 		}
-		insights, insightsErr := reader.ServiceInsightsOf(r.Context(), want, strings.TrimSpace(query.Get("service")), rng, filter, targets)
+		insights, insightsErr := reader.ServiceInsightsOf(artemis.WithPartial(r.Context()), want, strings.TrimSpace(query.Get("service")), rng, filter, targets)
 		if errors.Is(insightsErr, artemis.ErrUnknownService) {
 			writeJSONError(w, http.StatusNotFound, "service not found")
 			return
@@ -1685,7 +1708,7 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 			writeJSONError(w, http.StatusBadRequest, "invalid filter")
 			return
 		}
-		body, err = h.metrics.ServiceDetailFor(r.Context(), want, strings.TrimSpace(query.Get("service")), rng, filter)
+		body, err = h.metrics.ServiceDetailFor(artemis.WithPartial(r.Context()), want, strings.TrimSpace(query.Get("service")), rng, filter)
 		if errors.Is(err, artemis.ErrUnknownService) {
 			writeJSONError(w, http.StatusNotFound, "service not found")
 			return

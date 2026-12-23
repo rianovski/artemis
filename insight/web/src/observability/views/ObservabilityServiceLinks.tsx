@@ -72,7 +72,7 @@ export function ServiceLinksTab({ service, links, onOpen, onJump, onCatalog }: P
 
     <section className="obs-linked-section">
       <h3>Databases <small className="muted">{stores.length}</small></h3>
-      {!stores.length && !data.operations.length ? <EmptyState kind="no-data" what="No database, cache or queue calls." /> : <>
+      {data.pending?.includes("operations") ? <Skeleton lines={3} label="Loading database operations" /> : data.unavailable?.includes("operations") ? <p className="muted obs-empty">The database operations could not be read right now. It tries again at the next refresh.</p> : !stores.length && !data.operations.length ? <EmptyState kind="no-data" what="No database, cache or queue calls." /> : <>
         {data.operations.length > 0 && <div className="table-wrap ui-analytics-table-shell">
           <table className="ui-analytics-table obs-table">
             <thead><tr><th>System</th><th>Operation</th><th>Table</th><th className="num" title="Averaged over the range, from sampled traces">Calls/s</th></tr></thead>

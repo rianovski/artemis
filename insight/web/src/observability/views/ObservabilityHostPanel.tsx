@@ -126,6 +126,7 @@ function HostCharts({ data }: { data: ObsHostDetail }) {
     ["Disk I/O", "all disks", data.disk_io, (v) => rate(v)],
     ["Filesystem used", "% per mount", data.disk_usage, (v) => `${Math.round(v)}%`],
   ];
+  if (data.pending?.includes("charts")) return <div className="obs-chart-grid">{charts.map(([title]) => <Skeleton key={title} lines={5} label={`Loading ${title.toLowerCase()}`} />)}</div>;
   const drawn = charts.filter(([, , s]) => nonEmpty(s));
   const missing = charts.filter(([, , s]) => !nonEmpty(s)).map(([t]) => t);
   return <>

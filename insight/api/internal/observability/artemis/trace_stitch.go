@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -60,7 +62,9 @@ const (
 	stitchSearchLimit = 30
 	// stitchClientLimit is for the calls one request made, of which there can be many.
 	stitchClientLimit = 100
-	stitchTimeout     = 8 * time.Second
+	// stitchFetchWorkers bounds the traces one search reads at once.
+	stitchFetchWorkers = 8
+	stitchTimeout      = 8 * time.Second
 	// maxInferredRequest is the longest server span an "inferred" link is
 	// made under.
 	maxInferredRequest = 5 * time.Second
@@ -150,9 +154,22 @@ func (s *Service) ConnectedTrace(ctx context.Context, w Workspace, traceID strin
 	if fresh {
 		return entry.value.(*ConnectedTraceDetail), nil
 	}
+	out, whole := s.stitched(ctx, w, base, r)
+	if !whole {
+		return out, nil
+	}
+	s.mu.Lock()
+	s.cache[key] = cacheEntry{at: s.now(), value: out}
+	s.mu.Unlock()
+	return out, nil
+}
+
+// stitched joins the traces around base to it; whole says the answer is worth
+// keeping, which one that failed half way is not.
+func (s *Service) stitched(ctx context.Context, w Workspace, base *TraceDetail, r Range) (out *ConnectedTraceDetail, whole bool) {
 	unjoined := &ConnectedTraceDetail{TraceDetail: *base, Stitched: Stitched{Links: []StitchLink{}}}
 	if s.lt == nil {
-		return unjoined, nil
+		return unjoined, false
 	}
 	st := &stitcher{s: s, w: w, r: r, byID: map[string]int{}, traces: map[string][]stitchNode{}}
 	sctx, cancel := context.WithTimeout(ctx, stitchTimeout)
@@ -162,14 +179,10 @@ func (s *Service) ConnectedTrace(ctx context.Context, w Workspace, traceID strin
 			st.partial = true
 		} else {
 			unjoined.Stitched.Partial = true
-			return unjoined, nil
+			return unjoined, false
 		}
 	}
-	out := st.build(base)
-	s.mu.Lock()
-	s.cache[key] = cacheEntry{at: s.now(), value: out}
-	s.mu.Unlock()
-	return out, nil
+	return st.build(base), true
 }
 
 func isServerKind(kind string) bool { return kind == "server" || kind == "consumer" }
@@ -242,25 +255,46 @@ func (st *stitcher) find(ctx context.Context, cond string, lo, hi int64, limit i
 	}
 	full = len(hits) >= limit
 	out = []stitchNode{}
+	ids := make([]string, 0, len(hits))
+	missing := []func() error{}
+	slots := make(chan struct{}, stitchFetchWorkers)
+	var mu sync.Mutex
 	for _, hit := range hits {
 		if !ValidTraceID(hit.TraceID) {
 			continue
 		}
 		id := strings.ToLower(hit.TraceID)
-		nodes, ok := st.traces[id]
-		if !ok {
-			trace, err := st.s.lt.TempoTrace(ctx, id)
-			if errors.Is(err, ErrNotFound) {
-				st.traces[id] = nil
-				continue
-			}
-			if err != nil {
-				return nil, false, err
-			}
-			nodes = decodeStitchNodes(trace, st.w, id)
-			st.traces[id] = nodes
+		if slices.Contains(ids, id) {
+			continue
 		}
-		out = append(out, nodes...)
+		ids = append(ids, id)
+		if _, ok := st.traces[id]; ok {
+			continue
+		}
+		missing = append(missing, func() error {
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			trace, err := st.s.lt.TempoTrace(ctx, id, hit.when())
+			if err != nil && !errors.Is(err, ErrNotFound) {
+				return err
+			}
+			var nodes []stitchNode
+			if err == nil {
+				nodes = decodeStitchNodes(trace, st.w, id)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			st.traces[id] = nodes
+			return nil
+		})
+	}
+	// Together: read one after the other, the traces of a search
+	// took longer than the search (2026-12-23).
+	if err := parallel(missing...); err != nil {
+		return nil, false, err
+	}
+	for _, id := range ids {
+		out = append(out, st.traces[id]...)
 	}
 	return out, full, nil
 }

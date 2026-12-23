@@ -171,12 +171,14 @@ async fn serve(config: Config, logs: Logs) -> Result<(), Box<dyn std::error::Err
         }
     });
     logs.start_cluster();
+    logs.start_counting();
     tracing::info!(role=?config.cluster.role,bind=%config.bind,grpc_bind=%config.grpc_bind,admin_bind=%config.admin_bind,"logs started");
     tokio::select! {
         result=&mut data_server=>return result.map_err(Into::into),
         result=&mut admin_server=>return result.map_err(Into::into),
         result=&mut grpc_server=>return result.map_err(Into::into),
         result=&mut maintenance=>{result??;return Err("log maintenance stopped unexpectedly".into());},
+        _=logs.spool_failed()=>return Err("the distributor's spool disk takes no writes".into()),
         _=async {
             #[cfg(unix)] {tokio::select!{_=terminate.recv()=>{},_=interrupt.recv()=>{}}}
             #[cfg(not(unix))] {let _=tokio::signal::ctrl_c().await;}

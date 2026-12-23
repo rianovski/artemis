@@ -3,7 +3,9 @@ package artemis
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
+	"time"
 )
 
 // breakdownFixture is one request of orders' "server root" (1000 ms) that runs
@@ -56,6 +58,19 @@ func TestEndpointBreakdownAddsUpJoinedCalls(t *testing.T) {
 	}
 }
 
+// The page shows no log lines, and reading them held it for up to 4 s a trace.
+func TestEndpointBreakdownReadsNoLogs(t *testing.T) {
+	f := breakdownFixture()
+	if got, err := NewService(f).EndpointBreakdownOf(context.Background(), demo, "orders", "server root", Live); err != nil || got.Joined != 1 {
+		t.Fatalf("%+v, %v", got, err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.logQL) != 0 {
+		t.Errorf("asked the log store: %q", f.logQL)
+	}
+}
+
 func TestEndpointBreakdownWithNothingJoined(t *testing.T) {
 	f := &stitchTempo{}
 	threadRoot(f)
@@ -83,5 +98,57 @@ func TestBreakdownSamplesSlowestThenNewest(t *testing.T) {
 	ids := breakdownSampleIDs(list, 4)
 	if len(ids) != 4 || ids[0] != fmt.Sprintf("%032x", 30) || ids[1] != fmt.Sprintf("%032x", 29) {
 		t.Fatalf("ids = %v", ids)
+	}
+}
+
+// lateRequest is breakdownFixture with eight sample requests, the last of
+// which the trace store gives once gate closes.
+type lateRequest struct {
+	*stitchTempo
+	gate chan struct{}
+}
+
+func (f *lateRequest) TempoSearch(ctx context.Context, q string, from, to time.Time, limit int) ([]TraceSummary, error) {
+	if !strings.Contains(q, `name="server root"`) {
+		return f.stitchTempo.TempoSearch(ctx, q, from, to, limit)
+	}
+	found := []TraceSummary{{TraceID: rootTrace, DurationMs: 1000}}
+	for i := 1; i < 8; i++ {
+		found = append(found, TraceSummary{TraceID: trace(100 + i), DurationMs: float64(100 - i)})
+	}
+	return found, nil
+}
+
+func (f *lateRequest) TempoTrace(ctx context.Context, id string, when TraceTime) (*OTLPTrace, error) {
+	if id == trace(107) {
+		select {
+		case <-f.gate:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	return f.stitchTempo.TempoTrace(ctx, id, when)
+}
+
+func TestEndpointBreakdownShowsItsFirstRequestsBeforeTheRest(t *testing.T) {
+	shortPartials(t)
+	f := &lateRequest{stitchTempo: breakdownFixture(), gate: make(chan struct{})}
+	s := NewService(f)
+	ctx, note := WithStaleNote(WithPartial(context.Background()))
+	part, err := s.EndpointBreakdownOf(ctx, demo, "orders", "server root", Live)
+	if err != nil || !note.Pending() || !part.Pending || part.Sampled != breakdownProbe || part.Joined != 1 || len(part.Calls) != 2 {
+		t.Fatalf("part = %+v, pending %t, %v", part, note.Pending(), err)
+	}
+	// What a service page adds up is whole breakdowns only.
+	if s.cachedBreakdown(breakdownKey(demo, "orders", "server root", s.endOf(Live))) != nil {
+		t.Error("a part was kept as the breakdown")
+	}
+	close(f.gate)
+	whole, err := s.EndpointBreakdownOf(context.Background(), demo, "orders", "server root", Live)
+	if err != nil || whole.Pending || whole.Sampled != 8 || whole.Joined != 1 || len(whole.Calls) != 2 {
+		t.Fatalf("whole = %+v, %v", whole, err)
+	}
+	if !part.Pending || part.Sampled != breakdownProbe {
+		t.Error("a published part changed afterwards")
 	}
 }

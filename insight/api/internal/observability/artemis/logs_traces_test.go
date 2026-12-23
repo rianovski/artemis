@@ -93,7 +93,7 @@ func (f *fakeLogsTraces) TempoSearch(_ context.Context, q string, _, _ time.Time
 	return append([]TraceSummary(nil), f.traces...), nil
 }
 
-func (f *fakeLogsTraces) TempoTrace(context.Context, string) (*OTLPTrace, error) {
+func (f *fakeLogsTraces) TempoTrace(context.Context, string, TraceTime) (*OTLPTrace, error) {
 	if f.trace == nil {
 		return nil, ErrNotFound
 	}
