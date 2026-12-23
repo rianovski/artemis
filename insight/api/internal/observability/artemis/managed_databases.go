@@ -244,6 +244,10 @@ var ManagedDatabasesSchema = []string{
 		fingerprint VARCHAR(32) NOT NULL,
 		updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 	);`,
+	// kem and hybrid_fingerprint: the agent's ML-KEM key and what a box sealed
+	// to both keys is named (dbseal.go); empty for an agent without one.
+	`ALTER TABLE observability.observability_agent_keys ADD COLUMN IF NOT EXISTS kem BYTEA NOT NULL DEFAULT ''::bytea;`,
+	`ALTER TABLE observability.observability_agent_keys ADD COLUMN IF NOT EXISTS hybrid_fingerprint VARCHAR(32) NOT NULL DEFAULT '';`,
 	`CREATE TABLE IF NOT EXISTS observability.observability_managed_databases (
 		id BIGSERIAL PRIMARY KEY,
 		cluster VARCHAR(63) NOT NULL,
@@ -279,33 +283,42 @@ var ManagedDatabasesSchema = []string{
 	`ALTER TABLE observability.observability_managed_databases ADD COLUMN IF NOT EXISTS tls_ca TEXT NOT NULL DEFAULT '';`,
 }
 
-// rememberAgentKey keeps the cluster's public point, written only when it changed.
-func (a *SQLAdapter) rememberAgentKey(ctx context.Context, cluster string, certPEM string) error {
+// rememberAgentKey keeps the cluster's public keys, written only when they
+// changed. An agent that announces no ML-KEM key (an older one, put back) has
+// the stored one forgotten, so what is sealed next is something it opens.
+func (a *SQLAdapter) rememberAgentKey(ctx context.Context, cluster, certPEM, kemKey string) error {
 	point, fingerprint, err := AgentKeyFromCertificate(certPEM)
 	if err != nil {
 		return nil
 	}
-	_, err = a.db.ExecContext(ctx, `INSERT INTO observability.observability_agent_keys (cluster, point, fingerprint)
-		VALUES ($1, $2, $3)
-		ON CONFLICT (cluster) DO UPDATE SET point = EXCLUDED.point, fingerprint = EXCLUDED.fingerprint, updated_at = NOW()
-		WHERE observability.observability_agent_keys.fingerprint <> EXCLUDED.fingerprint`, cluster, point, fingerprint)
+	key, hybrid := AgentKey{Point: point, KEM: agentKEMKey(kemKey)}, ""
+	if len(key.KEM) > 0 {
+		hybrid = key.Fingerprint()
+	} else {
+		key.KEM = []byte{}
+	}
+	_, err = a.db.ExecContext(ctx, `INSERT INTO observability.observability_agent_keys (cluster, point, fingerprint, kem, hybrid_fingerprint)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (cluster) DO UPDATE SET point = EXCLUDED.point, fingerprint = EXCLUDED.fingerprint,
+			kem = EXCLUDED.kem, hybrid_fingerprint = EXCLUDED.hybrid_fingerprint, updated_at = NOW()
+		WHERE (observability.observability_agent_keys.fingerprint, observability.observability_agent_keys.hybrid_fingerprint)
+			IS DISTINCT FROM (EXCLUDED.fingerprint, EXCLUDED.hybrid_fingerprint)`, cluster, point, fingerprint, key.KEM, hybrid)
 	return err
 }
 
 func (a *SQLAdapter) agentKey(ctx context.Context, q interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
-}, cluster string) ([]byte, string, error) {
-	var point []byte
-	var fingerprint string
-	err := q.QueryRowContext(ctx, `SELECT point, fingerprint FROM observability.observability_agent_keys WHERE cluster = $1`, cluster).Scan(&point, &fingerprint)
+}, cluster string) (AgentKey, error) {
+	var key AgentKey
+	err := q.QueryRowContext(ctx, `SELECT point, kem FROM observability.observability_agent_keys WHERE cluster = $1`, cluster).Scan(&key.Point, &key.KEM)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, "", invalidDB("the agent in %s has not checked in yet; install or update it first", cluster)
+		return AgentKey{}, invalidDB("the agent in %s has not checked in yet; install or update it first", cluster)
 	}
-	return point, fingerprint, err
+	return key, err
 }
 
 const managedColumns = `d.id, d.cluster, d.project, d.name, d.engine, d.host, d.port, d.database, d.tls, d.tls_verify, d.tls_ca, d.username, d.admin_user,
-	COALESCE(k.fingerprint = d.key_fingerprint, FALSE), d.status, d.message, d.checked_at, d.created_by, d.created_at`
+	COALESCE(d.key_fingerprint IN (k.fingerprint, k.hybrid_fingerprint), FALSE), d.status, d.message, d.checked_at, d.created_by, d.created_at`
 
 const managedFrom = ` FROM observability.observability_managed_databases d
 	LEFT JOIN observability.observability_agent_keys k ON k.cluster = d.cluster`
@@ -371,10 +384,11 @@ func (a *SQLAdapter) AddManagedDatabase(ctx context.Context, in ManagedDatabaseI
 	if count >= maxManagedDatabases {
 		return ManagedDatabase{}, invalidDB("there are already %d databases", maxManagedDatabases)
 	}
-	point, fingerprint, err := a.agentKey(ctx, tx, in.Cluster)
+	key, err := a.agentKey(ctx, tx, in.Cluster)
 	if err != nil {
 		return ManagedDatabase{}, err
 	}
+	fingerprint := key.Fingerprint()
 	var id int64
 	err = tx.QueryRowContext(ctx, `INSERT INTO observability.observability_managed_databases
 		(cluster, project, name, engine, host, port, database, tls, tls_verify, tls_ca, username, password, key_fingerprint, created_by)
@@ -388,7 +402,7 @@ func (a *SQLAdapter) AddManagedDatabase(ctx context.Context, in ManagedDatabaseI
 		return ManagedDatabase{}, err
 	}
 	// The ID is part of what each box is bound to, so sealing waits for it.
-	user, sealed, adminUser, adminSealed, err := sealCredentials(in, point, id)
+	user, sealed, adminUser, adminSealed, err := sealCredentials(in, key, id)
 	if err != nil {
 		return ManagedDatabase{}, err
 	}
@@ -413,7 +427,7 @@ func (a *SQLAdapter) AddManagedDatabase(ctx context.Context, in ManagedDatabaseI
 // sealCredentials makes the boxes for an entry: the monitoring user's
 // password and, in admin mode, the administrator's (artemis_monitor then gets
 // a new random password, set by the agent's setup).
-func sealCredentials(in ManagedDatabaseInput, point []byte, id int64) (user, sealed, adminUser string, adminSealed sql.NullString, err error) {
+func sealCredentials(in ManagedDatabaseInput, key AgentKey, id int64) (user, sealed, adminUser string, adminSealed sql.NullString, err error) {
 	user, password := in.Username, in.Password
 	adminPassword := ""
 	if in.Mode == DatabaseModeAdmin {
@@ -423,14 +437,14 @@ func sealCredentials(in ManagedDatabaseInput, point []byte, id int64) (user, sea
 			return
 		}
 	}
-	box, err := SealForAgent(password, point, SealAAD(in.Cluster, id, "password"))
+	box, err := SealForAgent(password, key, SealAAD(in.Cluster, id, "password"))
 	if err != nil {
 		return
 	}
 	encoded, _ := json.Marshal(box)
 	sealed = string(encoded)
 	if adminPassword != "" {
-		adminBox, e := SealForAgent(adminPassword, point, SealAAD(in.Cluster, id, "admin"))
+		adminBox, e := SealForAgent(adminPassword, key, SealAAD(in.Cluster, id, "admin"))
 		if e != nil {
 			err = e
 			return
@@ -476,7 +490,7 @@ func (a *SQLAdapter) UpdateManagedDatabase(ctx context.Context, id int64, in Man
 	if taken {
 		return ManagedDatabase{}, true, invalidDB("%s already has a database named %q", cluster, in.Name)
 	}
-	point, current, err := a.agentKey(ctx, tx, cluster)
+	key, err := a.agentKey(ctx, tx, cluster)
 	if err != nil {
 		return ManagedDatabase{}, true, err
 	}
@@ -484,21 +498,21 @@ func (a *SQLAdapter) UpdateManagedDatabase(ctx context.Context, id int64, in Man
 		switch {
 		case in.Mode != DatabaseModeExisting || !strings.EqualFold(in.Username, username):
 			return ManagedDatabase{}, true, invalidDB("enter the password: the user changed")
-		case fingerprint != current:
+		case !key.Opens(fingerprint):
 			return ManagedDatabase{}, true, invalidDB("enter the password again: the agent in %s was reinstalled since it was saved", cluster)
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE observability.observability_managed_databases
 			SET name = $2, host = $3, port = $4, database = $5, tls = $6, tls_verify = $7, tls_ca = $8, status = 'waiting', message = '', checked_at = NULL WHERE id = $1`,
 			id, in.Name, in.Host, in.Port, in.Database, in.TLS, in.TLSVerify, in.TLSCA)
 	} else {
-		user, sealed, adminUser, adminSealed, e := sealCredentials(in, point, id)
+		user, sealed, adminUser, adminSealed, e := sealCredentials(in, key, id)
 		if e != nil {
 			return ManagedDatabase{}, true, e
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE observability.observability_managed_databases
 			SET name = $2, host = $3, port = $4, database = $5, tls = $6, tls_verify = $7, tls_ca = $8, username = $9, password = $10::jsonb, admin_user = $11, admin_password = $12::jsonb,
 				key_fingerprint = $13, status = 'waiting', message = '', checked_at = NULL WHERE id = $1`,
-			id, in.Name, in.Host, in.Port, in.Database, in.TLS, in.TLSVerify, in.TLSCA, user, sealed, adminUser, adminSealed, current)
+			id, in.Name, in.Host, in.Port, in.Database, in.TLS, in.TLSVerify, in.TLSCA, user, sealed, adminUser, adminSealed, key.Fingerprint())
 	}
 	if err != nil {
 		return ManagedDatabase{}, true, err
@@ -619,7 +633,7 @@ func (e *Enrollment) databasesAnswer(ctx context.Context, leaf *x509.Certificate
 	if revoked {
 		return AgentControlAnswer{}, ErrEnrollRefused
 	}
-	if err := e.store.rememberAgentKey(ctx, cluster, certPEM); err != nil {
+	if err := e.store.rememberAgentKey(ctx, cluster, certPEM, report.KEMKey); err != nil {
 		return AgentControlAnswer{}, err
 	}
 	if report.Databases != nil {

@@ -300,7 +300,7 @@ fn short(e: &str) -> String {
 /// the administrator's, if any.
 type Opened = (Instance, String, Option<String>);
 
-fn open(item: &Item, cluster: &str, key: &p256::SecretKey) -> Result<Opened, String> {
+fn open(item: &Item, cluster: &str, key: &crate::dbseal::Keys) -> Result<Opened, String> {
     let aad = |field: &str| format!("{cluster}/{}/{field}", item.id);
     let password = crate::dbseal::open(&item.password, key, &aad("password"))?;
     let admin = match &item.admin {
@@ -369,7 +369,7 @@ fn inst_user(inst: &Instance) -> String {
 fn start_entry(
     item: &Item,
     cluster: &str,
-    key: Option<&p256::SecretKey>,
+    key: Option<&crate::dbseal::Keys>,
     ids: &(String, String, String),
     exporter: &DbmExporter,
 ) -> Entry {
@@ -445,7 +445,7 @@ pub fn reconcile(
     shared: &Shared,
     items: &[Item],
     cluster: &str,
-    key: Option<&p256::SecretKey>,
+    key: Option<&crate::dbseal::Keys>,
     ids: &(String, String, String),
     exporter: &DbmExporter,
 ) -> Vec<Report> {
@@ -484,15 +484,19 @@ pub fn reconcile(
 /// Artemis Insight sends none, i.e. before phase 17.3d).
 fn ask(src: &Source, cluster: &str, reports: &[Report]) -> Result<Option<Vec<Item>>, String> {
     let certificate = std::fs::read_to_string(&src.cert).map_err(|e| e.to_string())?;
-    let key = crate::control::signing_key(
-        &std::fs::read_to_string(&src.key).map_err(|e| e.to_string())?,
-    )?;
+    let pem = std::fs::read_to_string(&src.key).map_err(|e| e.to_string())?;
+    let key = crate::control::signing_key(&pem)?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or_default();
-    let payload = json!({"cluster": cluster, "time": now, "state": "run", "component": "databases", "databases": reports})
-        .to_string();
+    let mut payload = json!({"cluster": cluster, "time": now, "state": "run", "component": "databases", "databases": reports});
+    // With it, Artemis Insight seals passwords hybrid (dbseal.rs); one that does
+    // not know the field ignores it.
+    if let Some(kem) = crate::dbseal::KemKey::from_pem(&pem)? {
+        payload["kem_key"] = json!(kem.announced());
+    }
+    let payload = payload.to_string();
     let signature = key
         .sign(&ring::rand::SystemRandom::new(), payload.as_bytes())
         .map_err(|e| e.to_string())?;
@@ -525,7 +529,7 @@ pub fn start(shared: Shared, src: Source, ids: (String, String, String), exporte
                         warned = false;
                         let key = std::fs::read_to_string(&src.key)
                             .ok()
-                            .and_then(|pem| crate::dbseal::secret_key(&pem).ok());
+                            .and_then(|pem| crate::dbseal::Keys::from_pem(&pem).ok());
                         let next =
                             reconcile(&shared, &items, &ids.0, key.as_ref(), &ids, &exporter);
                         // A change goes out at once rather than a minute later.
@@ -683,7 +687,10 @@ mod tests {
 
     #[test]
     fn a_box_that_does_not_open_runs_nothing_and_says_why() {
-        let key = p256::SecretKey::from_slice(&[7u8; 32]).unwrap();
+        let key = crate::dbseal::Keys {
+            p256: p256::SecretKey::from_slice(&[7u8; 32]).unwrap(),
+            kem: None,
+        };
         let other = p256::SecretKey::from_slice(&[9u8; 32]).unwrap();
         let mut it = item("postgres");
         it.password =

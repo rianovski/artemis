@@ -1,12 +1,14 @@
 package artemis
 
 import (
+	"bytes"
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/hkdf"
+	"crypto/mlkem"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
@@ -27,6 +29,14 @@ import (
 // itself never opens a box.
 func openBox(t *testing.T, box SealedBox, key *ecdh.PrivateKey, aad string) (string, error) {
 	t.Helper()
+	if box.V != 1 || box.KEM != "" {
+		t.Fatalf("box version %d for an agent without an ML-KEM key", box.V)
+	}
+	return openWith(box, key, nil, aad)
+}
+
+// openWith is openBox for either version.
+func openWith(box SealedBox, key *ecdh.PrivateKey, kem *mlkem.DecapsulationKey768, aad string) (string, error) {
 	dec := base64.StdEncoding.DecodeString
 	epk, _ := dec(box.EPK)
 	nonce, _ := dec(box.Nonce)
@@ -40,7 +50,17 @@ func openBox(t *testing.T, box SealedBox, key *ecdh.PrivateKey, aad string) (str
 		return "", err
 	}
 	salt := append(append([]byte{}, epk...), key.PublicKey().Bytes()...)
-	k, _ := hkdf.Key(sha256.New, shared, salt, sealInfo, 32)
+	info := sealInfo
+	if box.V == 2 {
+		kemCT, _ := dec(box.KEM)
+		secret, err := kem.Decapsulate(kemCT)
+		if err != nil {
+			return "", err
+		}
+		shared, info = append(shared, secret...), sealInfoHybrid
+		salt = append(append(salt, kemCT...), kem.EncapsulationKey().Bytes()...)
+	}
+	k, _ := hkdf.Key(sha256.New, shared, salt, info, 32)
 	block, _ := aes.NewCipher(k)
 	gcm, _ := cipher.NewGCM(block)
 	plain, err := gcm.Open(nil, nonce, ct, []byte(aad))
@@ -49,7 +69,7 @@ func openBox(t *testing.T, box SealedBox, key *ecdh.PrivateKey, aad string) (str
 
 func TestSealForAgentBindsTheBox(t *testing.T) {
 	key, _ := ecdh.P256().GenerateKey(rand.Reader)
-	box, err := SealForAgent("pw;'\"", key.PublicKey().Bytes(), SealAAD("c", 1, "password"))
+	box, err := SealForAgent("pw;'\"", AgentKey{Point: key.PublicKey().Bytes()}, SealAAD("c", 1, "password"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,8 +79,42 @@ func TestSealForAgentBindsTheBox(t *testing.T) {
 	if _, err := openBox(t, box, key, SealAAD("c", 2, "password")); err == nil {
 		t.Fatal("a box opened for another entry")
 	}
-	if _, err := SealForAgent("x", []byte{4, 1, 2}, "a"); !errors.Is(err, ErrNoAgentKey) {
+	if _, err := SealForAgent("x", AgentKey{Point: []byte{4, 1, 2}}, "a"); !errors.Is(err, ErrNoAgentKey) {
 		t.Fatalf("bad point: %v", err)
+	}
+}
+
+func TestSealForAgentHybridNeedsBothKeys(t *testing.T) {
+	key, _ := ecdh.P256().GenerateKey(rand.Reader)
+	kem, _ := mlkem.GenerateKey768()
+	to := AgentKey{Point: key.PublicKey().Bytes(), KEM: kem.EncapsulationKey().Bytes()}
+	box, err := SealForAgent("pw", to, "a")
+	if err != nil || box.V != 2 {
+		t.Fatalf("seal: %+v %v", box, err)
+	}
+	if got, err := openWith(box, key, kem, "a"); err != nil || got != "pw" {
+		t.Fatalf("open: %q %v", got, err)
+	}
+	if _, err := openWith(box, key, kem, "b"); err == nil {
+		t.Fatal("a box opened for another entry")
+	}
+	otherKey, _ := ecdh.P256().GenerateKey(rand.Reader)
+	otherKEM, _ := mlkem.GenerateKey768()
+	if _, err := openWith(box, otherKey, kem, "a"); err == nil {
+		t.Fatal("opened without the P-256 key")
+	}
+	if _, err := openWith(box, key, otherKEM, "a"); err == nil {
+		t.Fatal("opened without the ML-KEM key")
+	}
+	// Boxes from before the ML-KEM key stay openable; the reverse does not hold.
+	classical := AgentKey{Point: to.Point}
+	if !to.Opens(classical.Fingerprint()) || !to.Opens(to.Fingerprint()) || classical.Opens(to.Fingerprint()) {
+		t.Fatal("fingerprints")
+	}
+	for _, bad := range []string{"", "!", base64.StdEncoding.EncodeToString([]byte("short")), base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0xff}, mlkem.EncapsulationKeySize768))} {
+		if agentKEMKey(bad) != nil {
+			t.Errorf("accepted %.20q as an ML-KEM key", bad)
+		}
 	}
 }
 
@@ -331,6 +385,55 @@ func TestManagedDatabasesThroughControl(t *testing.T) {
 	}
 	if _, ok, err := store.UpdateManagedDatabase(ctx, 999999, edit, "admin"); ok || err != nil {
 		t.Fatalf("missing entry: %v %v", ok, err)
+	}
+
+	// The agent announces an ML-KEM key: the box from before stays current, and
+	// a password entered now is sealed to both keys.
+	managed := func() ManagedDatabase {
+		list, err := store.ManagedDatabases(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range list {
+			if d.ID == saved.ID {
+				return d
+			}
+		}
+		t.Fatal("the database is gone")
+		return ManagedDatabase{}
+	}
+	kem, _ := mlkem.GenerateKey768()
+	announce := AgentReport{KEMKey: base64.StdEncoding.EncodeToString(kem.EncapsulationKey().Bytes())}
+	if got, err := openBox(t, ask(announce).Databases.Items[0].Password, ecdhKey, SealAAD(cluster, item.ID, "password")); err != nil || got != "n3w" {
+		t.Fatalf("the box from before: %q %v", got, err)
+	}
+	if !managed().KeyCurrent {
+		t.Fatal("announcing an ML-KEM key made the saved password stale")
+	}
+	other.Password = ""
+	if _, _, err := store.UpdateManagedDatabase(ctx, saved.ID, other, "admin"); err != nil {
+		t.Fatalf("an edit that keeps the classical box: %v", err)
+	}
+	other.Password = "hybr1d"
+	if edited, _, err := store.UpdateManagedDatabase(ctx, saved.ID, other, "admin"); err != nil || !edited.KeyCurrent {
+		t.Fatalf("hybrid password: %+v %v", edited, err)
+	}
+	sealed := ask(announce).Databases.Items[0].Password
+	if got, err := openWith(sealed, ecdhKey, kem, SealAAD(cluster, item.ID, "password")); err != nil || sealed.V != 2 || got != "hybr1d" {
+		t.Fatalf("hybrid box: v%d %q %v", sealed.V, got, err)
+	}
+	// An older agent put back cannot open it: the page asks for the password,
+	// and what is entered then is sealed the way that agent opens.
+	ask(AgentReport{})
+	if managed().KeyCurrent {
+		t.Fatal("a hybrid box counts as current for an agent without the key")
+	}
+	other.Password = "old1"
+	if edited, _, err := store.UpdateManagedDatabase(ctx, saved.ID, other, "admin"); err != nil || !edited.KeyCurrent {
+		t.Fatalf("password for the older agent: %+v %v", edited, err)
+	}
+	if got, err := openBox(t, ask(AgentReport{}).Databases.Items[0].Password, ecdhKey, SealAAD(cluster, item.ID, "password")); err != nil || got != "old1" {
+		t.Fatalf("the older agent's box: %q %v", got, err)
 	}
 
 	if gone, err := store.DeleteManagedDatabase(ctx, saved.ID, "admin"); err != nil || !gone {

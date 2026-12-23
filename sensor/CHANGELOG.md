@@ -2,6 +2,22 @@
 
 Releases before 0.21.0 are described in the commit history.
 
+## 0.22.0
+
+Security:
+
+- Passwords of databases added in Artemis Insight are sealed with P-256 and
+  ML-KEM-768 together, so a sealed password recorded today stays closed to a
+  later quantum computer. The certificate renewal adds the ML-KEM key to
+  `collector.key` within a day; no `helm upgrade` is needed. Certificates
+  issued by hand keep P-256 alone.
+
+Passwords saved before stay as they are until they are entered again. Going
+back to an older agent, passwords saved since must be entered again.
+
+Update Artemis Insight first or after; until both are updated, passwords are
+sealed with P-256 alone.
+
 ## 0.21.0
 
 Security:

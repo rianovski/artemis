@@ -20,6 +20,17 @@ Two kinds of user:
    certificate (ECIES: P-256 ECDH, HKDF-SHA256, AES-256-GCM; the associated
    data is `<cluster>/<id>/<field>`). It stores only the sealed box and cannot
    open it again.
+   From agent 0.22 the box is hybrid (version 2): the secret is agreed with
+   P-256 and with ML-KEM-768, and both are needed to open it. The agent's
+   ML-KEM key is random and is a second PEM block in `collector.key`, added by
+   `enroll`, or by `renew` (daily) to a key `enroll` made earlier; a key issued
+   by hand is left alone. Programs that read the certificate's key take the
+   first block. The agent announces the public half as `kem_key` in the request
+   below. Without one Artemis Insight seals with P-256 alone (version 1), so
+   either side can be updated first. Saved boxes are not sealed again: Artemis
+   Insight cannot open them, so a password moves to version 2 when it is entered
+   again. An older agent cannot open version 2: after going back to one, the
+   database asks for its password.
 2. The cluster component (artemis-sensor-cluster) asks for the list every
    minute on the control endpoint, signed with the agent certificate
    (component `databases`), opens the boxes with `collector.key` and keeps the

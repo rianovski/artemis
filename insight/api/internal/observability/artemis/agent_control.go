@@ -92,6 +92,9 @@ type AgentReport struct {
 	Component string `json:"component,omitempty"`
 	// Databases is, per managed database, the last connection or setup result.
 	Databases *[]DatabaseReport `json:"databases,omitempty"`
+	// KEMKey is the ML-KEM-768 public key database passwords are sealed to as
+	// well, in base64 (agent 0.22, component "databases"); see dbseal.go.
+	KEMKey string `json:"kem_key,omitempty"`
 	// Host is set by a host install's own request (component "host").
 	Host *HostReport `json:"host,omitempty"`
 }
