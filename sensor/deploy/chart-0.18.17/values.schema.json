@@ -120,6 +120,12 @@
     },
     "renewSchedule": {
      "type": "string"
+    },
+    "identity": {
+     "enum": [
+      "p256",
+      "ml-dsa-65"
+     ]
     }
    }
   }

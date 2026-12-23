@@ -49,7 +49,8 @@ const (
 
 // AgentKey is what a cluster's passwords are sealed to.
 type AgentKey struct {
-	// Point is the P-256 public point of the agent's certificate.
+	// Point is the P-256 public point of the agent's certificate, or the one
+	// the agent announced when its certificate is ML-DSA.
 	Point []byte
 	// KEM is the ML-KEM-768 public key the agent announced; empty before
 	// agent 0.22.
@@ -104,6 +105,23 @@ func AgentKeyFromCertificate(certPEM string) ([]byte, string, error) {
 	}
 	point := key.Bytes()
 	return point, KeyFingerprint(point), nil
+}
+
+// agentPoint is the P-256 point a cluster's passwords are sealed to. An
+// announced one counts only beside a certificate that has none; the request
+// that carries it is signed with that certificate's key.
+func agentPoint(certPEM, announced string) ([]byte, error) {
+	point, _, err := AgentKeyFromCertificate(certPEM)
+	if err == nil || announced == "" {
+		return point, err
+	}
+	if point, err = base64.StdEncoding.DecodeString(announced); err != nil {
+		return nil, err
+	}
+	if _, err := ecdh.P256().NewPublicKey(point); err != nil {
+		return nil, err
+	}
+	return point, nil
 }
 
 // KeyFingerprint names a public point.

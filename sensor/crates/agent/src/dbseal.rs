@@ -26,7 +26,6 @@ use p256::elliptic_curve::sec1::ToEncodedPoint;
 use p256::{PublicKey, SecretKey};
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use ring::hkdf::{Salt, HKDF_SHA256};
-#[cfg(test)]
 use ring::rand::{SecureRandom, SystemRandom};
 #[cfg(test)]
 use serde_json::json;
@@ -105,8 +104,46 @@ impl Keys {
     }
 }
 
-/// The cluster's key from `collector.key` (PKCS#8 or SEC1 PEM).
+const P256_BEGIN: &str = "-----BEGIN ARTEMIS P-256 SEAL KEY-----";
+const P256_END: &str = "-----END ARTEMIS P-256 SEAL KEY-----";
+
+/// The P-256 half as its own PEM block, for a certificate key that is not
+/// P-256 (identity.rs). `key` is kept from the certificate replaced, so the
+/// passwords sealed to it still open; without one it is new.
+pub fn p256_pem(key: Option<SecretKey>) -> Result<String, String> {
+    let key = match key {
+        Some(key) => key,
+        None => loop {
+            let mut bytes = [0u8; 32];
+            SystemRandom::new()
+                .fill(&mut bytes)
+                .map_err(|_| "no randomness")?;
+            if let Ok(key) = SecretKey::from_slice(&bytes) {
+                break key;
+            }
+        },
+    };
+    let body = crate::enroll::base64(&key.to_bytes());
+    Ok(format!("{P256_BEGIN}\n{body}\n{P256_END}\n"))
+}
+
+/// The ML-KEM block of a `collector.key` as it stands, to carry it over.
+pub fn kem_pem(pem: &str) -> Option<String> {
+    let start = pem.find(KEM_BEGIN)?;
+    let end = start + pem[start..].find(KEM_END)? + KEM_END.len();
+    Some(format!("{}\n", &pem[start..end]))
+}
+
+/// The cluster's P-256 key from `collector.key`: its own block when there is
+/// one, else the certificate's key (PKCS#8 or SEC1 PEM).
 pub fn secret_key(pem: &str) -> Result<SecretKey, String> {
+    if let Some((_, rest)) = pem.split_once(P256_BEGIN) {
+        let (body, _) = rest
+            .split_once(P256_END)
+            .ok_or("the P-256 seal key is cut short")?;
+        return SecretKey::from_slice(&unb64(body)?)
+            .map_err(|_| "the P-256 seal key cannot be read".into());
+    }
     match rustls_pemfile::private_key(&mut pem.as_bytes()).map_err(|e| e.to_string())? {
         Some(rustls_pki_types::PrivateKeyDer::Pkcs8(k)) => {
             use p256::pkcs8::DecodePrivateKey;
@@ -206,7 +243,6 @@ pub fn seal(plain: &str, recipient: &[u8], aad: &str) -> Result<Value, String> {
     Ok(json!({"v": 1, "epk": b64(epk.as_bytes()), "nonce": b64(&nonce), "ct": b64(&data)}))
 }
 
-#[cfg(test)]
 /// This cluster's public point (uncompressed SEC1), what Artemis Insight seals to.
 pub fn public_point(key: &SecretKey) -> Vec<u8> {
     key.public_key().to_encoded_point(false).as_bytes().to_vec()

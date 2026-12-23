@@ -12,11 +12,10 @@
 //! record Helm keeps in the namespace, and checks each one's Helm annotations
 //! before deleting it.
 
-use crate::enroll::{der, env, field, public_agent, unbase64};
+use crate::enroll::{env, field, public_agent, unbase64};
+use crate::identity::Identity;
 use crate::kube::Kube;
 use crate::log;
-use ring::rand::SystemRandom;
-use ring::signature::{EcdsaKeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
 use serde_json::{json, Value};
 use std::io::Read;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -756,35 +755,6 @@ fn namespace_is_ours(kube: &Kube, cfg: &Config) -> Result<bool, String> {
     Ok(true)
 }
 
-/// PKCS#8 for ring, from either PKCS#8 or a SEC1 ("EC PRIVATE KEY") P-256 key.
-pub(crate) fn signing_key(pem: &str) -> Result<EcdsaKeyPair, String> {
-    let pkcs8 = match rustls_pemfile::private_key(&mut pem.as_bytes()).map_err(|e| e.to_string())? {
-        Some(rustls_pki_types::PrivateKeyDer::Pkcs8(k)) => k.secret_pkcs8_der().to_vec(),
-        Some(rustls_pki_types::PrivateKeyDer::Sec1(k)) => {
-            const ALGORITHM: [u8; 21] = [
-                0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a,
-                0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07,
-            ];
-            der(
-                0x30,
-                &[
-                    &[0x02, 0x01, 0x00][..],
-                    &ALGORITHM,
-                    &der(0x04, k.secret_sec1_der()),
-                ]
-                .concat(),
-            )
-        }
-        _ => return Err("the key is neither PKCS#8 nor SEC1".into()),
-    };
-    EcdsaKeyPair::from_pkcs8(
-        &ECDSA_P256_SHA256_ASN1_SIGNING,
-        &pkcs8,
-        &SystemRandom::new(),
-    )
-    .map_err(|e| format!("the key is not P-256: {e}"))
-}
-
 struct Answer {
     state: String,
     image: String,
@@ -802,17 +772,10 @@ struct Answer {
     projects: Option<crate::projects::Map>,
 }
 
-fn ask(
-    cfg: &Config,
-    certificate: &str,
-    key: &EcdsaKeyPair,
-    report: &Value,
-) -> Result<Answer, String> {
+fn ask(cfg: &Config, certificate: &str, key: &Identity, report: &Value) -> Result<Answer, String> {
     let payload = report.to_string();
-    let signature = key
-        .sign(&SystemRandom::new(), payload.as_bytes())
-        .map_err(|e| e.to_string())?;
-    let body = json!({"certificate": certificate, "payload": payload, "signature": crate::enroll::base64(signature.as_ref())});
+    let signature = key.sign(payload.as_bytes())?;
+    let body = json!({"certificate": certificate, "payload": payload, "signature": crate::enroll::base64(&signature)});
     match public_agent().post(&cfg.url).send_json(body) {
         Ok(response) => {
             let answer: Value = response.into_json().map_err(|e| e.to_string())?;
@@ -860,8 +823,9 @@ fn tick(
         .secret(&cfg.namespace, &cfg.secret)?
         .ok_or_else(|| format!("{}/{} does not exist", cfg.namespace, cfg.secret))?;
     let certificate = field(&secret, "collector.crt").ok_or("the Secret holds no collector.crt")?;
-    let key =
-        signing_key(&field(&secret, "collector.key").ok_or("the Secret holds no collector.key")?)?;
+    let key = Identity::from_pem(
+        &field(&secret, "collector.key").ok_or("the Secret holds no collector.key")?,
+    )?;
     let (objects, records) = release_objects(kube, cfg)?;
     let list = workloads(kube, &objects);
     let repo = repository(&cfg.own_image);
@@ -1330,19 +1294,5 @@ mod tests {
             version("hub/artemis-sensor:v0.1.0-shadow.5@sha256:aa"),
             "v0.1.0-shadow.5"
         );
-    }
-
-    #[test]
-    fn signs_with_a_sec1_key() {
-        // A throwaway key from `openssl ecparam -name prime256v1 -genkey -noout`,
-        // the form a hand-issued certificate's key comes in.
-        let sec1 = "-----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIE5cUMvbbMDDv5TP7WqBvKz0YMm6mSa6np49ECW8AX/4oAoGCCqGSM49\nAwEHoUQDQgAEIxPdVaCnGp2LEifOG4pPxq8Lu95Yblcd3oza3SPtiWdbiRx2hG5U\nT+dBetTskbTO+M5uTsPleDN4ow64qGGu0Q==\n-----END EC PRIVATE KEY-----\n";
-        let key = signing_key(sec1).expect("a SEC1 key");
-        let signature = key.sign(&SystemRandom::new(), b"payload").unwrap();
-        let public = ring::signature::UnparsedPublicKey::new(
-            &ring::signature::ECDSA_P256_SHA256_ASN1,
-            ring::signature::KeyPair::public_key(&key).as_ref(),
-        );
-        assert!(public.verify(b"payload", signature.as_ref()).is_ok());
     }
 }

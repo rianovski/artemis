@@ -6,9 +6,8 @@
 //! with a CSR signed by the same key, so it needs no token. The agents reload
 //! the Secret by themselves.
 
+use crate::identity::{Algorithm, Identity};
 use crate::kube::Kube;
-use ring::rand::SystemRandom;
-use ring::signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -56,7 +55,7 @@ pub(crate) fn unbase64(text: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-fn pem(label: &str, der: &[u8]) -> String {
+pub(crate) fn pem(label: &str, der: &[u8]) -> String {
     let body = base64(der);
     let mut out = format!("-----BEGIN {label}-----\n");
     for line in body.as_bytes().chunks(64) {
@@ -78,39 +77,25 @@ pub(crate) fn der(tag: u8, content: &[u8]) -> Vec<u8> {
     out
 }
 
-/// A PKCS#10 request with an empty subject: core-api takes only the public key.
-fn csr(pkcs8: &[u8]) -> Result<String, String> {
-    let rng = SystemRandom::new();
-    let pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8, &rng)
-        .map_err(|e| format!("the private key is not P-256: {e}"))?;
-    const SPKI_ALGORITHM: [u8; 21] = [
-        0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, 0x86,
-        0x48, 0xce, 0x3d, 0x03, 0x01, 0x07,
-    ];
-    const ECDSA_SHA256: [u8; 12] = [
-        0x30, 0x0a, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02,
-    ];
-    let bits = |bytes: &[u8]| {
-        let mut content = vec![0u8];
-        content.extend_from_slice(bytes);
-        der(0x03, &content)
+/// The PEM of `identity`'s certificate request.
+fn csr(identity: &Identity) -> Result<String, String> {
+    Ok(pem("CERTIFICATE REQUEST", &identity.csr()?))
+}
+
+/// `collector.key` for a new identity: its key, then the keys database
+/// passwords are sealed to (dbseal.rs). Going over to ML-DSA those stay the
+/// ones in `old`, so saved passwords still open.
+fn key_file(algorithm: Algorithm, pkcs8: &[u8], old: Option<&str>) -> Result<String, String> {
+    let key = pem("PRIVATE KEY", pkcs8);
+    if algorithm == Algorithm::P256 {
+        return Ok(key + &crate::dbseal::new_kem_pem()?);
+    }
+    let kept = old.and_then(|pem| crate::dbseal::secret_key(pem).ok());
+    let kem = match old.and_then(crate::dbseal::kem_pem) {
+        Some(kem) => kem,
+        None => crate::dbseal::new_kem_pem()?,
     };
-    let spki = der(
-        0x30,
-        &[&SPKI_ALGORITHM[..], &bits(pair.public_key().as_ref())].concat(),
-    );
-    let info = der(
-        0x30,
-        &[&[0x02, 0x01, 0x00, 0x30, 0x00][..], &spki, &[0xa0, 0x00]].concat(),
-    );
-    let signature = pair.sign(&rng, &info).map_err(|e| e.to_string())?;
-    Ok(pem(
-        "CERTIFICATE REQUEST",
-        &der(
-            0x30,
-            &[&info[..], &ECDSA_SHA256, &bits(signature.as_ref())].concat(),
-        ),
-    ))
+    Ok(key + &crate::dbseal::p256_pem(kept)? + &kem)
 }
 
 pub(crate) fn public_agent() -> ureq::Agent {
@@ -151,7 +136,7 @@ fn post(url: &str, body: &Value) -> Result<Issued, String> {
             }
             Err(ureq::Error::Status(403, _)) => {
                 return Err(
-                    "the token was refused: it may be used, expired, revoked or made for another cluster. Create a new one on the Observability Agents tab".into(),
+                    "the token was refused: it may be used, expired, revoked or made for another cluster, or ARTEMIS_IDENTITY asks for an ML-DSA certificate that Artemis Insight does not issue (ARTEMIS_ENROLL_ML_DSA). Create a new one on the Observability Agents tab".into(),
                 );
             }
             Err(ureq::Error::Status(code, _)) if code < 500 && code != 429 && code != 404 => {
@@ -430,8 +415,22 @@ pub fn enroll() -> Result<(), String> {
                     env("ARTEMIS_CLUSTER").unwrap_or_default()
                 )
             });
+    let algorithm = Algorithm::from_env()?;
+    // A certificate with the other kind of key is replaced on the same terms.
+    let other_key = existing
+        .as_ref()
+        .and_then(|stored| stored.files.get("collector.key"))
+        .and_then(|key| Identity::from_pem(key).ok())
+        .is_some_and(|key| key.algorithm() != algorithm);
+    if other_key && token.trim().is_empty() {
+        println!(
+            "{place} keeps its certificate: changing ARTEMIS_IDENTITY needs an enrollment token"
+        );
+    }
     if other_cluster {
         println!("{place} holds a certificate of another cluster; enrolling again");
+    } else if other_key && !token.trim().is_empty() {
+        println!("enrolling again for a {algorithm:?} certificate");
     } else if let Some(stored) = &existing {
         match stored.files.get("collector.crt").map(|c| seconds_left(c)) {
             Some(Ok(left)) if left > 0 => {
@@ -451,17 +450,21 @@ pub fn enroll() -> Result<(), String> {
         ));
     }
     let cluster = env("ARTEMIS_CLUSTER")?;
-    let pkcs8 = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &SystemRandom::new())
-        .map_err(|e| e.to_string())?;
-    let mut request =
-        json!({"token": token.trim(), "cluster": cluster, "csr": csr(pkcs8.as_ref())?});
+    let (identity, pkcs8) = Identity::generate(algorithm)?;
+    let mut request = json!({"token": token.trim(), "cluster": cluster, "csr": csr(&identity)?});
     if is_host() {
         request["host"] = json!(host_name());
     }
     let issued = post(&format!("{}/agent/enroll", enroll_url()), &request)?;
+    // Another cluster's passwords are none of this one's.
+    let old = existing
+        .as_ref()
+        .filter(|_| !other_cluster)
+        .and_then(|stored| stored.files.get("collector.key"))
+        .map(String::as_str);
     let data = json!({
         "collector.crt": issued.certificate,
-        "collector.key": pem("PRIVATE KEY", pkcs8.as_ref()) + &crate::dbseal::new_kem_pem()?,
+        "collector.key": key_file(algorithm, &pkcs8, old)?,
         "trust-bundle.crt": issued.trust_bundle,
     });
     store.write(&data, existing.is_some())?;
@@ -509,15 +512,18 @@ pub fn renew_in(store: &Store) -> Result<String, String> {
     let key = files
         .get("collector.key")
         .ok_or_else(|| format!("{place} holds no collector.key"))?;
-    let pkcs8 = match rustls_pemfile::private_key(&mut key.as_bytes()).map_err(|e| e.to_string())? {
-        Some(rustls_pki_types::PrivateKeyDer::Pkcs8(k)) => k.secret_pkcs8_der().to_vec(),
-        // A key issued by hand before enrollment. Agents keep using it until a
-        // person enrolls the cluster again.
-        _ => return Err("the key is not PKCS#8 P-256, so it cannot sign its own renewal".into()),
-    };
+    // A key issued by hand before enrollment stays in use until a person
+    // enrolls the cluster again.
+    if !matches!(
+        rustls_pemfile::private_key(&mut key.as_bytes()).map_err(|e| e.to_string())?,
+        Some(rustls_pki_types::PrivateKeyDer::Pkcs8(_))
+    ) {
+        return Err("the key is not PKCS#8, so it cannot sign its own renewal".into());
+    }
+    let identity = Identity::from_pem(key)?;
     let issued = post(
         &format!("{}/agent/renew", enroll_url()),
-        &json!({"certificate": certificate, "csr": csr(&pkcs8)?}),
+        &json!({"certificate": certificate, "csr": csr(&identity)?}),
     )?;
     let data =
         json!({"collector.crt": issued.certificate, "trust-bundle.crt": issued.trust_bundle});
@@ -551,12 +557,12 @@ mod tests {
 
     #[test]
     fn csr_is_signed_by_the_key() {
-        use ring::signature::{UnparsedPublicKey, ECDSA_P256_SHA256_ASN1};
-        let rng = SystemRandom::new();
-        let pkcs8 = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &rng).unwrap();
-        let pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8.as_ref(), &rng)
-            .unwrap();
-        let text = csr(pkcs8.as_ref()).unwrap();
+        use ring::signature::{KeyPair, UnparsedPublicKey, ECDSA_P256_SHA256_ASN1};
+        let (identity, _) = Identity::generate(Algorithm::P256).unwrap();
+        let Identity::P256(pair) = &identity else {
+            unreachable!()
+        };
+        let text = csr(&identity).unwrap();
         let body: String = text.lines().filter(|l| !l.starts_with("-----")).collect();
         let bytes = unbase64(&body).unwrap();
         // outer SEQUENCE { info SEQUENCE, algorithm, BIT STRING }
@@ -588,10 +594,8 @@ mod tests {
     fn the_kem_key_is_added_once_and_only_to_an_enrolled_key() {
         let dir = std::env::temp_dir().join(format!("artemis-kem-{}", std::process::id()));
         let store = Store::Dir(dir.clone());
-        let pkcs8 =
-            EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &SystemRandom::new())
-                .unwrap();
-        let key = pem("PRIVATE KEY", pkcs8.as_ref());
+        let (_, pkcs8) = Identity::generate(Algorithm::P256).unwrap();
+        let key = pem("PRIVATE KEY", &pkcs8);
         store.write(&json!({"collector.key": key}), false).unwrap();
         let stored = || store.read().unwrap().unwrap();
         assert!(store.add_kem_key(&stored()).unwrap());
@@ -601,11 +605,36 @@ mod tests {
         assert_eq!(stored().files["collector.key"], text);
         std::fs::remove_dir_all(&dir).unwrap();
         // Everything that reads the certificate's key still finds it.
-        assert!(crate::control::signing_key(&text).is_ok());
+        assert!(Identity::from_pem(&text).is_ok());
         assert!(crate::dbseal::Keys::from_pem(&text).unwrap().kem.is_some());
         // Issued by hand (SEC1): left alone.
         let sec1 = pem("EC PRIVATE KEY", &[0x30, 0x00]);
         assert!(with_kem_key(&sec1).unwrap().is_none());
+    }
+
+    #[test]
+    fn going_over_to_ml_dsa_keeps_the_keys_passwords_are_sealed_to() {
+        let (_, p256) = Identity::generate(Algorithm::P256).unwrap();
+        let old = key_file(Algorithm::P256, &p256, None).unwrap();
+        let (_, mldsa) = Identity::generate(Algorithm::MlDsa65).unwrap();
+        let new = key_file(Algorithm::MlDsa65, &mldsa, Some(&old)).unwrap();
+        assert_eq!(
+            Identity::from_pem(&new).unwrap().algorithm(),
+            Algorithm::MlDsa65
+        );
+        let (a, b) = (
+            crate::dbseal::Keys::from_pem(&old).unwrap(),
+            crate::dbseal::Keys::from_pem(&new).unwrap(),
+        );
+        assert_eq!(a.p256.to_bytes(), b.p256.to_bytes());
+        assert_eq!(a.kem.unwrap().announced(), b.kem.unwrap().announced());
+        // Again to ML-DSA, and with nothing to keep.
+        let again = key_file(Algorithm::MlDsa65, &mldsa, Some(&new)).unwrap();
+        assert_eq!(again, new);
+        let fresh = key_file(Algorithm::MlDsa65, &mldsa, None).unwrap();
+        let fresh = crate::dbseal::Keys::from_pem(&fresh).unwrap();
+        assert_ne!(a.p256.to_bytes(), fresh.p256.to_bytes());
+        assert!(fresh.kem.is_some());
     }
 
     #[test]

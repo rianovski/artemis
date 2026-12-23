@@ -30,6 +30,7 @@ mod http2;
 mod http_capture;
 mod httpd;
 mod hub_control;
+mod identity;
 mod iis;
 mod intake;
 mod kafka;

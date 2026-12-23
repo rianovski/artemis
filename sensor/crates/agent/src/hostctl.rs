@@ -287,7 +287,7 @@ fn act(host: &Host, answer: Answer) -> Result<(), String> {
 fn ask(host: &Host, url: &str, message: &str) -> Result<Answer, String> {
     let certificate =
         std::fs::read_to_string(host.certs.join("collector.crt")).map_err(|e| e.to_string())?;
-    let key = crate::control::signing_key(
+    let key = crate::identity::Identity::from_pem(
         &std::fs::read_to_string(host.certs.join("collector.key")).map_err(|e| e.to_string())?,
     )?;
     let now = SystemTime::now()
@@ -313,10 +313,8 @@ fn ask(host: &Host, url: &str, message: &str) -> Result<Answer, String> {
         "host": facts,
     })
     .to_string();
-    let signature = key
-        .sign(&ring::rand::SystemRandom::new(), payload.as_bytes())
-        .map_err(|e| e.to_string())?;
-    let body = json!({"certificate": certificate, "payload": payload, "signature": crate::enroll::base64(signature.as_ref())});
+    let signature = key.sign(payload.as_bytes())?;
+    let body = json!({"certificate": certificate, "payload": payload, "signature": crate::enroll::base64(&signature)});
     match crate::enroll::public_agent().post(url).send_json(body) {
         Ok(response) => {
             let answer: Value = response.into_json().map_err(|e| e.to_string())?;

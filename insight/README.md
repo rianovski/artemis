@@ -33,7 +33,7 @@ docker compose up --build
 
 Then open http://localhost:8080 and sign in as the administrator from `.env`.
 
-Without Docker (Go 1.26, Node 22, a Postgres you can reach):
+Without Docker (Go 1.27, Node 22, a Postgres you can reach):
 
 ```bash
 cd web && npm ci && npm run build && cd ..
@@ -69,6 +69,7 @@ server (`ARTEMIS_API`, default http://localhost:8080).
 | `ARTEMIS_SERVICE_ROLLUPS_SINCE` | With `ARTEMIS_SPAN_ROLLUP`: the time (`2026-12-23T00:00:00Z`) since which the hub also evaluates `artemis-apm-rollup-service.yml`, `artemis-apm-rollup-calls.yml`, `artemis-apm-rollup-calls-1h.yml` and `artemis-days-1h.yml` from the same folder. Pages of days are much faster for the time they cover; earlier times, and all of them while this is unset, are read from the raw series |
 | `ARTEMIS_OBSERVABILITY_CONTROL_PLANE` | On by default: agents enroll here and the hub reads its settings here. `false` on a second, read-only instance |
 | `ARTEMIS_ENROLL_CA_CERT`, `ARTEMIS_ENROLL_CA_KEY`, `ARTEMIS_ENROLL_ROOT_CA`, `ARTEMIS_ENROLL_TRUST_BUNDLE` | The CA agents enroll against (each may be `<NAME>_FILE`); without them enrollment answers 503 |
+| `ARTEMIS_ENROLL_ML_DSA` | `on` lets agents enroll for post-quantum (ML-DSA-65) certificates. Only for a hub edge that verifies them: see `sensor/docs/identity.md` |
 | `ARTEMIS_HUB_CONTROL_KEY` | Key the hub's controller uses |
 | `ARTEMIS_SOURCE_HOSTS`, `ARTEMIS_SOURCE_TOKEN` | Git hosts stack frames may link to (`host`, or `host:port` when it is not 443), and a read-only token to show the code |
 | `ARTEMIS_GATUS_URLS`, `ARTEMIS_SYNTHETICS_ALLOWED_HOSTS` | Uptime checks |
