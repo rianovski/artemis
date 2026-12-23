@@ -21,8 +21,13 @@ earlier do not read; those count their spans again.**
   kept beside them (`.tly`), so counts over days answer after the first time.
 - Logs: a distributor whose spool disk takes no writes is not ready after 20 s
   and ends after two minutes, instead of refusing every write while Ready.
+- Logs: an ingester that catches up on old events among live ones seals its
+  head once per `seal_grace_secs`, not at every push. It wrote several tiny
+  blocks a second and its backlog did not shrink.
 - Metrics and logs: `[[cluster.holes]]` names the time an ingester misses, and
   queriers read around it (docs/development/replication-plan.md).
+- Deploy: `deploy/artemis-hub/longhorn-trim.yaml`, a weekly job that gives freed
+  blocks of Longhorn volumes back to the disks. Applied by hand.
 
 With encryption at rest on, all these files are encrypted like the blocks.
 

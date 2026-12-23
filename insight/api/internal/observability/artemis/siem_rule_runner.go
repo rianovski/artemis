@@ -203,7 +203,7 @@ func (r *SiemRuleRunner) runRule(ctx context.Context, e *siemEngine, rule *SiemD
 	if len(scopes) == 0 {
 		return nil
 	}
-	source := "rule:" + rule.ID
+	source := siemRuleSource + rule.ID
 	step := time.Duration(rule.Window) * time.Minute
 	end := now.Add(-lokiIngestDelay)
 	cursor, err := r.store.SiemCursor(ctx, source)

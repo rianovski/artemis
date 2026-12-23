@@ -98,7 +98,7 @@ func siemPrewarmReads(metrics ObservabilityMetrics, ws artemis.Workspace, rng ar
 		if err != nil {
 			return err
 		}
-		siem.SiemTrend(ctx, ws, rng, namespaces)
+		siem.SiemTrend(ctx, ws, rng, namespaces, nil)
 		return nil
 	}}}
 }

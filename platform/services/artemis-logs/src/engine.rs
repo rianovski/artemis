@@ -393,6 +393,8 @@ pub struct Engine {
     replace_metadata: bool,
     /// What reads counted in merged blocks.
     tallies: Arc<Tallies>,
+    /// The newest event's time when the head was last sealed for its age.
+    aged_at: u64,
 }
 
 impl Engine {
@@ -526,6 +528,7 @@ impl Engine {
             sealed,
             replace_metadata: false,
             tallies: Arc::new(tallies),
+            aged_at: 0,
         };
         // A head replayed at its limits refuses every push, and only a push
         // that is applied seals; seal it here so a restart cannot keep it so.
@@ -579,8 +582,9 @@ impl Engine {
     /// Seals the head into block files. A full head (`seal_bytes`, or three
     /// quarters of an event limit) is sealed whole; a head spanning more than
     /// `seal_age_secs` seals every event older than the newest minus
-    /// `seal_grace_secs`. One block per tenant, then the journal is
-    /// checkpointed with what stays.
+    /// `seal_grace_secs`, and not again before the newest has moved on by
+    /// that grace. One block per tenant, then the journal is checkpointed
+    /// with what stays.
     fn maybe_seal(&mut self) -> Result<(), Error> {
         if self.limits.seal_bytes == 0 {
             return Ok(());
@@ -621,11 +625,20 @@ impl Engine {
         if newest - oldest < self.limits.seal_age_secs * 1_000_000_000 {
             return Ok(());
         }
+        // An ingester catching up takes hours-old events from one distributor
+        // and live ones from another: each old push makes the head too old
+        // again. It sealed for every one of them, four blocks a second of a
+        // few events each, and never caught up (2026-12-23).
+        if newest.saturating_sub(self.aged_at) < self.limits.seal_grace_secs * 1_000_000_000 {
+            return Ok(());
+        }
         let boundary = newest.saturating_sub(self.limits.seal_grace_secs * 1_000_000_000);
         if boundary <= oldest {
             return Ok(());
         }
-        self.seal(boundary)
+        self.seal(boundary)?;
+        self.aged_at = newest;
+        Ok(())
     }
 
     /// Moves head events before `boundary` into a new block per tenant.
@@ -2807,6 +2820,54 @@ mod seal_tests {
         }
         assert!(engine.sealed_blocks().0 > 10);
         assert!(engine.state.accounting.events < 100);
+    }
+
+    #[test]
+    fn old_events_among_live_ones_do_not_seal_the_head_at_every_push() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("logs");
+        let limits = Limits {
+            seal_bytes: Limits::default().max_total_bytes,
+            ..sealing()
+        };
+        let push = |timestamp_ns: u64, app: &str| {
+            vec![Stream {
+                labels: vec![label("app", app)],
+                events: vec![Event {
+                    timestamp_ns,
+                    line: "level=info".into(),
+                    metadata: vec![],
+                }],
+            }]
+        };
+        let mut engine = Engine::open(&path, &["alpha".into()], limits.clone()).unwrap();
+        // Ten minutes of live events, one in five seconds, with a backlog from ten
+        // hours earlier between them.
+        let live = 20 * HOUR_NS;
+        for step in 0..120u64 {
+            let at = step * 5 * SECOND;
+            engine.ingest("alpha", push(live + at, "live")).unwrap();
+            engine
+                .ingest("alpha", push(live - 10 * HOUR_NS + at, "backlog"))
+                .unwrap();
+        }
+        // Once per grace of 120 s, not once per old event.
+        let blocks = engine.sealed_blocks().0;
+        assert!((1..=6).contains(&blocks), "{blocks} blocks");
+        let held = |engine: &Engine| {
+            let sealed: usize = engine.sealed["alpha"]
+                .iter()
+                .flat_map(|block| {
+                    let frames = block.matching(None, 0, u64::MAX);
+                    frames.into_iter().map(|id| block.frame_count(id))
+                })
+                .sum();
+            sealed + engine.state.accounting.events
+        };
+        assert_eq!(held(&engine), 240);
+        drop(engine);
+        let engine = Engine::open(&path, &["alpha".into()], limits).unwrap();
+        assert_eq!(held(&engine), 240);
     }
 
     #[test]

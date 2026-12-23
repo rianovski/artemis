@@ -176,7 +176,11 @@ type SiemSignals struct {
 	IngestedUntil *time.Time    `json:"ingested_until"`
 	Signals       []SiemSignal  `json:"signals"`
 	Trend         []NamedSeries `json:"trend"`
-	Rules         []SiemRule    `json:"rules"`
+	// What Trend leaves out (SiemTrend).
+	TrendMissing        []string   `json:"trend_missing"`
+	TrendRulesUncounted bool       `json:"trend_rules_uncounted"`
+	TrendRulesFrom      *time.Time `json:"trend_rules_from,omitempty"`
+	Rules               []SiemRule `json:"rules"`
 }
 
 // SiemSignalDetail is one signal with its rule, timeline and neighbours.
@@ -222,6 +226,8 @@ const (
 	siemLineLimit     = 5000
 	siemListLimit     = 500
 	siemSource        = "artemis-threat"
+	// siemRuleSource and a rule's ID are what the rule runner reads as.
+	siemRuleSource = "rule:"
 )
 
 func oneOf(value string, set []string) bool {
@@ -636,37 +642,4 @@ func (s *Service) workspaceNamespaces(ctx context.Context, w Workspace) ([]strin
 // WorkspaceNamespaces is workspaceNamespaces for the handler.
 func (s *Service) WorkspaceNamespaces(ctx context.Context, w Workspace) ([]string, error) {
 	return s.workspaceNamespaces(ctx, w)
-}
-
-// SiemTrend counts the workspace's detections over the range by severity.
-// Best effort: a failed read gives no trend, not an error.
-func (s *Service) SiemTrend(ctx context.Context, w Workspace, r Range, namespaces []string) []NamedSeries {
-	if s.lt == nil || len(namespaces) == 0 {
-		return []NamedSeries{}
-	}
-	quoted := make([]string, len(namespaces))
-	for i, ns := range namespaces {
-		quoted[i] = regexp.QuoteMeta(ns)
-	}
-	end := s.now()
-	start := end.Add(-r.Duration)
-	step := stepFor(r.Duration)
-	query := fmt.Sprintf(`sum by (severity) (count_over_time({source=%s,cluster=%s,namespace=~%s} | logfmt | __error__="" [%s]))`,
-		quote(siemSource), quote(w.Cluster), quote(strings.Join(quoted, "|")), promDuration(step))
-	// Shared, not kept warm (a log-store read): read every load, it took up
-	// to its 8 s deadline on DemoShop (2026-12-11).
-	key := "siem-trend|" + w.Key() + "|" + r.Key + "|" + strings.Join(namespaces, ",")
-	value, err := s.sharedLogStore(ctx, key, r, func(ctx context.Context) (any, error) {
-		ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
-		defer cancel()
-		series, err := s.lt.LokiMatrix(ctx, query, start, end, step)
-		if err != nil {
-			return nil, err
-		}
-		return named(series, "severity", 1), nil
-	})
-	if err != nil {
-		return []NamedSeries{}
-	}
-	return value.([]NamedSeries)
 }

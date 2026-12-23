@@ -199,9 +199,15 @@ const SIGNALS = [
   signal(4, SIEM_RULES[0], "catalog", "catalog", "closed", 3, 86400 * 2),
 ];
 
+/** Detections are counted, so every point is a whole number. */
+function detections(name: string, base: number, r: ReturnType<typeof rangeOf>) {
+  const line = series(name, base, r, { spread: 0.8 });
+  return { ...line, points: line.points.map((p) => ({ ...p, v: Math.round(p.v ?? 0) })) };
+}
+
 export function siemSignals(params: URLSearchParams) {
   const r = rangeOf(params);
-  return { workspace: WORKSPACE, range: r.key, generated_at: iso(now()), ingested_until: iso(now() - 30), signals: SIGNALS, trend: [series("high", 1, r, { spread: 0.8 }), series("medium", 2, r, { spread: 0.8 })], rules: SIEM_RULES };
+  return { workspace: WORKSPACE, range: r.key, generated_at: iso(now()), ingested_until: iso(now() - 30), signals: SIGNALS, trend: [detections("high", 1, r), detections("medium", 2, r)], trend_missing: [], rules: SIEM_RULES };
 }
 
 export function siemSignal(params: URLSearchParams) {

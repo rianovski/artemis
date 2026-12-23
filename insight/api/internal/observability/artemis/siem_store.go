@@ -51,11 +51,24 @@ var siemSchema = []string{
 		ingested_until TIMESTAMP WITH TIME ZONE NOT NULL,
 		updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 	);`,
+	// When detection rules fired, for the Detections chart (siem_trend.go):
+	// one row per signal and window that found something, at its newest
+	// detection. The agents' detections are lines in the log store.
+	`CREATE TABLE IF NOT EXISTS observability.observability_siem_rule_detections (
+		signal_id BIGINT NOT NULL REFERENCES observability.observability_siem_signals (id) ON DELETE CASCADE,
+		at TIMESTAMP WITH TIME ZONE NOT NULL,
+		severity VARCHAR(16) NOT NULL,
+		detections BIGINT NOT NULL,
+		PRIMARY KEY (signal_id, at)
+	);`,
+	`CREATE INDEX IF NOT EXISTS observability_siem_rule_detections_at_idx
+		ON observability.observability_siem_rule_detections (at);`,
 }
 
 func init() { Schema = append(Schema, siemSchema...) }
 
-// siemRetention: closed signals are deleted a year after their last detection.
+// siemRetention: closed signals are deleted a year after their last
+// detection, and a rule's detection a year after it was counted.
 const siemRetention = "365 days"
 
 // SiemCursor is where the last pass stopped reading, nil before the first.
@@ -104,6 +117,7 @@ func (a *SQLAdapter) IngestSiem(ctx context.Context, source string, until time.T
 		if suppressedUntil.Valid {
 			until = &suppressedUntil.Time
 		}
+		signal := id
 		switch siemAction(found, status, until, now) {
 		case "update":
 			var oldEntities SiemEntities
@@ -145,7 +159,18 @@ func (a *SQLAdapter) IngestSiem(ctx context.Context, source string, until time.T
 				VALUES ($1, $2, 'created', $3)`, newID, b.First, detail); err != nil {
 				return 0, err
 			}
+			signal = newID
 			created++
+		}
+		if strings.HasPrefix(source, siemRuleSource) && b.Count > 0 {
+			// Suppressed ones count too, as the agents' do. No two windows of
+			// a rule have the same newest detection; if they ever did, a
+			// refused row would stop the rule, not just its line on a chart.
+			if _, err := tx.ExecContext(ctx, `INSERT INTO observability.observability_siem_rule_detections AS d (signal_id, at, severity, detections)
+				VALUES ($1, $2, $3, $4) ON CONFLICT (signal_id, at) DO UPDATE SET detections = d.detections + EXCLUDED.detections`,
+				signal, b.Last, b.Severity, b.Count); err != nil {
+				return 0, err
+			}
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO observability.observability_siem_cursor (source, ingested_until, updated_at)
@@ -156,7 +181,58 @@ func (a *SQLAdapter) IngestSiem(ctx context.Context, source string, until time.T
 		WHERE status = 'closed' AND last_seen < NOW() - INTERVAL '`+siemRetention+`'`); err != nil {
 		return 0, err
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM observability.observability_siem_rule_detections
+		WHERE at < NOW() - INTERVAL '`+siemRetention+`'`); err != nil {
+		return 0, err
+	}
 	return created, tx.Commit()
+}
+
+// SiemRuleTrend implements SiemRuleDetections.
+func (a *SQLAdapter) SiemRuleTrend(ctx context.Context, cluster string, namespaces []string, after, until time.Time, step time.Duration) (SiemRuleCounts, error) {
+	a.ensureSchema(ctx)
+	var (
+		out   SiemRuleCounts
+		since sql.NullTime
+	)
+	visible := strings.Join(namespaces, ",")
+	if err := a.db.QueryRowContext(ctx, `SELECT (SELECT MIN(at) FROM observability.observability_siem_rule_detections),
+		EXISTS (SELECT 1 FROM observability.observability_siem_signals s
+			WHERE s.cluster = $1 AND (s.namespace = ANY(string_to_array($2, ',')) OR s.namespace = '')
+			AND s.rule NOT LIKE 'TD-%' AND s.last_seen > $3 AND s.matches + s.suppressed_matches >
+				(SELECT COALESCE(SUM(d.detections), 0) FROM observability.observability_siem_rule_detections d WHERE d.signal_id = s.id))`,
+		cluster, visible, after).Scan(&since, &out.Uncounted); err != nil {
+		return SiemRuleCounts{}, err
+	}
+	if since.Valid {
+		at := since.Time.UTC()
+		out.Since = &at
+	}
+	rows, err := a.db.QueryContext(ctx, `SELECT d.severity, (CEIL(EXTRACT(EPOCH FROM d.at) / $5::bigint) * $5::bigint)::bigint, SUM(d.detections)::bigint
+		FROM observability.observability_siem_rule_detections d
+		JOIN observability.observability_siem_signals s ON s.id = d.signal_id
+		WHERE s.cluster = $1 AND (s.namespace = ANY(string_to_array($2, ',')) OR s.namespace = '') AND d.at > $3 AND d.at <= $4
+		GROUP BY 1, 2 ORDER BY 1, 2`, cluster, visible, after, until, int64(step/time.Second))
+	if err != nil {
+		return SiemRuleCounts{}, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var severity string
+		var at, count int64
+		if err := rows.Scan(&severity, &at, &count); err != nil {
+			return SiemRuleCounts{}, err
+		}
+		if n := len(out.Series); n == 0 || out.Series[n-1].Name != severity {
+			out.Series = append(out.Series, NamedSeries{Name: severity})
+		}
+		one := &out.Series[len(out.Series)-1]
+		one.Points = append(one.Points, Point{T: at, V: float64(count)})
+	}
+	if err := rows.Err(); err != nil {
+		return SiemRuleCounts{}, err
+	}
+	return out, nil
 }
 
 const siemColumns = `id, cluster, namespace, workload, rule, severity, status, resolution, assignee, suppressed_until,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { ObsSiemRuleRow, ObsSiemSignal } from "../api/observability.ts";
-import { EMPTY_RULE, ago, noisiestSignals, ruleDraftProblem, ruleFields, ruleHealth, siemFacets, siemSummary, signalFields, signalSource, signalTarget, sortRules, sortSignals, statusText } from "./observabilitySiem.ts";
+import { EMPTY_RULE, ago, noisiestSignals, ruleDraftProblem, ruleFields, ruleHealth, siemFacets, siemSummary, signalFields, signalSource, signalTarget, sortRules, sortSignals, statusText, trendGaps } from "./observabilitySiem.ts";
 import { matchesQuery, parseQuery } from "./observabilityQuery.ts";
 
 const base: ObsSiemSignal = {
@@ -25,6 +25,20 @@ assert.deepEqual(noisiestSignals(signals), [], "a dozen detections is not noise"
 const summary = siemSummary(signals);
 assert.deepEqual([summary.open, summary.critical, summary.high, summary.unassigned, summary.review, summary.closed], [2, 1, 1, 1, 1, 1]);
 assert.equal(summary.oldestOpen, "2026-11-09T01:00:00Z");
+
+// The Detections chart says what it leaves out, and nothing when it is whole.
+const line = [{ name: "high", points: [{ t: 1, v: 1 }] }];
+const day = (iso: string) => iso.slice(0, 10);
+const from = "2026-12-23T12:05:00Z";
+assert.deepEqual(trendGaps({ trend: line }, day), { unread: "", earlier: "" }, "an API without these fields");
+assert.deepEqual(trendGaps({ trend: line, trend_missing: [], trend_rules_uncounted: false }, day), { unread: "", earlier: "" });
+assert.equal(trendGaps({ trend: line, trend_missing: ["agents"] }, day).unread, "What the agents detected over time could not be read right now, so the chart leaves it out.");
+assert.equal(trendGaps({ trend: line, trend_missing: ["rules"] }, day).unread, "What detection rules found over time could not be read right now, so the chart leaves it out.");
+assert.equal(trendGaps({ trend: [], trend_missing: ["agents"] }, day).unread, "What the agents detected over time could not be read right now, so there is no chart.");
+assert.equal(trendGaps({ trend: [], trend_missing: ["agents", "rules"] }, day).unread, "Detections over time could not be read right now, so there is no chart.");
+assert.equal(trendGaps({ trend: line, trend_rules_uncounted: true, trend_rules_from: from }, day).earlier, "What detection rules found is on this chart from 2026-12-23 on. The time of earlier detections was not kept.");
+assert.equal(trendGaps({ trend: line, trend_rules_uncounted: true }, day).earlier, "What detection rules found is not on this chart: the time of those detections was not kept.");
+assert.equal(trendGaps({ trend: [], trend_rules_uncounted: true }, day).earlier, "", "no chart to add this to");
 
 const facets = siemFacets(signals);
 assert.deepEqual(facets.find((f) => f.key === "status")!.values.map((v) => v.value), ["open", "review", "closed"]);
