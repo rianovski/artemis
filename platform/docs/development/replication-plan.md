@@ -135,3 +135,22 @@ Disk: PVC ingester logs 60Gi (pakai ~1–3%), profiles 30Gi (~1,5%), traces
 - Cukup RF=2 di Artemis, atau sekalian ganti PVC ke kelas Longhorn dengan
   replika (lebih mahal, tidak perlu kode)? Rencana ini memilih RF=2 di
   Artemis seperti metrics, sesuai keputusan 2026-12-01.
+
+## An ingester with a hole (0.2.227)
+
+An ingester that was away for longer than the distributors' spools reach, or
+that starts on an empty volume, answers as if nothing were missing: a metric
+querier takes it for one of the replicas it needs, and a log querier asks it
+alone for the streams it owns. Before it comes back, name the hole in
+`querier.toml` and restart the queriers:
+
+```toml
+[[cluster.holes]]
+ingester = "http://artemis-metrics-ingester-3..."  # as in cluster.ingesters
+from_ms = 0          # first millisecond that may be missing
+# until_ms = ...     # set once its spools are empty again
+```
+
+Reads that meet the hole are answered as if that ingester were down: another
+one down at the same time fails them, as it did before. Older queriers refuse
+the key: change the image first, or both at once.

@@ -13,9 +13,14 @@ import (
 // workspace (a VM reports cluster and project itself; a Windows Server
 // reports windows_exporter's names, phase 18).
 
-func hostScope(w Workspace) string {
+func hostScope(w Workspace) string { return hostScopeAt(w, "") }
+
+// hostScopeAt is hostScope read once, at " @ end()", for a chart: worked out
+// at each point it reads every pod of the range, 6 s over a month for the 17
+// nodes they ran on (2026-12-23).
+func hostScopeAt(w Workspace, at string) string {
 	c, p := quote(w.Cluster), quote(w.Project)
-	return fmt.Sprintf("(group by (cluster, node) (artemis_pod_tags{cluster=%s,project=%s}) or group by (cluster, node) (node_boot_time_seconds{cluster=%s,project=%s})"+
+	return fmt.Sprintf("(group by (cluster, node) (artemis_pod_tags{cluster=%s,project=%s}"+at+") or group by (cluster, node) (node_boot_time_seconds{cluster=%s,project=%s})"+
 		" or group by (cluster, node) (windows_system_system_up_time{cluster=%s,project=%s}))", c, p, c, p, c, p)
 }
 
@@ -130,8 +135,10 @@ func (s *Service) hostsRead(ctx context.Context, w Workspace, r Range) (*Hosts, 
 	b.instant("uname", onHosts(w, fmt.Sprintf("max by (cluster, node, release) (node_uname_info%s)", nodeSelector(w))))
 	b.instant("windows", onHosts(w, fmt.Sprintf("max by (cluster, node, product, build_number) (windows_os_info%s)", nodeSelector(w))))
 	b.instant("hosts", hostScope(w))
-	b.rangeQuery("cpu", cpu(r.Window))
-	b.rangeQuery("mem", memory)
+	// The hosts of the table: one that has left the workspace is in neither.
+	charted := func(expr string) string { return strings.ReplaceAll(expr, hostScope(w), hostScopeAt(w, " @ end()")) }
+	b.rangeQuery("cpu", charted(cpu(r.Window)))
+	b.rangeQuery("mem", charted(memory))
 	if err := b.wait(); err != nil {
 		return nil, err
 	}

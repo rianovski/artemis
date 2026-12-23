@@ -2,6 +2,7 @@ package artemis
 
 import (
 	"context"
+	"sort"
 	"sync"
 	"time"
 )
@@ -33,6 +34,51 @@ func tempoEnd(end time.Time) time.Time {
 		return t.Add(time.Second)
 	}
 	return end
+}
+
+// newestTraces is the newest traces of a range that match q, newest first. The
+// store answers a search with the first matches from the start of its window
+// (TraceSample), so the newest 20 of a day were from a day ago. The range is
+// searched in windows instead, the last minute and then each five times
+// further back than the one before, all at once; the newest that fill the
+// list are kept.
+func (s *Service) newestTraces(ctx context.Context, q string, start, end time.Time, limit int) ([]TraceSummary, error) {
+	windows := []spreadWindow{}
+	for to, back := end, time.Minute; to.After(start); back *= 5 {
+		from := end.Add(-back)
+		if from.Before(start) {
+			from = start
+		}
+		windows = append(windows, spreadWindow{from, to})
+		to = from
+	}
+	found, errs := make([][]TraceSummary, len(windows)), make([]error, len(windows))
+	var wait sync.WaitGroup
+	for i, window := range windows {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			found[i], errs[i] = s.lt.TempoSearch(ctx, q, window.from, window.to, limit)
+		}()
+	}
+	wait.Wait()
+	out, seen := []TraceSummary{}, map[string]bool{}
+	for i := range windows {
+		if errs[i] != nil {
+			return nil, errs[i]
+		}
+		sort.SliceStable(found[i], func(a, b int) bool { return found[i][a].Start.After(found[i][b].Start) })
+		for _, trace := range found[i] {
+			if !seen[trace.TraceID] {
+				seen[trace.TraceID] = true
+				out = append(out, trace)
+			}
+		}
+		if len(out) >= limit {
+			return out[:limit], nil
+		}
+	}
+	return out, nil
 }
 
 func newListPage(start time.Time, oldest time.Time, full bool) ListPage {

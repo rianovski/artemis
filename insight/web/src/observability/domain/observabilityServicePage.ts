@@ -22,10 +22,12 @@ const HEALTH: Record<HealthLevel, ServiceHealth> = {
  * findings cannot be read the error rate stands in (the same 1 % and 5 %
  * lines as the rest of the page), so the pill never claims more than is known.
  */
-export function serviceHealth(findings: ReadonlyArray<ObsFinding> | null | undefined, rps: number | null | undefined, errorPct: number | null | undefined, loading = false): ServiceHealth {
+export function serviceHealth(findings: ReadonlyArray<ObsFinding> | null | undefined, rps: number | null | undefined, errorPct: number | null | undefined, loading = false, checking = false): ServiceHealth {
   if (findings) {
     if (findings.some((f) => f.severity === "critical")) return HEALTH.critical;
     if (findings.some((f) => f.severity === "warning")) return HEALTH.warning;
+    // Nothing found yet is not healthy while sources are still being read.
+    if (checking) return HEALTH.unknown;
     return rps ? HEALTH.healthy : HEALTH.idle;
   }
   if (loading) return HEALTH.unknown;

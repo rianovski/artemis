@@ -57,19 +57,21 @@ func (s *Service) deploymentsRead(ctx context.Context, w Workspace, r Range) (*D
 	by := "service_name, service_version"
 	window := promDuration(r.Duration)
 	increase := func(extra ...string) string {
-		return fmt.Sprintf("sum by (%s) (increase(%s%s[%s]))", by, callsMetric, apmSelector(w, extra...), window)
+		return fmt.Sprintf("sum by (%s) (%s)", by, callIncrease(callsMetric, apmSelector(w, extra...), by, r.Duration, ""))
 	}
 	b := s.newBatch(ctx, r)
 	b.instant("requests", increase())
 	b.instant("errors", increase(errorSpans))
-	b.instant("p95", fmt.Sprintf("histogram_quantile(0.95, sum by (%s, le) (%s))", by, bucketIncrease(durationMetric+apmSelector(w), r.Duration)))
+	// Without the long polls and probes every other p95 leaves out.
+	b.instant("p95", fmt.Sprintf("histogram_quantile(0.95, sum by (%s, le) (%s))", by, bucketIncrease(durationMetric+apmSelector(w, latencyExclusions()...), by+", le", r.Duration)))
 	b.rangeQuery("traffic", requestRate(w, by, r.Window))
 	// Which version each namespace serves now: its pods count for that version.
 	// Versions whose counters existed in the week before the range (span
 	// metrics drop an idle version's series, so an hour misses some): an
 	// idle version's first request in range is not its deploy (cms 2.2.0.8,
 	// running since 13 Nov, read "new 17 Nov 09:45" at 24h).
-	b.instant("before", fmt.Sprintf("group by (%s) (max_over_time(%s%s[7d] offset %s))", by, callsMetric, apmSelector(w), window))
+	// last_over_time: the metric store groups it where the series are.
+	b.instant("before", fmt.Sprintf("group by (%s) (last_over_time(%s%s[7d] offset %s))", by, callsMetric, apmSelector(w), window))
 	b.instant("serving", fmt.Sprintf("sum by (%s, k8s_namespace_name) (increase(%s%s[%s])) > 0", by, callsMetric, apmSelector(w), promDuration(currentWithin)))
 	if err := b.wait(); err != nil {
 		return nil, err

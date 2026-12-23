@@ -699,10 +699,10 @@ function WorkloadsTab({ api, workspace, range, tick }: { api: ObservabilityApi; 
       <Stat label="Restarted" value={String(restarted.length)} note={`${restarted.reduce((sum, pod) => sum + pod.restarts, 0)} restarts in ${rangeText(data.range)}`} state={restarted.length ? "warn" : undefined} />
       <Stat label="Near a limit" value={String(nearLimit)} note="CPU or memory at 90% of its limit" state={nearLimit ? "warn" : undefined} />
     </div>
-    <div className="obs-chart-grid">
+    {data.pending?.includes("charts") ? <div className="obs-chart-grid"><Skeleton lines={5} label="Loading CPU" /><Skeleton lines={5} label="Loading memory" /></div> : <div className="obs-chart-grid">
       <TimeChart title="CPU" hint="top 10 pods, millicores" series={data.cpu} rangeKey={data.range} format={millicores} />
       <TimeChart title="Memory" hint="top 10 pods, working set" series={data.memory} rangeKey={data.range} format={(value) => bytes(value)} />
-    </div>
+    </div>}
     <div className="obs-section">
       <div className="ui-analytics-section-heading">
         <div><h3>Pod</h3><p className="muted">{data.pods.length} pods. CPU from the last 5 minutes; restarts in {rangeText(data.range)}.</p></div>

@@ -122,9 +122,12 @@ func (r *AdvisoryReader) epssMany(ctx context.Context, cves []string) (map[strin
 	case failed < len(missing):
 		return out, "partial"
 	default:
-		r.epssMu.Lock()
-		r.epssTried = now
-		r.epssMu.Unlock()
+		// A caller that ran out of time says nothing about the feed.
+		if ctx.Err() == nil {
+			r.epssMu.Lock()
+			r.epssTried = now
+			r.epssMu.Unlock()
+		}
 		return out, "unavailable"
 	}
 }

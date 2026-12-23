@@ -266,7 +266,10 @@ export interface ObsServiceDetail {
   deployments?: ObsServiceDeployment[];
   compare?: ObsCompare | null;
   heatmap?: ObsHeatmap | null;
+  /** Parts still being read: their fields are empty until they land. */
+  pending?: ObsServicePart[];
 }
+export type ObsServicePart = "charts" | "endpoints" | "dependencies" | "deployments" | "latency";
 
 export interface ObsPod {
   namespace: string;
@@ -299,6 +302,8 @@ export interface ObsWorkloads {
   /** Every pod's series, named "namespace/pod", for the table's sparklines. */
   pod_cpu?: ObsSeries[];
   pod_memory?: ObsSeries[];
+  /** Parts still being read: charts (all four series). */
+  pending?: string[];
 }
 
 export type ObsNodeKind = ObsDependencyKind;
@@ -315,7 +320,7 @@ export interface ObsServiceLinks {
   workspace: { cluster: string; project: string }; range: string; generated_at: string;
   service: ObsServiceDetail["service"];
   callers: ObsDependency[]; dependencies: ObsDependency[];
-  workloads: ObsLinkedWorkload[]; pods: ObsLinkedPod[]; nodes: Array<{ node: string; pods: number }>; operations: ObsLinkedOperation[];
+  workloads: ObsLinkedWorkload[]; pods: ObsLinkedPod[]; nodes: Array<{ node: string; pods: number }>; operations: ObsLinkedOperation[]; pending?: string[]; unavailable?: string[];
   catalog: ObsCatalogEntryRef | null;
 }
 export type ObsFindingSeverity = "critical" | "warning" | "info";
@@ -333,6 +338,8 @@ export interface ObsServiceInsights {
   findings: ObsFinding[];
   /** What was read, and what could not be (the page names the sources, never a cause). */
   checked: string[]; unavailable: string[];
+  /** Sources still being read: they may still bring a finding. */
+  pending?: string[];
   status_codes: { series: ObsSeries[]; capped: boolean; covered_from?: string } | null;
   top_status_endpoints: ObsStatusEndpoint[];
   apdex: ObsApdex | null;
@@ -481,7 +488,7 @@ export interface ObsKafkaGroup { instance: string; group: string; topic: string;
 export interface ObsQueues { workspace: { cluster: string; project: string }; range: string; generated_at: string; rabbitmq: ObsRabbitQueue[]; kafka: ObsKafkaGroup[]; backlog: ObsSeries[]; lag: ObsSeries[] }
 
 export interface ObsLogLine { time: string; service: string; level: string; namespace: string; pod: string; message: string; trace_id: string }
-export interface ObsLogs extends ListPageInfo { workspace: { cluster: string; project: string }; range: string; generated_at: string; lines: ObsLogLine[]; truncated: boolean; volume: ObsSeries[]; volume_by_level?: boolean; volume_note?: string; services: string[] }
+export interface ObsLogs extends ListPageInfo { workspace: { cluster: string; project: string }; range: string; generated_at: string; lines: ObsLogLine[]; truncated: boolean; volume: ObsSeries[]; volume_by_level?: boolean; volume_note?: string; services: string[]; /** Parts still being read: volume. */ pending?: string[] }
 /** before: an earlier page's `from`, for the lines older than it. */
 export interface ObsLogFilter { service?: string; level?: string; q?: string; trace_id?: string; live?: boolean; search?: string; before?: string }
 
@@ -547,7 +554,13 @@ export interface ObsQueryDetail { range: string; generated_at: string; query_id:
 /** The normalized queries a database span ran (phase 17.2), best first. */
 export interface ObsQueryMatch { queries: ObsStatement[]; exact: boolean;
   /** The database saw this span run the query (sqlcommenter): no text matching. */
-  traced?: boolean }
+  traced?: boolean;
+  /** The project the database is monitored in, when it is not the span's own. */
+  project?: string;
+  /** The span's database, when it is monitored but this query was not found. */
+  monitored?: string;
+  /** The address the query ran on, when no monitored database is at it. */
+  server?: string }
 /** One plan shape of a query (phase 17.2): estimates are not part of the shape. */
 export interface ObsPlanVersion { signature: string; first_seen: string; last_seen: string; count: number; cost: number | null; plan: ObsPlanNode }
 export interface ObsBlockingSession { pid: string; query_id: string; text: string; user: string; application: string; database: string; state: string; wait_event: string; wait_ms: number | null; tx_ms: number | null; children: ObsBlockingSession[] }
@@ -577,6 +590,8 @@ export interface ObsDatabaseInstance {
 export interface ObsRum {
   /** Every failed browser request in the range; failed_requests lists the latest 50. Absent on an older API. */
   failed_total?: number;
+  /** Parts still being read: apps, exceptions, failed, pages, sessions, vitals. */
+  pending?: string[];
   workspace: { cluster: string; project: string };
   range: string;
   generated_at: string;
@@ -670,7 +685,9 @@ export interface ObsHubAlert { key: string; severity: "critical" | "warning" | "
 export interface ObsHubGuardSettings { enabled: boolean; high_percent: number; low_percent: number; min_age_minutes: number }
 export interface ObsHubVolumeAlert { warning_percent: number; critical_percent: number }
 export interface ObsHubAutoGrow { at_percent: number; step_gib: number; max_gib: number }
-export interface ObsHubSettings { guards: Record<string, ObsHubGuardSettings>; retention_hours?: Record<string, number>; volume_gib?: Record<string, number>; volume_alerts?: Record<string, ObsHubVolumeAlert>; metric_retention_days?: number; auto_grow?: Record<string, ObsHubAutoGrow> }
+export interface ObsHubSettings { guards: Record<string, ObsHubGuardSettings>; retention_hours?: Record<string, number>; volume_gib?: Record<string, number>; volume_alerts?: Record<string, ObsHubVolumeAlert>; metric_retention_days?: number; auto_grow?: Record<string, ObsHubAutoGrow>; trace_thin?: ObsHubTraceThin }
+/** What stays of traces older than full_days: errors, slow ones, examples of every endpoint and a sample. */
+export interface ObsHubTraceThin { enabled: boolean; full_days: number; slow_ms: number; sample_percent: number }
 /** One of the hub's volumes as its controller sees it; max_growth_gib -1 = unknown. */
 export interface ObsHubClaim { name: string; store: string; capacity_gib: number; requested_gib: number; max_growth_gib: number; replicas: number; resizing: boolean; expandable: boolean }
 export interface ObsHubSettingsState { settings: ObsHubSettings; revision: number; changed_by: string; changed_at: string | null; applied_revision: number; message: string; last_seen_at: string | null; poll_seconds: number; volumes?: ObsHubClaim[]; metric_retention?: string }
@@ -788,8 +805,12 @@ export interface ObsSlos {
 
 export interface ObsSeverity { critical: number; high: number; medium: number; low: number }
 export interface ObsWorkloadFindings { namespace: string; workload: string; kind: string; containers: string[]; vulnerabilities: ObsSeverity; misconfigurations: ObsSeverity }
-/** new: the workload or host did not start this binary in the week before the range. */
+/** A workload's process starts, or one program's on a host (binary is set there only). new: the workload started nothing, or the host did not run the program, in the week before the range. */
 export interface ObsRuntimeRow { namespace: string; workload: string; node: string; binary: string; execs: number; new?: boolean }
+/** The programs a workload started most, and how many others it started. */
+export interface ObsWorkloadPrograms { namespace: string; workload: string; programs: ObsNameCount[]; more?: number }
+/** What the runtime rows' workloads started, from the exec log over the last window_seconds of the range. */
+export interface ObsRuntimePrograms { window_seconds: number; workloads: ObsWorkloadPrograms[] }
 export interface ObsSecurity {
   workspace: { cluster: string; project: string };
   range: string;
@@ -856,6 +877,8 @@ export interface ObsHostDetail {
   interfaces: Array<{ device: string; rx_bps: number | null; tx_bps: number | null; rx_errors_per_sec: number | null; tx_errors_per_sec: number | null; rx_drops_per_sec: number | null; tx_drops_per_sec: number | null }>;
   disks: Array<{ device: string; read_bps: number | null; write_bps: number | null; busy_pct: number | null }>;
   cpu_modes: ObsSeries[]; memory: ObsSeries[]; network: ObsSeries[]; disk_io: ObsSeries[]; load: ObsSeries[]; disk_usage: ObsSeries[];
+  /** Parts still being read: charts. */
+  pending?: string[];
   /** "linux" or "windows" (phase 18). Windows Servers add services and IIS; Linux VMs their Docker containers. */
   platform?: "linux" | "windows"; processes?: number | null; threads?: number | null;
   services?: Array<{ name: string; state: string }>;
@@ -1015,6 +1038,8 @@ export interface ObsNetwork {
   pods: ObsPodTraffic[];
   receive: ObsSeries[];
   transmit: ObsSeries[];
+  /** Parts still being read: traffic (the charts). */
+  pending?: string[];
 }
 
 export interface ObsNode {
@@ -1315,6 +1340,8 @@ export interface ObsRepeatedCall { name: string; kind: ObsBreakdownCall["kind"];
 export interface ObsRequestBreakdown {
   service: string; endpoint: string; generated_at: string; from: string; to: string;
   sampled: number; joined: number; partial: boolean;
+  /** More of the sample is still being joined. */
+  pending?: boolean;
   request_ms: number | null; self_ms: number | null;
   calls: ObsBreakdownCall[]; repeated: ObsRepeatedCall[];
 }
@@ -1331,6 +1358,8 @@ export interface ObsEndpointDetail {
   rps: number | null; error_pct: number | null; p50_ms: number | null; p95_ms: number | null; p99_ms: number | null;
   requests: ObsSeries[]; error_pct_series: ObsSeries[]; latency: ObsSeries[];
   calls: ObsEndpointCall[]; calls_capped: boolean; covered_from?: string; traces: ObsTraceSummary[]; error_traces: ObsTraceSummary[];
+  /** Where the calls begin while they cover the last hour only: the rest is still being read, or could not be. */
+  calls_from?: string;
   /** Phase 15.3. A name for people when the agent could not read a path. */
   display_name?: string;
   latency_buckets?: ObsLatencyBucket[];
@@ -1339,10 +1368,13 @@ export interface ObsEndpointDetail {
   recent_from?: string; recent_to?: string;
   slow_traces?: ObsTraceSummary[]; failing_traces?: ObsTraceSummary[];
   status_codes?: ObsEndpointStatus | null;
+  /** Parts still being read, and parts that could not be read this time. */
+  pending?: ObsEndpointPart[]; unavailable?: ObsEndpointPart[];
 }
+export type ObsEndpointPart = "calls" | "traces";
 export interface ObsEndpointStatus { series: ObsSeries[]; codes: Array<{ code: string; class: "2xx" | "3xx" | "4xx" | "5xx"; rps: number; requests: number }>; covered_from?: string }
 export interface ObsUniversalService { namespace: string; workload: string; kind: string; pods: number; rps: number | null; error_pct: number | null; mean_ms: number | null; traced: boolean }
-export interface ObsUniversalServices { range: string; generated_at: string; services: ObsUniversalService[]; untraced: number; requests: ObsSeries[] }
+export interface ObsUniversalServices { range: string; generated_at: string; services: ObsUniversalService[]; untraced: number; requests: ObsSeries[]; pending?: string[]; unavailable?: string[] }
 export interface ObsScoreCheck { id: string; group: string; pass: boolean | null; detail: string }
 export interface ObsServiceScore { service: string; passed: number; known: number; checks: ObsScoreCheck[] }
 export interface ObsScorecards { generated_at: string; rules: Array<{ id: string; group: string }>; services: ObsServiceScore[] }
@@ -1433,6 +1465,7 @@ export interface ObservabilityApi {
   securityTrend(cluster: string, project: string, range: string): Promise<ObsSecurityTrend>;
   securityOverview(cluster: string, project: string, range: string): Promise<ObsSecurityOverview>;
   securityCluster(cluster: string, project: string, range: string): Promise<{ findings: ObsClusterFinding[] }>;
+  securityPrograms(cluster: string, project: string, range: string): Promise<ObsRuntimePrograms>;
   securityChecks(cluster: string, project: string, range: string): Promise<ObsSecurityChecks>;
   securityCheck(cluster: string, project: string, range: string, control: string): Promise<ObsSecurityCheckDetail>;
   securityDecisions(cluster: string, project: string): Promise<{ decisions: ObsFindingDecision[] }>;
@@ -1623,6 +1656,7 @@ export const observabilityApi: ObservabilityApi = {
   securityTrend: (cluster, project, range) => apiRequest<ObsSecurityTrend>(`${BASE}/security-trend?${query({ cluster, project, range })}`),
   securityOverview: (cluster, project, range) => apiRequest<ObsSecurityOverview>(`${BASE}/security-overview?${query({ cluster, project, range })}`),
   securityCluster: (cluster, project, range) => apiRequest<{ findings: ObsClusterFinding[] }>(`${BASE}/security-cluster?${query({ cluster, project, range })}`),
+  securityPrograms: (cluster, project, range) => apiRequest<ObsRuntimePrograms>(`${BASE}/security-programs?${query({ cluster, project, range })}`),
   securityChecks: (cluster, project, range) => apiRequest<ObsSecurityChecks>(`${BASE}/security-checks?${query({ cluster, project, range })}`),
   securityCheck: (cluster, project, range, control) => apiRequest<ObsSecurityCheckDetail>(`${BASE}/security-check?${query({ cluster, project, range, control })}`),
   securityDecisions: (cluster, project) => apiRequest<{ decisions: ObsFindingDecision[] }>(`${BASE}/security-decisions?${query({ cluster, project, range: "1h" })}`),

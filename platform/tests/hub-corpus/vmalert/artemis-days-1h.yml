@@ -1,0 +1,39 @@
+# Hourly points of what Artemis Insight' pages of days read (2026-12-23): each point
+# at hour H covers (H-62m, H-2m], so hours tile without gaps. Read raw, a week
+# of these is every sample of the week: security events 10 s, Kubernetes'
+# events 9 s, pod owners 9 s, running images 8 s, containers' CPU 8 s.
+# Artemis Insight adds the last two hours from the raw series where a page shows what
+# runs now (dayrollup.go).
+groups:
+- name: artemis-days-1h
+  interval: 1h
+  rules:
+  - record: artemis:tetragon_events:increase1h
+    expr: sum by (cluster, namespace, node, workload, type, binary) (increase(tetragon_events_total[1h] offset 2m)) > 0
+  - record: artemis:k8s_event_last_seen_seconds:max1h
+    expr: max_over_time(unified_k8s_event_last_seen_seconds[1h] offset 2m)
+  - record: artemis:k8s_event_count:max1h
+    expr: max_over_time(unified_k8s_event_count[1h] offset 2m)
+  - record: artemis:pod_owner:last1h
+    expr: max by (cluster, namespace, pod, owner_kind, owner_name) (last_over_time(artemis_pod_owner[1h] offset 2m))
+  - record: artemis:pod_tags:last1h
+    expr: group by (cluster, project, namespace, pod, service) (last_over_time(artemis_pod_tags{service!=""}[1h] offset 2m))
+  - record: artemis:container_image:first1h
+    expr: min by (cluster, namespace, workload, workload_kind, container, image, image_tag, image_id) (tfirst_over_time(artemis_container_image_info[1h] offset 2m))
+  - record: artemis:container_image:last1h
+    expr: max by (cluster, namespace, workload, workload_kind, container, image, image_tag, image_id) (tlast_over_time(artemis_container_image_info[1h] offset 2m))
+  # What was used over the time the container was there: each restart is a
+  # series of its own, and their rates over seconds added up to thousands of
+  # cores for one that keeps restarting.
+  - record: artemis:container_cpu:cores1h
+    expr: sum by (cluster, namespace, pod, container) (increase(container_cpu_usage_seconds_total{component="cadvisor",container!="",container!="POD"}[1h] offset 2m)) / clamp_min(max by (cluster, namespace, pod, container) (tlast_over_time(container_cpu_usage_seconds_total{component="cadvisor",container!="",container!="POD"}[1h] offset 2m)) - min by (cluster, namespace, pod, container) (tfirst_over_time(container_cpu_usage_seconds_total{component="cadvisor",container!="",container!="POD"}[1h] offset 2m)), 15)
+  - record: artemis:container_cpu:peak1h
+    expr: max_over_time(sum by (cluster, namespace, pod, container) (rate(container_cpu_usage_seconds_total{component="cadvisor",container!="",container!="POD"}[5m]))[1h:5m] offset 2m)
+  - record: artemis:container_memory:avg1h
+    expr: max by (cluster, namespace, pod, container) (avg_over_time(container_memory_working_set_bytes{component="cadvisor",container!="",container!="POD"}[1h] offset 2m))
+  - record: artemis:container_memory:max1h
+    expr: max by (cluster, namespace, pod, container) (max_over_time(container_memory_working_set_bytes{component="cadvisor",container!="",container!="POD"}[1h] offset 2m))
+  - record: artemis:container_oom_events:increase1h
+    expr: sum by (cluster, namespace, pod, container) (increase(container_oom_events_total{container!="",container!="POD"}[1h] offset 2m)) > 0
+  - record: artemis:container_restarts:increase1h
+    expr: max by (cluster, namespace, pod, container) (increase(kube_pod_container_status_restarts_total[1h] offset 2m)) > 0

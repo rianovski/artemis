@@ -400,6 +400,18 @@ func TestSiemKnownExploitedWorkload(t *testing.T) {
 	if b := run(fakeExploits{}); len(b) != 0 {
 		t.Fatalf("no known-exploited vulnerability, still %+v", b)
 	}
+	// A catalogue that cannot be read fails the run: it must not pass for "none".
+	e := &siemEngine{logs: &ruleLogs{streams: func(string, time.Time, time.Time) []LogStream { return threatStream(line) }}, metrics: m, exploits: noKEV{}}
+	if res, err := e.evaluate(context.Background(), builtin(t, "SE-003"), siemScope{}, win); err == nil || !strings.Contains(err.Error(), "CISA KEV") {
+		t.Fatalf("without the catalogue: %+v, %v", res, err)
+	}
+}
+
+// noKEV answers as the reader does while the catalogue cannot be read.
+type noKEV struct{}
+
+func (noKEV) Exploits(context.Context, []string) (map[string]Exploitability, map[string]string) {
+	return map[string]Exploitability{}, map[string]string{"kev": "unavailable", "epss": "ok"}
 }
 
 func TestSiemStableName(t *testing.T) {

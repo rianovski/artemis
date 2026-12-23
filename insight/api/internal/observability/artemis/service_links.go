@@ -65,6 +65,10 @@ type ServiceLinks struct {
 	Pods         []LinkedPod       `json:"pods"`
 	Nodes        []LinkedNode      `json:"nodes"`
 	Operations   []LinkedOperation `json:"operations"`
+	// Pending names the parts still being read, Unavailable those that could
+	// not be ("operations").
+	Pending     []string `json:"pending,omitempty"`
+	Unavailable []string `json:"unavailable,omitempty"`
 }
 
 // maxLinkedOperations keeps the databases list short: the heaviest few.
@@ -93,19 +97,26 @@ func (s *Service) serviceLinksRead(ctx context.Context, w Workspace, name string
 		tagMatch = "service=~" + quote(jobRunPattern(name))
 	}
 	var (
-		detail     *ServiceDetail
-		workloads  *Workloads
-		operations []LinkedOperation
-		errs       [3]error
-		wg         sync.WaitGroup
+		linked    *serviceConnections
+		workloads *Workloads
+		errs      [3]error
+		wg        sync.WaitGroup
 	)
 	b := s.newBatch(ctx, r)
 	b.instant("pods", fmt.Sprintf(`group by (namespace, pod) (artemis_pod_tags{cluster=%s,project=%s,%s})`, quote(w.Cluster), quote(w.Project), tagMatch))
-	wg.Add(4)
-	go func() { defer wg.Done(); detail, errs[0] = s.ServiceDetail(ctx, w, name, r) }()
-	go func() { defer wg.Done(); workloads, errs[1] = s.Workloads(ctx, w, r) }()
+	// The operations come from stored traces, 8 s over a week against 3 s for
+	// the rest (2026-12-23): the panel shows the rest meanwhile.
+	var operationsErr error
+	operations := make(chan []LinkedOperation, 1)
+	go func() {
+		var found []LinkedOperation
+		found, operationsErr = s.serviceOperations(ctx, w, name, group, r)
+		operations <- found
+	}()
+	wg.Add(3)
+	go func() { defer wg.Done(); linked, errs[0] = s.connectionsOf(ctx, w, name, r) }()
+	go func() { defer wg.Done(); workloads, errs[1] = s.workloadTables(ctx, w, r) }()
 	go func() { defer wg.Done(); errs[2] = b.wait() }()
-	go func() { defer wg.Done(); operations = s.serviceOperations(ctx, w, name, group, r) }()
 	wg.Wait()
 	for _, err := range errs {
 		if err != nil {
@@ -116,8 +127,8 @@ func (s *Service) serviceLinksRead(ctx context.Context, w Workspace, name string
 	for _, sample := range b.samples["pods"] {
 		mine[podKey(sample.Labels)] = true
 	}
-	out := &ServiceLinks{Workspace: w, Range: r.Key, GeneratedAt: b.at.UTC(), Service: detail.Service,
-		Callers: detail.Upstream, Dependencies: detail.Downstream,
+	out := &ServiceLinks{Workspace: w, Range: r.Key, GeneratedAt: b.at.UTC(), Service: linked.row,
+		Callers: linked.up, Dependencies: linked.down,
 		Workloads: []LinkedWorkload{}, Pods: []LinkedPod{}, Nodes: []LinkedNode{}, Operations: []LinkedOperation{}}
 	deployments := map[string]DeploymentRow{}
 	for _, d := range workloads.Deployments {
@@ -161,7 +172,17 @@ func (s *Service) serviceLinksRead(ctx context.Context, w Workspace, name string
 		out.Nodes = append(out.Nodes, LinkedNode{Node: node, Pods: n})
 	}
 	sort.Slice(out.Nodes, func(i, j int) bool { return out.Nodes[i].Node < out.Nodes[j].Node })
-	out.Operations = operations
+	soFar := *out
+	soFar.Pending = []string{"operations"}
+	publishPart(ctx, &soFar)
+	out.Operations = <-operations
+	if operationsErr != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		out.Unavailable = []string{"operations"}
+		leftOut(ctx)
+	}
 	return out, nil
 }
 
@@ -172,25 +193,29 @@ func serviceOperationsTraceQL(w Workspace, service string, group bool) string {
 		"(span.db.system.name, span.db.system, span.db.operation.name, span.db.collection.name)"
 }
 
-// serviceOperations lists the service's heaviest database operations. Best
-// effort, over at most 7 days: any failure shows none.
-func (s *Service) serviceOperations(ctx context.Context, w Workspace, service string, group bool, r Range) []LinkedOperation {
-	out := []LinkedOperation{}
+// operationsWait is how long the trace store may take over the operations,
+// which come after the rest of the panel. At 8 s a week of a busy service was
+// cut off and shown as no database calls (2026-12-23).
+const operationsWait = 25 * time.Second
+
+// serviceOperations lists the service's heaviest database operations, over at
+// most 7 days.
+func (s *Service) serviceOperations(ctx context.Context, w Workspace, service string, group bool, r Range) ([]LinkedOperation, error) {
 	if s.lt == nil {
-		return out
+		return []LinkedOperation{}, nil
 	}
 	span := r.Duration
 	if span > tempoMetricsMax {
 		span = tempoMetricsMax
 	}
 	end := s.endOf(r)
-	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, operationsWait)
 	defer cancel()
 	series, err := s.lt.TempoMetrics(ctx, serviceOperationsTraceQL(w, service, group), end.Add(-span), end, stepFor(span))
 	if err != nil {
-		return out
+		return []LinkedOperation{}, err
 	}
-	return operationsFrom(series)
+	return operationsFrom(series), nil
 }
 
 // operationsFrom turns the TraceQL series into the top operations.

@@ -154,7 +154,7 @@ func (s *Service) spanMetricsMeasured(ctx context.Context, w Workspace, start, e
 	return s.coverage("spanmetrics|"+w.Key(), start, end, func(step time.Duration) ([]Series, error) {
 		ctx, cancel := context.WithTimeout(ctx, coverageProbeBudget)
 		defer cancel()
-		expr := fmt.Sprintf("sum(increase(%s%s[%s]))", callsMetric, apmSelector(w), promDuration(step))
+		expr := fmt.Sprintf("sum(%s)", callRate(callsMetric, apmSelector(w), "", step))
 		return s.q.QueryRange(ctx, expr, start, end, step)
 	})
 }

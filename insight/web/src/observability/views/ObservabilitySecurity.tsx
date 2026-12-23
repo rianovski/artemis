@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
-import type { ObsSecurityOverview, ObsRiskyWorkload, ObsCatalog, ObsClusterFinding, ObsDns, ObsExposure, ObsFindingDecision, ObservabilityApi, ObsFindingState, ObsFindingStatus, ObsImagePlacement, ObsImageRisk, ObsNetwork, ObsPriorityVuln, ObsScanners, ObsSecurity, ObsSecurityCheckDetail, ObsSecurityChecks, ObsSecurityPriorities, ObsSecurityTrend, ObsSecurityWorkload, ObsSeverity, ObsWorkloadFindings, ObsWorkspace } from "../api/observability.ts";
+import type { ObsNameCount, ObsRuntimePrograms, ObsRuntimeRow, ObsSecurityOverview, ObsRiskyWorkload, ObsCatalog, ObsClusterFinding, ObsDns, ObsExposure, ObsFindingDecision, ObservabilityApi, ObsFindingState, ObsFindingStatus, ObsImagePlacement, ObsImageRisk, ObsNetwork, ObsPriorityVuln, ObsScanners, ObsSecurity, ObsSecurityCheckDetail, ObsSecurityChecks, ObsSecurityPriorities, ObsSecurityTrend, ObsSecurityWorkload, ObsSeverity, ObsWorkloadFindings, ObsWorkspace } from "../api/observability.ts";
 import { CopyBlock, EmptyCard, EmptyState, Stat, TimeChart, fixed, ms, pct, usePageData, LoadError } from "./observabilityShared.tsx";
 import { Paged } from "../components/Pager.tsx";
 import { rangeText } from "../domain/observabilityQuery.ts";
@@ -8,8 +8,9 @@ import { SidePanel, Tabs } from "./observabilityKit.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
 import { NetworkFlowsView } from "./ObservabilityFlows.tsx";
 import { EntityLink, useObsNav } from "./observabilityEntity.tsx";
+import { byRuntime, namesCover, needsNames, programsOf, programsText } from "../domain/securityRuntime.ts";
 import { GO_LABELS, actionGo, missingNote, overviewSummary, securityTabOf, sourceNotices, type ActionGo, type SecuritySubTab } from "../domain/securityOverview.ts";
-import { download, expiringSoon, feedWarning, fixFirstCsv, imagesCsv, keyParts, matcherStopped, ownersOf, vulnKeys } from "../domain/securityTriage.ts";
+import { download, expiringSoon, feedWarning, fixFirstCsv, imagesCsv, keyParts, matcherStopped, ownersOf, readAt, vulnKeys } from "../domain/securityTriage.ts";
 
 // Observability phase 5: security posture and runtime, and network.
 
@@ -31,31 +32,31 @@ const TYPE_LABELS: Record<string, string> = { PROCESS_EXEC: "process started", P
 
 const postureState = (c: { critical: number; high: number }) => (c.critical ? "bad" : c.high ? "warn" : "info");
 
-function since(at: string | null): string {
+function since(at: string | null, now: number): string {
   if (!at) return "never";
-  const seconds = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 1000));
+  const seconds = Math.max(0, Math.round((now - Date.parse(at)) / 1000));
   if (seconds < 90) return "just now";
   if (seconds < 5400) return `${Math.round(seconds / 60)}m ago`;
   if (seconds < 172800) return `${Math.round(seconds / 3600)}h ago`;
   return `${Math.round(seconds / 86400)}d ago`;
 }
 
-const stale = (at: string | null, hours: number) => !at || Date.now() - Date.parse(at) > hours * 3600_000;
+const stale = (at: string | null, hours: number, now: number) => !at || now - Date.parse(at) > hours * 3600_000;
 
 const STATUS_LABELS: Record<ObsFindingStatus, string> = { open: "Open", accepted: "Accepted risk", false_positive: "False positive", resolved: "Resolved" };
 
-/** What each source says, so an empty table reads as "not scanned" rather than "clean". */
-function Scanners({ s }: { s: ObsScanners }) {
-  const stopped = matcherStopped(s);
+/** What each source said when it was read, so an empty table reads as "not scanned" rather than "clean". */
+function Scanners({ s, read }: { s: ObsScanners; read: number }) {
+  const stopped = matcherStopped(s, read);
   const rows: Array<[string, string, string, "ok" | "warn" | "bad"]> = [
-    ["Configuration checks", s.posture_at ? `Last scan ${since(s.posture_at)}` : "Not reporting",
+    ["Configuration checks", s.posture_at ? `Last scan ${since(s.posture_at, read)}` : "Not reporting",
       !s.posture_at ? "Needs agent 0.14 or later in the cluster." : s.posture_complete ? "Workloads, roles and network policies." : "Roles or network policies could not be read: upgrade the agent's Helm chart to 0.14.2 or later.",
-      !s.posture_at || stale(s.posture_at, 1) ? "bad" : s.posture_complete ? "ok" : "warn"],
+      !s.posture_at || stale(s.posture_at, 1, read) ? "bad" : s.posture_complete ? "ok" : "warn"],
     stopped ? ["Image vulnerabilities", `Stopped since ${shortDate(stopped.at)}`,
-      `The hub's CVE matcher last matched images ${since(stopped.at)}. Results are missing until it runs again.`, "bad"]
-      : ["Image vulnerabilities", s.vulndb_at ? `Database ${since(s.vulndb_at)}` : s.images ? "Scanning" : "Not reporting",
+      `The hub's CVE matcher last matched images ${since(stopped.at, read)}. Results are missing until it runs again.`, "bad"]
+      : ["Image vulnerabilities", s.vulndb_at ? `Database ${since(s.vulndb_at, read)}` : s.images ? "Scanning" : "Not reporting",
         (s.running_images ? `${count(s.images)} of ${count(s.running_images)} running images scanned.` : "No running images reported yet.") + (!s.vulndb_at && s.images ? " The vulnerability database's age is not reported." : ""),
-        !s.vulndb_at ? (s.images ? "warn" : "bad") : stale(s.vulndb_at, 48) ? "bad" : s.images < s.running_images ? "warn" : "ok"],
+        !s.vulndb_at ? (s.images ? "warn" : "bad") : stale(s.vulndb_at, 48, read) ? "bad" : s.images < s.running_images ? "warn" : "ok"],
     ["Threat detection", s.threat ? (s.threat_watching ? `Watching ${count(s.threat_watching)} workload${s.threat_watching === 1 ? "" : "s"}` : "Learning") : "Not reporting",
       s.threat ? `${count(s.threat_learning)} workloads still learning their usual programs (7 days).` : "Needs agent 0.14 or later on the nodes.",
       s.threat ? "ok" : "bad"],
@@ -364,12 +365,11 @@ function ChecksView({ api, workspace, range, tick, canTriage, open, setOpen, onW
     </div>}
     <div className="table-wrap ui-analytics-table-shell">
       <table className="ui-analytics-table obs-table">
-        <thead><tr><th>Check</th><th>Severity</th><th className="num">Workloads</th><th className="num">Namespaces</th><th>How to fix</th></tr></thead>
+        <thead><tr><th>Check</th><th>Severity</th><th className="num">Workloads</th><th>How to fix</th></tr></thead>
         <tbody>{data.checks.map((c) => <tr key={c.control} className={`obs-row-open obs-event-row is-${c.workloads ? severityTone(c.severity) : "info"}`} tabIndex={0} onClick={() => setOpen(c.control)} onKeyDown={(e) => { if (e.key === "Enter") setOpen(c.control); }}>
-          <td className="wrap-cell"><strong>{c.title || c.control}</strong><small className="muted obs-block"><code>{c.control}</code></small></td>
+          <td className="wrap-cell obs-check-title"><strong>{c.title || c.control}</strong><small className="muted obs-block"><code>{c.control}</code></small></td>
           <td><span className="obs-chip">{c.severity}</span></td>
-          <td className="num">{count(c.workloads)}{c.decided > 0 && <small className="muted obs-block">+{count(c.decided)} decided</small>}</td>
-          <td className="num">{count(c.namespaces)}</td>
+          <td className="num" data-sort={c.workloads}>{count(c.workloads)}<small className="muted obs-block">{count(c.namespaces)} namespace{c.namespaces === 1 ? "" : "s"}</small>{c.decided > 0 && <small className="muted obs-block">+{count(c.decided)} decided</small>}</td>
           <td className="obs-check-fix"><small className="muted">{c.remediation}</small></td>
         </tr>)}</tbody>
       </table>
@@ -532,6 +532,23 @@ function SecurityOverviewView({ api, workspace, range, tick, version, onGo, onWo
   </>;
 }
 
+/** The programs behind a Runtime row; names is null until the exec log answered. */
+function RuntimeProgramsCell({ row, names, failed, range }: { row: ObsRuntimeRow; names: ObsRuntimePrograms | null; failed: boolean; range: string }) {
+  if (row.binary) return <code>{row.binary}</code>;
+  if (!names) return <span className="muted">{failed ? "Not read" : "Reading…"}</span>;
+  const found = programsOf(row, names);
+  if (!found) return <span className="muted">None logged</span>;
+  const name = (p: ObsNameCount) => <span key={p.name}><code title={`Started ${count(p.count)} time${Math.round(p.count) === 1 ? "" : "s"} in ${namesCover(names, range)}`}>{p.name}</code>
+    {byRuntime(p.name) && <small className="muted" title="Started by the container runtime, not by the workload: it sets up a process, such as a health check, or the pod itself. Any other program run from memory is a threat signal (TD-007)."> container runtime</small>}</span>;
+  const hidden = found.rest.length + found.unnamed;
+  return <>
+    <span className="obs-programs">{found.shown.map(name)}</span>
+    {hidden > 0 && <details className="obs-explain-more"><summary>{count(hidden)} more</summary>
+      <span className="obs-programs">{found.rest.map(name)}{found.unnamed > 0 && <small className="muted">and {count(found.unnamed)} started less often</small>}</span>
+    </details>}
+  </>;
+}
+
 export function SecurityTab({ api, workspace, range, tick, teams }: SecurityProps) {
   const [version, setVersion] = useState(0);
   const { data, error } = usePageData<ObsSecurity>(() => api.security(workspace.cluster, workspace.project, range), [api, workspace.cluster, workspace.project, range, tick, version]);
@@ -565,6 +582,10 @@ export function SecurityTab({ api, workspace, range, tick, teams }: SecurityProp
   const owners = (v: ObsPriorityVuln) => ownersOf(v.workloads, catalog.data?.services ?? [], teams ?? new Map());
   const priorities = usePageData<ObsSecurityPriorities | null>(() => (vulnTab ? api.securityPriorities(workspace.cluster, workspace.project, range) : Promise.resolve(null)), [api, workspace.cluster, workspace.project, range, tick, version, vulnTab]);
   const [selected, setSelected] = useState<ObsWorkloadFindings | null>(null);
+  // A read of the exec log: only with the Threats tab open and a workload to name programs for.
+  const named = tab === "threats" && needsNames(data?.runtime);
+  const programs = usePageData<ObsRuntimePrograms | null>(() => (named ? api.securityPrograms(workspace.cluster, workspace.project, range) : Promise.resolve(null)), [api, workspace.cluster, workspace.project, range, tick, named]);
+  const names = programs.error ? null : programs.data;
   if (error) return <LoadError message={error} />;
   if (!data) return <Skeleton lines={6} />;
   const v = data.vulnerabilities;
@@ -577,7 +598,7 @@ export function SecurityTab({ api, workspace, range, tick, teams }: SecurityProp
   const signals = data.signals ?? [];
   const openSignals = signals.filter((s) => !s.state);
   const scanned = view === "misconfigurations" ? Boolean(data.scanners?.posture_at) : Boolean(data.scanners?.vulndb_at);
-  const feed = feedWarning(data.scanners);
+  const feed = feedWarning(data.scanners, readAt(data.generated_at));
   const fresh = data.runtime.filter((r) => r.new);
   const runtime = onlyNew && !data.runtime_new_missing ? fresh : data.runtime;
   const saved = () => setVersion((n) => n + 1);
@@ -616,7 +637,7 @@ export function SecurityTab({ api, workspace, range, tick, teams }: SecurityProp
       <Stat label="Threat signals" value={count(openSignals.length)} state={openSignals.some((s) => s.severity === "critical" || s.severity === "high") ? "bad" : openSignals.length ? "warn" : undefined} note={`open, in ${rangeText(data.range)}`} />
       <Stat label="Cluster-level findings" value={count(clusterTotal)} note="roles and bindings: owned by the cluster admins" />
     </div>
-    {data.scanners && <Scanners s={data.scanners} />}
+    {data.scanners && <Scanners s={data.scanners} read={readAt(data.generated_at)} />}
     <Tabs value={tab} onChange={setTab} label="Security views" tabs={[["overview", "Overview"], ["vulnerabilities", "Vulnerabilities"], ["misconfigurations", "Misconfigurations"], ["threats", "Threats", openSignals.length || undefined], ["decisions", "Decisions"]]} />
     {tab === "overview" && <SecurityOverviewView api={api} workspace={workspace} range={range} tick={tick} version={version} onGo={go} onWorkload={(w) => setSelected(panelTarget(w.namespace, w.workload, w.kind))} />}
     {tab === "vulnerabilities" && <>
@@ -644,19 +665,21 @@ export function SecurityTab({ api, workspace, range, tick, teams }: SecurityProp
         </div>}
       </div>
       <div className="obs-section">
-        <div className="ui-analytics-section-heading"><div><h3>Runtime</h3><p className="muted">Process events captured by the agent's eBPF probe in this workspace's pods and on its own hosts{data.host_events ? ` (${count(data.host_events)} on the host)` : ""}. New marks a program the workload or host did not start in the 7 days before this range.</p>
+        <div className="ui-analytics-section-heading"><div><h3>Runtime</h3><p className="muted">Process events captured by the agent's eBPF probe in this workspace's pods and on its own hosts{data.host_events ? ` (${count(data.host_events)} on the host)` : ""}. New marks a workload that started nothing, or a host's program that did not run, in the 7 days before this range.</p>
+            {named && programs.error && <p className="muted obs-block">The program names could not be read from the exec log right now. The counts are complete.</p>}
+            {named && names && <p className="muted obs-block">A workload's programs come from the exec log of {namesCover(names, range)}, most often started first. A container's own health checks are counted but not logged, so a workload that runs nothing else shows none, or only the container runtime.</p>}
             {data.runtime_new_missing && <p className="muted obs-block">New marks are missing: the hub did not answer the comparison with the 7 days before this range. It refuses it while busy, and when those days hold too many workload names (often a CronJob whose every run is its own workload).</p>}</div>
           {data.runtime.length > 0 && !data.runtime_new_missing && <div className="obs-subtabs" role="tablist" aria-label="Programs shown">
             <button type="button" role="tab" aria-selected={!onlyNew} className={!onlyNew ? "active" : ""} onClick={() => setOnlyNew(false)}>All</button>
             <button type="button" role="tab" aria-selected={onlyNew} className={onlyNew ? "active" : ""} onClick={() => setOnlyNew(true)}>New ({fresh.length})</button>
           </div>}</div>
         <TimeChart title="Process events" hint="per second" series={data.activity.map((a) => ({ ...a, name: TYPE_LABELS[a.name] ?? a.name }))} rangeKey={data.range} format={(value) => value.toFixed(1)} />
-        {!runtime.length ? <p className="muted obs-empty">{onlyNew ? "Every program started in this range ran in the week before too." : "No process events in this range."}</p> : <div className="table-wrap ui-analytics-table-shell">
+        {!runtime.length ? <p className="muted obs-empty">{onlyNew ? "Every workload and host program in this range ran in the week before too." : "No process events in this range."}</p> : <div className="table-wrap ui-analytics-table-shell">
           <table className="ui-analytics-table obs-table">
-            <thead><tr><th>Where</th><th>Binary</th><th className="num">Times started</th></tr></thead>
+            <thead><tr><th>Where</th><th>Programs</th><th className="num">Times started</th></tr></thead>
             <tbody>{runtime.map((row, index) => <tr key={index} className={row.new ? "obs-event-row is-warn" : undefined}>
-              <td>{row.node ? <>host <strong><EntityLink entity={{ kind: "node", name: row.node }} /></strong></> : <><EntityLink entity={{ kind: "namespace", name: row.namespace }} /> / {row.workload ? <EntityLink entity={{ kind: "workload", namespace: row.namespace, name: row.workload }} /> : "-"}</>}</td>
-              <td><code>{row.binary || "-"}</code>{row.new && <> <span className="obs-chip is-warn" title="Not started here in the 7 days before this range">New</span></>}</td>
+              <td>{row.node ? <>host <strong><EntityLink entity={{ kind: "node", name: row.node }} /></strong></> : <>{row.workload ? <EntityLink entity={{ kind: "workload", namespace: row.namespace, name: row.workload }} /> : "-"}{row.new && !row.binary && <> <span className="obs-chip is-warn" title="Started nothing in the 7 days before this range">New</span></>}<small className="muted obs-block"><EntityLink entity={{ kind: "namespace", name: row.namespace }} /></small></>}</td>
+              <td className="obs-programs-cell" data-sort={programsText(row, names)}><RuntimeProgramsCell row={row} names={names} failed={Boolean(programs.error)} range={range} />{row.new && row.binary && <> <span className="obs-chip is-warn" title="Did not run on this host in the 7 days before this range">New</span></>}</td>
               <td className="num">{count(row.execs)}</td>
             </tr>)}</tbody>
           </table>
@@ -738,8 +761,10 @@ function PodTraffic({ api, workspace, range, tick }: TabProps) {
       <Stat label="HTTP captured" value={`${http.toFixed(2)}/s`} note={http ? `${pct((100 * http5xx) / http)} 5xx` : "no SDK, from eBPF"} state={http5xx ? "warn" : undefined} />
     </div>
     <div className="obs-chart-grid">
-      <TimeChart title="Inbound per pod" hint="top 10, KiB/s" series={data.receive} rangeKey={data.range} format={compact} />
-      <TimeChart title="Outbound per pod" hint="top 10, KiB/s" series={data.transmit} rangeKey={data.range} format={compact} />
+      {data.pending?.includes("traffic") ? <><Skeleton lines={5} label="Loading inbound traffic" /><Skeleton lines={5} label="Loading outbound traffic" /></> : <>
+        <TimeChart title="Inbound per pod" hint="top 10, KiB/s" series={data.receive} rangeKey={data.range} format={compact} />
+        <TimeChart title="Outbound per pod" hint="top 10, KiB/s" series={data.transmit} rangeKey={data.range} format={compact} />
+      </>}
     </div>
     <div className="table-wrap ui-analytics-table-shell">
       <table className="ui-analytics-table obs-table">

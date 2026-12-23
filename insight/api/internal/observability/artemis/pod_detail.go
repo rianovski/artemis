@@ -193,7 +193,7 @@ func (s *Service) PodDetailOf(ctx context.Context, w Workspace, r Range, namespa
 	b.rangeQuery("tx", fmt.Sprintf(`label_replace(sum(rate(container_network_transmit_bytes_total{%s,interface="eth0"}[%s])), "dir", "sent", "", "")`, one, win))
 	b.rangeQuery("net_err", fmt.Sprintf(`label_replace(sum(rate(container_network_receive_errors_total{%s}[%s]) + rate(container_network_transmit_errors_total{%s}[%s])), "dir", "errors", "", "")`, one, win, one, win))
 	b.rangeQuery("restarts", fmt.Sprintf(`sum by (container) (increase(kube_pod_container_status_restarts_total{%s}[%s]))`, one, win))
-	for name, expr := range kubeEventQueries(w, r) {
+	for name, expr := range kubeEventQueries(w, r, b.days()) {
 		if strings.HasPrefix(name, "k8s_pod") {
 			b.instant(name, expr)
 		}

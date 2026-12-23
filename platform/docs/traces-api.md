@@ -61,8 +61,9 @@ Use a tenant's read token for these routes.
 | `GET /api/service-graph/metrics` | Prometheus text gauges for retained client/server pairs, errors and server duration sum |
 | `GET /api/service-graph/prometheus` | Opt-in Prometheus counters and latency histograms for Grafana Service Map |
 
-Trace ID lookup accepts optional Unix-second `start` and `end` hints and returns
-all retained spans for the ID. JSON uses base64 span and trace IDs and represents
+Trace ID lookup returns all retained spans for the ID. With optional Unix-second
+`start` and `end` it reads only the stored blocks within an hour of that range,
+which is faster and may leave out spans of a trace that lasts longer. JSON uses base64 span and trace IDs and represents
 non-finite doubles with the protobuf JSON strings. The v2 JSON trace envelope
 uses `trace.resourceSpans`. Use protobuf to preserve exact floating-point bit patterns.
 The lookup is complete for the current retained data. A trace can still receive

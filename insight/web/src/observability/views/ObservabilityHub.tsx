@@ -4,8 +4,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObservabilityApi } from "../api/observability.ts";
-import type { ObsHubAlert, ObsHubAutoGrow, ObsHubClaim, ObsHubGuardSettings, ObsHubSettingsState, ObsHubSignal, ObsHubVolume, ObsHubVolumeAlert } from "../api/observability.ts";
-import { HUB_ALERT_DEFAULT, HUB_GROW_LIMITS, hubGrowDefault, hubGrowProblem, HUB_GUARD_STORES, HUB_METRIC_RETENTION_LIMITS, HUB_RETENTION_STORES, HUB_VOLUME_MAX_GIB, hubAlertOverrides, hubAlertProblem, hubGuardProblem, hubMetricRetentionDays, hubMetricRetentionProblem, hubGuardStoresShown, hubRetentionNote, hubRetentionProblem, hubSettingsStatus, hubVolumeGrowth, hubVolumeProblem, hubVolumeState } from "../domain/observabilityHubSettings.ts";
+import type { ObsHubAlert, ObsHubAutoGrow, ObsHubClaim, ObsHubGuardSettings, ObsHubSettingsState, ObsHubSignal, ObsHubTraceThin, ObsHubVolume, ObsHubVolumeAlert } from "../api/observability.ts";
+import { HUB_ALERT_DEFAULT, HUB_GROW_LIMITS, hubGrowDefault, hubGrowProblem, HUB_GUARD_STORES, HUB_METRIC_RETENTION_LIMITS, HUB_RETENTION_STORES, HUB_VOLUME_MAX_GIB, hubAlertOverrides, hubAlertProblem, hubGuardProblem, hubMetricRetentionDays, hubMetricRetentionProblem, hubGuardStoresShown, hubRetentionNote, hubRetentionProblem, hubSettingsStatus, hubTraceThinDefault, hubTraceThinProblem, hubVolumeGrowth, hubVolumeProblem, hubVolumeState } from "../domain/observabilityHubSettings.ts";
 import { Meter, Sparkline, bytes, fixed, usePageData } from "./observabilityShared.tsx";
 import { AnimatedText } from "./observabilityLive.tsx";
 import { SidePanel } from "./observabilityKit.tsx";
@@ -151,6 +151,8 @@ type SettingsDraft = {
   grow: Record<string, ObsHubAutoGrow | null>;
   /** Null while the hub's controller does not manage metric retention. */
   metricDays: number | null;
+  /** What stays of older traces. */
+  thin: ObsHubTraceThin;
 };
 
 /** The metric retention the hub runs now, in days, or null when its controller does not say. */
@@ -168,6 +170,7 @@ function draftOf(state: ObsHubSettingsState): SettingsDraft {
     alerts: Object.fromEntries((state.volumes ?? []).map((c) => [c.name, { ...(alerts[c.name] ?? HUB_ALERT_DEFAULT) }])),
     grow: Object.fromEntries((state.volumes ?? []).map((c) => [c.name, state.settings.auto_grow?.[c.name] ? { ...state.settings.auto_grow[c.name] } : null])),
     metricDays: metricDaysNow(state),
+    thin: { ...(state.settings.trace_thin ?? hubTraceThinDefault()) },
   };
 }
 
@@ -235,6 +238,7 @@ function HubDisks({ api, tick, volumes }: { api: ObservabilityApi; tick: number;
     ...guardStores.filter(([store]) => !shownStores.has(store)).map(([store, label]) => [label, hubGuardProblem(draft.guards[store])] as const),
     ...(claims.size ? HUB_RETENTION_STORES.map(([kind, label, guard]) => [`${label} retention`, hubRetentionProblem(draft.retention[kind], guard && shown.has(guard) ? draft.guards[guard] : undefined)] as const) : []),
     ...shownRows.flatMap((r) => rowProblems(r.v, r.claim, r.store).map((problem) => [r.v.role, problem] as const)),
+    ...(claims.size ? [["Older traces", hubTraceThinProblem(draft.thin, draft.retention.traces)] as const] : []),
     ...(draft.metricDays !== null ? [["Metric retention", hubMetricRetentionProblem(draft.metricDays)] as const] : []),
   ].filter(([, problem]) => problem);
   // The open disk shows its own problems in the panel; the rest are listed under the form.
@@ -256,6 +260,7 @@ function HubDisks({ api, tick, volumes }: { api: ObservabilityApi; tick: number;
   }
   const changeGuard = (store: string, patch: Partial<ObsHubGuardSettings>) => edit((d) => ({ ...d, guards: { ...d.guards, [store]: { ...d.guards[store], ...patch } } }));
   const changeRetention = (kind: string, hours: number) => edit((d) => ({ ...d, retention: { ...d.retention, [kind]: hours } }));
+  const changeThin = (patch: Partial<ObsHubTraceThin>) => edit((d) => ({ ...d, thin: { ...d.thin, ...patch } }));
   const changeVolume = (name: string, gib: number) => edit((d) => ({ ...d, volumes: { ...d.volumes, [name]: gib } }));
   const changeAlert = (name: string, patch: Partial<ObsHubVolumeAlert>) => edit((d) => ({ ...d, alerts: { ...d.alerts, [name]: { ...d.alerts[name], ...patch } } }));
   const changeGrow = (name: string, patch: Partial<ObsHubAutoGrow> | null) => edit((d) => ({ ...d, grow: { ...d.grow, [name]: patch === null ? null : { ...(d.grow[name] ?? hubGrowDefault(claims.get(name)!)), ...patch } } }));
@@ -275,6 +280,8 @@ function HubDisks({ api, tick, volumes }: { api: ObservabilityApi; tick: number;
         volume_alerts: hubAlertOverrides(draft.alerts),
         auto_grow: Object.fromEntries(Object.entries(draft.grow).filter((e): e is [string, ObsHubAutoGrow] => e[1] !== null)),
         // Left at what the hub runs, the chart keeps deciding it.
+        // Not saved before and not touched, the trace store keeps its own.
+        ...(state.settings.trace_thin || !same(draft.thin, base.thin) ? { trace_thin: draft.thin } : {}),
         metric_retention_days: metricChanged ? draft.metricDays! : state.settings.metric_retention_days ?? 0,
       } : { guards: draft.guards });
       setState(next); setDraft(draftOf(next)); setDirty(false); setEditing(null);
@@ -409,6 +416,14 @@ function HubDisks({ api, tick, volumes }: { api: ObservabilityApi; tick: number;
             </tr>)}
           </tbody>
         </table></div>
+        <h4>Older traces</h4>
+        <p className="muted">After some days, keep only the traces worth going back to: every one with an error, those unusually slow for their endpoint, examples of every endpoint each 15 minutes, and a sample of the rest. Dropped traces cannot be brought back, and searches of those days find only what was kept.</p>
+        <label className="agent-clusters-auto"><input type="checkbox" checked={draft.thin.enabled} onChange={(e) => changeThin({ enabled: e.target.checked })} /><span>Keep only selected traces once they are old</span></label>
+        {draft.thin.enabled && <div className="hub-thin-fields">
+          {field("Keep every trace for, days", "Keep every trace for", draft.thin.full_days, 1, 29, "days", (n) => changeThin({ full_days: n }))}
+          {field("Slow from, ms", "Slow from", draft.thin.slow_ms, 1, 3_600_000, "ms", (n) => changeThin({ slow_ms: n }))}
+          {field("Sample of the rest, percent", "Sample of the rest", draft.thin.sample_percent, 0, 100, "%", (n) => changeThin({ sample_percent: n }))}
+        </div>}
         </>}
 
         {listed.map(([label, problem]) => <div key={`${label}:${problem}`} className="notice error" role="alert">{label}: {problem}</div>)}

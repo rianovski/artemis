@@ -373,6 +373,12 @@ impl File {
         Ok(opened)
     }
 
+    /// What the file system says of the file on disk; its length is not the
+    /// data's when it is sealed.
+    pub fn metadata(&self) -> io::Result<fs::Metadata> {
+        self.file.metadata()
+    }
+
     /// The data's length in bytes.
     pub fn len(&self) -> u64 {
         self.len
@@ -451,6 +457,13 @@ impl Read for Reader<'_> {
         self.at += read as u64;
         Ok(read)
     }
+}
+
+/// Writes a whole file, sealed when encryption is on, and syncs it.
+pub fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut out = Writer::create(path)?;
+    out.write_all(bytes)?;
+    out.finish()
 }
 
 /// Reads a whole file, sealed or not, of at most `limit` bytes of data;

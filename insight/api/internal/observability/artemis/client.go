@@ -280,7 +280,7 @@ func parseValue(raw json.RawMessage) (int64, float64, error) {
 
 // Query runs an instant query at the given time.
 func (c *Client) Query(ctx context.Context, expr string, at time.Time) ([]Sample, error) {
-	expr = capSelectors(expr, metricSelectorMax)
+	expr = rollupsFor(capSelectors(expr, metricSelectorMax), at)
 	form := url.Values{"query": {expr}, "time": {strconv.FormatInt(at.Unix(), 10)}}
 	decoded, err := c.postTo(ctx, c.promBase(at.Add(-longestSelector(expr)))+"/api/v1/query", form)
 	if err != nil {
@@ -294,7 +294,7 @@ func (c *Client) Query(ctx context.Context, expr string, at time.Time) ([]Sample
 
 // QueryRange runs a range query.
 func (c *Client) QueryRange(ctx context.Context, expr string, start, end time.Time, step time.Duration) ([]Series, error) {
-	expr = capSelectors(expr, metricSelectorMax)
+	expr = rollupsFor(capSelectors(expr, metricSelectorMax), start)
 	form := url.Values{
 		"query": {expr},
 		"start": {strconv.FormatInt(start.Unix(), 10)},

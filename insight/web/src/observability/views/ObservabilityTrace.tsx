@@ -14,7 +14,7 @@ import { flameLabelFit, flameRows } from "../domain/flameLayout.ts";
 import { childCover, initiallyCollapsed, slowSpans, waterfallRows, zoomWindow } from "../domain/waterfallTree.ts";
 import { DiagnosisCard, StackView, type StackSource } from "./observabilityErrorParts.tsx";
 import { sourceOfResource } from "../domain/observabilitySource.ts";
-import { formatSql, isDatabaseSpan, statementOf } from "../domain/observabilitySql.ts";
+import { databaseName, databaseSystem, formatSql, hasMonitoredQueries, isDatabaseSpan, statementOf } from "../domain/observabilitySql.ts";
 import { QueryMatchLink } from "./ObservabilityDbm.tsx";
 import { criticalPath } from "../domain/observabilityCritical.ts";
 import { dbCallName, repeatedInTrace } from "../domain/observabilityBreakdown.ts";
@@ -464,9 +464,9 @@ function Sql({ api, workspace, trace, span }: { api: ObservabilityApi; workspace
   const queries = trace.spans.filter((s) => isDatabaseSpan(s.attributes) && (s.id === span.id || s.parent_id === span.id));
   if (!queries.length) return <p className="muted obs-empty">This span carries no query.</p>;
   return <div className="obs-page">{queries.map((q) => <article key={q.id} className="card obs-sql">
-    <div className="obs-chart-heading"><h3>{q.attributes["db.system"] ?? "query"}{q.attributes["db.name"] ? ` · ${q.attributes["db.name"]}` : ""}</h3><small className="muted">{durationText(q.duration_ms)}</small></div>
+    <div className="obs-chart-heading"><h3>{databaseSystem(q.attributes) || "query"}{databaseName(q.attributes) ? ` · ${databaseName(q.attributes)}` : ""}</h3><small className="muted">{durationText(q.duration_ms)}</small></div>
     {statementOf(q.attributes) ? <pre>{formatSql(statementOf(q.attributes))}</pre> : <p className="muted">{[q.attributes["db.operation.name"] ?? q.attributes["db.operation"], q.attributes["db.collection.name"] ?? q.attributes["db.sql.table"]].filter(Boolean).join(" ")}</p>}
-    <QueryMatchLink api={api} workspace={workspace} traceId={trace.trace_id} spanId={q.id} />
+    {hasMonitoredQueries(q.attributes) && <QueryMatchLink api={api} workspace={workspace} traceId={trace.trace_id} spanId={q.id} />}
   </article>)}</div>;
 }
 

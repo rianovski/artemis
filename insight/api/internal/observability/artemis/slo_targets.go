@@ -133,15 +133,27 @@ func sloServerSelector(w Workspace, extra ...string) string {
 // disagree: scanner probes from both objectives, long polls (which wait for
 // work on purpose, e.g. Temporal's task-queue polls) from latency as well.
 func sloRequests(w Workspace, window time.Duration, extra ...string) string {
-	return fmt.Sprintf("sum by (service_name) (increase(%s%s[%s]))", callsMetric, sloServerSelector(w, append(errorExclusions(), extra...)...), promDuration(window))
+	return fmt.Sprintf("sum by (service_name) (%s)", callIncrease(callsMetric, sloServerSelector(w, append(errorExclusions(), extra...)...), "service_name", window, ""))
 }
 
 // sloErrorRatio is failed / all server calls. A service that never failed has
 // no error series at all, so "or 0 * all" gives it a 0 instead of no answer
 // (which the page would show as "—" next to "0 of N failed").
 func sloErrorRatio(w Workspace, window time.Duration) string {
-	all := fmt.Sprintf("sum by (service_name) (rate(%s%s[%s]))", callsMetric, sloServerSelector(w, errorExclusions()...), promDuration(window))
-	failed := fmt.Sprintf("sum by (service_name) (rate(%s%s[%s]))", callsMetric, sloServerSelector(w, append(errorExclusions(), errorSpans)...), promDuration(window))
+	return sloErrorRatioFrom(w, window, hourlyFrom)
+}
+
+// sloErrorRatioFrom is sloErrorRatio reading windows from hoursFrom on by the
+// hour: a chart of days needs no finer points.
+func sloErrorRatioFrom(w Workspace, window, hoursFrom time.Duration) string {
+	calls := func(extra ...string) string {
+		sel := sloServerSelector(w, append(errorExclusions(), extra...)...)
+		if rollup, kept, ok := callRollupFor(callsMetric, sel, "service_name", window, hoursFrom); ok && rollup.hours {
+			return fmt.Sprintf("sum by (service_name) (sum_over_time(%s%s[%s]))", rollup.name, kept, promDuration(window))
+		}
+		return fmt.Sprintf("sum by (service_name) (%s)", callIncrease(callsMetric, sel, "service_name", window, ""))
+	}
+	all, failed := calls(), calls(errorSpans)
 	return fmt.Sprintf("(%s or 0 * %s) / %s", failed, all, all)
 }
 
@@ -150,7 +162,7 @@ func sloSlowRatio(w Workspace, window time.Duration, thresholdMs int) string {
 	perSpan := func(metric string, extra ...string) string {
 		// The count and the buckets both come from the rollup or both from the
 		// raw histogram: they share every matcher but le.
-		increase, _ := spanIncrease(metric, sloServerSelector(w, append(latencyExclusions(), extra...)...), window)
+		increase, _ := spanIncrease(metric, sloServerSelector(w, append(latencyExclusions(), extra...)...), "service_name, span_name", window)
 		return fmt.Sprintf("sum by (service_name, span_name) (%s)", increase)
 	}
 	all := perSpan(count)
@@ -207,7 +219,11 @@ func (s *Service) sLOsWithRead(ctx context.Context, w Workspace, r Range, target
 	}
 	b.instant("err1h", sloErrorRatio(w, time.Hour))
 	b.instant("err6h", sloErrorRatio(w, 6*time.Hour))
-	b.rangeQuery("burn", sloErrorRatio(w, time.Hour))
+	burnFrom := hourlyFrom
+	if b.days() {
+		burnFrom = time.Hour
+	}
+	b.rangeQuery("burn", sloErrorRatioFrom(w, time.Hour, burnFrom))
 	if err := b.wait(); err != nil {
 		return nil, err
 	}

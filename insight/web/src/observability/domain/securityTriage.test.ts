@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { ObsCatalogService, ObsFindingDecision, ObsPriorityVuln, ObsScanners } from "../api/observability.ts";
-import { expiringSoon, feedWarning, fixFirstCsv, keyParts, matcherStopped, ownersOf, toCsv, vulnKeys } from "./securityTriage.ts";
+import { expiringSoon, feedWarning, fixFirstCsv, keyParts, matcherStopped, ownersOf, readAt, toCsv, vulnKeys } from "./securityTriage.ts";
 
 const place = (namespace: string, workload: string) => ({ namespace, workload, workload_kind: "Deployment", container: "app", image_id: "sha256:a", tag: "1" });
 const vuln = (id: string, ...ws: Array<[string, string]>): ObsPriorityVuln => ({ id, severity: "critical", package: "openssl", version: "3.0.1", fixed: "3.0.2", other_versions: 0, images: 1, workloads: ws.map(([n, w]) => place(n, w)), score: 90, reasons: ["Fix available"] });
@@ -25,6 +25,13 @@ assert.match(feedWarning(stoppedScan, now), /last ran on 1 Dec \(5 days ago\).*m
 assert.equal(matcherStopped({ ...stoppedScan, last_match_at: "2026-12-06T23:00:00Z" }, now), null, "within two hours it is only between runs");
 assert.equal(matcherStopped(scan("2026-12-06T12:00:00Z", "2026-12-06T23:30:00Z"), now), null, "matching");
 assert.equal(matcherStopped(scan(null, null, 0), now), null, "never matched is not stopped");
+// An answer kept for 5 hours: its scans were fresh when it was read, and only a newer one can say otherwise.
+const kept = scan("2026-12-06T12:00:00Z", "2026-12-06T18:50:00Z");
+assert.notEqual(matcherStopped(kept, now), null, "by the clock it stopped");
+assert.equal(matcherStopped(kept, readAt("2026-12-06T19:00:00Z", now)), null);
+assert.equal(feedWarning(kept, readAt("2026-12-06T19:00:00Z", now)), "");
+assert.equal(readAt("2026-12-07T01:00:00Z", now), now, "a browser clock that runs behind");
+assert.equal(readAt("", now), now);
 
 const d = (key: string, status: ObsFindingDecision["status"], expires_at?: string): ObsFindingDecision => ({ key, status, reason: "r", expires_at, updated_by: "me", updated_at: "" });
 assert.deepEqual(expiringSoon([d("a", "accepted", "2026-12-30T00:00:00Z"), d("b", "accepted", "2026-12-10T00:00:00Z"), d("c", "accepted", "2026-12-01T00:00:00Z"), d("e", "resolved")], now).map((x) => x.key), ["c", "b"]);

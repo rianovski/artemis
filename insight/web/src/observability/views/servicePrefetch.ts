@@ -3,6 +3,7 @@
 // starts those reads, as Datadog warms a panel before it opens; the panel then
 // takes the answer already on its way instead of asking again.
 import type { ObservabilityApi, ObsOverview, ObsServiceDetail, ObsServiceInsights, ObsServiceLinks, ObsServiceRow, ObsWorkspace } from "../api/observability.ts";
+import { isPending } from "../domain/staleAge.ts";
 
 /** How long a read started early stays usable: well inside one live refresh of the server's cache. */
 const KEEP_MS = 15_000;
@@ -17,6 +18,8 @@ function once<T>(key: string, read: () => Promise<T>): Promise<T> {
   const answer = read();
   // A failed early read is not kept: the panel asks again itself.
   answer.catch(() => started.delete(key));
+  // Nor is a part of an answer: asked again, the server has more by then.
+  answer.then((value) => { if (isPending(value)) started.delete(key); }, () => undefined);
   started.set(key, { at: now, answer });
   return answer;
 }

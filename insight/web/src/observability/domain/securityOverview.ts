@@ -52,6 +52,7 @@ export const GO_LABELS: Record<ObsOverviewAction["view"], string> = {
 
 const PART_LABELS: Record<string, string> = {
   vulnerabilities: "the vulnerability ranking",
+  kev: "the list of known exploited vulnerabilities (CISA KEV)",
   sla: "fix windows",
   trend: "the 30-day trend",
   misconfigurations: "failed checks",

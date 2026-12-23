@@ -177,6 +177,16 @@ impl Query {
         self
     }
 
+    /// The span attributes a counted span is asked for.
+    fn reads(&self) -> Vec<&str> {
+        self.by
+            .iter()
+            .chain(&self.field)
+            .filter(|field| field.scope == Scope::Span)
+            .map(|field| field.key.as_str())
+            .collect()
+    }
+
     /// Whether this read counts `entry` (its trace is this ingester's share).
     fn counts_trace(&self, entry: &Entry) -> bool {
         self.share
@@ -385,7 +395,8 @@ impl Query {
     }
 
     pub(crate) fn run(self, engine: &Reader, tenant: &str) -> Result<Response, Error> {
-        if self.op.distribution() {
+        // A histogram block rollups answer is counted as they are.
+        if self.op.distribution() && self.rolled().is_none() {
             let series = self.distributions(engine, tenant)?;
             return Ok(self.response(series));
         }
@@ -407,6 +418,15 @@ impl Query {
     /// that value's rows of that key, when the query groups by that key or
     /// by none.
     fn rolled(&self) -> Option<Rolled> {
+        if self.op == Operation::Histogram {
+            // Of durations, from the rows apart by their power of two.
+            return self
+                .field
+                .as_ref()
+                .is_some_and(|field| field.scope == Scope::Intrinsic && field.key == "duration")
+                .then(|| self.rolled_compound())
+                .flatten();
+        }
         if !self.op.counts() || self.field.is_some() {
             return None;
         }
@@ -477,85 +497,77 @@ impl Query {
             only,
             collapse: by.is_none(),
             pick: None,
-            present: Vec::new(),
+            tests: Vec::new(),
+            power: false,
         })
     }
 
-    /// `rolled` for a compound row (`rollup::COMPOUNDS`): spans with its
-    /// intrinsic value (`status=error`, `kind=client`, `kind=server`) grouped
-    /// by any of its attributes, with `=` on cluster, project or service and
-    /// `!= nil` on its attributes, and nothing else (Error Tracking's
-    /// counts; the dependency and host tables).
+    /// `rolled` for a compound row (`rollup::COMPOUNDS`): grouped by any of
+    /// the attributes it holds, with `=` on cluster, project or service and
+    /// any condition on what it holds, in groups or not (Error Tracking's
+    /// counts, the dependency and host tables, facets under a filter, an
+    /// endpoint's chart).
     fn rolled_compound(&self) -> Option<Rolled> {
         crate::rollup::COMPOUNDS
             .iter()
-            .find_map(|(key, intrinsic, wanted, by, _)| self.rolled_in(*key, intrinsic, wanted, by))
+            .find_map(|compound| self.rolled_in(compound))
     }
 
-    fn rolled_in(
-        &self,
-        key: usize,
-        intrinsic: &str,
-        wanted: &str,
-        attributes: &[(Scope, &str)],
-    ) -> Option<Rolled> {
-        let position = |scope: Scope, name: &str| {
-            attributes
-                .iter()
-                .position(|(s, k)| *s == scope && *k == name)
-        };
+    fn rolled_in(&self, compound: &crate::rollup::Compound) -> Option<Rolled> {
+        let power = self.op == Operation::Histogram;
+        if power && !compound.power {
+            return None;
+        }
         let pick = self
             .by
             .iter()
-            .map(|by| position(by.scope, &by.key))
+            .map(|by| {
+                compound
+                    .by
+                    .iter()
+                    .position(|(scope, key)| *scope == by.scope && *key == by.key)
+            })
             .collect::<Option<Vec<usize>>>()?;
         let mut dims: [Option<String>; 3] = Default::default();
-        let mut present = Vec::new();
-        let mut selected = false;
+        let mut tests = Vec::new();
+        let mut selected = compound.only.is_none();
         for filter in &self.filters {
-            if filter.pattern.is_some()
-                || !filter.any.is_empty()
-                || !filter.all.is_empty()
-                || filter.ancestors.is_some()
+            if filter.ancestors.is_some() {
+                return None;
+            }
+            let single = filter.any.is_empty() && filter.all.is_empty();
+            if single
+                && filter.scope == Scope::Resource
+                && matches!(filter.operator, crate::engine::Operator::Equal)
+                && let TagValue::String(value) = &filter.value
+                && let Some(dim) = crate::rollup::DIMS
+                    .iter()
+                    .position(|dim| *dim == filter.key)
             {
-                return None;
-            }
-            if matches!(filter.operator, crate::engine::Operator::Exists) {
-                present.push(position(filter.scope, &filter.key)?);
-                continue;
-            }
-            if !matches!(filter.operator, crate::engine::Operator::Equal) {
-                return None;
-            }
-            if filter.scope == Scope::Intrinsic && filter.key == intrinsic {
-                let matched = match &filter.value {
-                    TagValue::Status(value) | TagValue::Kind(value) => *value == wanted,
-                    _ => false,
-                };
-                if selected || !matched {
+                if dims[dim].replace(value.to_string()).is_some() {
                     return None;
                 }
-                selected = true;
                 continue;
             }
-            let TagValue::String(value) = &filter.value else {
-                return None;
-            };
-            let dim = crate::rollup::DIMS
-                .iter()
-                .position(|dim| *dim == filter.key)
-                .filter(|_| filter.scope == Scope::Resource)?;
-            if dims[dim].replace(value.to_string()).is_some() {
-                return None;
+            let implied = compound
+                .only
+                .is_some_and(|(intrinsic, wanted)| implies(filter, intrinsic, wanted));
+            selected |= implied;
+            match RowTest::new(filter, compound.by) {
+                Some(test) => tests.push(test),
+                // What every row has is not among its values.
+                None if implied && single => {}
+                None => return None,
             }
         }
         selected.then_some(Rolled {
-            key,
+            key: compound.key,
             dims,
             only: None,
             collapse: false,
             pick: Some(pick),
-            present,
+            tests,
+            power,
         })
     }
 
@@ -625,12 +637,12 @@ impl Query {
     }
 
     /// Visits `[from, to)` and fills one cell per group and `slot(time)`.
-    fn collect<K: Ord + Copy>(
+    fn collect<K: Ord + Copy + std::hash::Hash + Send>(
         &self,
         engine: &Reader,
         tenant: &str,
         (from, to): (u64, u64),
-        slot: impl Fn(u64) -> K,
+        slot: impl Fn(u64) -> K + Sync,
     ) -> Result<BTreeMap<Group, BTreeMap<K, Cell>>, Error> {
         let mut accumulator = Accumulator::new(self);
         if from >= to {
@@ -650,14 +662,23 @@ impl Query {
                 &slot,
                 &mut shared,
             );
-            engine.visit_except(tenant, &self.filters, from, to, &skip, |entry| {
-                let time = entry.span.start_time_unix_nano;
-                if time < from || time >= to || !self.counts_trace(entry) {
-                    return true;
-                }
-                stopped = !accumulator.observe(entry, slot(time));
-                !stopped
-            })?;
+            let reads = self.reads();
+            engine.visit_except(
+                tenant,
+                &self.filters,
+                from,
+                to,
+                &skip,
+                Some(&reads),
+                |entry| {
+                    let time = entry.span.start_time_unix_nano;
+                    if time < from || time >= to || !self.counts_trace(entry) {
+                        return true;
+                    }
+                    stopped = !accumulator.observe(entry, slot(time));
+                    !stopped
+                },
+            )?;
         }
         accumulator.finish()
     }
@@ -777,20 +798,28 @@ impl Query {
     ) -> Result<(), Error> {
         // Buckets are [start + i·step, start + (i+1)·step), labelled by
         // their start, as Tempo labels them.
-        engine.visit(tenant, &self.filters, self.start, self.end, |entry| {
-            let time = entry.span.start_time_unix_nano;
-            if time < self.start || time >= self.end || !self.counts_trace(entry) {
-                return true;
-            }
-            observe(
-                entry,
-                if self.instant {
-                    0
-                } else {
-                    ((time - self.start) / self.step) as usize
-                },
-            )
-        })
+        let reads = Some(self.reads());
+        engine.visit(
+            tenant,
+            &self.filters,
+            self.start,
+            self.end,
+            reads.as_deref(),
+            |entry| {
+                let time = entry.span.start_time_unix_nano;
+                if time < self.start || time >= self.end || !self.counts_trace(entry) {
+                    return true;
+                }
+                observe(
+                    entry,
+                    if self.instant {
+                        0
+                    } else {
+                        ((time - self.start) / self.step) as usize
+                    },
+                )
+            },
+        )
     }
 
     /// The group a counted cell of `entry` falls in: a histogram adds the
@@ -812,7 +841,7 @@ impl Query {
             Some(TagValue::Int(n)) if n >= 2 => n as u64,
             _ => return None,
         };
-        (value >= 2).then(|| (value - 1).ilog2() as u8)
+        crate::rollup::power(value)
     }
 
     fn group(&self, entry: &Entry) -> Group {
@@ -1072,8 +1101,89 @@ type Group = Vec<Option<GroupValue>>;
 /// The rollup key whose rows count every span once (`rollup::KEYS`).
 const KIND_KEY: usize = 7;
 
+/// Whether a span `filter` accepts has one of `wanted` as its `intrinsic`.
+fn implies(filter: &Filter, intrinsic: &str, wanted: &[&str]) -> bool {
+    if !filter.any.is_empty() {
+        return filter.any.iter().all(|f| implies(f, intrinsic, wanted));
+    }
+    if !filter.all.is_empty() {
+        return filter.all.iter().any(|f| implies(f, intrinsic, wanted));
+    }
+    filter.scope == Scope::Intrinsic
+        && filter.key == intrinsic
+        && matches!(filter.operator, crate::engine::Operator::Equal)
+        && matches!(&filter.value, TagValue::Status(value) | TagValue::Kind(value) if wanted.contains(value))
+}
+
+/// A filter as it is asked of a compound row's values.
+#[derive(Clone)]
+enum RowTest {
+    Any(Vec<RowTest>),
+    All(Vec<RowTest>),
+    One(usize, Filter),
+}
+
+impl RowTest {
+    /// None when it asks for something the rows do not hold.
+    fn new(filter: &Filter, by: &[(Scope, &str)]) -> Option<Self> {
+        let all = |filters: &[Filter]| {
+            filters
+                .iter()
+                .map(|filter| Self::new(filter, by))
+                .collect::<Option<Vec<_>>>()
+        };
+        if filter.ancestors.is_some() {
+            return None;
+        }
+        if !filter.any.is_empty() {
+            return all(&filter.any).map(Self::Any);
+        }
+        if !filter.all.is_empty() {
+            return all(&filter.all).map(Self::All);
+        }
+        let at = by
+            .iter()
+            .position(|(scope, key)| *scope == filter.scope && *key == filter.key)?;
+        Some(Self::One(at, filter.clone()))
+    }
+
+    fn holds(&self, values: &[Option<GroupValue>]) -> bool {
+        match self {
+            Self::Any(tests) => tests.iter().any(|test| test.holds(values)),
+            Self::All(tests) => tests.iter().all(|test| test.holds(values)),
+            Self::One(at, filter) => {
+                filter.accepts(values[*at].as_ref().map(|value| tag_of(filter, value)))
+            }
+        }
+    }
+}
+
+/// `value` as `entry_value` gave it for the key `filter` asks for.
+fn tag_of<'v>(filter: &Filter, value: &'v GroupValue) -> TagValue<'v> {
+    match value {
+        GroupValue::Text(text) => match (filter.scope, filter.key.as_str()) {
+            (Scope::Intrinsic, "status") => TagValue::Status(
+                (0..3)
+                    .map(|code| crate::engine::status_name(Some(code)))
+                    .find(|name| name == text)
+                    .unwrap_or("unset"),
+            ),
+            (Scope::Intrinsic, "kind") => TagValue::Kind(
+                (0..6)
+                    .map(crate::engine::kind_name)
+                    .find(|name| name == text)
+                    .unwrap_or("unspecified"),
+            ),
+            _ => TagValue::String(text.as_str().into()),
+        },
+        GroupValue::Int(value) => TagValue::Int(*value),
+        GroupValue::Float(bits) => TagValue::Float(f64::from_bits(*bits)),
+        GroupValue::Bool(value) => TagValue::Bool(*value),
+    }
+}
+
 /// What `Query::rolled` reads of a block's rollup.
-#[derive(Clone, PartialEq)]
+#[derive(Clone)]
 struct Rolled {
     key: usize,
     dims: [Option<String>; 3],
@@ -1084,8 +1194,29 @@ struct Rolled {
     /// For compound rows: which of a row's values each `by` key reads, in
     /// the query's order.
     pick: Option<Vec<usize>>,
-    /// For compound rows: the values a counted row must have (`!= nil`).
-    present: Vec<usize>,
+    /// For compound rows: what the values of a counted row must pass.
+    tests: Vec<RowTest>,
+    /// For compound rows: the group ends with the duration's power of two.
+    power: bool,
+}
+
+impl Rolled {
+    /// The group a compound row's spans count in; None for none.
+    fn group(&self, values: &[Option<GroupValue>]) -> Option<Group> {
+        if !self.tests.iter().all(|test| test.holds(values)) {
+            return None;
+        }
+        let mut group: Group = self
+            .pick
+            .iter()
+            .flatten()
+            .map(|at| values[*at].clone())
+            .collect();
+        if self.power {
+            group.push(Some(values.last()?.clone()?));
+        }
+        Some(group)
+    }
 }
 
 /// A metrics query with the minutes the cache already holds.
@@ -1145,17 +1276,29 @@ impl Prepared {
                     all.extend(rest.iter_mut());
                     roll(engine, tenant, (from, to), &mut all, &minute, &mut shared)
                 };
-                engine.visit_except(tenant, &query.filters, from, to, &skip, |entry| {
-                    let time = entry.span.start_time_unix_nano;
-                    if time < from || time >= to || !query.counts_trace(entry) {
-                        return true;
-                    }
-                    for other in &mut rest {
-                        other.observe(entry, minute(time));
-                    }
-                    stopped = !leader.observe(entry, minute(time));
-                    !stopped
-                })?;
+                let mut reads = query.reads();
+                for (_, other, _) in &others {
+                    reads.extend(other.reads());
+                }
+                engine.visit_except(
+                    tenant,
+                    &query.filters,
+                    from,
+                    to,
+                    &skip,
+                    Some(&reads),
+                    |entry| {
+                        let time = entry.span.start_time_unix_nano;
+                        if time < from || time >= to || !query.counts_trace(entry) {
+                            return true;
+                        }
+                        for other in &mut rest {
+                            other.observe(entry, minute(time));
+                        }
+                        stopped = !leader.observe(entry, minute(time));
+                        !stopped
+                    },
+                )?;
             }
             for ((other_key, other, raw), accumulator) in others.iter().zip(rest) {
                 if let Ok(cells) = accumulator.finish() {
@@ -1375,7 +1518,7 @@ impl<'q, K: Ord + Copy> Accumulator<'q, K> {
         group: Group,
         slot: K,
         count: usize,
-        exemplar: (u64, TraceId),
+        exemplar: impl FnOnce() -> Option<(u64, TraceId)>,
     ) -> bool {
         if self.error.is_some() {
             return false;
@@ -1411,7 +1554,10 @@ impl<'q, K: Ord + Copy> Accumulator<'q, K> {
             return false;
         }
         cell.count += count;
-        if self.exemplars > 0 && cell.exemplar.is_none() {
+        if self.exemplars > 0
+            && cell.exemplar.is_none()
+            && let Some(exemplar) = exemplar()
+        {
             cell.exemplar = Some(exemplar);
             self.exemplars -= 1;
         }
@@ -1506,12 +1652,12 @@ pub(crate) fn minute_parts((from, to): (u64, u64)) -> Vec<(u64, u64)> {
 /// per ingester, 2026-12-07).
 type HeadShared = std::collections::HashMap<u64, bool>;
 
-fn roll<K: Ord + Copy>(
+fn roll<K: Ord + Copy + std::hash::Hash + Send>(
     engine: &Reader,
     tenant: &str,
     (from, to): (u64, u64),
     accumulators: &mut [&mut Accumulator<K>],
-    slot: &impl Fn(u64) -> K,
+    slot: &(impl Fn(u64) -> K + Sync),
     head_shared: &mut HeadShared,
 ) -> BTreeSet<u64> {
     let mut skip = BTreeSet::new();
@@ -1527,67 +1673,81 @@ fn roll<K: Ord + Copy>(
     }
     let stats = &ROLL_STATS;
     let add = |counter: &AtomicU64| counter.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    for block in engine.blocks_between(tenant, from, to) {
+    let mut blocks = engine.blocks_between(tenant, from, to);
+    blocks.retain(|block| {
         if !crate::rollup::whole_minutes(block.min_time, block.max_time, (from, to)) {
             add(&stats.cut);
-            continue;
+            return false;
         }
         let began = std::time::Instant::now();
         let shared = *head_shared
             .entry(block.id)
-            .or_insert_with(|| engine.head_may_share(tenant, &block));
+            .or_insert_with(|| engine.head_may_share(tenant, block));
         spent(&stats.head_check_us, began);
         if shared {
             add(&stats.head_shared);
-            continue;
         }
-        let began = std::time::Instant::now();
-        let rollup = crate::rollup::Rollup::cached(block.path());
-        spent(&stats.read_us, began);
-        let Some(rollup) = rollup else {
-            add(&stats.missing);
-            continue;
-        };
+        !shared
+    });
+    let shares: Vec<_> = accumulators
+        .iter()
+        .map(|accumulator| accumulator.query.share.as_deref())
+        .collect();
+    let read = |block: &std::sync::Arc<crate::sealed::Sealed>| {
+        let rollup = crate::rollup::Rollup::cached(block.path())?;
         if !wanted.iter().all(|rolled| rollup.has(rolled.key)) {
-            add(&stats.missing);
-            continue;
+            return None;
         }
-        let began = std::time::Instant::now();
-        for (accumulator, rolled) in accumulators.iter_mut().zip(&wanted) {
-            let counts = rollup.counts(
-                rolled.key,
-                &rolled.dims,
-                (from, to),
-                accumulator.query.share.as_deref(),
-            );
-            for count in counts {
-                if rolled
-                    .only
-                    .as_ref()
-                    .is_some_and(|only| count.value.as_ref() != Some(only))
-                {
-                    continue;
-                }
-                if rolled.present.iter().any(|at| count.parts[*at].is_none()) {
-                    continue;
-                }
-                let group = if let Some(pick) = &rolled.pick {
-                    pick.iter().map(|at| count.parts[*at].clone()).collect()
-                } else if rolled.collapse {
-                    Vec::new()
-                } else {
-                    vec![count.value]
+        let counts = wanted
+            .iter()
+            .zip(&shares)
+            .map(|(rolled, share)| {
+                let group = |values: &[Option<GroupValue>]| rolled.group(values);
+                let group: Option<crate::rollup::GroupOf> = match &rolled.pick {
+                    Some(_) => Some(&group),
+                    None => None,
                 };
-                accumulator.observe_count(
-                    group,
-                    slot(count.time),
-                    count.count as usize,
-                    count.exemplar,
-                );
+                rollup.counts(rolled.key, &rolled.dims, (from, to), *share, group, slot)
+            })
+            .collect::<Option<Vec<_>>>()?;
+        Some((rollup, counts))
+    };
+    // A few blocks at once, so what one read holds stays small.
+    for blocks in blocks.chunks(64) {
+        let began = std::time::Instant::now();
+        let read = crate::rollup::each(blocks, read);
+        spent(&stats.read_us, began);
+        let began = std::time::Instant::now();
+        for (block, read) in blocks.iter().zip(read) {
+            let Some((rollup, counts)) = read else {
+                add(&stats.missing);
+                continue;
+            };
+            for ((accumulator, rolled), counts) in accumulators.iter_mut().zip(&wanted).zip(counts)
+            {
+                for count in counts {
+                    if rolled
+                        .only
+                        .as_ref()
+                        .is_some_and(|only| count.value.as_ref() != Some(only))
+                    {
+                        continue;
+                    }
+                    let group = if rolled.pick.is_some() {
+                        count.parts
+                    } else if rolled.collapse {
+                        Vec::new()
+                    } else {
+                        vec![count.value]
+                    };
+                    accumulator.observe_count(group, count.slot, count.count as usize, || {
+                        rollup.exemplar(rolled.key, count.row)
+                    });
+                }
             }
+            skip.insert(block.id);
         }
         spent(&stats.count_us, began);
-        skip.insert(block.id);
     }
     ROLLED_BLOCKS.fetch_add(skip.len() as u64, std::sync::atomic::Ordering::Relaxed);
     skip
@@ -1630,6 +1790,11 @@ impl Drop for Waiting {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .retain(|(id, _, _)| *id != self.0);
     }
+}
+
+/// Whether block rollups answer this metrics query (`Query::rolled`).
+pub(crate) fn rolled_up(raw: &str) -> bool {
+    Query::parse(raw, false).is_ok_and(|query| query.rolled().is_some())
 }
 
 /// Whether `a` and `b` can share one scan without costing either its
@@ -2082,12 +2247,62 @@ mod rolled_tests {
             )),
             None
         );
-        assert_eq!(
-            rolled(&format!(
-                "{{ {project} && status=error }} | rate() by (name, kind)"
-            )),
-            None
-        );
+        // Any facet under any condition on others reads the span rows.
+        let spans = Some((crate::rollup::SPAN_KEY, false, false));
+        for query in [
+            "status=error } | rate() by (name, kind)",
+            "status=error } | count_over_time() by (span.http.method)",
+            "status=ok } | rate() by (resource.service.version)",
+            "kind=server } | rate() by (name)",
+            "span.http.method=\"GET\" } | rate()",
+            "status!=error && name !~ \"poll.*\" } | rate() by (kind)",
+            "resource.service.name=\"a\" && (status=error || span.http.response.status_code >= 500) } | rate()",
+        ] {
+            assert_eq!(
+                rolled(&format!("{{ {project} && {query}")),
+                spans,
+                "{query}"
+            );
+        }
+        // Calls and requests, with quantiles: only where every span asked
+        // for has such a row.
+        let calls = Some((crate::rollup::CALL_KEY, false, false));
+        let requests = Some((crate::rollup::REQUEST_KEY, false, false));
+        for (query, key) in [
+            (
+                "kind=client && name =~ \"GET|POST\" } | rate() by (name, span.server.address, span.network.peer.address, span.server.port, span.rpc.system)",
+                calls,
+            ),
+            (
+                "(kind=client || kind=producer) } | histogram_over_time(duration) by (name)",
+                calls,
+            ),
+            (
+                "kind=client && span.db.operation.name != nil } | rate() by (span.db.system, span.db.operation.name, span.db.collection.name)",
+                calls,
+            ),
+            (
+                "(kind=server || kind=consumer) && name=\"a\" } | histogram_over_time(duration)",
+                requests,
+            ),
+            (
+                "kind=server } | rate() by (name, span.client.address, span.network.peer.address, span.user_agent.original)",
+                requests,
+            ),
+            (
+                "(kind=server || status=error) } | rate() by (span.client.address)",
+                None,
+            ),
+            (
+                "(kind=server || kind=client) } | histogram_over_time(duration)",
+                None,
+            ),
+            ("kind=server } | histogram_over_time(span.size)", None),
+            ("kind=server && duration > 1s } | rate()", None),
+            ("name =~ \"GET\" } | histogram_over_time(duration)", None),
+        ] {
+            assert_eq!(rolled(&format!("{{ {project} && {query}")), key, "{query}");
+        }
         assert_eq!(
             rolled(&format!(
                 "{{ {project} && status=ok }} | rate() by (name, statusMessage)"
@@ -2125,16 +2340,11 @@ mod rolled_tests {
             )),
             None
         );
-        // Kind and another group key share no rollup row.
+        assert_eq!(rolled("{ span.http.url=\"/\" } | rate()"), None);
         assert_eq!(
-            rolled(&format!(
-                "{{ {project} && kind=server }} | rate() by (name)"
-            )),
+            rolled("{ resource.k8s.cluster.name =~ \"c.*\" } | rate() by (name)"),
             None
         );
-        assert_eq!(rolled("{ status=error && kind=server } | rate()"), None);
-        assert_eq!(rolled("{ status!=error } | rate()"), None);
-        assert_eq!(rolled("{ span.http.method=\"GET\" } | rate()"), None);
         assert_eq!(rolled("{ } | quantile_over_time(duration, 0.5)"), None);
         assert_eq!(
             rolled(&format!(
@@ -2142,6 +2352,41 @@ mod rolled_tests {
             )),
             Some((8, false, false))
         );
+    }
+
+    /// Every operator over every type of value, alone and in groups: a row's
+    /// values pass where its span does.
+    #[test]
+    fn row_values_pass_as_their_spans_do() {
+        use crate::raw::tests::{cases, entries, filters};
+        let entry_value = crate::engine::entry_value;
+        let mut asked = 0;
+        for (key, other) in [
+            ("http.response.status_code", "http.method"),
+            ("server.address", "http.response.status_code"),
+            ("client.address", "http.status_code"),
+        ] {
+            let (entries, filters) = (entries(key, other), filters(key, other));
+            for compound in &crate::rollup::COMPOUNDS {
+                for filter in cases(&filters).iter().flatten() {
+                    let Some(test) = super::RowTest::new(filter, compound.by) else {
+                        continue;
+                    };
+                    for entry in &entries {
+                        let values: Vec<_> = compound
+                            .by
+                            .iter()
+                            .map(|(scope, key)| {
+                                entry_value(entry, *scope, key).map(super::GroupValue::from_tag)
+                            })
+                            .collect();
+                        assert_eq!(test.holds(&values), filter.matches(entry), "{filter:?}");
+                        asked += 1;
+                    }
+                }
+            }
+        }
+        assert!(asked > 100_000, "{asked}");
     }
 
     #[test]

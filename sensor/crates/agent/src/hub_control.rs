@@ -844,6 +844,18 @@ pub fn artemis_settings(
     if seconds > 0 {
         want["retention_secs"] = json!(seconds);
     }
+    let thin = &answer["trace_thin"];
+    match thin["enabled"].as_bool() {
+        Some(true) if *kind == "traces" => {
+            want["thin"] = trace_thin(thin, want["retention_secs"].as_i64().unwrap_or(0))?;
+        }
+        Some(false) if *kind == "traces" => {
+            if let Some(want) = want.as_object_mut() {
+                want.remove("thin");
+            }
+        }
+        _ => {}
+    }
     let g = &answer["guards"][*guard];
     if let Some(enabled) = g["enabled"].as_bool() {
         let (high, low) = (g["high_percent"].as_i64(), g["low_percent"].as_i64());
@@ -860,8 +872,30 @@ pub fn artemis_settings(
     Ok((want != *current).then_some(want))
 }
 
+/// Artemis's `thin` from the answer's `trace_thin`, checked again as
+/// core-api checks it: what it drops cannot be brought back.
+fn trace_thin(thin: &Value, retention_secs: i64) -> Result<Value, String> {
+    let bad = || "the rules for older traces are out of range".to_string();
+    let after = thin["full_days"].as_i64().ok_or_else(bad)?;
+    let slow = thin["slow_ms"].as_i64().ok_or_else(bad)?;
+    let sample = thin["sample_percent"].as_f64().ok_or_else(bad)?;
+    if !(1..=30).contains(&after)
+        || after * 86_400 >= retention_secs
+        || !(1..=3_600_000).contains(&slow)
+        || !(0.0..=100.0).contains(&sample)
+    {
+        return Err(bad());
+    }
+    Ok(json!({
+        "after_secs": after * 86_400,
+        "slow_ms": slow,
+        "sample_ppm": (sample * 10_000.0).round() as i64,
+    }))
+}
+
 /// Brings each Artemis store in `admins` (store → admin URL) to the answer's
-/// settings; the stores it changed, as "store retention Nd".
+/// settings; the stores it changed, as "store retention Nd". One that cannot
+/// be reached does not keep the others from theirs.
 fn apply_artemis(
     agent: &ureq::Agent,
     admins: &[(String, String)],
@@ -869,30 +903,50 @@ fn apply_artemis(
     answer: &Value,
 ) -> Result<Vec<String>, String> {
     let mut changed = Vec::new();
+    let mut failed = Vec::new();
     for (store, base) in admins {
-        let url = format!("{}/settings", base.trim_end_matches('/'));
-        let current: Value = agent
-            .get(&url)
-            .set("Authorization", &format!("Bearer {token}"))
-            .call()
-            .map_err(|e| format!("{store}: reading settings: {e}"))?
-            .into_json()
-            .map_err(|e| format!("{store}: reading settings: {e}"))?;
-        if let Some(want) = artemis_settings(&current, answer, store)? {
-            agent
-                .put(&url)
-                .set("Authorization", &format!("Bearer {token}"))
-                .send_json(want.clone())
-                .map_err(|e| format!("{store}: writing settings: {e}"))?;
-            let days = want["retention_secs"].as_i64().unwrap_or(0) as f64 / 86_400.0;
-            log::info(
-                "artemis settings changed",
-                &[("store", store), ("retention_days", &format!("{days:.1}"))],
-            );
-            changed.push(format!("{store} retention {days:.1}d"));
+        match apply_artemis_store(agent, store, base, token, answer) {
+            Ok(Some(change)) => changed.push(change),
+            Ok(None) => {}
+            Err(e) => failed.push(e),
         }
     }
-    Ok(changed)
+    if failed.is_empty() {
+        Ok(changed)
+    } else {
+        Err(failed.join("; "))
+    }
+}
+
+fn apply_artemis_store(
+    agent: &ureq::Agent,
+    store: &str,
+    base: &str,
+    token: &str,
+    answer: &Value,
+) -> Result<Option<String>, String> {
+    let url = format!("{}/settings", base.trim_end_matches('/'));
+    let current: Value = agent
+        .get(&url)
+        .set("Authorization", &format!("Bearer {token}"))
+        .call()
+        .map_err(|e| format!("{store}: reading settings: {e}"))?
+        .into_json()
+        .map_err(|e| format!("{store}: reading settings: {e}"))?;
+    if let Some(want) = artemis_settings(&current, answer, store)? {
+        agent
+            .put(&url)
+            .set("Authorization", &format!("Bearer {token}"))
+            .send_json(want.clone())
+            .map_err(|e| format!("{store}: writing settings: {e}"))?;
+        let days = want["retention_secs"].as_i64().unwrap_or(0) as f64 / 86_400.0;
+        log::info(
+            "artemis settings changed",
+            &[("store", store), ("retention_days", &format!("{days:.1}"))],
+        );
+        return Ok(Some(format!("{store} retention {days:.1}d")));
+    }
+    Ok(None)
 }
 
 /// `ARTEMIS_STORE_ADMIN`: `store=url` pairs, comma separated. A store may
@@ -1291,6 +1345,38 @@ mod tests {
             json!({"guards": {"tempo": {"enabled": true, "high_percent": 99, "low_percent": 10}}});
         assert!(artemis_settings(&current, &bad, "traces").is_err());
         assert!(artemis_settings(&current, &answer, "nope").is_err());
+    }
+
+    #[test]
+    fn older_traces_are_thinned_as_the_answer_says() {
+        let current = json!({"retention_secs": 1_296_000, "disk_guard": null});
+        let rules = |full_days: i64| {
+            json!({
+                "retention_hours": {"traces": 720},
+                "trace_thin": {"enabled": true, "full_days": full_days, "slow_ms": 1000, "sample_percent": 1.5},
+            })
+        };
+        let thinned = artemis_settings(&current, &rules(15), "traces")
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            thinned,
+            json!({"retention_secs": 2_592_000, "disk_guard": null,
+                "thin": {"after_secs": 1_296_000, "slow_ms": 1000, "sample_ppm": 15_000}})
+        );
+        assert!(artemis_settings(&current, &rules(30), "traces").is_err());
+        assert_eq!(
+            artemis_settings(&current, &rules(15), "logs").unwrap(),
+            None
+        );
+        // An older core-api says nothing: the store keeps its rules.
+        let silent = json!({"retention_hours": {"traces": 720}});
+        assert_eq!(artemis_settings(&thinned, &silent, "traces").unwrap(), None);
+        let off = json!({"trace_thin": {"enabled": false}});
+        assert_eq!(
+            artemis_settings(&thinned, &off, "traces").unwrap(),
+            Some(json!({"retention_secs": 2_592_000, "disk_guard": null}))
+        );
     }
 
     #[test]

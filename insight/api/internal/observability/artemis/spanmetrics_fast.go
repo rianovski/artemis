@@ -117,7 +117,7 @@ func (s *Service) facetsFromSpanMetrics(ctx context.Context, w Workspace, r Rang
 		}
 		i, pair, label := i, pair, label
 		jobs = append(jobs, func() error {
-			samples, err := s.q.Query(ctx, fmt.Sprintf("sum by (%s) (increase(%s%s[%s]))", label, callsMetric, allSpansSelector(w), promDuration(r.Duration)), end)
+			samples, err := s.q.Query(ctx, fmt.Sprintf("sum by (%s) (%s)", label, callIncrease(callsMetric, allSpansSelector(w), label, r.Duration, "")), end)
 			if err != nil {
 				return err
 			}

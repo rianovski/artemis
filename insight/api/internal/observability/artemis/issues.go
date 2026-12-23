@@ -166,7 +166,7 @@ func (s *Service) IssueDetailOf(ctx context.Context, w Workspace, r Range, ref I
 			return
 		},
 		func() (err error) {
-			if out.Samples, err = s.lt.TempoSearch(ctx, filter, end.Add(-r.Duration), end, 20); err != nil {
+			if out.Samples, err = s.newestTraces(ctx, filter, end.Add(-r.Duration), end, 20); err != nil {
 				return err
 			}
 			// The traces the stack is read from load while Tempo still counts.
@@ -314,7 +314,7 @@ func (s *Service) IssueSummaryOf(ctx context.Context, w Workspace, r Range, ref 
 	out := &IssueDetail{Workspace: w, Range: r.Key, GeneratedAt: end.UTC(), Partial: true, Breakdowns: []IssueBreakdown{}, Samples: []TraceSummary{}}
 	out.Issue = Issue{ID: issueID(ref.Service, ref.Operation, ref.Message, ref.HTTPStatus), Service: ref.Service, Operation: ref.Operation, Message: ref.Message,
 		HTTPStatus: ref.HTTPStatus, Points: []Point{}}
-	samples, err := s.lt.TempoSearch(ctx, ref.traceQL(w), end.Add(-r.Duration), end, 20)
+	samples, err := s.newestTraces(ctx, ref.traceQL(w), end.Add(-r.Duration), end, 20)
 	if err != nil {
 		return nil, err
 	}
@@ -420,16 +420,29 @@ func (s *Service) exemplarSamples(ctx context.Context, w Workspace, series []Ser
 		}
 		return ids[a] < ids[b]
 	})
+	// Read side by side, a few more than are kept: some are gone from the store.
+	ids = ids[:min(2*maxExemplarSamples, len(ids))]
+	details := make([]*TraceDetail, len(ids))
+	var wg sync.WaitGroup
+	for i, id := range ids {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if detail, err := s.traceSpans(ctx, w, id); err == nil {
+				details[i] = detail
+			}
+		}()
+	}
+	wg.Wait()
 	out := []TraceSummary{}
-	for _, id := range ids {
+	for i, detail := range details {
 		if len(out) == maxExemplarSamples {
 			break
 		}
-		detail, err := s.TraceDetail(ctx, w, id)
-		if err != nil || len(detail.Spans) == 0 {
+		if detail == nil || len(detail.Spans) == 0 {
 			continue
 		}
-		summary := TraceSummary{TraceID: id, Start: detail.Start, DurationMs: detail.DurationMs, Spans: len(detail.Spans)}
+		summary := TraceSummary{TraceID: ids[i], Start: detail.Start, DurationMs: detail.DurationMs, Spans: len(detail.Spans)}
 		root := detail.Spans[0]
 		for _, sp := range detail.Spans {
 			if sp.ParentID == "" {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -94,6 +95,7 @@ type AdvisoryReader struct {
 	kev      map[string]KEV
 	kevAt    time.Time
 	kevTried time.Time
+	kevDone  chan struct{} // closed when the download under way ends
 
 	// epssMu guards the bulk scores the Security page ranks by (advisories_bulk.go).
 	epssMu    sync.Mutex
@@ -114,14 +116,15 @@ func NewAdvisoryReader(client *http.Client, store *SQLAdapter) *AdvisoryReader {
 	return r
 }
 
-// Advisory returns id's record, from the cache when it is under a day old.
+// Advisory returns id's record, from the cache when it is under a day old
+// and every feed answered for it.
 func (r *AdvisoryReader) Advisory(ctx context.Context, id string) (*Advisory, error) {
 	id = strings.TrimSpace(id)
 	if !ValidAdvisoryID(id) {
 		return nil, ErrInvalidAdvisoryID
 	}
 	cached, _ := r.cached(ctx, id)
-	if cached != nil && time.Since(cached.FetchedAt) < r.maxAge {
+	if cached != nil && time.Since(cached.FetchedAt) < r.maxAge && !cached.partial() {
 		return cached, nil
 	}
 	fresh := r.fetch(ctx, id)
@@ -132,6 +135,16 @@ func (r *AdvisoryReader) Advisory(ctx context.Context, id string) (*Advisory, er
 	}
 	r.save(ctx, fresh)
 	return fresh, nil
+}
+
+// partial says a feed did not answer when the record was made.
+func (a *Advisory) partial() bool {
+	for _, status := range a.Sources {
+		if status == "unavailable" {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *AdvisoryReader) fetch(ctx context.Context, id string) *Advisory {
@@ -307,40 +320,84 @@ func (r *AdvisoryReader) epss(ctx context.Context, cve string) (*EPSS, string) {
 	return &EPSS{Probability: p, Percentile: pc, Date: body.Data[0].Date}, "ok"
 }
 
-// kevOf reads the catalogue (about 2 MB) at most once a day, retrying a
-// failed download after ten minutes.
+// kevRetry spaces the tries after a failed download; kevReadTimeout ends one.
+const (
+	kevRetry       = time.Minute
+	kevReadTimeout = 30 * time.Second
+)
+
+// kevOf says whether the catalogue lists cve: ok, none, or unavailable when
+// there is no catalogue to ask.
 func (r *AdvisoryReader) kevOf(ctx context.Context, cve string) (*KEV, string) {
-	r.kevMu.Lock()
-	defer r.kevMu.Unlock()
-	if r.kev == nil || time.Since(r.kevAt) > r.maxAge {
-		if time.Since(r.kevTried) > 10*time.Minute || r.kev == nil && r.kevTried.IsZero() {
-			r.kevTried = time.Now()
-			var feed struct {
-				Vulnerabilities []struct {
-					CVE        string `json:"cveID"`
-					Name       string `json:"vulnerabilityName"`
-					DateAdded  string `json:"dateAdded"`
-					DueDate    string `json:"dueDate"`
-					Action     string `json:"requiredAction"`
-					Ransomware string `json:"knownRansomwareCampaignUse"`
-				} `json:"vulnerabilities"`
-			}
-			if _, err := r.get(ctx, r.kevURL, 16<<20, &feed); err == nil && len(feed.Vulnerabilities) > 0 {
-				m := make(map[string]KEV, len(feed.Vulnerabilities))
-				for _, v := range feed.Vulnerabilities {
-					m[v.CVE] = KEV{DateAdded: v.DateAdded, DueDate: v.DueDate, Ransomware: v.Ransomware, RequiredAction: trimText(v.Action, 600), Name: v.Name}
-				}
-				r.kev, r.kevAt = m, time.Now()
-			}
-		}
-	}
-	if r.kev == nil {
+	list := r.kevCatalogue(ctx)
+	if list == nil {
 		return nil, "unavailable"
 	}
-	if k, ok := r.kev[cve]; ok {
+	if k, ok := list[cve]; ok {
 		return &k, "ok"
 	}
 	return nil, "none"
+}
+
+// kevCatalogue returns the catalogue (about 2 MB), downloaded at most once a
+// day; a day-old one serves while the next is read. The download does not
+// end with the caller that asked for it: a page waits a second and a half,
+// and one that gave up must not leave the callers after it without the list.
+// nil when there is none yet.
+func (r *AdvisoryReader) kevCatalogue(ctx context.Context) map[string]KEV {
+	r.kevMu.Lock()
+	old := r.kev == nil || time.Since(r.kevAt) > r.maxAge
+	if old && r.kevDone == nil && time.Since(r.kevTried) > kevRetry {
+		r.kevTried, r.kevDone = time.Now(), make(chan struct{})
+		go r.readKEV(context.WithoutCancel(ctx), r.kevDone)
+	}
+	list, done := r.kev, r.kevDone
+	r.kevMu.Unlock()
+	if list != nil || done == nil {
+		return list
+	}
+	select {
+	case <-done:
+	case <-ctx.Done():
+		return nil
+	}
+	r.kevMu.Lock()
+	defer r.kevMu.Unlock()
+	return r.kev
+}
+
+// readKEV downloads the catalogue, keeps it and closes done.
+func (r *AdvisoryReader) readKEV(ctx context.Context, done chan struct{}) {
+	ctx, cancel := context.WithTimeout(ctx, kevReadTimeout)
+	defer cancel()
+	var feed struct {
+		Vulnerabilities []struct {
+			CVE        string `json:"cveID"`
+			Name       string `json:"vulnerabilityName"`
+			DateAdded  string `json:"dateAdded"`
+			DueDate    string `json:"dueDate"`
+			Action     string `json:"requiredAction"`
+			Ransomware string `json:"knownRansomwareCampaignUse"`
+		} `json:"vulnerabilities"`
+	}
+	_, err := r.get(ctx, r.kevURL, 16<<20, &feed)
+	if err == nil && len(feed.Vulnerabilities) == 0 {
+		err = errors.New("the catalogue is empty")
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "observability: the CISA KEV catalogue could not be read", slog.String("cause", err.Error()))
+	}
+	list := make(map[string]KEV, len(feed.Vulnerabilities))
+	for _, v := range feed.Vulnerabilities {
+		list[v.CVE] = KEV{DateAdded: v.DateAdded, DueDate: v.DueDate, Ransomware: v.Ransomware, RequiredAction: trimText(v.Action, 600), Name: v.Name}
+	}
+	r.kevMu.Lock()
+	defer r.kevMu.Unlock()
+	if err == nil {
+		r.kev, r.kevAt = list, time.Now()
+	}
+	r.kevDone = nil
+	close(done)
 }
 
 func (r *AdvisoryReader) cached(ctx context.Context, id string) (*Advisory, error) {

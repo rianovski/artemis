@@ -8,9 +8,11 @@ import (
 	"math"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -153,70 +155,125 @@ func (s *Service) metricCatalogRead(ctx context.Context, w Workspace) (*MetricCa
 		return nil, err
 	}
 	end := s.now()
-	start := end.Add(-time.Hour)
 	matchers := scopeMatchers(w)
-	found := make([][]string, len(scopeOrder))
-	counted := make([]map[string]int, len(scopeOrder))
-	newest := make([]map[string]float64, len(scopeOrder))
+	found := make([]scopeMetrics, len(scopeOrder))
+	var mu sync.Mutex
+	read := make([]bool, len(scopeOrder))
 	funcs := []func() error{}
 	for i, scope := range scopeOrder {
-		i, scope := i, scope
-		counted[i], newest[i] = map[string]int{}, map[string]float64{}
 		if matchers[scope] == "" {
+			read[i] = true
 			continue
 		}
-		series := matchers[scope]
-		if scope == scopePod || scope == scopeNode {
-			series = scopeMetricSeries(w, scope, matchers[scope])
-		}
 		funcs = append(funcs, func() error {
-			samples, err := s.q.Query(ctx, "count by (__name__) ("+series+")", end)
-			for _, sample := range samples {
-				name := sample.Labels["__name__"]
-				counted[i][name] = int(sample.Value)
-				if scope == scopePod || scope == scopeNode {
-					found[i] = append(found[i], name)
-				}
+			got, err := s.scopeMetricsRead(ctx, md, w, scope, matchers[scope], end)
+			if err != nil {
+				return err
 			}
-			return err
-		})
-		funcs = append(funcs, func() error {
-			// timestamp() drops __name__, so the name rides along as a label.
-			samples, err := s.q.Query(ctx, `max by (metric_name) (timestamp(label_replace(`+series+`, "metric_name", "$1", "__name__", "(.+)")))`, end)
-			for _, sample := range samples {
-				newest[i][sample.Labels["metric_name"]] = sample.Value
+			mu.Lock()
+			defer mu.Unlock()
+			found[i], read[i] = got, true
+			// A metric belongs to the first scope that has it, so a part is
+			// the scopes up to the first one still being read: the hosts'
+			// take 3 s, the pods' 1 s (2026-12-23).
+			upTo := slices.Index(read, false)
+			if upTo > i {
+				publishPart(ctx, catalogOf(w, found[:upTo]))
 			}
-			return err
+			return nil
 		})
-		if scope != scopePod && scope != scopeNode {
-			funcs = append(funcs, func() (err error) {
-				found[i], err = md.LabelValues(ctx, "__name__", []string{matchers[scope]}, start, end)
-				return
-			})
-		}
 	}
 	if err := parallel(funcs...); err != nil {
 		return nil, err
 	}
-	scopeOf, seriesOf, seenOf := map[string]string{}, map[string]int{}, map[string]*time.Time{}
-	for i, scope := range scopeOrder {
-		for _, name := range found[i] {
-			if _, ok := scopeOf[name]; !ok && metricNamePattern.MatchString(name) {
-				scopeOf[name] = scope
-				seriesOf[name] = counted[i][name]
-				if ts, ok := newest[i][name]; ok && ts > 0 {
-					at := time.Unix(int64(ts), 0).UTC()
-					seenOf[name] = &at
+	return catalogOf(w, found), nil
+}
+
+// scopeMetrics is what one of scopeOrder's scopes has: its metrics' names,
+// how many series each has now and its newest sample's time.
+type scopeMetrics struct {
+	names   []string
+	counted map[string]int
+	newest  map[string]float64
+}
+
+func (s *Service) scopeMetricsRead(ctx context.Context, md Metadata, w Workspace, scope, matcher string, end time.Time) (scopeMetrics, error) {
+	out := scopeMetrics{counted: map[string]int{}, newest: map[string]float64{}}
+	joined := scope == scopePod || scope == scopeNode
+	series := matcher
+	if joined {
+		if scope == scopePod {
+			// The workspace's namespaces are named: a cluster's pods have
+			// 107k series for a workspace's 31k, and the join read them all
+			// (3.5 s, 1.2 s with the names, 2026-12-23).
+			samples, err := s.q.Query(ctx, fmt.Sprintf("group by (namespace) (%s)", podScope(w)), end)
+			if err != nil {
+				return out, err
+			}
+			names := []string{}
+			for _, sample := range samples {
+				if ns := sample.Labels["namespace"]; ns != "" {
+					names = append(names, regexp.QuoteMeta(ns))
 				}
 			}
+			if len(names) > 0 {
+				sort.Strings(names)
+				matcher = fmt.Sprintf(`{cluster=%s,namespace=~%s,pod!=""}`, quote(w.Cluster), quote(strings.Join(names, "|")))
+			}
+		}
+		series = scopeMetricSeries(w, scope, matcher)
+	}
+	funcs := []func() error{
+		func() error {
+			samples, err := s.q.Query(ctx, "count by (__name__) ("+series+")", end)
+			for _, sample := range samples {
+				name := sample.Labels["__name__"]
+				out.counted[name] = int(sample.Value)
+				if joined {
+					out.names = append(out.names, name)
+				}
+			}
+			return err
+		},
+		func() error {
+			// timestamp() drops __name__, so the name rides along as a label.
+			samples, err := s.q.Query(ctx, `max by (metric_name) (timestamp(label_replace(`+series+`, "metric_name", "$1", "__name__", "(.+)")))`, end)
+			for _, sample := range samples {
+				out.newest[sample.Labels["metric_name"]] = sample.Value
+			}
+			return err
+		},
+	}
+	if !joined {
+		funcs = append(funcs, func() (err error) {
+			out.names, err = md.LabelValues(ctx, "__name__", []string{matcher}, end.Add(-time.Hour), end)
+			return
+		})
+	}
+	return out, parallel(funcs...)
+}
+
+// catalogOf lists the scopes' metrics, each once, under the first scope that
+// has it.
+func catalogOf(w Workspace, scopes []scopeMetrics) *MetricCatalog {
+	out := &MetricCatalog{Workspace: w, Metrics: []MetricInfo{}}
+	listed := map[string]bool{}
+	for i, scope := range scopes {
+		for _, name := range scope.names {
+			if listed[name] || !metricNamePattern.MatchString(name) {
+				continue
+			}
+			listed[name] = true
+			info := MetricInfo{Name: name, Kind: metricKind(name), Scope: scopeOrder[i], Series: scope.counted[name]}
+			if ts, ok := scope.newest[name]; ok && ts > 0 {
+				at := time.Unix(int64(ts), 0).UTC()
+				info.LastSeen = &at
+			}
+			out.Metrics = append(out.Metrics, info)
 		}
 	}
-	out := &MetricCatalog{Workspace: w, Metrics: []MetricInfo{}}
-	for name, scope := range scopeOf {
-		out.Metrics = append(out.Metrics, MetricInfo{Name: name, Kind: metricKind(name), Scope: scope, Series: seriesOf[name], LastSeen: seenOf[name]})
-	}
 	sort.Slice(out.Metrics, func(i, j int) bool { return out.Metrics[i].Name < out.Metrics[j].Name })
-	return out, nil
+	return out
 }
 
 // MetricLabels is a metric's group-by and filter choices.

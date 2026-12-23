@@ -82,11 +82,11 @@ func (s *Service) ScorecardsOf(ctx context.Context, w Workspace, entries map[str
 			linked    map[string]float64
 			err       error
 		)
-		if overview, err = s.Overview(ctx, w, scorecardRange); err != nil {
-			return nil, err
-		}
-		// Every other source is optional: its checks become unknown.
+		// Together, not the overview first: the page waited 3 s for each
+		// (2026-12-23). Every other source is optional: its checks become
+		// unknown.
 		_ = parallel(
+			func() error { overview, err = s.Overview(ctx, w, scorecardRange); return nil },
 			func() error { versions, _ = s.Deployments(ctx, w, scorecardRange); return nil },
 			func() error {
 				if s.pf != nil {
@@ -97,6 +97,9 @@ func (s *Service) ScorecardsOf(ctx context.Context, w Workspace, entries map[str
 			func() error { security, _ = s.Security(ctx, w, scorecardRange); return nil },
 			func() error { logs, linked = s.scorecardLogs(ctx, w); return nil },
 		)
+		if err != nil {
+			return nil, err
+		}
 		return [6]any{overview, versions, profiling, security, logs, linked}, nil
 	})
 	if err != nil {

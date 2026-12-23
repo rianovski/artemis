@@ -375,24 +375,36 @@ type QueryMetrics struct {
 	Truncated   bool             `json:"truncated"`
 }
 
-// maxQueryMetrics bounds the list; maxQueryTrends the queries that get a trend.
+// maxQueryMetrics bounds the list; maxQueryTrends the queries that get a
+// trend; maxMatchQueries those a span is matched with (an agent sends 2000 an instance).
 const (
 	maxQueryMetrics = 200
 	maxQueryTrends  = 50
+	maxMatchQueries = 2000
 )
 
 func (s *Service) QueryMetricsOf(ctx context.Context, w Workspace, r Range) (*QueryMetrics, error) {
 	key := "db-queries|" + w.Key() + "|" + r.Key
 	// Shared, not kept warm: on a 5 s cache each load re-read 2-6 s of
 	// statement metrics (2026-12-10).
-	value, err := s.shared(withoutWarming(ctx), key, r, func(ctx context.Context) (any, error) { return s.queryMetricsRead(ctx, w, r) })
+	value, err := s.shared(withoutWarming(ctx), key, r, func(ctx context.Context) (any, error) { return s.queryMetricsRead(ctx, w, r, maxQueryMetrics) })
 	if err != nil {
 		return nil, err
 	}
 	return value.(*QueryMetrics), nil
 }
 
-func (s *Service) queryMetricsRead(ctx context.Context, w Workspace, r Range) (*QueryMetrics, error) {
+// matchableQueries is every query a span is looked up in: past the page's
+// busiest 200, since a request's query is mostly a cheap one.
+func (s *Service) matchableQueries(ctx context.Context, w Workspace, r Range) (*QueryMetrics, error) {
+	value, err := s.shared(withoutWarming(ctx), "db-match|"+w.Key()+"|"+r.Key, r, func(ctx context.Context) (any, error) { return s.queryMetricsRead(ctx, w, r, maxMatchQueries) })
+	if err != nil {
+		return nil, err
+	}
+	return value.(*QueryMetrics), nil
+}
+
+func (s *Service) queryMetricsRead(ctx context.Context, w Workspace, r Range, limit int) (*QueryMetrics, error) {
 	stmt := "db_instance, datname, queryid"
 	app := []string{`user!="artemis_monitor"`}
 	rateBy := func(metric string, window time.Duration) string {
@@ -402,11 +414,19 @@ func (s *Service) queryMetricsRead(ctx context.Context, w Workspace, r Range) (*
 	// The table is the whole range, as its title says: rates over r.Duration, not the
 	// trend's per-point window (5m at 1h, 2h at 7d), which made 1h, 24h and 7d read the same last minutes.
 	whole := r.Duration
-	b.instant("time", fmt.Sprintf("topk(%d, %s > 0)", maxQueryMetrics+1, rateBy("pg_stat_statements_seconds_total", whole)))
+	// A statement that ran once shows no growth yet: the page leaves it out, a
+	// span that ran it is matched all the same.
+	ran := " > 0"
+	if limit > maxQueryMetrics {
+		ran = ""
+	}
+	b.instant("time", fmt.Sprintf("topk(%d, %s%s)", limit+1, rateBy("pg_stat_statements_seconds_total", whole), ran))
 	b.instant("total", statementSum("db_instance", "pg_stat_statements_seconds_total", w, whole, app, ""))
 	b.instant("calls", rateBy("pg_stat_statements_calls_total", whole))
 	b.instant("rows", rateBy("pg_stat_statements_rows_total", whole))
-	b.rangeQuery("trend", fmt.Sprintf("topk(%d, %s > 0)", maxQueryTrends, rateBy("pg_stat_statements_seconds_total", r.Window)))
+	if limit <= maxQueryMetrics { // the page's rows are drawn with a trend, a match is not
+		b.rangeQuery("trend", fmt.Sprintf("topk(%d, %s > 0)", maxQueryTrends, rateBy("pg_stat_statements_seconds_total", r.Window)))
+	}
 	if err := b.wait(); err != nil {
 		return nil, err
 	}
@@ -451,14 +471,19 @@ func (s *Service) queryMetricsRead(ctx context.Context, w Workspace, r Range) (*
 		out.Queries = append(out.Queries, row)
 	}
 	sort.Slice(out.Queries, func(i, j int) bool { return *out.Queries[i].TimeMsPerSec > *out.Queries[j].TimeMsPerSec })
-	if len(out.Queries) > maxQueryMetrics {
-		out.Queries, out.Truncated = out.Queries[:maxQueryMetrics], true
+	if len(out.Queries) > limit {
+		out.Queries, out.Truncated = out.Queries[:limit], true
 	}
 	ids := make([]string, 0, len(out.Queries))
 	for _, q := range out.Queries {
 		ids = append(ids, q.QueryID)
 	}
-	texts := s.statementTexts(ctx, w, ids)
+	// A match reads the older texts itself, only of the queries it needs.
+	read := s.statementTexts
+	if limit > maxQueryMetrics {
+		read = s.recentStatementTexts
+	}
+	texts := read(ctx, w, ids)
 	for i := range out.Queries {
 		out.Queries[i].Text = texts[out.Queries[i].QueryID]
 	}

@@ -6,6 +6,7 @@ import (
 	"math"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -209,30 +210,111 @@ func (s *Service) Events(ctx context.Context, w Workspace, r Range) (*Events, er
 	return value.(*Events), nil
 }
 
-func (s *Service) eventsRead(ctx context.Context, w Workspace, r Range) (*Events, error) {
+// eventsBatch reads what the cluster says of its pods and objects over r;
+// hours reads Kubernetes' events from their hourly points.
+func (s *Service) eventsBatch(ctx context.Context, w Workspace, r Range, hours bool) *batch {
 	c := quote(w.Cluster)
 	b := s.newBatch(ctx, r)
-	b.rangeQuery("restarts", inPods(w, fmt.Sprintf("sum by (cluster, namespace, pod, container) (increase(kube_pod_container_status_restarts_total{cluster=%s}[%s]))", c, promDuration(r.Step))))
+	restarts := fmt.Sprintf("increase(kube_pod_container_status_restarts_total{cluster=%s}[%s])", c, promDuration(r.Step))
+	if b.daysBy(r.Step) {
+		restarts = fmt.Sprintf("sum_over_time(%s{cluster=%s}[%s])", dayRestarts, c, promDuration(r.Step))
+		b.instant("restarts_now", inPods(w, fmt.Sprintf("sum by (cluster, namespace, pod, container) (increase(kube_pod_container_status_restarts_total{cluster=%s}[%s])) > 0", c, promDuration(hourPassed(b.at)))))
+	}
+	// Not restartsOver: a chart reads the range's samples whichever way it
+	// counts, and its difference would read them three times.
+	b.rangeQuery("restarts", inPods(w, fmt.Sprintf("sum by (cluster, namespace, pod, container) (%s)", restarts)))
 	b.instant("terminated", inPods(w, fmt.Sprintf(`max by (cluster, namespace, pod, container, reason) (kube_pod_container_status_last_terminated_timestamp{cluster=%s} * on (cluster, namespace, pod, container) group_left(reason) (kube_pod_container_status_last_terminated_reason{cluster=%s,reason!="Completed"} == 1))`, c, c)))
 	b.rangeQuery("probes", fmt.Sprintf("min by (probe, probe_target) (probe_success%s)", integrationSelector(w)))
-	for name, expr := range kubeEventQueries(w, r) {
+	for name, expr := range kubeEventQueries(w, r, hours) {
 		b.instant(name, expr)
 	}
-	if err := b.wait(); err != nil {
-		return nil, err
-	}
-	out := &Events{Workspace: w, Range: r.Key, GeneratedAt: b.at.UTC(), Events: []Event{}}
-	add := func(e Event) { out.Events = append(out.Events, e) }
-	for _, series := range b.series["restarts"] {
-		l := series.Labels
-		for _, p := range series.Points {
-			if n := int(math.Round(p.V)); n > 0 {
-				add(Event{Time: time.Unix(p.T, 0).UTC(), Kind: "restart", Severity: "warn", Title: fmt.Sprintf("%s restart %d×", l["pod"], n),
-					Detail: fmt.Sprintf("container %s · %s", l["container"], l["namespace"]), Namespace: l["namespace"], Pod: l["pod"]})
-			}
+	return b
+}
+
+func (s *Service) eventsRead(ctx context.Context, w Workspace, r Range) (*Events, error) {
+	// A range of days reads its newest day first: that fills the list of a
+	// busy cluster, whose week is 59 thousand events and 7 s (2026-12-23).
+	newest, days := r, hasDays(r, 0)
+	if days {
+		if day, ok := ParseRange("24h"); ok && day.Duration < r.Duration {
+			newest.Duration, newest.Step, newest.Window = day.Duration, day.Step, day.Window
 		}
 	}
-	rangeStart := float64(b.at.Add(-r.Duration).Unix())
+	b := s.eventsBatch(ctx, w, newest, days)
+	// Beside the batch, not after it, and given in parts: the pods' and the
+	// cluster's events are in within a second, the anomalies' day took 5.8 s
+	// (2026-12-23). Deployments, Watchdog or the days before may be missing.
+	var (
+		mu       sync.Mutex
+		deploys  *Deployments
+		watchdog *Watchdog
+		read     bool
+		left     = 3
+	)
+	land := func(fill func()) {
+		mu.Lock()
+		defer mu.Unlock()
+		fill()
+		if left--; read && left > 0 {
+			publishPart(ctx, eventsFrom(w, b, deploys, watchdog))
+		}
+	}
+	err := parallel(
+		func() error {
+			if err := b.wait(); err != nil {
+				return err
+			}
+			if newest.Duration < r.Duration && len(eventsFrom(w, b, nil, nil).Events) < maxEvents {
+				mu.Lock()
+				publishPart(ctx, eventsFrom(w, b, deploys, watchdog))
+				mu.Unlock()
+				all := s.eventsBatch(ctx, w, r, days)
+				if err := all.wait(); err != nil {
+					return err
+				}
+				land(func() { b, read = all, true })
+				return nil
+			}
+			land(func() { read = true })
+			return nil
+		},
+		func() error {
+			found, _ := s.Deployments(ctx, w, r)
+			land(func() { deploys = found })
+			return nil
+		},
+		func() error {
+			found, _ := s.Watchdog(ctx, w)
+			land(func() { watchdog = found })
+			return nil
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	return eventsFrom(w, b, deploys, watchdog), nil
+}
+
+// eventsFrom is the stream of what the batch read, with the deployments and
+// anomalies there are.
+func eventsFrom(w Workspace, b *batch, deploys *Deployments, watchdog *Watchdog) *Events {
+	out := &Events{Workspace: w, Range: b.r.Key, GeneratedAt: b.at.UTC(), Events: []Event{}}
+	add := func(e Event) { out.Events = append(out.Events, e) }
+	restarted := func(l map[string]string, at time.Time, times float64) {
+		if n := int(math.Round(times)); n > 0 {
+			add(Event{Time: at.UTC(), Kind: "restart", Severity: "warn", Title: fmt.Sprintf("%s restart %d×", l["pod"], n),
+				Detail: fmt.Sprintf("container %s · %s", l["container"], l["namespace"]), Namespace: l["namespace"], Pod: l["pod"]})
+		}
+	}
+	for _, series := range b.series["restarts"] {
+		for _, p := range series.Points {
+			restarted(series.Labels, time.Unix(p.T, 0), p.V)
+		}
+	}
+	for _, sample := range b.samples["restarts_now"] {
+		restarted(sample.Labels, b.at, sample.Value)
+	}
+	rangeStart := float64(b.at.Add(-b.r.Duration).Unix())
 	for _, sample := range b.samples["terminated"] {
 		if sample.Value < rangeStart {
 			continue
@@ -263,7 +345,7 @@ func (s *Service) eventsRead(ctx context.Context, w Workspace, r Range) (*Events
 	for _, e := range kubeEvents(b.samples, rangeStart) {
 		add(e)
 	}
-	if deploys, err := s.Deployments(ctx, w, r); err == nil {
+	if deploys != nil {
 		for _, v := range deploys.Versions {
 			if v.Deployed {
 				detail := "new version seen in traces"
@@ -275,7 +357,7 @@ func (s *Service) eventsRead(ctx context.Context, w Workspace, r Range) (*Events
 			}
 		}
 	}
-	if watchdog, err := s.Watchdog(ctx, w); err == nil {
+	if watchdog != nil {
 		for _, a := range watchdog.Anomalies {
 			add(Event{Time: watchdog.GeneratedAt, Kind: "anomaly", Severity: "warn", Title: fmt.Sprintf("%s: unusual %s", a.Service, a.Signal), Reason: a.Signal,
 				Detail: fmt.Sprintf("%+.0f%% against the 24-hour average", a.Change), Service: a.Service})
@@ -285,7 +367,7 @@ func (s *Service) eventsRead(ctx context.Context, w Workspace, r Range) (*Events
 	if len(out.Events) > maxEvents {
 		out.Events = out.Events[:maxEvents]
 	}
-	return out, nil
+	return out
 }
 
 // Kubernetes Event objects come from k8s-events-exporter
@@ -296,14 +378,19 @@ func (s *Service) eventsRead(ctx context.Context, w Workspace, r Range) (*Events
 
 var kubeEventLabels = "cluster, namespace, pod, object_kind, object_name, reason, type, message"
 
-func kubeEventQueries(w Workspace, r Range) map[string]string {
-	c, window := quote(w.Cluster), promDuration(r.Duration)
+// kubeEventQueries reads the hourly points where they hold the range (days).
+func kubeEventQueries(w Workspace, r Range, days bool) map[string]string {
+	hourly := map[string]string{"unified_k8s_event_last_seen_seconds": dayEventSeen, "unified_k8s_event_count": dayEventCount}
 	query := func(metric string, pods bool) string {
-		kind, ns := `object_kind="Pod"`, `label_replace(max_over_time(%s{cluster=%s,%s}[%s]), "namespace", "$1", "src_namespace", "(.*)")`
+		sel := nodeSelector(w, `object_kind="Pod"`)
 		if !pods {
-			kind = `object_kind!="Pod"`
+			sel = nodeSelector(w, `object_kind!="Pod"`)
 		}
-		expr := fmt.Sprintf(ns, metric, c, kind, window)
+		expr := fmt.Sprintf("max_over_time(%s%s[%s])", metric, sel, promDuration(r.Duration))
+		if days {
+			expr = overDays("max_over_time", hourly[metric]+sel, "max_over_time", metric+sel, r.Duration)
+		}
+		expr = fmt.Sprintf(`label_replace(%s, "namespace", "$1", "src_namespace", "(.*)")`, expr)
 		if pods {
 			expr = fmt.Sprintf(`label_replace(%s, "pod", "$1", "object_name", "(.*)")`, expr)
 			return inPods(w, fmt.Sprintf("max by (%s) (%s)", kubeEventLabels, expr))

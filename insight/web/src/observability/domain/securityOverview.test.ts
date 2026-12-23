@@ -21,6 +21,7 @@ assert.deepEqual(actionGo(action("decisions")), { tab: "decisions" });
 
 assert.equal(missingNote([]), "");
 assert.equal(missingNote(["sla"]), "Fix windows could not be read right now, so the lists below leave it out.");
+assert.equal(missingNote(["kev"]), "The list of known exploited vulnerabilities (CISA KEV) could not be read right now, so the lists below leave it out.");
 assert.equal(missingNote(["vulnerabilities", "cluster", "signals"]), "The vulnerability ranking, cluster objects and security signals could not be read right now, so the lists below leave them out.");
 
 const source = (name: string, state: ObsOverviewSource["state"]): ObsOverviewSource => ({ name, label: name, state, at: null, note: "" });

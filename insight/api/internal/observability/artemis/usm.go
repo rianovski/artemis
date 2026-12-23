@@ -35,6 +35,10 @@ type UniversalServices struct {
 	Services    []UniversalService `json:"services"`
 	Untraced    int                `json:"untraced"`
 	Requests    []NamedSeries      `json:"requests"`
+	// Pending names the parts still being read ("requests").
+	Pending []string `json:"pending,omitempty"`
+	// Unavailable names the parts that could not be read ("requests").
+	Unavailable []string `json:"unavailable,omitempty"`
 }
 
 // replicaSetHash is the pod-template hash a Deployment adds to its ReplicaSets.
@@ -49,6 +53,9 @@ func workloadOf(kind, owner string) (string, string) {
 
 // usmTableWindow is how far back the USM table averages.
 const usmTableWindow = 5 * time.Minute
+
+// usmChartSpan is how much of a range of days the chart reads at once.
+const usmChartSpan = 48 * time.Hour
 
 func (s *Service) UniversalServicesOf(ctx context.Context, w Workspace, r Range) (*UniversalServices, error) {
 	key := "usm|" + w.Key() + "|" + r.Key
@@ -76,7 +83,14 @@ func (s *Service) universalServicesRead(ctx context.Context, w Workspace, r Rang
 		by, avg("unified_pixie_http_latency_mean_seconds_30s"), avg("unified_pixie_http_requests_30s"))))
 	b.instant("owner", inPods(w, fmt.Sprintf(`max by (cluster, namespace, pod, owner_kind, owner_name) (artemis_pod_owner{cluster=%s})`, quote(w.Cluster))))
 	b.instant("traced", servicesSeen(w, r))
-	b.rangeQuery("requests", pixieInPods(w, fmt.Sprintf("sum by (%s) (avg_over_time(unified_pixie_http_requests_30s%s[%s]))", by, pixieSel, promDuration(r.Window))))
+	// The chart reads the range, 6 s over a week; the table reads five minutes
+	// and is shown meanwhile. Over days each point covers its own step, and
+	// two days are read at a time: the store refuses a month at once.
+	chart, window := s.newBatch(ctx, r), r.Window
+	if chart.days() {
+		window = r.Step
+	}
+	chart.rangeQueryPieces("requests", pixieInPods(w, fmt.Sprintf("sum by (%s) (avg_over_time(unified_pixie_http_requests_30s%s[%s]))", by, pixieSel, promDuration(window))), usmChartSpan)
 	if err := b.wait(); err != nil {
 		return nil, err
 	}
@@ -141,9 +155,21 @@ func (s *Service) universalServicesRead(ctx context.Context, w Workspace, r Rang
 		}
 		return *out.Services[i].RPS > *out.Services[j].RPS
 	})
+	soFar := *out
+	soFar.Requests, soFar.Pending = []NamedSeries{}, []string{"requests"}
+	publishPart(ctx, &soFar)
+	if err := chart.wait(); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		// The table stands without its chart.
+		out.Requests, out.Unavailable = []NamedSeries{}, []string{"requests"}
+		leftOut(ctx)
+		return out, nil
+	}
 	// The chart sums pods into their workload.
 	perWorkload := map[string]*Series{}
-	for _, series := range b.series["requests"] {
+	for _, series := range chart.series["requests"] {
 		_, _, name := workload(series.Labels)
 		line := perWorkload[name]
 		if line == nil {

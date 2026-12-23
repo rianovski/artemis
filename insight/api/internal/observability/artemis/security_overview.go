@@ -174,8 +174,20 @@ func BuildSecurityOverview(in OverviewInput) *SecurityOverview {
 	if in.States == nil {
 		in.States = map[string]FindingState{}
 	}
+	// Without the catalogue no vulnerability ranks as known exploited, which
+	// must not read as "none is".
+	if in.Priorities != nil && in.Priorities.Sources["kev"] == "unavailable" {
+		out.Missing = append(out.Missing, "kev")
+	}
 	if in.Security != nil {
-		out.Sources = overviewSources(in.Security.Scanners, in.Now, in.SiemVisible, in.SiemUntil)
+		// Scans are judged as of when they were read. The first answer after
+		// a while is one kept for hours, shown while a newer one is read
+		// (shared.go): by the clock, every scan in it would have stopped.
+		read := in.Now
+		if at := in.Security.GeneratedAt; !at.IsZero() && at.Before(read) {
+			read = at
+		}
+		out.Sources = overviewSources(in.Security.Scanners, read, in.Now, in.SiemVisible, in.SiemUntil)
 		out.CanTriage = in.Security.CanTriage
 	}
 	// The charts stay lists ([] in JSON, never null) whatever a part holds.
@@ -290,20 +302,21 @@ func agoText(now, t time.Time) string {
 
 func daysText(days float64) string { return plural(int(math.Round(days)), "day") }
 
-// overviewSources says how fresh each source is. The cluster agent scans
-// posture every 5 minutes; the hub's CVE matcher runs every few minutes and
-// its feeds update every few hours; the SIEM reads detections every minute.
-func overviewSources(sc ScannerStatus, now time.Time, siemVisible bool, siemUntil *time.Time) []OverviewSource {
+// overviewSources says how fresh each source is: the scans when read, the
+// signals now. The cluster agent scans posture every 5 minutes; the hub's CVE
+// matcher runs every few minutes and its feeds update every few hours; the
+// SIEM reads detections every minute.
+func overviewSources(sc ScannerStatus, read, now time.Time, siemVisible bool, siemUntil *time.Time) []OverviewSource {
 	posture := OverviewSource{Name: "posture", Label: "Configuration checks", At: sc.PostureAt}
 	switch {
 	case sc.PostureAt == nil:
 		posture.State, posture.Note = SourceOff, "This cluster's agent has not sent a posture scan."
-	case now.Sub(*sc.PostureAt) > 2*time.Hour:
-		posture.State, posture.Note = SourceStopped, "The last posture scan was "+agoText(now, *sc.PostureAt)+"."
-	case now.Sub(*sc.PostureAt) > 30*time.Minute:
-		posture.State, posture.Note = SourceStale, "The last posture scan was "+agoText(now, *sc.PostureAt)+"."
+	case read.Sub(*sc.PostureAt) > 2*time.Hour:
+		posture.State, posture.Note = SourceStopped, "The last posture scan was "+agoText(read, *sc.PostureAt)+"."
+	case read.Sub(*sc.PostureAt) > 30*time.Minute:
+		posture.State, posture.Note = SourceStale, "The last posture scan was "+agoText(read, *sc.PostureAt)+"."
 	default:
-		posture.State, posture.Note = SourceOK, "Scanned "+agoText(now, *sc.PostureAt)+"."
+		posture.State, posture.Note = SourceOK, "Scanned "+agoText(read, *sc.PostureAt)+"."
 	}
 	at := sc.MatchedAt
 	if at == nil {
@@ -313,10 +326,10 @@ func overviewSources(sc ScannerStatus, now time.Time, siemVisible bool, siemUnti
 	switch {
 	case at == nil:
 		vulns.State, vulns.Note = SourceOff, "The hub's CVE matcher has not matched this workspace's images."
-	case now.Sub(*at) > 2*time.Hour:
-		vulns.State, vulns.Note = SourceStopped, "The hub's CVE matcher last ran "+agoText(now, *at)+": image vulnerabilities are out of date."
-	case sc.VulnDBAt != nil && now.Sub(*sc.VulnDBAt) > 6*time.Hour:
-		vulns.State, vulns.Note = SourceStale, "A vulnerability feed last updated "+agoText(now, *sc.VulnDBAt)+": new CVEs may be missing."
+	case read.Sub(*at) > 2*time.Hour:
+		vulns.State, vulns.Note = SourceStopped, "The hub's CVE matcher last ran "+agoText(read, *at)+": image vulnerabilities are out of date."
+	case sc.VulnDBAt != nil && read.Sub(*sc.VulnDBAt) > 6*time.Hour:
+		vulns.State, vulns.Note = SourceStale, "A vulnerability feed last updated "+agoText(read, *sc.VulnDBAt)+": new CVEs may be missing."
 	default:
 		vulns.State, vulns.Note = SourceOK, fmt.Sprintf("%d of %d running images matched.", sc.Images, sc.Running)
 	}

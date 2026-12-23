@@ -50,6 +50,8 @@ type callProgress struct {
 	lastAsked time.Time
 	// abandonable: the read was started by a page that asks again.
 	abandonable bool
+	// holes: the answer left out a part that was still being read (leftOut).
+	holes bool
 }
 
 func newCallProgress(abandonable bool) *callProgress {
@@ -69,6 +71,32 @@ func publishPart(ctx context.Context, value any) {
 		close(p.first)
 	}
 	p.part = value
+}
+
+// partsWanted says the shared read ctx belongs to was started by a page that
+// takes parts: only then is it worth reading one ahead of the whole.
+func partsWanted(ctx context.Context) bool {
+	p, _ := ctx.Value(sharedCallKey{}).(*callProgress)
+	return p != nil && p.abandonable
+}
+
+// leftOut marks the answer ctx's shared read is making as lacking a part that
+// is still being read: it stays fresh for traceFreshMin at most, and so does
+// every answer made from it.
+func leftOut(ctx context.Context) {
+	p, _ := ctx.Value(sharedCallKey{}).(*callProgress)
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	p.holes = true
+	p.mu.Unlock()
+}
+
+func (p *callProgress) hasHoles() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.holes
 }
 
 // abandoned says whether the shared read ctx belongs to can stop.
@@ -110,7 +138,7 @@ func (c *sharedCall) wait(ctx context.Context) (any, error) {
 	if !allowsPartial(ctx) {
 		select {
 		case <-c.done:
-			return c.value, c.err
+			return c.answer(ctx)
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
@@ -119,14 +147,14 @@ func (c *sharedCall) wait(ctx context.Context) (any, error) {
 	defer timer.Stop()
 	select {
 	case <-c.done:
-		return c.value, c.err
+		return c.answer(ctx)
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-timer.C:
 	}
 	select {
 	case <-c.done:
-		return c.value, c.err
+		return c.answer(ctx)
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-c.progress.first:
@@ -134,11 +162,19 @@ func (c *sharedCall) wait(ctx context.Context) (any, error) {
 	// Both may be ready: the whole answer wins.
 	select {
 	case <-c.done:
-		return c.value, c.err
+		return c.answer(ctx)
 	default:
 	}
 	NotePending(ctx)
 	return c.progress.soFar(), nil
+}
+
+// answer is the finished call's; what it left out, ctx's own answer lacks too.
+func (c *sharedCall) answer(ctx context.Context) (any, error) {
+	if c.progress.hasHoles() {
+		leftOut(ctx)
+	}
+	return c.value, c.err
 }
 
 // shortLived is an answer with holes (parts that could not be read): it is

@@ -3,6 +3,8 @@ package artemis
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -13,7 +15,7 @@ type endpointFake struct {
 	fakeLogsTraces
 }
 
-func (f *endpointFake) TempoMetrics(_ context.Context, q string, _, _ time.Time, _ time.Duration) ([]Series, error) {
+func (f *endpointFake) TempoMetrics(_ context.Context, q string, _, _ time.Time, step time.Duration) ([]Series, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if isCoverageProbe(q) {
@@ -21,14 +23,16 @@ func (f *endpointFake) TempoMetrics(_ context.Context, q string, _, _ time.Time,
 	}
 	f.traceQL = append(f.traceQL, q)
 	points := func(v float64) []Point { return []Point{{T: 60, V: v}, {T: 120, V: v}} }
-	db := map[string]string{"name": "SELECT", "span.db.system": "postgresql"}
+	// Buckets of spans, each up to the power of two nanoseconds it names.
+	db := map[string]string{"name": "SELECT", "span.db.system": "postgresql", "__bucket": "0.008388608"}
+	kafka := map[string]string{"name": "publish", "span.messaging.system": "kafka", "__bucket": "0.008388608"}
 	switch {
-	case strings.Contains(q, "quantile_over_time"):
-		return []Series{{Labels: db, Points: points(0.01)}}, nil
 	case strings.Contains(q, "> { kind=server }"):
 		return nil, nil
+	case strings.Contains(q, ">>") && strings.Contains(q, "histogram_over_time(duration)"):
+		return []Series{{Labels: db, Points: points(4 * step.Seconds())}, {Labels: kafka, Points: points(0)}}, nil
 	case strings.Contains(q, ">>"):
-		return []Series{{Labels: db, Points: points(4)}, {Labels: map[string]string{"name": "publish", "span.messaging.system": "kafka"}, Points: points(0)}}, nil
+		return nil, errors.New("a join is read once, as a histogram")
 	default:
 		return []Series{{Points: points(2)}}, nil
 	}
@@ -47,8 +51,10 @@ func TestEndpointBreaksTimeDownPerRequest(t *testing.T) {
 		t.Fatalf("calls = %+v (a call never made is left out)", got.Calls)
 	}
 	c := got.Calls[0]
-	if c.Kind != "database" || c.System != "postgresql" || *c.CallsPerRequest != 2 || *c.MedianMs != 10 || *c.TimePerRequestMs != 20 {
-		t.Fatalf("call = %+v", c)
+	// Half way, in powers of two, through the bucket that ends at 8.39 ms.
+	median := math.Exp2(22.5) / 1e6
+	if c.Kind != "database" || c.System != "postgresql" || *c.CallsPerRequest != 2 || math.Abs(*c.MedianMs-median) > 1e-9 || math.Abs(*c.TimePerRequestMs-2*median) > 1e-9 {
+		t.Fatalf("call = %+v (median %v, time %v)", c, *c.MedianMs, *c.TimePerRequestMs)
 	}
 	for _, q := range f.traceQL {
 		if !strings.Contains(q, `resource.k8s.cluster.name="shop-k3s"`) || !strings.Contains(q, `resource.artemis.project="shop-platform"`) ||

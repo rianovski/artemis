@@ -9,4 +9,5 @@ mod parsers;
 pub mod query;
 mod sealed;
 pub mod server;
+mod tallies;
 mod template;

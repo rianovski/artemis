@@ -60,12 +60,15 @@ export function AttentionCard({ insights, error, actions }: { insights: ObsServi
   if (error) return <section className="card obs-attention" aria-label="What needs attention"><h3>What needs attention</h3><p className="muted obs-empty">This could not be read right now. It tries again at the next refresh.</p></section>;
   if (!insights) return <section className="card obs-attention" aria-label="What needs attention"><h3>What needs attention</h3><Skeleton lines={3} /></section>;
   const missing = insights.unavailable.map((id) => SOURCE_LABELS[id] ?? id);
+  const pending = insights.pending ?? [];
   return <section className="card obs-attention" aria-label="What needs attention">
     <div className="obs-attention-title"><h3>What needs attention</h3>{insights.findings.length > 0 && <span className="obs-tab-count">{insights.findings.length}</span>}</div>
     {insights.findings.length ? <ul className="obs-attention-list">{insights.findings.map((f) => <FindingItem key={f.id} finding={f} act={act} />)}</ul>
+      : pending.length ? <Skeleton lines={3} />
       : <div className="obs-attention-calm"><span className="obs-all-clear-mark" aria-hidden="true"><Icon name="check" /></span>
         <div><strong>Nothing needs attention in this range</strong>
           <small className="muted">{insights.checked.length ? `Checked ${insights.checked.join(", ")}.` : "Nothing could be checked."}</small></div></div>}
+    {pending.length > 0 && <small className="muted obs-attention-missing" role="status">Still checking {pending.join(", ")}…</small>}
     {missing.length > 0 && <small className="muted obs-attention-missing">Could not be read: {missing.join(", ")}. The rest is shown.</small>}
   </section>;
 }
@@ -82,6 +85,7 @@ export function StatusCodesSection({ insights, rangeKey, onEndpoint }: { insight
     return [...byTime.values()].sort((a, b) => a.t - b.t);
   }, [codes]);
   if (!insights) return null;
+  if (!codes && insights.pending?.includes("status codes")) return <section className="obs-section"><div className="obs-section-head"><h3>Status codes</h3></div><Skeleton lines={4} /></section>;
   if (!codes) return <section className="obs-section"><div className="obs-section-head"><h3>Status codes</h3></div><p className="muted obs-empty">Status codes cannot be read right now.</p></section>;
   const names = codes.series.map((s) => s.name);
   const long = spansDays(rangeKey) && !codes.capped;

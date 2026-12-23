@@ -2,6 +2,7 @@
 //! a static hash ring that names the ingesters owning a key, and a durable
 //! FIFO spool a distributor keeps per ingester.
 
+pub mod holes;
 pub mod live;
 pub mod ring;
 pub mod spool;

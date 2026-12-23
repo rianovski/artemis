@@ -24,6 +24,7 @@ use std::{
 
 use artemis_cluster::{
     hash64,
+    holes::Holes,
     ring::Ring,
     spool::{Spool, SpoolError},
 };
@@ -83,6 +84,10 @@ pub struct ClusterConfig {
     pub history_until_ms: i64,
     /// `tenant token` lines for `history`.
     pub history_tokens_file: Option<PathBuf>,
+    /// Querier: spans of time an ingester does not hold in full. A query
+    /// that meets one needs the other ingesters, as if it were down; what it
+    /// answers in the meantime is merged all the same.
+    pub holes: Vec<artemis_cluster::holes::Hole>,
     /// What a querier's queries in flight may hold of selected series at
     /// once (the planner's estimate); 0 is no bound. One query's budget is
     /// `[query] max_input_bytes`, but many of them at once outgrew the pod
@@ -128,6 +133,7 @@ impl Default for ClusterConfig {
             history: None,
             history_until_ms: 0,
             history_tokens_file: None,
+            holes: Vec::new(),
             memory_bytes: 0,
             selects_at_once: 4,
             latest_pushdown: false,
@@ -1031,6 +1037,7 @@ struct History {
 }
 pub struct Querier {
     ingesters: Vec<String>,
+    holes: Holes,
     history: Option<History>,
     tolerated: usize,
     memory_bytes: usize,
@@ -1057,7 +1064,9 @@ impl Querier {
         limits: QueryLimits,
         dialect: Dialect,
     ) -> Result<Self, String> {
+        let ring = Ring::new(&config.ingesters, config.replication).map_err(|e| e.to_string())?;
         Ok(Self {
+            holes: Holes::new(&config.ingesters, &ring, &config.holes)?,
             ingesters: config
                 .ingesters
                 .iter()
@@ -1190,17 +1199,24 @@ impl Querier {
         })
     }
 
-    /// Asks every ingester (from a blocking thread of the runtime).
+    /// Asks every ingester (from a blocking thread of the runtime) about
+    /// `range`, or about no time in particular.
     fn fan_out(
         &self,
         tenant: &str,
         path: &'static str,
+        range: Option<(Timestamp, Timestamp)>,
         body: Vec<u8>,
     ) -> Result<Vec<Vec<u8>>, EngineError> {
+        // Ingesters that miss part of the range count as failed whatever
+        // they answer: the series they share are whole on the others only.
+        let partial = range.map_or_else(Vec::new, |(start, end)| {
+            self.holes.during(start.millis, end.millis)
+        });
         let token = self.tokens.get(tenant).ok_or(EngineError::Tenant)?.clone();
         let timeout = request_timeout(self.timeout)?;
         let handle = tokio::runtime::Handle::current();
-        let answers = handle.block_on(async {
+        let (answers, good) = handle.block_on(async {
             let mut set = tokio::task::JoinSet::new();
             for (index, url) in self.ingesters.iter().enumerate() {
                 let request = self
@@ -1215,7 +1231,7 @@ impl Querier {
                     bound: self.memory_bytes,
                     size: 0,
                 };
-                set.spawn(async move {
+                let answer = async move {
                     let mut answer = request.send().await.ok()?;
                     let status = answer.status().as_u16();
                     // Answers count against the memory bound as they
@@ -1224,12 +1240,14 @@ impl Querier {
                     let mut bytes = Vec::new();
                     while let Some(chunk) = answer.chunk().await.ok()? {
                         if !claim.take(chunk.len()).await {
-                            return Some((index, MEMORY_REFUSED, Vec::new(), claim));
+                            return Some((MEMORY_REFUSED, Vec::new(), claim));
                         }
                         bytes.extend_from_slice(&chunk);
                     }
-                    Some((index, status, bytes, claim))
-                });
+                    Some((status, bytes, claim))
+                };
+                let whole = !partial.contains(&index);
+                set.spawn(async move { (whole, answer.await) });
             }
             // Every series lives on `replication` ingesters, so all but
             // `tolerated` answers cover the ring. Once they are in, the slow
@@ -1238,9 +1256,12 @@ impl Querier {
             let needed = self.ingesters.len().saturating_sub(self.tolerated);
             let mut answers = Vec::new();
             let mut good = 0;
-            let mut bad = 0;
+            let mut bad = partial.len();
+            let mut whole_left = self.ingesters.len() - bad;
             let mut deadline = None;
-            loop {
+            // Once every ingester that holds the range in full has answered,
+            // one with a hole has nothing to add worth waiting for.
+            while whole_left > 0 {
                 let next = match deadline {
                     None => set.join_next().await,
                     Some(at) => match tokio::time::timeout_at(at, set.join_next()).await {
@@ -1249,13 +1270,14 @@ impl Querier {
                     },
                 };
                 let Some(done) = next else { break };
-                let answer = done.ok().flatten();
+                let (whole, answer) = done.unwrap_or((true, None));
+                whole_left = whole_left.saturating_sub(usize::from(whole));
                 match &answer {
-                    Some((_, 200, _, _)) => good += 1,
-                    Some((_, 422 | MEMORY_REFUSED, _, _)) => {}
-                    _ => bad += 1,
+                    Some((200, _, _)) => good += usize::from(whole),
+                    Some((422 | MEMORY_REFUSED, _, _)) => {}
+                    _ => bad += usize::from(whole),
                 }
-                answers.push(answer);
+                answers.extend(answer);
                 // More failed than the ring tolerates: the query cannot be
                 // answered, so it fails now rather than after the others.
                 if bad > self.tolerated {
@@ -1266,29 +1288,26 @@ impl Querier {
                 }
             }
             set.abort_all();
-            // Dropped stragglers count as failed, within `tolerated`.
-            answers.resize_with(self.ingesters.len(), || None);
-            answers
+            (answers, good)
         });
         let mut parts = Vec::new();
-        let mut failed = 0;
-        for answer in answers {
-            match answer {
-                Some((_, 200, bytes, claim)) => {
+        for (status, bytes, claim) in answers {
+            match status {
+                200 => {
                     // The query on this thread now holds what it downloaded.
                     let size = claim.keep();
                     HELD_HERE.with(|here| here.set(here.get() + size));
                     parts.push(bytes)
                 }
                 // A budget an ingester hit is the query's, not a failure.
-                Some((_, 422, _, _)) => return Err(EngineError::Limit("query points")),
-                Some((_, MEMORY_REFUSED, _, _)) => {
-                    return Err(EngineError::Limit("querier memory"));
-                }
-                _ => failed += 1,
+                422 => return Err(EngineError::Limit("query points")),
+                MEMORY_REFUSED => return Err(EngineError::Limit("querier memory")),
+                _ => {}
             }
         }
-        if failed > self.tolerated {
+        // Dropped stragglers and ingesters with a hole count as failed,
+        // within `tolerated`.
+        if self.ingesters.len() - good > self.tolerated {
             return Err(EngineError::Unavailable("too many ingesters unavailable"));
         }
         Ok(parts)
@@ -1333,7 +1352,7 @@ impl Querier {
             group_by: group_by.map(<[String]>::to_vec),
         };
         let body = serde_json::to_vec(&request).expect("serializable");
-        let answers = self.fan_out(tenant, "/internal/v1/select", body)?;
+        let answers = self.fan_out(tenant, "/internal/v1/select", Some((start, end)), body)?;
         // Answers, decoded copies of every replica and the merge are all
         // alive at once: bound them before decoding, by their encoded size
         // (the answer plus its decoded points and labels, about three times it), rather
@@ -1428,7 +1447,7 @@ impl Source for Querier {
             group_by: None,
         };
         let body = serde_json::to_vec(&request).expect("serializable");
-        let answers = self.fan_out(tenant, "/internal/v1/select", body)?;
+        let answers = self.fan_out(tenant, "/internal/v1/select", Some((start, end)), body)?;
         let encoded = answers.iter().map(|bytes| bytes.len()).sum::<usize>();
         let found = (|| {
             let mut found = std::collections::BTreeSet::new();
@@ -1623,7 +1642,7 @@ impl Source for Querier {
     }
 
     fn metadata(&self, tenant: &str) -> Result<Vec<MetricMetadata>, EngineError> {
-        let parts = self.fan_out(tenant, "/internal/v1/metadata", Vec::new())?;
+        let parts = self.fan_out(tenant, "/internal/v1/metadata", None, Vec::new())?;
         let encoded = parts.iter().map(Vec::len).sum::<usize>();
         let families = (|| -> Result<_, EngineError> {
             let mut families = BTreeMap::new();
@@ -1769,6 +1788,134 @@ mod tests {
         // Back to four: nothing is past the count, nothing drains.
         config.queues_per_ingester = 4;
         assert!(Distributor::open(&config).unwrap().draining.is_empty());
+    }
+
+    /// A store that answers every select with `rows`, `after` a while.
+    async fn answering(rows: Vec<Series>, after: Duration) -> String {
+        let body = Selected { series: rows }.encode_to_vec();
+        let app = axum::Router::new().fallback(move || {
+            let body = body.clone();
+            async move {
+                tokio::time::sleep(after).await;
+                body
+            }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        url
+    }
+
+    /// Two owners hold `b`: one answers late, the other at once but only
+    /// what came after its volume was replaced.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_ingester_with_a_hole_does_not_stand_in_for_a_slow_replica() {
+        use artemis_cluster::holes::Hole;
+        const SLOW: Duration = Duration::from_millis(1_500);
+        let dir = tempfile::tempdir().unwrap();
+        let tokens = dir.path().join("tokens");
+        std::fs::write(&tokens, "t secret\n").unwrap();
+        let b = |points: &[i64]| vec![series(&[("__name__", "b")], points)];
+        let other = answering(vec![], Duration::ZERO).await;
+        let slow = answering(b(&[1_000, 2_000, 3_000]), SLOW).await;
+        let holed = answering(b(&[3_000]), Duration::ZERO).await;
+        // Nothing listens here.
+        let closed = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let down = format!("http://{}", closed.local_addr().unwrap());
+        drop(closed);
+        let hole = |until_ms| {
+            vec![Hole {
+                ingester: holed.clone(),
+                from_ms: 0,
+                until_ms,
+            }]
+        };
+        let read = |ingesters: [&String; 3], holes: Vec<Hole>, start: i64| {
+            let querier = Querier::open(
+                &ClusterConfig {
+                    role: Role::Querier,
+                    ingesters: ingesters.map(Clone::clone).to_vec(),
+                    replication: 2,
+                    tokens_file: Some(tokens.clone()),
+                    holes,
+                    ..Default::default()
+                },
+                QueryLimits::default(),
+                Dialect::default(),
+            )
+            .unwrap();
+            tokio::task::spawn_blocking(move || {
+                let began = Instant::now();
+                let rows = querier.select_rows(
+                    "t",
+                    &[],
+                    (
+                        Timestamp::milliseconds(start),
+                        Timestamp::milliseconds(4_000),
+                    ),
+                    None,
+                    (100, 100),
+                    None,
+                    None,
+                );
+                let points = rows.map(|rows| {
+                    rows.iter()
+                        .flat_map(|row| &row.points)
+                        .map(|point| point.timestamp.unwrap().millis)
+                        .collect::<Vec<_>>()
+                });
+                (points, began.elapsed())
+            })
+        };
+        // Not told of the hole, two answers seem to cover the ring.
+        let (points, _) = read([&other, &slow, &holed], vec![], 0).await.unwrap();
+        assert_eq!(points.unwrap(), [3_000]);
+        // Told, the querier waits for the replica that has the samples.
+        for until in [Some(3_000), None] {
+            let (points, _) = read([&other, &slow, &holed], hole(until), 0).await.unwrap();
+            assert_eq!(points.unwrap(), [1_000, 2_000, 3_000]);
+        }
+        // Past the hole the ingester counts again.
+        let (points, took) = read([&other, &slow, &holed], hole(Some(3_000)), 3_000)
+            .await
+            .unwrap();
+        assert_eq!(points.unwrap(), [3_000]);
+        assert!(took < SLOW, "{took:?}");
+        // With the other replica down, only the hole makes the read fail.
+        let (points, _) = read([&other, &down, &holed], hole(Some(3_000)), 0)
+            .await
+            .unwrap();
+        assert!(matches!(points, Err(EngineError::Unavailable(_))));
+        let (points, _) = read([&other, &down, &holed], hole(Some(3_000)), 3_000)
+            .await
+            .unwrap();
+        assert_eq!(points.unwrap(), [3_000]);
+        // A hole's owner that is down or slow costs its reads nothing.
+        let (points, _) = read(
+            [&other, &holed, &down],
+            vec![Hole {
+                ingester: down.clone(),
+                from_ms: 0,
+                until_ms: None,
+            }],
+            0,
+        )
+        .await
+        .unwrap();
+        assert_eq!(points.unwrap(), [3_000]);
+        let (points, took) = read(
+            [&other, &holed, &slow],
+            vec![Hole {
+                ingester: slow.clone(),
+                from_ms: 0,
+                until_ms: None,
+            }],
+            0,
+        )
+        .await
+        .unwrap();
+        assert_eq!(points.unwrap(), [3_000]);
+        assert!(took < QUORUM_GRACE, "{took:?}");
     }
 
     #[test]

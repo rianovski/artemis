@@ -359,11 +359,15 @@ func (f *fakeObservabilityMetrics) DatabaseInstanceOf(_ context.Context, w artem
 	return &artemis.DatabaseInstance{Workspace: w, Instance: instance}, f.err
 }
 
-func (f *fakeObservabilityMetrics) QueryMatchOf(_ context.Context, w artemis.Workspace, _ artemis.Range, traceID, spanID string) (*artemis.QueryMatch, error) {
+func (f *fakeObservabilityMetrics) QueryMatchOf(_ context.Context, w artemis.Workspace, also []artemis.Workspace, _ artemis.Range, traceID, spanID string) (*artemis.QueryMatch, error) {
 	if spanID == "" {
 		return nil, artemis.ErrInvalidQuery
 	}
-	f.ask("db-query-match " + w.Key() + " " + traceID + " " + spanID)
+	asked := "db-query-match " + w.Key() + " " + traceID + " " + spanID
+	for _, other := range also {
+		asked += " also " + other.Key()
+	}
+	f.ask(asked)
 	return &artemis.QueryMatch{Queries: []artemis.StatementRow{}}, f.err
 }
 
@@ -392,5 +396,25 @@ func TestObservabilityDatabaseQuery(t *testing.T) {
 		if response.Code != want {
 			t.Errorf("%s = %d, want %d", path, response.Code, want)
 		}
+	}
+}
+
+// A trace's query is also looked up in the cluster's other projects, but only
+// in those the caller may open.
+func TestObservabilityQueryMatchOnlyLooksInGrantedProjects(t *testing.T) {
+	granted := artemis.Workspace{Cluster: obsDemo.Cluster, Project: "granted"}
+	secret := artemis.Workspace{Cluster: obsDemo.Cluster, Project: "secret"}
+	grants := &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true, granted.Key(): true, obsOther.Key(): true}}}
+	metrics := discovered()
+	metrics.workspaces = append(metrics.workspaces, artemis.WorkspaceSummary{Workspace: granted}, artemis.WorkspaceSummary{Workspace: secret})
+	h := observabilityHandler(metrics, grants, obsSession{role: "staff", permission: true, teams: "lab"})
+	response := httptest.NewRecorder()
+	h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, observabilityPath+"/db-query-match?cluster=shop-k3s&project=shop-platform&range=1h&trace_id=ab&span_id=cd", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d", response.Code)
+	}
+	want := "db-query-match " + obsDemo.Key() + " ab cd also " + granted.Key()
+	if last := metrics.asked[len(metrics.asked)-1]; last != want {
+		t.Fatalf("asked %q, want %q", last, want)
 	}
 }

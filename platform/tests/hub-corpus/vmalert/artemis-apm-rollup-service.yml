@@ -1,0 +1,17 @@
+# APM latency per service and minute (2026-12-23): a day of
+# artemis:span_duration_bucket:rate1m is ~19k series for one workspace, as each
+# endpoint, status and release has its own; a p95 per service took 5 s, and
+# the service page asks six of them. This rule keeps what those charts group
+# by, ~20x fewer series. last_over_time[90s]: a series that ended is not
+# counted for the 5 minutes an instant read looks back. Artemis Insight' spanRate
+# and spanIncrease read it (spanrollup.go) when no endpoint, status or
+# version is asked for.
+groups:
+- name: artemis-apm-rollup-service
+  interval: 1m
+  rules:
+  - record: artemis:service_duration_bucket:rate1m
+    expr: |
+      sum by (k8s_cluster_name, artemis_project, deployment_environment_name, k8s_namespace_name, service_name, span_kind, le) (
+        last_over_time(artemis:span_duration_bucket:rate1m[90s])
+      )

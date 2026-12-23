@@ -1,8 +1,11 @@
 use std::{
     borrow::Cow,
-    collections::{BTreeMap, BTreeSet, BinaryHeap},
+    collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap},
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
 use artemis_storage::{Compression, Journal, Options, SnapshotBlock, Source, StorageError};
@@ -11,8 +14,11 @@ use serde::Deserialize;
 
 use crate::{
     model::{self, Event, HOUR_NS, Label, MAX_BATCH_BYTES, MAX_TIME_NS, Stream},
-    query::{Direction, MetricGrouping, MetricQuery, PARSER_QUERY_BYTES, Query, RangeOp},
+    query::{
+        Direction, MetricExpr, MetricGrouping, MetricQuery, PARSER_QUERY_BYTES, Query, RangeOp,
+    },
     sealed::{self, Coverage, Sealed},
+    tallies::{self, BlockTally, FrameCount, FrameTally, Tallies},
 };
 
 const MAX_METRIC_POINTS_PER_SERIES: u64 = 11_001;
@@ -385,6 +391,8 @@ pub struct Engine {
     /// A parsed field replaces same-named structured metadata (Loki 3.6)
     /// instead of becoming `<name>_extracted` (Loki 3.7).
     replace_metadata: bool,
+    /// What reads counted in merged blocks.
+    tallies: Arc<Tallies>,
 }
 
 impl Engine {
@@ -413,8 +421,23 @@ impl Engine {
                     .iter()
                     .flat_map(|block| block.coverage().iter().copied()),
             );
-            sealed.insert(tenant.clone(), blocks.into_iter().map(Arc::new).collect());
+            sealed.insert(
+                tenant.clone(),
+                blocks.into_iter().map(Arc::new).collect::<Vec<_>>(),
+            );
         }
+        let tallies = Tallies::open(
+            path,
+            &tenants
+                .iter()
+                .map(|tenant| sealed::directory(path, tenant))
+                .collect::<Vec<_>>(),
+            &sealed
+                .values()
+                .flatten()
+                .map(|block| block.path().to_owned())
+                .collect(),
+        );
         let mut state = State {
             floor: 0,
             newest: 0,
@@ -502,6 +525,7 @@ impl Engine {
             root: path.into(),
             sealed,
             replace_metadata: false,
+            tallies: Arc::new(tallies),
         };
         // A head replayed at its limits refuses every push, and only a push
         // that is applied seals; seal it here so a restart cannot keep it so.
@@ -708,12 +732,14 @@ impl Engine {
             .flat_map(|tenant| tenant.streams.keys().cloned())
             .collect();
         let merged = Arc::new(sealed::open_one(path, &job.tenant, &mut interned)?);
+        self.tallies.due(merged.path());
         let blocks = self.sealed.entry(job.tenant.clone()).or_default();
         blocks.retain(|block| !job.inputs.iter().any(|input| Arc::ptr_eq(block, input)));
         blocks.push(merged);
         blocks.sort_by_key(|block| block.through);
         for input in &job.inputs {
             sealed::remove(input.path())?;
+            self.tallies.forget(input.path());
         }
         tracing::info!(
             tenant = job.tenant,
@@ -809,6 +835,7 @@ impl Engine {
             for block in blocks.drain(..) {
                 if block.max_time < floor {
                     sealed::remove(block.path())?;
+                    self.tallies.forget(block.path());
                 } else {
                     kept.push(block);
                 }
@@ -972,8 +999,51 @@ impl Engine {
             )]),
             limits: self.limits.clone(),
             replace_metadata: self.replace_metadata,
+            tallies: self.tallies.clone(),
             keep: None,
         })
+    }
+
+    pub(crate) fn tallies(&self) -> &Tallies {
+        &self.tallies
+    }
+
+    /// A merged block not counted yet for the queries that read many hours
+    /// (`Snapshot::count_known`).
+    pub(crate) fn due_counts(&self) -> Option<Snapshot> {
+        let merged = || {
+            let mut merged: Vec<&Sealed> = self
+                .sealed
+                .values()
+                .flatten()
+                .map(Arc::as_ref)
+                .filter(|block| block.level > 0)
+                .collect();
+            merged.sort_by_key(|block| block.max_time);
+            merged.iter().map(|block| block.path().to_owned()).collect()
+        };
+        while let Some(path) = self.tallies.next_due(merged) {
+            for (tenant, blocks) in &self.sealed {
+                let Some(block) = blocks.iter().find(|block| block.path() == path) else {
+                    continue;
+                };
+                return Some(Snapshot {
+                    state: State {
+                        floor: self.state.floor,
+                        newest: self.state.newest,
+                        tenants: BTreeMap::from([(tenant.clone(), Tenant::default())]),
+                        accounting: Accounting::default(),
+                        tenant_partitions: 0,
+                    },
+                    sealed: BTreeMap::from([(tenant.clone(), vec![block.clone()])]),
+                    limits: self.limits.clone(),
+                    replace_metadata: self.replace_metadata,
+                    tallies: self.tallies.clone(),
+                    keep: None,
+                });
+            }
+        }
+        None
     }
 }
 
@@ -1018,6 +1088,7 @@ pub struct Snapshot {
     sealed: BTreeMap<String, Vec<Arc<Sealed>>>,
     limits: Limits,
     replace_metadata: bool,
+    tallies: Arc<Tallies>,
     /// The streams this read answers for (all without one): with
     /// replication, an ingester answers only the streams it is the first
     /// live owner of, so a querier counts each stream once.
@@ -1155,63 +1226,6 @@ impl Snapshot {
             .flatten()
             .map(Arc::as_ref)
             .filter(move |block| block.overlaps(start, end))
-    }
-
-    /// Calls `visit` with every event of the streams `query` selects in
-    /// `[start, end)`, head and sealed blocks alike, charging `remaining`.
-    fn visit_events(
-        &self,
-        tenant: &str,
-        query: &Query,
-        (start, end): (u64, u64),
-        remaining: &mut usize,
-        mut visit: impl FnMut(&Labels, Visit) -> Result<bool, Error>,
-    ) -> Result<(), Error> {
-        let state = self.state.tenants.get(tenant).ok_or(Error::Tenant)?;
-        for (labels, series) in state.matching(Some(query), &self.limits) {
-            if !self.keeps(labels) {
-                continue;
-            }
-            for (_, events) in series.events.range(start..end) {
-                *remaining = remaining
-                    .checked_sub(events.len())
-                    .ok_or(Error::Limit("visited events"))?;
-                for event in events {
-                    visit(labels, Visit::Event(event))?;
-                }
-            }
-        }
-        let start = start.max(self.state.floor);
-        for block in self.blocks(tenant, start, end) {
-            for id in block.matching(Some(query), start, end) {
-                let labels = &block.labels[id as usize];
-                if !self.keeps(labels) {
-                    continue;
-                }
-                let (first, last) = block.frame_span(id);
-                if start <= first && last < end {
-                    let count = block.frame_count(id);
-                    // Counted whole, a frame costs one visit: its events
-                    // are neither decoded nor read.
-                    if visit(labels, Visit::Frame { first, last, count })? {
-                        *remaining = remaining
-                            .checked_sub(1)
-                            .ok_or(Error::Limit("visited events"))?;
-                        continue;
-                    }
-                }
-                for event in block.events(id)? {
-                    if !(start..end).contains(&event.timestamp_ns) {
-                        continue;
-                    }
-                    *remaining = remaining
-                        .checked_sub(1)
-                        .ok_or(Error::Limit("visited events"))?;
-                    visit(labels, Visit::Event(&event))?;
-                }
-            }
-        }
-        Ok(())
     }
 
     pub fn series(
@@ -1502,6 +1516,20 @@ impl Snapshot {
         end: u64,
         step: u64,
     ) -> Result<MetricParts, Error> {
+        self.count(tenant, query, (start, end, step), Asked::Read)
+    }
+
+    /// `metric_parts`: the head here, the sealed blocks by several threads.
+    /// The frames of merged blocks are added up from what an earlier read of
+    /// the same pipeline kept of them (`tallies`), and otherwise read and,
+    /// for a read of many hours, kept.
+    fn count(
+        &self,
+        tenant: &str,
+        query: &MetricQuery,
+        (start, end, step): (u64, u64, u64),
+        asked: Asked,
+    ) -> Result<MetricParts, Error> {
         if start > end || end > MAX_TIME_NS || step < 1_000_000 {
             return Err(model::Error::Invalid("metric query time bounds").into());
         }
@@ -1510,119 +1538,117 @@ impl Snapshot {
             return Err(model::Error::Invalid("metric query step exceeds resolution limit").into());
         }
         let last = start + (points - 1) * step;
-        let earliest = start.saturating_sub(query.window_ns - 1);
-        let mut remaining = self.limits.max_visited_events;
-        let mut parser_bytes = self.limits.max_parsed_bytes();
-        let mut work_bytes = MAX_METRIC_WORK_BYTES;
-        let mut groups = BTreeMap::<Labels, BTreeMap<u64, MetricDelta>>::new();
-        // Unwrapped samples per group, for the operations that need values.
-        let mut values = BTreeMap::<Labels, Vec<(u64, f64)>>::new();
-        let unwrapped = query.stream.unwrapped();
-        let bytes = matches!(query.op, RangeOp::Bytes | RangeOp::BytesRate);
-        let replace_metadata = self.replace_metadata;
-        // A plain selector counted per event (not by bytes) needs no event
-        // of a frame whose group the stream labels decide.
-        let whole_frames =
-            query.stream.is_selector() && matches!(query.op, RangeOp::Count | RangeOp::Rate);
-        let mut stream_groups = BTreeMap::<Labels, Option<Labels>>::new();
-        self.visit_events(
-            tenant,
-            &query.stream,
-            (earliest, last.saturating_add(1)),
-            &mut remaining,
-            |labels, visit| {
-                let event = match visit {
-                    Visit::Event(event) => event,
-                    Visit::Frame { first, last, count } => {
-                        // Counted whole when every event in it lands in the
-                        // same steps and its group is the stream's alone.
-                        let steps = |timestamp: u64| {
-                            (
-                                timestamp.saturating_sub(start).div_ceil(step),
-                                (timestamp + query.window_ns - start)
-                                    .div_ceil(step)
-                                    .min(points),
-                            )
-                        };
-                        let (from, stop) = steps(first);
-                        if !whole_frames || (from, stop) != steps(last) {
-                            return Ok(false);
-                        }
-                        if from >= stop {
-                            return Ok(true);
-                        }
-                        let group = match stream_groups.get(labels) {
-                            Some(group) => group.clone(),
-                            None => {
-                                let group = stream_group(&query.grouping, labels);
-                                stream_groups.insert(labels.clone(), group.clone());
-                                group
-                            }
-                        };
-                        let Some(group) = group else {
-                            return Ok(false);
-                        };
-                        let changes = if let Some(changes) = groups.get_mut(&group) {
-                            changes
-                        } else {
-                            metric_budget(&mut work_bytes, 256 + labels_bytes(&group))?;
-                            groups.entry(group).or_default()
-                        };
-                        let count = count as i64;
-                        metric_delta(changes, from, count, count, &mut work_bytes)?;
-                        metric_delta(changes, stop, -count, -count, &mut work_bytes)?;
-                        return Ok(true);
+        let from = start.saturating_sub(query.window_ns - 1);
+        let until = last.saturating_add(1);
+        let scope = Scope {
+            query,
+            start,
+            step,
+            points,
+            unwrapped: query.stream.unwrapped(),
+            bytes: matches!(query.op, RangeOp::Bytes | RangeOp::BytesRate),
+            // A plain selector counted per event (not by bytes) needs no
+            // event of a frame whose group the stream labels decide.
+            whole_frames: query.stream.is_selector()
+                && matches!(query.op, RangeOp::Count | RangeOp::Rate),
+            replace_metadata: self.replace_metadata,
+            visits: AtomicUsize::new(self.limits.max_visited_events),
+            parses: AtomicUsize::new(self.limits.max_parsed_bytes()),
+        };
+        let state = self.state.tenants.get(tenant).ok_or(Error::Tenant)?;
+        let mut head = Count::default();
+        let mut parses = scope.parses.load(Ordering::Relaxed);
+        for (labels, series) in state.matching(Some(&query.stream), &self.limits) {
+            if !self.keeps(labels) {
+                continue;
+            }
+            for (_, events) in series.events.range(from..until) {
+                scope.visit(events.len())?;
+                for event in events {
+                    head.event(&scope, labels, event, &mut parses, None)?;
+                }
+            }
+        }
+        scope.parses.store(parses, Ordering::Relaxed);
+
+        let from = from.max(self.state.floor);
+        let keep = asked == Asked::Merged || until.saturating_sub(from) >= KEPT_FROM_NS;
+        let reads: Vec<BlockRead<'_>> = self
+            .blocks(tenant, from, until)
+            .map(|block| {
+                let mut frames = block.matching(Some(&query.stream), from, until);
+                frames.retain(|id| self.keeps(&block.labels[*id as usize]));
+                BlockRead::new(block, frames)
+            })
+            .collect();
+        let units: Vec<(&BlockRead<'_>, &[u32])> = reads
+            .iter()
+            .flat_map(|read| read.units().into_iter().map(move |frames| (read, frames)))
+            .collect();
+        let key = query.tally_key(self.replace_metadata);
+        let next = AtomicUsize::new(0);
+        let failed = std::sync::atomic::AtomicBool::new(false);
+        let work = || -> Result<Count, Error> {
+            let mut count = Count::default();
+            while !failed.load(Ordering::Relaxed)
+                && let Some((read, frames)) = units.get(next.fetch_add(1, Ordering::Relaxed))
+            {
+                let result =
+                    self.count_frames(&scope, read, frames, (from, until), &key, keep, &mut count);
+                read.finish_unit(&self.tallies, &key);
+                if result.is_err() {
+                    failed.store(true, Ordering::Relaxed);
+                    return result.map(|()| count);
+                }
+            }
+            Ok(count)
+        };
+        // The store's own counting takes one core beside the reads'.
+        let running = (asked == Asked::Read).then(Running::begin);
+        let threads = running
+            .as_ref()
+            .map_or(1, |running| running.threads().min(units.len()));
+        let done: Vec<Result<Count, Error>> = if threads <= 1 {
+            vec![work()]
+        } else {
+            std::thread::scope(|scope| {
+                let workers: Vec<_> = (0..threads).map(|_| scope.spawn(work)).collect();
+                workers
+                    .into_iter()
+                    .map(|worker| {
+                        worker
+                            .join()
+                            .unwrap_or(Err(Error::Limit("metric worker failed")))
+                    })
+                    .collect()
+            })
+        };
+        let remember = || {
+            if asked == Asked::Read && keep && reads.iter().any(BlockRead::was_read) {
+                self.tallies.remember(&query.source);
+            }
+        };
+        let mut counts = vec![head];
+        for count in done {
+            match count {
+                Ok(count) => counts.push(count),
+                Err(error) => {
+                    // What was counted before is kept: asked again, the read
+                    // goes on from there.
+                    for read in &reads {
+                        read.keep(&self.tallies, &key);
                     }
-                };
-                let timestamp = event.timestamp_ns;
-                // An event contributes to every step in [timestamp, timestamp + window).
-                let first = timestamp.saturating_sub(start).div_ceil(step);
-                let stop = (timestamp + query.window_ns - start)
-                    .div_ceil(step)
-                    .min(points);
-                if first >= stop {
-                    return Ok(true);
+                    // Refused for its size, it is not once it is counted.
+                    if matches!(error, Error::Limit(_)) {
+                        remember();
+                    }
+                    return Err(error);
                 }
-                let Some((parsed, sample)) = query
-                    .stream
-                    .filter_sample(labels, event, &mut parser_bytes, replace_metadata)
-                    .map_err(Error::Limit)?
-                else {
-                    return Ok(true);
-                };
-                if !model::label_value(&parsed, "__error__").is_empty()
-                    || !model::label_value(&event.metadata, "__error__").is_empty()
-                {
-                    return Err(model::Error::Invalid("LogQL metric pipeline error").into());
-                }
-                let group =
-                    metric_labels(&query.grouping, labels, &event.metadata, &parsed, unwrapped);
-                if !query.op.counts() {
-                    let Some(sample) = sample else {
-                        return Ok(true);
-                    };
-                    let samples = if let Some(samples) = values.get_mut(group.as_ref()) {
-                        samples
-                    } else {
-                        metric_budget(&mut work_bytes, 256 + labels_bytes(&group))?;
-                        values.entry(Arc::from(group.as_ref())).or_default()
-                    };
-                    metric_budget(&mut work_bytes, 16)?;
-                    samples.push((timestamp, sample));
-                    return Ok(true);
-                }
-                let changes = if let Some(changes) = groups.get_mut(group.as_ref()) {
-                    changes
-                } else {
-                    metric_budget(&mut work_bytes, 256 + labels_bytes(&group))?;
-                    groups.entry(Arc::from(group.as_ref())).or_default()
-                };
-                let value = if bytes { event.line.len() as i64 } else { 1 };
-                metric_delta(changes, first, 1, value, &mut work_bytes)?;
-                metric_delta(changes, stop, -1, -value, &mut work_bytes)?;
-                Ok(true)
-            },
-        )?;
+            }
+        }
+        drop(running);
+        remember();
+        let (groups, values) = Count::merge(counts)?;
         let mut response_bytes = MAX_METRIC_RESPONSE_BYTES;
         let mut counts = Vec::with_capacity(groups.len());
         for (labels, changes) in groups {
@@ -1654,6 +1680,549 @@ impl Snapshot {
             values: values.into_iter().collect(),
         })
     }
+
+    /// Counts `frames` of one block.
+    #[allow(clippy::too_many_arguments)]
+    fn count_frames(
+        &self,
+        scope: &Scope<'_>,
+        read: &BlockRead<'_>,
+        frames: &[u32],
+        (from, until): (u64, u64),
+        key: &str,
+        keep: bool,
+        count: &mut Count,
+    ) -> Result<(), Error> {
+        let block = read.block;
+        let merged = block.level > 0;
+        let mut built = Vec::new();
+        let mut result = Ok(());
+        for &id in frames {
+            let labels = &block.labels[id as usize];
+            let span = block.frame_span(id);
+            let inside = from <= span.0 && span.1 < until;
+            // Counted whole, a frame costs one visit: its events are neither
+            // decoded nor read.
+            if inside && count.whole(scope, labels, span, block.frame_count(id))? {
+                scope.visit(1)?;
+                continue;
+            }
+            read.touched.store(true, Ordering::Relaxed);
+            // Samples keep their times; counts only their slots.
+            if merged
+                && (inside || !scope.query.op.counts())
+                && let Some(kept) = read.kept(&self.tallies, key)
+                && let Some(frame) = kept.frames.get(&id)
+                && count.kept(scope, kept, frame, span, (from, until))?
+            {
+                scope.visit(1)?;
+                self.tallies.kept.fetch_add(1, Ordering::Relaxed);
+                continue;
+            }
+            self.tallies.read.fetch_add(1, Ordering::Relaxed);
+            let events = block.events(id)?;
+            let within = |event: &&Event| (from..until).contains(&event.timestamp_ns);
+            result = scope.visit(events.iter().filter(within).count());
+            if result.is_err() {
+                break;
+            }
+            let mut frame = (keep && merged && inside).then(FrameCount::default);
+            let before = scope.parses.load(Ordering::Relaxed);
+            let mut parses = before;
+            for event in events.iter().filter(within) {
+                count.event(scope, labels, event, &mut parses, frame.as_mut())?;
+            }
+            scope.parsed(before - parses);
+            if let Some(tally) = frame.and_then(FrameCount::finish) {
+                built.push((id, tally));
+            }
+        }
+        if !built.is_empty() {
+            read.built
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .push((built, count.names.clone()));
+        }
+        result
+    }
+
+    /// Counts this snapshot's block (`Engine::due_counts`) for the queries
+    /// that read many hours lately, so the next one adds them up.
+    pub(crate) fn count_known(&self) {
+        let began = std::time::Instant::now();
+        let mut counted = 0;
+        for (tenant, blocks) in &self.sealed {
+            let (Some(first), Some(last)) = (
+                blocks.iter().map(|block| block.min_time).min(),
+                blocks.iter().map(|block| block.max_time).max(),
+            ) else {
+                continue;
+            };
+            for source in self.tallies.known() {
+                if began.elapsed() > COUNT_KNOWN_FOR {
+                    // The rest of it next time: what is kept is not read again.
+                    for block in blocks {
+                        self.tallies.due(block.path());
+                    }
+                    break;
+                }
+                let Ok(mut expression) = MetricExpr::parse(&source) else {
+                    continue;
+                };
+                let query = expression.range_mut();
+                query.window_ns = last - first + 1;
+                match self.count(tenant, query, (last, last, 1_000_000), Asked::Merged) {
+                    Ok(_) => counted += 1,
+                    Err(error) => tracing::debug!(%error, source, "known log query not counted"),
+                }
+            }
+        }
+        if counted > 0 {
+            tracing::info!(
+                queries = counted,
+                count_ms = began.elapsed().as_millis() as u64,
+                "counted merged log block"
+            );
+        }
+    }
+}
+
+/// A read over at least this long keeps what it counts in merged blocks.
+const KEPT_FROM_NS: u64 = if cfg!(test) { 1 } else { 6 * HOUR_NS };
+/// How long one merged block is counted for the known queries at a time.
+const COUNT_KNOWN_FOR: std::time::Duration = std::time::Duration::from_secs(30);
+/// Threads one count may use.
+const MAX_THREADS: usize = 8;
+/// Events and frames one thread takes at a time.
+const UNIT_EVENTS: usize = if cfg!(test) { 8 } else { 64 << 10 };
+const UNIT_FRAMES: usize = 512;
+
+/// Who counts: a read, or the store itself for a block it just merged.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Asked {
+    Read,
+    Merged,
+}
+
+/// Counts at work now, which share the cores.
+struct Running(usize);
+
+static RUNNING: AtomicUsize = AtomicUsize::new(0);
+
+impl Running {
+    fn begin() -> Self {
+        Self(RUNNING.fetch_add(1, Ordering::Relaxed) + 1)
+    }
+
+    fn threads(&self) -> usize {
+        std::thread::available_parallelism()
+            .map_or(1, usize::from)
+            .min(MAX_THREADS)
+            .div_ceil(self.0)
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        RUNNING.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+/// A range aggregation being counted, shared by its threads.
+struct Scope<'q> {
+    query: &'q MetricQuery,
+    start: u64,
+    step: u64,
+    points: u64,
+    unwrapped: Option<&'q str>,
+    bytes: bool,
+    whole_frames: bool,
+    replace_metadata: bool,
+    /// Events left to visit, and line bytes left to parse.
+    visits: AtomicUsize,
+    parses: AtomicUsize,
+}
+
+impl Scope<'_> {
+    /// The steps an event at `time` counts for: those in
+    /// `[time, time + window)`.
+    fn steps(&self, time: u64) -> (u64, u64) {
+        (
+            time.saturating_sub(self.start).div_ceil(self.step),
+            (time + self.query.window_ns - self.start)
+                .div_ceil(self.step)
+                .min(self.points),
+        )
+    }
+
+    fn visit(&self, events: usize) -> Result<(), Error> {
+        self.visits
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
+                left.checked_sub(events)
+            })
+            .map(|_| ())
+            .map_err(|_| Error::Limit("visited events"))
+    }
+
+    fn parsed(&self, bytes: usize) {
+        let _ = self
+            .parses
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
+                Some(left.saturating_sub(bytes))
+            });
+    }
+}
+
+/// The frames of one block a count reads.
+struct BlockRead<'a> {
+    block: &'a Sealed,
+    frames: Vec<u32>,
+    /// Units not finished yet.
+    left: AtomicUsize,
+    kept: std::sync::OnceLock<Option<BlockTally>>,
+    /// Frames counted to be kept, with the groups that number them.
+    built: Mutex<Vec<tallies::Counted>>,
+    /// Whether some frame needed more than its header.
+    touched: std::sync::atomic::AtomicBool,
+}
+
+impl<'a> BlockRead<'a> {
+    fn new(block: &'a Sealed, frames: Vec<u32>) -> Self {
+        Self {
+            block,
+            frames,
+            left: AtomicUsize::new(0),
+            kept: std::sync::OnceLock::new(),
+            built: Mutex::new(Vec::new()),
+            touched: std::sync::atomic::AtomicBool::new(false),
+        }
+    }
+
+    fn units(&self) -> Vec<&[u32]> {
+        let mut units = Vec::new();
+        let (mut begin, mut events) = (0, 0);
+        for (index, id) in self.frames.iter().enumerate() {
+            events += self.block.frame_count(*id);
+            if events >= UNIT_EVENTS || index + 1 - begin == UNIT_FRAMES {
+                units.push(&self.frames[begin..=index]);
+                (begin, events) = (index + 1, 0);
+            }
+        }
+        if begin < self.frames.len() {
+            units.push(&self.frames[begin..]);
+        }
+        self.left.store(units.len(), Ordering::Relaxed);
+        units
+    }
+
+    fn kept(&self, tallies: &Tallies, key: &str) -> Option<&BlockTally> {
+        self.kept
+            .get_or_init(|| tallies.of(self.block.path(), key))
+            .as_ref()
+    }
+
+    fn was_read(&self) -> bool {
+        self.touched.load(Ordering::Relaxed)
+    }
+
+    /// The last unit of the block keeps what all of them counted.
+    fn finish_unit(&self, tallies: &Tallies, key: &str) {
+        if self.left.fetch_sub(1, Ordering::AcqRel) == 1 {
+            self.keep(tallies, key);
+        }
+    }
+
+    fn keep(&self, tallies: &Tallies, key: &str) {
+        let built = std::mem::take(
+            &mut *self
+                .built
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()),
+        );
+        tallies.keep(self.block.path(), key, built);
+    }
+}
+
+/// What one thread counted.
+struct Count {
+    index: HashMap<Labels, u32>,
+    names: Vec<Labels>,
+    changes: Vec<BTreeMap<u64, MetricDelta>>,
+    /// Unwrapped samples per group, for the operations that need values.
+    values: Vec<Vec<(u64, f64)>>,
+    /// The group a stream's labels alone decide, if they do.
+    streams: HashMap<Labels, Option<u32>>,
+    /// Events of one group and the same steps in a row, not added yet.
+    run: Option<Run>,
+    work_bytes: usize,
+}
+
+struct Run {
+    group: u32,
+    steps: (u64, u64),
+    count: i64,
+    value: i64,
+}
+
+impl Default for Count {
+    fn default() -> Self {
+        Self {
+            index: HashMap::new(),
+            names: Vec::new(),
+            changes: Vec::new(),
+            values: Vec::new(),
+            streams: HashMap::new(),
+            run: None,
+            work_bytes: MAX_METRIC_WORK_BYTES,
+        }
+    }
+}
+
+type Groups = BTreeMap<Labels, BTreeMap<u64, MetricDelta>>;
+type Values = BTreeMap<Labels, Vec<(u64, f64)>>;
+
+impl Count {
+    fn group(&mut self, labels: &[Label]) -> Result<u32, Error> {
+        if let Some(&group) = self.index.get(labels) {
+            return Ok(group);
+        }
+        metric_budget(&mut self.work_bytes, 256 + labels_bytes(labels))?;
+        let group = self.names.len() as u32;
+        let labels: Labels = labels.into();
+        self.names.push(labels.clone());
+        self.changes.push(BTreeMap::new());
+        self.values.push(Vec::new());
+        self.index.insert(labels, group);
+        Ok(group)
+    }
+
+    fn add(&mut self, group: u32, steps: (u64, u64), count: i64, value: i64) -> Result<(), Error> {
+        if let Some(run) = &mut self.run
+            && run.group == group
+            && run.steps == steps
+        {
+            run.count += count;
+            run.value += value;
+            return Ok(());
+        }
+        self.flush()?;
+        self.run = Some(Run {
+            group,
+            steps,
+            count,
+            value,
+        });
+        Ok(())
+    }
+
+    fn flush(&mut self) -> Result<(), Error> {
+        if let Some(run) = self.run.take() {
+            let changes = &mut self.changes[run.group as usize];
+            metric_delta(
+                changes,
+                run.steps.0,
+                run.count,
+                run.value,
+                &mut self.work_bytes,
+            )?;
+            metric_delta(
+                changes,
+                run.steps.1,
+                -run.count,
+                -run.value,
+                &mut self.work_bytes,
+            )?;
+        }
+        Ok(())
+    }
+
+    fn sample(&mut self, group: u32, time: u64, value: f64) -> Result<(), Error> {
+        metric_budget(&mut self.work_bytes, 16)?;
+        self.values[group as usize].push((time, value));
+        Ok(())
+    }
+
+    /// Counts one event, and notes it in `frame` when its frame is kept.
+    fn event(
+        &mut self,
+        scope: &Scope<'_>,
+        labels: &Labels,
+        event: &Event,
+        parses: &mut usize,
+        mut frame: Option<&mut FrameCount>,
+    ) -> Result<(), Error> {
+        let query = scope.query;
+        let steps = scope.steps(event.timestamp_ns);
+        let counted = steps.0 < steps.1;
+        if !counted && frame.is_none() {
+            return Ok(());
+        }
+        // Between the windows of a step longer than them: only noted, so
+        // what fails there fails no read.
+        let parsed = query
+            .stream
+            .filter_sample(labels, event, parses, scope.replace_metadata);
+        let parsed = match parsed {
+            Ok(parsed) => parsed,
+            Err(limit) if counted => return Err(Error::Limit(limit)),
+            Err(_) => {
+                if let Some(frame) = frame {
+                    frame.refuse();
+                }
+                return Ok(());
+            }
+        };
+        let Some((parsed, sample)) = parsed else {
+            return Ok(());
+        };
+        if !model::label_value(&parsed, "__error__").is_empty()
+            || !model::label_value(&event.metadata, "__error__").is_empty()
+        {
+            if counted {
+                return Err(model::Error::Invalid("LogQL metric pipeline error").into());
+            }
+            if let Some(frame) = frame {
+                frame.refuse();
+            }
+            return Ok(());
+        }
+        let group = metric_labels(
+            &query.grouping,
+            labels,
+            &event.metadata,
+            &parsed,
+            scope.unwrapped,
+        );
+        if !query.op.counts() {
+            let Some(sample) = sample else {
+                return Ok(());
+            };
+            let group = self.group(&group)?;
+            if let Some(frame) = &mut frame {
+                frame.sample(group, event.timestamp_ns, sample);
+            }
+            return if counted {
+                self.sample(group, event.timestamp_ns, sample)
+            } else {
+                Ok(())
+            };
+        }
+        let group = self.group(&group)?;
+        let bytes = event.line.len() as i64;
+        if let Some(frame) = &mut frame {
+            frame.count(group, event.timestamp_ns, bytes);
+        }
+        if counted {
+            self.add(group, steps, 1, if scope.bytes { bytes } else { 1 })?;
+        }
+        Ok(())
+    }
+
+    /// Counts a frame by its header alone, when every event in it lands in
+    /// the same steps and its group is the stream's; false when it cannot.
+    fn whole(
+        &mut self,
+        scope: &Scope<'_>,
+        labels: &Labels,
+        (first, last): (u64, u64),
+        count: usize,
+    ) -> Result<bool, Error> {
+        let steps = scope.steps(first);
+        if !scope.whole_frames || steps != scope.steps(last) {
+            return Ok(false);
+        }
+        if steps.0 >= steps.1 {
+            return Ok(true);
+        }
+        let group = match self.streams.get(labels) {
+            Some(group) => *group,
+            None => {
+                let group = match stream_group(&scope.query.grouping, labels) {
+                    Some(group) => Some(self.group(&group)?),
+                    None => None,
+                };
+                self.streams.insert(labels.clone(), group);
+                group
+            }
+        };
+        let Some(group) = group else {
+            return Ok(false);
+        };
+        self.add(group, steps, count as i64, count as i64)?;
+        Ok(true)
+    }
+
+    /// Adds up what a frame was found to hold; false when some slot's events
+    /// may land in different steps.
+    fn kept(
+        &mut self,
+        scope: &Scope<'_>,
+        kept: &BlockTally,
+        frame: &FrameTally,
+        span: (u64, u64),
+        (from, until): (u64, u64),
+    ) -> Result<bool, Error> {
+        if !scope.query.op.counts() {
+            for &(group, time, value) in &frame.samples {
+                let steps = scope.steps(time.max(from));
+                if (from..until).contains(&time) && steps.0 < steps.1 {
+                    let group = self.group(&kept.groups[group as usize])?;
+                    self.sample(group, time, value)?;
+                }
+            }
+            return Ok(true);
+        }
+        // All events in the same steps: so are those of every slot.
+        let whole = scope.steps(span.0);
+        let whole = (whole == scope.steps(span.1)).then_some(whole);
+        let steps = |cell: &tallies::Cell| {
+            whole.or_else(|| {
+                let (first, last) = tallies::slot_span(cell.slot, span);
+                let steps = scope.steps(first);
+                (steps == scope.steps(last)).then_some(steps)
+            })
+        };
+        if !frame.cells.iter().all(|cell| steps(cell).is_some()) {
+            return Ok(false);
+        }
+        for cell in &frame.cells {
+            let Some(steps) = steps(cell).filter(|steps| steps.0 < steps.1) else {
+                continue;
+            };
+            let group = self.group(&kept.groups[cell.group as usize])?;
+            let value = if scope.bytes { cell.bytes } else { cell.count };
+            self.add(group, steps, cell.count, value)?;
+        }
+        Ok(true)
+    }
+
+    /// One answer of what the threads counted, held to the limit one of them
+    /// has.
+    fn merge(counts: Vec<Self>) -> Result<(Groups, Values), Error> {
+        let mut work_bytes = MAX_METRIC_WORK_BYTES;
+        let (mut groups, mut values) = (Groups::new(), Values::new());
+        for mut count in counts {
+            count.flush()?;
+            for ((labels, changes), samples) in
+                count.names.into_iter().zip(count.changes).zip(count.values)
+            {
+                if !groups.contains_key(&labels) && !values.contains_key(&labels) {
+                    metric_budget(&mut work_bytes, 256 + labels_bytes(&labels))?;
+                }
+                if !samples.is_empty() {
+                    metric_budget(&mut work_bytes, 16 * samples.len())?;
+                    values.entry(labels.clone()).or_default().extend(samples);
+                }
+                if !changes.is_empty() {
+                    let into = groups.entry(labels).or_default();
+                    for (at, change) in changes {
+                        metric_delta(into, at, change.count, change.value, &mut work_bytes)?;
+                    }
+                }
+            }
+        }
+        Ok((groups, values))
+    }
 }
 
 /// See `Snapshot::metric_parts`.
@@ -1678,7 +2247,9 @@ pub(crate) fn finish_values(
     let mut output = Vec::with_capacity(values.len());
     for (labels, mut samples) in values {
         metric_budget(&mut response_bytes, 96 + labels_bytes(&labels))?;
-        samples.sort_unstable_by_key(|(time, _)| *time);
+        // By value too: threads and ingesters hand them over in any order,
+        // and a sum of floats depends on it.
+        samples.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
         let mut points_out = Vec::new();
         for index in 0..points {
             let at = start + index * step;
@@ -1732,17 +2303,10 @@ fn range_value(op: RangeOp, mut window: Vec<f64>) -> f64 {
     }
 }
 
+#[derive(Debug, PartialEq)]
 pub(crate) struct MetricSeries {
     pub(crate) labels: Labels,
     pub(crate) samples: Vec<(u64, f64)>,
-}
-
-/// What `Snapshot::visit_events` offers: an event, or first a whole sealed
-/// frame in the range, which the visitor may count without its events
-/// (returning true) or have decoded (false).
-enum Visit<'e> {
-    Event(&'e Event),
-    Frame { first: u64, last: u64, count: usize },
 }
 
 #[derive(Default)]
@@ -2648,6 +3212,199 @@ mod seal_tests {
         let reopened = Engine::open(&path, &["alpha".into()], sealing()).unwrap();
         assert_eq!(reopened.sealed_blocks().0, after);
         assert_same(&expected, &answers(&reopened));
+    }
+
+    /// Every kind of range aggregation, over windows that fall on the kept
+    /// counts' slots, between them, apart from each other, and off a frame's
+    /// ends.
+    fn counted(engine: &Engine) -> Answers {
+        let base = 10 * HOUR_NS;
+        let minute = 60 * SECOND;
+        let mut out = Vec::new();
+        for selector in [
+            r#"{namespace="shop"} |= "error" [W]"#,
+            r#"{app=~"api|checkout", env!="stage"} | logfmt [W]"#,
+            r#"{namespace="shop"} | regexp `(?P<word>error|warn|ok)` [W]"#,
+            r#"{namespace="shop"} [W]"#,
+        ] {
+            for (window, start, end, step) in [
+                ("5m", base, base + 3 * HOUR_NS, 5 * minute),
+                ("1h", base, base + 3 * HOUR_NS, HOUR_NS),
+                ("3h", base + 3 * HOUR_NS, base + 3 * HOUR_NS, minute),
+                ("10m", base + 7, base + 3 * HOUR_NS, 20 * minute),
+                ("7m", base + 11 * minute + 3, base + 2 * HOUR_NS, 3 * minute),
+                ("30s", base, base + 2 * HOUR_NS, 10 * minute),
+            ] {
+                let selector = selector.replace('W', window);
+                for source in [
+                    format!("count_over_time({selector})"),
+                    format!("sum by (app) (rate({selector}))"),
+                    format!("sum(bytes_over_time({selector}))"),
+                    format!("sum by (level, word) (count_over_time({selector}))"),
+                ] {
+                    let found = MetricExpr::parse(&source)
+                        .map_err(|error| error.to_string())
+                        .and_then(|query| {
+                            engine
+                                .metric("alpha", query.range(), start, end, step)
+                                .map_err(|error| error.to_string())
+                        });
+                    out.push(format!("{source} {start} {end} {step} {found:?}"));
+                }
+            }
+        }
+        for op in ["sum_over_time", "max_over_time", "quantile_over_time"] {
+            let q = if op == "quantile_over_time" {
+                "0.9, "
+            } else {
+                ""
+            };
+            let source = format!(
+                r#"{op}({q}{{app=~"api|checkout"}} | logfmt | unwrap latency | __error__="" [7m]) by (app)"#
+            );
+            let query = MetricExpr::parse(&source).unwrap();
+            let found = engine.metric(
+                "alpha",
+                query.range(),
+                base + 5,
+                base + 3 * HOUR_NS,
+                4 * minute,
+            );
+            out.push(format!("{source} {found:?}"));
+        }
+        out
+    }
+
+    #[test]
+    fn kept_counts_answer_as_reading_every_line_does() {
+        let directory = tempfile::tempdir().unwrap();
+        let memory = load(&directory.path().join("memory"), Limits::default(), false);
+        let expected = counted(&memory);
+        assert!(
+            expected
+                .iter()
+                .filter(|a| a.contains("samples: [("))
+                .count()
+                > 60
+        );
+        let path = directory.path().join("sealed");
+        let mut sealed = load(&path, sealing(), true);
+        assert!(compact_all(&mut sealed) > 0);
+        let used = |engine: &Engine| {
+            (
+                engine.tallies.kept.load(Ordering::Relaxed),
+                engine.tallies.read.load(Ordering::Relaxed),
+            )
+        };
+        assert_same(&expected, &counted(&sealed));
+        let first = used(&sealed);
+        assert!(sealed.tallies.files() > 0);
+        assert_same(&expected, &counted(&sealed));
+        let second = used(&sealed);
+        assert!(second.0 - first.0 > first.0, "{first:?} then {second:?}");
+        assert!(
+            second.1 - first.1 < first.1,
+            "{first:?} then {second:?}: read again"
+        );
+        // And after a restart, from the files.
+        drop(sealed);
+        let reopened = Engine::open(&path, &["alpha".into()], sealing()).unwrap();
+        assert!(reopened.tallies.files() > 0);
+        assert_same(&expected, &counted(&reopened));
+        assert_eq!(used(&reopened).1, second.1 - first.1);
+        // Damaged ones are read past.
+        for file in std::fs::read_dir(sealed::directory(&path, "alpha")).unwrap() {
+            let file = file.unwrap().path();
+            if file.extension().is_some_and(|extension| extension == "tly") {
+                std::fs::write(&file, b"not a tally").unwrap();
+            }
+        }
+        assert_same(&expected, &counted(&reopened));
+    }
+
+    fn engine_answer(engine: &Engine, query: &MetricExpr, at: u64) -> Vec<MetricSeries> {
+        engine
+            .metric("alpha", query.range(), at, at, SECOND)
+            .unwrap()
+    }
+
+    #[test]
+    fn a_merged_block_is_counted_for_the_queries_asked_and_forgotten_with_it() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("sealed");
+        let mut sealed = load(&path, sealing(), true);
+        let source = r#"sum by (level) (count_over_time({namespace="shop"} | logfmt [3h]))"#;
+        let query = MetricExpr::parse(source).unwrap();
+        let at = 13 * HOUR_NS;
+        let ask = |engine: &Engine| {
+            engine
+                .metric("alpha", query.range(), at, at, SECOND)
+                .unwrap()
+        };
+        let expected = ask(&sealed);
+        assert_eq!(sealed.tallies.known(), [source]);
+        assert!(compact_all(&mut sealed) > 0);
+        while let Some(merged) = sealed.due_counts() {
+            merged.count_known();
+        }
+        assert!(sealed.tallies.files() > 0);
+        // A new query is counted in every block already merged.
+        let other = r#"sum by (app) (count_over_time({namespace="shop"} |= "error" [3h]))"#;
+        let new = MetricExpr::parse(other).unwrap();
+        let first = engine_answer(&sealed, &new, at);
+        while let Some(merged) = sealed.due_counts() {
+            merged.count_known();
+        }
+        let lines = sealed.tallies.read.load(Ordering::Relaxed);
+        assert_eq!(engine_answer(&sealed, &new, at), first);
+        let unmerged = sealed.tallies.read.load(Ordering::Relaxed) - lines;
+        assert_eq!(engine_answer(&sealed, &new, at), first);
+        assert_eq!(
+            sealed.tallies.read.load(Ordering::Relaxed) - lines,
+            2 * unmerged
+        );
+        let read = || sealed.tallies.read.load(Ordering::Relaxed);
+        // Frames the range cuts are read: a count keeps slots, not times.
+        let (from, until) = (at - 3 * HOUR_NS + 1, at + 1);
+        let merged_frames = |engine: &Engine| {
+            engine
+                .sealed
+                .values()
+                .flatten()
+                .filter(|block| block.level > 0)
+                .map(|block| {
+                    let mut frames = block.matching(Some(&query.range().stream), from, until);
+                    frames.retain(|id| {
+                        let span = block.frame_span(*id);
+                        from <= span.0 && span.1 < until
+                    });
+                    frames.len() as u64
+                })
+                .sum::<u64>()
+        };
+        assert!(merged_frames(&sealed) > 0);
+        let (before, kept) = (read(), sealed.tallies.kept.load(Ordering::Relaxed));
+        assert_eq!(ask(&sealed), expected);
+        assert_eq!(
+            sealed.tallies.kept.load(Ordering::Relaxed) - kept,
+            merged_frames(&sealed)
+        );
+        let unmerged = read() - before;
+        assert_eq!(ask(&sealed), expected);
+        assert_eq!(read() - before, 2 * unmerged);
+        // Known again after a restart.
+        drop(sealed);
+        let mut reopened = Engine::open(&path, &["alpha".into()], sealing()).unwrap();
+        assert_eq!(reopened.tallies.known().len(), 2);
+        // Retention takes a block's counts with it.
+        reopened.retain_from(20 * HOUR_NS).unwrap();
+        assert_eq!(reopened.tallies.files(), 0);
+        assert_eq!(
+            std::fs::read_dir(sealed::directory(&path, "alpha"))
+                .unwrap()
+                .count(),
+            reopened.sealed_blocks().0
+        );
     }
 
     #[test]

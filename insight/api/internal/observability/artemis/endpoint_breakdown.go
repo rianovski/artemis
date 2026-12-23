@@ -88,6 +88,8 @@ type RequestBreakdown struct {
 	Sampled int  `json:"sampled"`
 	Joined  int  `json:"joined"`
 	Partial bool `json:"partial"`
+	// Pending says more of the sample is still being joined.
+	Pending bool `json:"pending,omitempty"`
 	// RequestMs is the joined requests' mean duration; SelfMs the part of it
 	// spent in the service itself (outside every call).
 	RequestMs *float64        `json:"request_ms"`
@@ -112,17 +114,35 @@ func (s *Service) EndpointBreakdownOf(ctx context.Context, w Workspace, service,
 		return nil, ErrUnknownService
 	}
 	end := s.endOf(r)
-	key := breakdownKey(w, service, endpoint, end)
-	if cached := s.cachedBreakdown(key); cached != nil {
-		return cached, nil
-	}
-	out := &RequestBreakdown{Workspace: w, Service: service, Endpoint: endpoint, GeneratedAt: s.now().UTC(),
-		From: end.Add(-recentWindow).UTC(), To: end.UTC(), Calls: []BreakdownCall{}, Repeated: []RepeatedCall{}}
 	if s.lt == nil {
-		return out, nil
+		return s.newBreakdown(w, service, endpoint, end), nil
 	}
+	value, err := s.sharedFresh(withoutWarming(ctx), breakdownKey(w, service, endpoint, end), Range{}, breakdownTTL, 0, func(ctx context.Context) (any, error) {
+		return s.breakdownRead(ctx, w, service, endpoint, r, end)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return value.(*RequestBreakdown), nil
+}
+
+func (s *Service) newBreakdown(w Workspace, service, endpoint string, end time.Time) *RequestBreakdown {
+	return &RequestBreakdown{Workspace: w, Service: service, Endpoint: endpoint, GeneratedAt: s.now().UTC(),
+		From: end.Add(-recentWindow).UTC(), To: end.UTC(), Calls: []BreakdownCall{}, Repeated: []RepeatedCall{}}
+}
+
+// breakdownRead joins the first sample requests, gives the page what they
+// show and then joins the rest.
+func (s *Service) breakdownRead(ctx context.Context, w Workspace, service, endpoint string, r Range, end time.Time) (*RequestBreakdown, error) {
+	out := s.newBreakdown(w, service, endpoint, end)
 	ctx, cancel := context.WithTimeout(ctx, breakdownTimeout)
 	defer cancel()
+	// The names of the pods called are read beside the sample.
+	tables := make(chan *peerTable, 1)
+	go func() {
+		table, _ := s.peerResolver(ctx, w, r)
+		tables <- table
+	}()
 	group := s.isJobGroup(ctx, w, r, service)
 	found, err := s.lt.TempoSearch(ctx, "{ "+endpointSpans(w, service, endpoint, group)+" }", out.From, out.To, 60)
 	if err != nil {
@@ -130,19 +150,12 @@ func (s *Service) EndpointBreakdownOf(ctx context.Context, w Workspace, service,
 	}
 	ids := breakdownSampleIDs(found, breakdownSamples)
 	out.Sampled = len(ids)
-	table, _ := s.peerResolver(ctx, w, r)
+	table := <-tables
 	if table == nil {
 		table = newPeerTable(w)
 	}
 
-	type joined struct {
-		id       string
-		calls    []sampleCall
-		duration float64
-		ok       bool
-		partial  bool
-	}
-	results := make([]joined, len(ids))
+	results := make([]joinedRequest, len(ids))
 	run := func(from, to int) {
 		var wg sync.WaitGroup
 		work := make(chan int)
@@ -151,12 +164,13 @@ func (s *Service) EndpointBreakdownOf(ctx context.Context, w Workspace, service,
 			go func() {
 				defer wg.Done()
 				for i := range work {
-					d, err := s.ConnectedTrace(ctx, w, ids[i], r)
+					spans, err := s.traceSpans(ctx, w, ids[i])
 					if err != nil {
 						continue
 					}
+					d, _ := s.stitched(ctx, w, spans, r)
 					calls, duration, ok := requestCalls(d, service, endpoint, group, table)
-					results[i] = joined{id: ids[i], calls: calls, duration: duration, ok: ok, partial: d.Stitched.Partial}
+					results[i] = joinedRequest{id: ids[i], calls: calls, duration: duration, ok: ok, partial: d.Stitched.Partial}
 				}
 			}()
 		}
@@ -173,11 +187,32 @@ func (s *Service) EndpointBreakdownOf(ctx context.Context, w Workspace, service,
 		anyJoined = anyJoined || (res.ok && len(res.calls) > 0)
 	}
 	if anyJoined {
+		if probe < len(ids) {
+			soFar := *out
+			soFar.Sampled, soFar.Pending = probe, true
+			soFar.add(results[:probe])
+			publishPart(ctx, &soFar)
+		}
 		run(probe, len(ids))
 	} else {
 		results, out.Sampled = results[:probe], probe
 	}
 
+	out.add(results)
+	return out, nil
+}
+
+// joinedRequest is one sample request with the calls joined under it.
+type joinedRequest struct {
+	id       string
+	calls    []sampleCall
+	duration float64
+	ok       bool
+	partial  bool
+}
+
+// add sums the calls of the sample requests; out has none yet.
+func (out *RequestBreakdown) add(results []joinedRequest) {
 	byKey := map[callKey]*breakdownAgg{}
 	var requestSum, selfSum float64
 	for _, res := range results {
@@ -220,8 +255,7 @@ func (s *Service) EndpointBreakdownOf(ctx context.Context, w Workspace, service,
 		}
 	}
 	if out.Joined == 0 {
-		s.rememberBreakdown(key, out)
-		return out, nil
+		return
 	}
 	n := float64(out.Joined)
 	out.RequestMs = number(requestSum / n)
@@ -251,8 +285,6 @@ func (s *Service) EndpointBreakdownOf(ctx context.Context, w Workspace, service,
 		}
 		return out.Repeated[i].Name < out.Repeated[j].Name
 	})
-	s.rememberBreakdown(key, out)
-	return out, nil
 }
 
 func breakdownKey(w Workspace, service, endpoint string, end time.Time) string {
@@ -269,12 +301,6 @@ func (s *Service) cachedBreakdown(key string) *RequestBreakdown {
 	}
 	out, _ := entry.value.(*RequestBreakdown)
 	return out
-}
-
-func (s *Service) rememberBreakdown(key string, out *RequestBreakdown) {
-	s.mu.Lock()
-	s.cache[key] = cacheEntry{at: s.now(), value: out}
-	s.mu.Unlock()
 }
 
 // breakdownAgg adds up one call over the joined requests.

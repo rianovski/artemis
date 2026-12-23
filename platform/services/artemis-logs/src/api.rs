@@ -662,16 +662,18 @@ impl Read {
         }
     }
 
-    /// The earliest time this read covers (ns), for the querier's history
-    /// cut-over; None when it reads no stored data.
-    pub(crate) fn earliest(&self) -> Option<u64> {
+    /// The time this read covers (first and last ns), for the querier's
+    /// history cut-over and the ingesters' holes; None when it reads no
+    /// stored data.
+    pub(crate) fn span(&self) -> Option<(u64, u64)> {
         match self {
-            Self::Range { start, .. } | Self::Series { start, .. } => Some(*start),
-            Self::Metric { query, start, .. } => {
-                Some(start.saturating_sub(query.range().window_ns))
-            }
+            Self::Range { start, end, .. }
+            | Self::Series { start, end, .. }
+            | Self::Index { start, end, .. } => Some((*start, *end)),
+            Self::Metric {
+                query, start, end, ..
+            } => Some((start.saturating_sub(query.range().window_ns), *end)),
             Self::Constant { .. } => None,
-            Self::Index { start, .. } => Some(*start),
         }
     }
 }

@@ -7,7 +7,7 @@ import { formatQuery, matchesQuery, parseQuery } from "../domain/observabilityQu
 import { useUrlFilter } from "./observabilityUrl.ts";
 import { formatSql } from "../domain/observabilitySql.ts";
 import { DetectedCard } from "./ObservabilityDetected.tsx";
-import { EntityLink } from "./observabilityEntity.tsx";
+import { EntityLink, ObsNavContext } from "./observabilityEntity.tsx";
 import { splitSqlComment, trendRatio, whySlow } from "../domain/dbmWhySlow.ts";
 import { Paged } from "../components/Pager.tsx";
 
@@ -146,14 +146,19 @@ export function QueryMatchLink({ api, workspace, traceId, spanId }: { api: Obser
   const [open, setOpen] = useState<ObsStatement | null>(null);
   if (error) return null;
   if (!data) return <small className="muted">Looking for this query in Database Monitoring…</small>;
+  if (!data.queries.length && data.server) return <small className="muted">Ran on <strong>{data.server}</strong>, a server Database Monitoring does not watch. Add it there to see this query.</small>;
+  if (!data.queries.length && data.monitored) return <small className="muted"><strong>{data.monitored}</strong> is monitored, but its agent has not sent this query in the last day.</small>;
   if (!data.queries.length) return <small className="muted">Not found in Database Monitoring over the last day: the database is not monitored, or the query ran too rarely to be kept.</small>;
   return <div className="obs-query-match">
-    <small className="muted">{data.traced ? "Database Monitoring · seen by the database for this span" : data.exact ? "Database Monitoring" : `Database Monitoring, by operation and table (${data.queries.length} candidate${data.queries.length === 1 ? "" : "s"})`}</small>
+    <small className="muted">{data.traced ? "Database Monitoring · seen by the database for this span" : data.exact ? "Database Monitoring" : `Database Monitoring, by operation and table (${data.queries.length} candidate${data.queries.length === 1 ? "" : "s"})`}{data.project && <> · monitored in project <strong>{data.project}</strong></>}</small>
     <ul>{data.queries.map((q) => <li key={`${q.instance}/${q.database}/${q.query_id}`}>
       <button type="button" className="obs-link obs-clip" title={q.text} onClick={() => setOpen(q)}><code>{q.text ? q.text.replace(/\s+/g, " ").trim() : `#${q.query_id}`}</code></button>
       <small className="muted">{q.instance} · {q.database} · {ms(q.mean_ms)} average · {fixed(q.calls_per_sec, 2)} calls/s</small>
     </li>)}</ul>
-    {open && <QueryPanel api={api} workspace={workspace} range={MATCH_RANGE} statement={open} onClose={() => setOpen(null)} />}
+    {open && (data.project
+      // Another project's query: its services and traces do not open from this one, so they are not links.
+      ? <ObsNavContext.Provider value={null}><QueryPanel api={api} workspace={{ ...workspace, project: data.project }} range={MATCH_RANGE} statement={open} onClose={() => setOpen(null)} /></ObsNavContext.Provider>
+      : <QueryPanel api={api} workspace={workspace} range={MATCH_RANGE} statement={open} onClose={() => setOpen(null)} />)}
   </div>;
 }
 

@@ -29,6 +29,7 @@ use std::{
 
 use artemis_cluster::{
     hash64,
+    holes::Holes,
     ring::Ring,
     spool::{Spool, SpoolError},
 };
@@ -149,6 +150,9 @@ pub struct ClusterConfig {
     pub history: Option<String>,
     pub history_until_ms: u64,
     pub history_tokens_file: Option<PathBuf>,
+    /// Querier: spans of time an ingester does not hold in full. Reads that
+    /// meet one leave it out: the other owners answer its streams.
+    pub holes: Vec<artemis_cluster::holes::Hole>,
 }
 
 impl Default for ClusterConfig {
@@ -167,6 +171,7 @@ impl Default for ClusterConfig {
             history: None,
             history_until_ms: 0,
             history_tokens_file: None,
+            holes: Vec::new(),
         }
     }
 }
@@ -305,7 +310,51 @@ enum Delivery {
     Refused,
 }
 
+/// Whether the queues' disk takes writes. A volume that failed under a
+/// running distributor left it ready and refusing every push, and the
+/// buffers kept their connections to it: no log was stored for 58 hours
+/// (2026-12-20). Not ready, it gets no new connection; ended, it drops the
+/// old ones, and its volume is mounted again.
+struct Disk {
+    probe: PathBuf,
+    began: std::time::Instant,
+    /// Milliseconds after `began` of the last write that reached the disk.
+    written: AtomicU64,
+}
+
+impl Disk {
+    const PROBE_EVERY: Duration = Duration::from_secs(5);
+    const READY_FOR: Duration = Duration::from_secs(20);
+    const FAILED_AFTER: Duration = Duration::from_secs(120);
+
+    fn new(dir: &std::path::Path) -> Self {
+        Self {
+            probe: dir.join("disk.probe"),
+            began: std::time::Instant::now(),
+            written: AtomicU64::new(0),
+        }
+    }
+
+    fn write(&self) -> std::io::Result<()> {
+        use std::io::Write;
+        let mut file = std::fs::File::create(&self.probe)?;
+        file.write_all(b"artemis")?;
+        file.sync_all()?;
+        self.written
+            .store(self.began.elapsed().as_millis() as u64, Ordering::Release);
+        Ok(())
+    }
+
+    /// Since the last write; a write that hangs counts as none.
+    fn silent(&self) -> Duration {
+        self.began
+            .elapsed()
+            .saturating_sub(Duration::from_millis(self.written.load(Ordering::Acquire)))
+    }
+}
+
 pub struct Distributor {
+    disk: Arc<Disk>,
     ring: Ring,
     queues: usize,
     /// Ring member `m`, queue `q` is `lanes[m * queues + q]`.
@@ -343,6 +392,7 @@ impl Distributor {
             }
         }
         Ok(Self {
+            disk: Arc::new(Disk::new(&dir)),
             ring,
             queues,
             lanes,
@@ -436,6 +486,28 @@ impl Distributor {
             let this = self.clone();
             let client = client.clone();
             tokio::spawn(async move { this.send(lane, client).await });
+        }
+        // Its own thread: a write to a failed volume may never return.
+        let disk = self.disk.clone();
+        std::thread::spawn(move || {
+            loop {
+                if let Err(error) = disk.write() {
+                    tracing::error!(%error, "distributor spool disk takes no writes");
+                }
+                std::thread::sleep(Disk::PROBE_EVERY);
+            }
+        });
+    }
+
+    /// Whether the queues can take a push now.
+    pub fn ready(&self) -> bool {
+        self.disk.silent() < Disk::READY_FOR
+    }
+
+    /// Returns when the queues' disk has taken no write for two minutes.
+    pub async fn disk_failed(&self) {
+        while self.disk.silent() < Disk::FAILED_AFTER {
+            tokio::time::sleep(Disk::PROBE_EVERY).await;
         }
     }
 
@@ -667,6 +739,7 @@ struct Member {
 pub struct Querier {
     ring: Arc<Ring>,
     ingesters: Vec<Member>,
+    holes: Holes,
     history: Option<Member>,
     history_until_ns: u64,
     client: reqwest::Client,
@@ -693,6 +766,7 @@ impl Querier {
             None => None,
         };
         Ok(Self {
+            holes: Holes::new(ring.members(), &ring, &config.holes)?,
             ring: Arc::new(ring),
             ingesters,
             history,
@@ -770,8 +844,9 @@ impl Querier {
         }
     }
 
-    /// Every ingester, and the history store when `earliest` is before its
-    /// end; an error when any of them failed. With replication, each
+    /// Every ingester, and the history store when the read (`span`, in ns)
+    /// starts before its end; an error when any of them failed. With
+    /// replication, an ingester with a hole in the span is not asked, each
     /// ingester answers the streams it is the chosen live owner of; an
     /// ingester that cannot be reached is left out and the others asked
     /// again, while every stream still has a live owner.
@@ -780,16 +855,19 @@ impl Querier {
         tenant: &str,
         path: &str,
         form: &str,
-        earliest: u64,
+        span: (u64, u64),
         categorized: bool,
         partial: bool,
     ) -> Result<Vec<bytes::Bytes>, Status> {
         let history = self
             .history
             .as_ref()
-            .filter(|_| earliest < self.history_until_ns);
+            .filter(|_| span.0 < self.history_until_ns);
         let replicated = self.ring.replication() > 1;
-        let mut live: Vec<usize> = (0..self.ingesters.len()).collect();
+        let all: Vec<usize> = (0..self.ingesters.len()).collect();
+        let millis = |ns: u64| i64::try_from(ns / 1_000_000).unwrap_or(i64::MAX);
+        let holes = self.holes.during(millis(span.0), millis(span.1));
+        let mut live = artemis_cluster::live::without(&self.ring, &all, &holes).unwrap_or(all);
         let mut history_body = None;
         loop {
             let asks = live.iter().map(|&member| {
@@ -859,13 +937,13 @@ impl Querier {
         read: Read,
         categorized: bool,
     ) -> Result<Value, Status> {
-        let earliest = read.earliest().unwrap_or(0);
+        let span = read.span().unwrap_or((0, u64::MAX));
         let data = match read {
             Read::Range {
                 direction, limit, ..
             } => {
                 let bodies = self
-                    .fan_out(tenant, path, form, earliest, categorized, false)
+                    .fan_out(tenant, path, form, span, categorized, false)
                     .await?;
                 merge_streams(
                     &bodies,
@@ -875,9 +953,7 @@ impl Querier {
                 )?
             }
             Read::Series { .. } => {
-                let bodies = self
-                    .fan_out(tenant, path, form, earliest, false, false)
-                    .await?;
+                let bodies = self.fan_out(tenant, path, form, span, false, false).await?;
                 let mut union: Vec<Value> = Vec::new();
                 let mut seen = std::collections::BTreeSet::new();
                 for body in &bodies {
@@ -899,9 +975,7 @@ impl Querier {
                 end,
                 step,
             } => {
-                let bodies = self
-                    .fan_out(tenant, path, form, earliest, false, true)
-                    .await?;
+                let bodies = self.fan_out(tenant, path, form, span, false, true).await?;
                 let mut partials = Vec::with_capacity(bodies.len());
                 for body in &bodies {
                     partials.push(
@@ -922,9 +996,7 @@ impl Querier {
                 return Err(Status::internal("constant reads are answered locally"));
             }
             Read::Index { kind, end, .. } => {
-                return self
-                    .read_index(tenant, path, form, earliest, kind, end)
-                    .await;
+                return self.read_index(tenant, path, form, span, kind, end).await;
             }
         };
         Ok(json!({"status": "success", "data": data}))
@@ -939,7 +1011,7 @@ impl Querier {
         tenant: &str,
         path: &str,
         form: &str,
-        earliest: u64,
+        span: (u64, u64),
         kind: api::IndexRead,
         end: u64,
     ) -> Result<Value, Status> {
@@ -949,9 +1021,7 @@ impl Querier {
         };
         match kind {
             api::IndexRead::Stats => {
-                let bodies = self
-                    .fan_out(tenant, path, form, earliest, false, false)
-                    .await?;
+                let bodies = self.fan_out(tenant, path, form, span, false, false).await?;
                 let mut parts = Vec::with_capacity(bodies.len());
                 for body in &bodies {
                     parts.push(api::parse_stats(&parse(body)?));
@@ -968,7 +1038,7 @@ impl Querier {
                     .append_pair("limit", &api::MAX_VOLUME_LIMIT.to_string())
                     .finish();
                 let bodies = self
-                    .fan_out(tenant, path, &form, earliest, false, false)
+                    .fan_out(tenant, path, &form, span, false, false)
                     .await?;
                 if step.is_some() {
                     let mut groups: BTreeMap<Labels, BTreeMap<u64, u64>> = BTreeMap::new();
@@ -1157,6 +1227,25 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_distributor_whose_disk_takes_no_writes_is_not_ready() {
+        let dir = tempfile::tempdir().unwrap();
+        let spool = dir.path().join("spool");
+        std::fs::create_dir(&spool).unwrap();
+        let mut disk = Disk::new(&spool);
+        disk.write().unwrap();
+        assert!(disk.silent() < Disk::READY_FOR);
+        // The volume is gone: the last write stays the one before.
+        std::fs::remove_dir_all(&spool).unwrap();
+        assert!(disk.write().is_err());
+        disk.began -= Disk::FAILED_AFTER + Duration::from_secs(1);
+        assert!(disk.silent() >= Disk::FAILED_AFTER);
+        // Back again, so is the distributor.
+        std::fs::create_dir(&spool).unwrap();
+        disk.write().unwrap();
+        assert!(disk.silent() < Disk::READY_FOR);
+    }
     use crate::model::Event;
 
     fn stream(name: &str, events: usize, line: usize) -> Stream {
@@ -1360,10 +1449,11 @@ mod tests {
             .position(|m| m == members.last().unwrap())
             .unwrap();
         let bodies = querier
-            .fan_out("alpha", "/loki/api/v1/series", "", 0, false, false)
+            .fan_out("alpha", "/loki/api/v1/series", "", (0, 1), false, false)
             .await
             .unwrap();
         assert_eq!(bodies.len(), 2);
+        let asks = seen.clone();
         let seen = std::mem::take(&mut *seen.lock().unwrap());
         assert_eq!(seen.len(), 4, "{seen:?}");
         let live: Vec<usize> = (0..3).filter(|m| *m != down).collect();
@@ -1375,10 +1465,38 @@ mod tests {
             assert!(seen[2..].contains(header), "{seen:?}");
         }
         assert!(seen[..2].iter().all(|h| h.ends_with(";0,1,2;b")));
+
+        // Told that it misses 1-2 s, the querier does not ask it for a read
+        // of that time, and asks all three past it.
+        let mut holed = config(2);
+        holed.holes = vec![artemis_cluster::holes::Hole {
+            ingester: members.last().unwrap().clone(),
+            from_ms: 1_000,
+            until_ms: Some(2_000),
+        }];
+        let holed = Querier::open(&holed).unwrap();
+        for (span, asked) in [
+            ((0, 1_000_000_000), 2),
+            ((1_999_999_999, u64::MAX), 2),
+            ((0, 999_999_999), 4),
+            ((2_000_000_000, u64::MAX), 4),
+        ] {
+            asks.lock().unwrap().clear();
+            let bodies = holed
+                .fan_out("alpha", "/loki/api/v1/series", "", span, false, false)
+                .await
+                .unwrap();
+            assert_eq!(bodies.len(), 2);
+            let seen = asks.lock().unwrap().clone();
+            assert_eq!(seen.len(), asked, "{span:?} {seen:?}");
+            for header in &again {
+                assert!(seen.contains(header), "{span:?} {seen:?}");
+            }
+        }
         let single = Querier::open(&config(1)).unwrap();
         assert!(
             single
-                .fan_out("alpha", "/loki/api/v1/series", "", 0, false, false)
+                .fan_out("alpha", "/loki/api/v1/series", "", (0, 1), false, false)
                 .await
                 .is_err()
         );

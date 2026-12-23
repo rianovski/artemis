@@ -95,10 +95,20 @@ func (s *Service) ImageVersions(ctx context.Context, w Workspace, r Range) (*Ima
 	cluster := quote(w.Cluster)
 	const by = "cluster, namespace, workload, container, image, image_tag, image_id"
 	b := s.newBatch(ctx, r)
-	b.instant("first", inNamespaces(w, fmt.Sprintf("min by (%s) (tfirst_over_time(artemis_container_image_info{cluster=%s}[%s]))", by, cluster, window)))
-	b.instant("last", inNamespaces(w, fmt.Sprintf("max by (%s) (tlast_over_time(artemis_container_image_info{cluster=%s}[%s]))", by, cluster, window)))
-	b.instant("tags", fmt.Sprintf(`group by (namespace, pod, service) (last_over_time(artemis_pod_tags{cluster=%s,project=%s,service!=""}[%s]))`, cluster, quote(w.Project), window))
-	b.instant("owners", inNamespaces(w, fmt.Sprintf(`max by (cluster, namespace, pod, owner_kind, owner_name) (last_over_time(artemis_pod_owner{cluster=%s}[%s]))`, cluster, window)))
+	image := "artemis_container_image_info" + nodeSelector(w)
+	tag, owner := nodeSelector(w, "project="+quote(w.Project), `service!=""`), nodeSelector(w)
+	first, last := fmt.Sprintf("tfirst_over_time(%s[%s])", image, window), fmt.Sprintf("tlast_over_time(%s[%s])", image, window)
+	tags, owners := fmt.Sprintf("last_over_time(artemis_pod_tags%s[%s])", tag, window), fmt.Sprintf("last_over_time(artemis_pod_owner%s[%s])", owner, window)
+	if b.days() {
+		first = overDays("min_over_time", dayImageFirst+nodeSelector(w), "tfirst_over_time", image, r.Duration)
+		last = overDays("max_over_time", dayImageLast+nodeSelector(w), "tlast_over_time", image, r.Duration)
+		tags = overDays("last_over_time", dayPodTags+tag, "last_over_time", "artemis_pod_tags"+tag, r.Duration)
+		owners = overDays("last_over_time", dayPodOwner+owner, "last_over_time", "artemis_pod_owner"+owner, r.Duration)
+	}
+	b.instant("first", inNamespaces(w, fmt.Sprintf("min by (%s) (%s)", by, first)))
+	b.instant("last", inNamespaces(w, fmt.Sprintf("max by (%s) (%s)", by, last)))
+	b.instant("tags", fmt.Sprintf("group by (namespace, pod, service) (%s)", tags))
+	b.instant("owners", inNamespaces(w, fmt.Sprintf("max by (cluster, namespace, pod, owner_kind, owner_name) (%s)", owners)))
 	b.instant("now", fmt.Sprintf(`group by (namespace, pod, service) (artemis_pod_tags{cluster=%s,project=%s,service!=""})`, cluster, quote(w.Project)))
 	if err := b.wait(); err != nil {
 		return nil, err

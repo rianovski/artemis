@@ -2,6 +2,18 @@
 
 Releases before 0.21.0 are described in the commit history.
 
+## Next
+
+- Database monitoring: PostgreSQL with `verify-full` or `verify-ca` sends
+  again. Since the TLS options were split it connected, then failed.
+- Database monitoring: an instance sends each database's 50 heaviest
+  statements and then every one that ran in the last day, 2000 at most, so a
+  trace finds its query. Statements of the monitoring user and of the cloud
+  provider's own users no longer take places. Texts are sent every 15 minutes.
+- Hub control: applies the rules for older traces set in Artemis Insight
+  (platform versions after 0.2.212), and a store that is down no longer keeps
+  the others from their settings.
+
 ## 0.22.0
 
 Security:

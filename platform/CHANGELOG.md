@@ -1,5 +1,31 @@
 # Changelog
 
+## Next
+
+**Before upgrading a traces store, take a backup (OPERATIONS.md). This version
+rewrites the `.rlp` files beside its blocks in a format that 0.2.212 and
+earlier do not read; those count their spans again.**
+
+- Traces: searches, facets, service pages and trace lookups read far fewer
+  spans. Each block gets a `.tcl` file with the columns searches ask for, in
+  the order of time, and rollups that answer calls, requests, errors and
+  duration quantiles. Existing blocks get theirs in the background, which
+  takes disk beside the blocks: check its use before upgrading.
+- Traces: `thin` in the runtime settings keeps, past an age, only failed and
+  unusually slow traces, examples of every endpoint and a sample. Off unless
+  set. Once it is saved, 0.2.212 and earlier do not start: save the settings
+  without it before going back.
+- Traces: a lookup by trace ID with `start` and `end` reads only the blocks
+  within an hour of them.
+- Logs: counts run on every core, and what a query counted in merged blocks is
+  kept beside them (`.tly`), so counts over days answer after the first time.
+- Logs: a distributor whose spool disk takes no writes is not ready after 20 s
+  and ends after two minutes, instead of refusing every write while Ready.
+- Metrics and logs: `[[cluster.holes]]` names the time an ingester misses, and
+  queriers read around it (docs/development/replication-plan.md).
+
+With encryption at rest on, all these files are encrypted like the blocks.
+
 ## 0.2.212
 
 **Before upgrading a traces store, take a backup (OPERATIONS.md). Once this

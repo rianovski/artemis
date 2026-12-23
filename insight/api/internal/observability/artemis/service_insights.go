@@ -169,6 +169,9 @@ type ServiceInsights struct {
 	StatusCodes        *StatusCodes     `json:"status_codes"`
 	TopStatusEndpoints []StatusEndpoint `json:"top_status_endpoints"`
 	Apdex              *Apdex           `json:"apdex"`
+	// Pending names the sources still being read: a finding from one of them
+	// may still come.
+	Pending []string `json:"pending,omitempty"`
 }
 
 func findingID(kind string, parts ...string) string {
@@ -594,10 +597,9 @@ func insightTotals(w Workspace, sel []string, r Range, prev bool, noise *noiseSe
 	if prev {
 		offset = " offset " + promDuration(r.Duration)
 	}
-	window := promDuration(r.Duration)
 	sel = withMatchers(sel, errorExclusionsFor(noise))
-	errs = fmt.Sprintf("sum(increase(%s%s[%s]%s))", callsMetric, apmSelector(w, withMatchers(sel, []string{errorSpans})...), window, offset)
-	reqs = fmt.Sprintf("sum(increase(%s%s[%s]%s))", callsMetric, apmSelector(w, sel...), window, offset)
+	errs = fmt.Sprintf("sum(%s)", callIncrease(callsMetric, apmSelector(w, withMatchers(sel, []string{errorSpans})...), "", r.Duration, offset))
+	reqs = fmt.Sprintf("sum(%s)", callIncrease(callsMetric, apmSelector(w, sel...), "", r.Duration, offset))
 	return errs, reqs
 }
 
@@ -618,11 +620,12 @@ func apdexExpr(w Workspace, sel []string, window time.Duration, offset, le strin
 		// an error is frustrated however fast it was (the Apdex rule).
 		metric, matchers = durationMetric, append(matchers, "le="+quote(le), okSpans)
 	}
-	fn := "increase"
-	if rate {
-		fn = "rate"
+	selector := apmSelector(w, matchers...)
+	expr := "sum(" + spanRate(metric, selector, "", window) + ")"
+	if !rate {
+		increase, _ := spanIncreaseAt(metric, selector, "", window, offset)
+		expr = "sum(" + increase + ")"
 	}
-	expr := fmt.Sprintf("sum(%s(%s%s[%s]%s))", fn, metric, apmSelector(w, matchers...), promDuration(window), offset)
 	if le != "" {
 		// Every request failed: none satisfied, which is 0, not no answer.
 		expr = "(" + expr + " or vector(0))"
@@ -753,12 +756,19 @@ type insightInputs struct {
 	statusCov   *time.Time
 	unavailable []string
 	checked     []string
+	pending     []string
 	unknown     bool
 }
 
 func (in *insightInputs) done(name, label string, err error) {
 	in.mu.Lock()
 	defer in.mu.Unlock()
+	for i, waiting := range in.pending {
+		if waiting == label {
+			in.pending = append(in.pending[:i:i], in.pending[i+1:]...)
+			break
+		}
+	}
 	if err == nil {
 		in.checked = append(in.checked, label)
 		return
@@ -791,8 +801,14 @@ func (s *Service) serviceInsightsRead(ctx context.Context, w Workspace, name str
 	start := end.Add(-r.Duration)
 	in := &insightInputs{}
 	var wg sync.WaitGroup
+	// The page shows each check as it lands: it used to wait for the slowest,
+	// 10-35 s on a busy service (2026-12-23).
+	started := make(chan struct{})
 	run := func(source, label string, fn func() error) {
 		wg.Add(1)
+		in.mu.Lock()
+		in.pending = append(in.pending, label)
+		in.mu.Unlock()
 		go func() {
 			defer wg.Done()
 			began := time.Now()
@@ -803,6 +819,12 @@ func (s *Service) serviceInsightsRead(ctx context.Context, w Workspace, name str
 					slog.String("check", source), slog.Duration("took", took), slog.Bool("failed", err != nil))
 			}
 			in.done(source, label, err)
+			<-started
+			in.mu.Lock()
+			defer in.mu.Unlock()
+			if len(in.pending) > 0 && len(in.checked) > 0 && !in.unknown {
+				publishPart(ctx, s.insightsFrom(w, name, group, r, noise, start, end, in))
+			}
 		}()
 	}
 
@@ -847,21 +869,28 @@ func (s *Service) serviceInsightsRead(ctx context.Context, w Workspace, name str
 		return nil
 	})
 	run("errors", "new errors", func() error {
-		page, err := s.Errors(ctx, w, r)
-		if err != nil {
-			return err
-		}
 		known, prev := false, map[string]bool{}
+		// Side by side: one after the other they were 6 s over a day (2026-12-23).
+		var earlierRead sync.WaitGroup
 		if r.Duration <= tempoMetricsMax {
 			before := Range{Key: fmt.Sprintf("abs:%d-%d", start.Add(-r.Duration).Unix(), start.Unix()), Duration: r.Duration, Step: r.Step, Window: r.Window, End: start}
-			// The range before counts only when the trace store measured all of
-			// it: an error absent from a stretch nobody measured is not new.
-			if earlier, perr := s.Errors(ctx, w, before); perr == nil && earlier.CoveredFrom == nil && earlier.measured {
-				known = true
-				for _, issue := range earlier.Issues {
-					prev[issue.ID] = true
+			earlierRead.Add(1)
+			go func() {
+				defer earlierRead.Done()
+				// The range before counts only when the trace store measured all of
+				// it: an error absent from a stretch nobody measured is not new.
+				if earlier, perr := s.Errors(ctx, w, before); perr == nil && earlier.CoveredFrom == nil && earlier.measured {
+					known = true
+					for _, issue := range earlier.Issues {
+						prev[issue.ID] = true
+					}
 				}
-			}
+			}()
+		}
+		page, err := s.Errors(ctx, w, r)
+		earlierRead.Wait()
+		if err != nil {
+			return err
 		}
 		in.mu.Lock()
 		in.issues, in.prevIssues, in.prevKnown = page.Issues, prev, known
@@ -874,12 +903,11 @@ func (s *Service) serviceInsightsRead(ctx context.Context, w Workspace, name str
 			tagMatch = "service=~" + quote(jobRunPattern(name))
 		}
 		scope := fmt.Sprintf("group by (cluster, namespace, pod) (artemis_pod_tags{cluster=%s,project=%s,%s})", quote(w.Cluster), quote(w.Project), tagMatch)
-		window := promDuration(r.Duration)
 		b := s.newBatch(ctx, r)
-		b.instant("restarts", fmt.Sprintf("(sum by (cluster, namespace, pod) (increase(kube_pod_container_status_restarts_total{cluster=%s}[%s]))) * on (cluster, namespace, pod) group_left() %s > 0",
-			quote(w.Cluster), window, scope))
-		b.instant("oom", fmt.Sprintf("(sum by (cluster, namespace, pod) (increase(container_oom_events_total{cluster=%s,container!=\"\",container!=\"POD\"}[%s]))) * on (cluster, namespace, pod) group_left() %s > 0",
-			quote(w.Cluster), window, scope))
+		b.instant("restarts", fmt.Sprintf("(sum by (cluster, namespace, pod) (%s)) * on (cluster, namespace, pod) group_left() %s > 0",
+			restartsOver(w, r.Duration), scope))
+		b.instant("oom", fmt.Sprintf("(sum by (cluster, namespace, pod) (%s)) * on (cluster, namespace, pod) group_left() %s > 0",
+			oomKills(w, r.Duration, b.days()), scope))
 		if err := b.wait(); err != nil {
 			return err
 		}
@@ -932,7 +960,9 @@ func (s *Service) serviceInsightsRead(ctx context.Context, w Workspace, name str
 			span = tempoMetricsMax
 		}
 		from := end.Add(-span)
-		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		// The page shows the other checks meanwhile: at 10 s a week of a busy
+		// service was given up on (2026-12-23).
+		ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 		defer cancel()
 		base := "{ " + traceQLWorkspace(w) + " && " + traceServiceCond(name, group) + " && kind=server"
 		exclude := traceQLExclusionFor(noise)
@@ -989,6 +1019,7 @@ func (s *Service) serviceInsightsRead(ctx context.Context, w Workspace, name str
 		in.mu.Unlock()
 		return nil
 	})
+	close(started)
 	wg.Wait()
 
 	if in.unknown {
@@ -997,9 +1028,22 @@ func (s *Service) serviceInsightsRead(ctx context.Context, w Workspace, name str
 	if len(in.checked) == 0 {
 		return nil, fmt.Errorf("artemis: service insights: no source could be read")
 	}
+	out := s.insightsFrom(w, name, group, r, noise, start, end, in)
+	// Every check is in: the page shows them while the requests behind the
+	// findings are looked up, which took up to 6 s more (2026-12-23).
+	shown := *out
+	shown.Findings = append([]Finding{}, out.Findings...)
+	publishPart(ctx, &shown)
+	s.attachSampleTraces(ctx, w, name, group, r, out.Findings)
+	return out, nil
+}
+
+// insightsFrom is the answer from the sources read so far. The caller holds
+// in.mu, or every source has been read.
+func (s *Service) insightsFrom(w Workspace, name string, group bool, r Range, noise *noiseSet, start, end time.Time, in *insightInputs) *ServiceInsights {
 	sort.Strings(in.unavailable)
 	out := &ServiceInsights{Workspace: w, Range: r.Key, GeneratedAt: end.UTC(), Service: name, Findings: []Finding{},
-		Checked: in.checked, Unavailable: append([]string{}, in.unavailable...), TopStatusEndpoints: []StatusEndpoint{}}
+		Checked: append([]string{}, in.checked...), Unavailable: append([]string{}, in.unavailable...), Pending: append([]string(nil), in.pending...), TopStatusEndpoints: []StatusEndpoint{}}
 	sort.Strings(out.Checked)
 
 	all := []Finding{}
@@ -1016,7 +1060,8 @@ func (s *Service) serviceInsightsRead(ctx context.Context, w Workspace, name str
 		faulty = faultyDeploymentFindings(in.detail.Deployments)
 	}
 	all = append(all, faulty...)
-	if in.detail != nil {
+	// Asked for once: it starts joining the endpoints that have no breakdown.
+	if in.detail != nil && len(in.pending) == 0 {
 		all = append(all, s.repeatedCallFindings(w, name, in.detail.Endpoints, r)...)
 	}
 	for _, f := range versionFindings(name, in.versions, all, end) {
@@ -1026,7 +1071,6 @@ func (s *Service) serviceInsightsRead(ctx context.Context, w Workspace, name str
 		}
 	}
 	out.Findings = rankFindings(all)
-	s.attachSampleTraces(ctx, w, name, group, r, out.Findings)
 
 	if in.statusRows != nil || in.topRows != nil || hasString(out.Checked, "status codes") {
 		rows, top, span := in.statusRows, in.topRows, in.statusSpan
@@ -1050,7 +1094,7 @@ func (s *Service) serviceInsightsRead(ctx context.Context, w Workspace, name str
 		out.TopStatusEndpoints = topStatusEndpoints(top, span, noise)
 	}
 	out.Apdex = in.apdex
-	return out, nil
+	return out
 }
 
 func hasString(list []string, item string) bool {

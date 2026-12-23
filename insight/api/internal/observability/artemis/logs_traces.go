@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,7 +32,7 @@ type LogsTraces interface {
 	LokiVector(ctx context.Context, query string, at time.Time) ([]Sample, error)
 	LokiLabelValues(ctx context.Context, name, selector string, start, end time.Time) ([]string, error)
 	TempoSearch(ctx context.Context, traceQL string, start, end time.Time, limit int) ([]TraceSummary, error)
-	TempoTrace(ctx context.Context, traceID string) (*OTLPTrace, error)
+	TempoTrace(ctx context.Context, traceID string, when TraceTime) (*OTLPTrace, error)
 	TempoMetrics(ctx context.Context, traceQL string, start, end time.Time, step time.Duration) ([]Series, error)
 }
 
@@ -419,12 +420,33 @@ func spanIDHex(id string) string {
 // ValidTraceID reports whether id looks like a trace id.
 func ValidTraceID(id string) bool { return traceIDPattern.MatchString(id) }
 
-func (c *Client) TempoTrace(ctx context.Context, traceID string) (*OTLPTrace, error) {
+// TraceTime is when a trace ran, as a search told. The store then reads only
+// what it holds around that time (an hour either side) instead of looking in
+// every block it keeps: 2-6 s a trace (2026-12-22). Zero reads everything,
+// for a trace known by its id alone.
+type TraceTime struct{ From, To time.Time }
+
+// when is the time of a trace a search found.
+func (t TraceSummary) when() TraceTime {
+	if t.Start.IsZero() {
+		return TraceTime{}
+	}
+	return TraceTime{From: t.Start, To: t.Start.Add(time.Duration(t.DurationMs * float64(time.Millisecond)))}
+}
+
+func (t TraceTime) query() string {
+	if t.From.IsZero() || t.To.Before(t.From) {
+		return ""
+	}
+	return "?" + url.Values{"start": {strconv.FormatInt(t.From.Unix(), 10)}, "end": {strconv.FormatInt(tempoEnd(t.To).Unix(), 10)}}.Encode()
+}
+
+func (c *Client) TempoTrace(ctx context.Context, traceID string, when TraceTime) (*OTLPTrace, error) {
 	if !ValidTraceID(traceID) {
 		return nil, ErrNotFound
 	}
 	var trace OTLPTrace
-	if err := c.getJSON(ctx, c.sibling("tempo")+"/api/v2/traces/"+traceID, &trace); err != nil {
+	if err := c.getJSON(ctx, c.sibling("tempo")+"/api/v2/traces/"+traceID+when.query(), &trace); err != nil {
 		return nil, err
 	}
 	return &trace, nil
@@ -551,14 +573,24 @@ func (f LogFilter) readsLines(pipeline string) bool {
 	return pipeline != "" || f.Text != "" || f.Level != "" || f.TraceID != ""
 }
 
-func logSelector(w Workspace, f LogFilter) string {
+func logSelector(w Workspace, f LogFilter) string { return logSelectorBy(w, f, "") }
+
+// logSelectorBy is logSelector for a count grouped by one label. The status
+// stage reads every line of the range (22 s for 6 h of a busy project, 0.7 s
+// without it, 2026-12-23), so it is there only when a level is asked for:
+// by the filter, by the search or as the group. The rows of a list get the
+// same rule from toLines.
+func logSelectorBy(w Workspace, f LogFilter, by string) string {
 	query, pipeline := logStreams(w, f)
 	if f.Text != "" {
 		query += " |= " + quote(f.Text)
 	}
 	// Before any level filter, so a 404 logged at info is found, counted and
 	// shown as warn the same way everywhere.
-	query += statusLevelStage + pipeline
+	if f.Level != "" || pipeline != "" || by == "detected_level" {
+		query += statusLevelStage
+	}
+	query += pipeline
 	if f.Level != "" {
 		query += levelFilter(f.Level)
 	}
@@ -595,6 +627,9 @@ type Logs struct {
 	// VolumePartial: the chart or the service list could not be read in
 	// time; the lines stand without them.
 	VolumePartial bool `json:"volume_partial,omitempty"`
+	// Pending names the parts still being read: volume (the chart and the
+	// service list).
+	Pending []string `json:"pending,omitempty"`
 	ListPage
 }
 
@@ -631,7 +666,7 @@ func (s *Service) logVolume(ctx context.Context, w Workspace, r Range, f LogFilt
 		lines = total[0].Value
 	}
 	if err == nil && lines <= levelVolumeLines {
-		series, err := s.lt.LokiMatrix(ctx, fmt.Sprintf("sum by (detected_level) (count_over_time(%s [%s]))", logSelector(w, f), promDuration(r.Step)), start, end, r.Step)
+		series, err := s.lt.LokiMatrix(ctx, fmt.Sprintf("sum by (detected_level) (count_over_time(%s [%s]))", logSelectorBy(w, f, "detected_level"), promDuration(r.Step)), start, end, r.Step)
 		if err == nil {
 			return named(series, "detected_level", 1), true, "", nil
 		}
@@ -746,6 +781,21 @@ func (s *Service) logsRead(ctx context.Context, w Workspace, r Range, f LogFilte
 	// deadline, so a busy store shows lines rather than nothing (2026-12-10:
 	// the hour's volume took over 30 s on a saturated ingester).
 	var volErr, svcErr error
+	// The newest lines of a month are there in a second, their count per step
+	// takes seven (2026-12-23): the page gets the lines first.
+	listed := func(streams []LogStream) *Logs {
+		out := &Logs{Workspace: w, Range: r.Key, GeneratedAt: end.UTC(), Lines: toLines(streams), Volume: []NamedSeries{}, Services: []string{}}
+		if len(out.Lines) > maxLogLines {
+			out.Lines = out.Lines[:maxLogLines]
+		}
+		out.Truncated = len(out.Lines) == maxLogLines
+		var oldest time.Time
+		if n := len(out.Lines); n > 0 {
+			oldest = out.Lines[n-1].Time
+		}
+		out.ListPage = newListPage(start, oldest, out.Truncated)
+		return out
+	}
 	err := parallel(
 		func() (err error) {
 			lctx, cancel := ctx, context.CancelFunc(func() {})
@@ -754,6 +804,11 @@ func (s *Service) logsRead(ctx context.Context, w Workspace, r Range, f LogFilte
 			}
 			defer cancel()
 			streams, err = s.lt.LokiStreams(lctx, query, start, pageEnd, maxLogLines)
+			if err == nil && !older {
+				part := listed(streams)
+				part.Pending = []string{"volume"}
+				publishPart(ctx, part)
+			}
 			return
 		},
 		// An older page only adds lines: the chart and the service list are the first page's.
@@ -781,19 +836,10 @@ func (s *Service) logsRead(ctx context.Context, w Workspace, r Range, f LogFilte
 	if err != nil {
 		return nil, err
 	}
-	out := &Logs{Workspace: w, Range: r.Key, GeneratedAt: end.UTC(), Lines: toLines(streams), Services: []string{}}
-	if len(out.Lines) > maxLogLines {
-		out.Lines = out.Lines[:maxLogLines]
-	}
-	out.Truncated = len(out.Lines) == maxLogLines
-	var oldest time.Time
-	if n := len(out.Lines); n > 0 {
-		oldest = out.Lines[n-1].Time
-	}
-	out.ListPage = newListPage(start, oldest, out.Truncated)
-	out.Volume, out.VolumeByLevel, out.VolumeNote = vol, byLevel, note
-	if out.Volume == nil {
-		out.Volume = []NamedSeries{}
+	out := listed(streams)
+	out.VolumeByLevel, out.VolumeNote = byLevel, note
+	if vol != nil {
+		out.Volume = vol
 	}
 	for _, name := range svc {
 		if name != "" && name != "unknown_service" {
@@ -849,6 +895,25 @@ func (f TraceFilter) skipsPolls() bool {
 	}
 	q := strings.ToLower(f.Query)
 	return !strings.Contains(q, "operation:") && !strings.Contains(q, "resource:") && !strings.Contains(q, "duration:")
+}
+
+// A trace of one span, under loneSpanMs and without an error, is a connection
+// check or a pool's query with no request around it. The Traces page folds
+// these away unless something is searched for (isStray in the web app).
+const (
+	loneSpanMs    = 5
+	workCondition = "(duration >= 5ms || status = error)"
+	// workPerSlice is how many traces that did some work a busy slice adds.
+	workPerSlice = 30
+)
+
+func (t TraceSummary) loneSpan() bool {
+	return t.Spans <= 1 && t.Errors == 0 && t.DurationMs < loneSpanMs
+}
+
+// foldsLoneSpans: only the list the page opens on folds them away.
+func (f TraceFilter) foldsLoneSpans() bool {
+	return f.Service == "" && !f.ErrorsOnly && f.MinMs == 0 && strings.TrimSpace(f.Query) == ""
 }
 
 // queryConditions parses the filter's search; Traces checks it first.
@@ -958,6 +1023,17 @@ func (s *Service) tracesRead(ctx context.Context, w Workspace, r Range, f TraceF
 			}
 			got = append(got, list...)
 		}
+		// A busy slice's few places go mostly to lone quick spans, which the
+		// page folds away (of 200 traces read, 46 were listed, 2026-12-23):
+		// such a slice is asked again for the traces that did some work.
+		if f.foldsLoneSpans() && len(got) >= limit && slices.ContainsFunc(got, TraceSummary.loneSpan) {
+			list, err := s.lt.TempoSearch(ctx, strings.TrimSuffix(base, " }")+" && "+workCondition+" }"+traceSelect, from, to, workPerSlice)
+			if err != nil {
+				// The slice was read: it is listed as it is.
+				return got, nil
+			}
+			got = append(got, list...)
+		}
 		return got, nil
 	}
 	page := func(list []TraceSummary, sample TraceSample) *Traces {
@@ -1018,7 +1094,7 @@ func traceIDSearch(query string) string {
 // time (the id says which trace; the range does not narrow it).
 func (s *Service) traceByID(ctx context.Context, w Workspace, r Range, id string) (*Traces, error) {
 	out := &Traces{Workspace: w, Range: r.Key, GeneratedAt: s.endOf(r).UTC(), Traces: []TraceSummary{}}
-	detail, err := s.TraceDetail(ctx, w, id)
+	detail, err := s.traceSpans(ctx, w, id)
 	if errors.Is(err, ErrNotFound) {
 		return out, nil
 	}
@@ -1160,10 +1236,58 @@ func (s *Service) TraceDetail(ctx context.Context, w Workspace, traceID string) 
 	return value.(*TraceDetail), nil
 }
 
+// traceSpans is the waterfall of a trace alone, for the reads that need none
+// of the logs a trace page waits for beside it (up to traceExtrasTimeout).
+func (s *Service) traceSpans(ctx context.Context, w Workspace, traceID string) (*TraceDetail, error) {
+	if s.lt == nil {
+		return nil, ErrLogsUnavailable
+	}
+	traceID = NormalizeTraceID(traceID)
+	if !ValidTraceID(traceID) {
+		return nil, ErrNotFound
+	}
+	key := "trace-spans|" + w.Key() + "|" + traceID
+	value, err := s.sharedFresh(withoutWarming(ctx), key, Range{}, cacheTTL, 0, func(ctx context.Context) (any, error) { return s.traceSpansRead(ctx, w, traceID) })
+	if err != nil {
+		return nil, err
+	}
+	return value.(*TraceDetail), nil
+}
+
 // traceDetailRead reads the trace, publishes its waterfall and then reads the
 // logs and the percentile beside it.
 func (s *Service) traceDetailRead(ctx context.Context, w Workspace, traceID string) (*TraceDetail, error) {
-	trace, err := s.lt.TempoTrace(ctx, traceID)
+	spans, err := s.traceSpans(ctx, w, traceID)
+	if err != nil {
+		return nil, err
+	}
+	waterfall, whole := *spans, *spans
+	out := &whole
+	waterfall.LogsPending = true
+	publishPart(ctx, &waterfall)
+	// The percentile and the logs are extras: they run beside each other
+	// under their own deadline, so a slow Loki or Prometheus never holds the
+	// waterfall (it once held it for the client's 30 s timeout).
+	extras, cancel := context.WithTimeout(ctx, traceExtrasTimeout)
+	defer cancel()
+	var wg sync.WaitGroup
+	if root := out.Spans[0]; root.Kind == "server" || root.Kind == "consumer" {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			out.RootPercentile = s.spanPercentile(extras, w, root.Service, root.Name, root.DurationMs, out.Start)
+		}()
+	}
+	// Logs around the trace, by trace id; a failure leaves the waterfall alone.
+	from, to := out.Start.Add(-time.Minute), out.Start.Add(time.Duration(out.DurationMs*float64(time.Millisecond))+time.Minute)
+	out.Logs = s.traceLogs(extras, w, traceID, from, to)
+	out.NearbyLogs = s.nearbyLogs(extras, w, out)
+	wg.Wait()
+	return out, nil
+}
+
+func (s *Service) traceSpansRead(ctx context.Context, w Workspace, traceID string) (*TraceDetail, error) {
+	trace, err := s.lt.TempoTrace(ctx, traceID, TraceTime{})
 	if err != nil {
 		return nil, err
 	}
@@ -1275,27 +1399,6 @@ func (s *Service) traceDetailRead(ctx context.Context, w Workspace, traceID stri
 		walk(root, 0)
 	}
 	selfTimes(out.Spans)
-	waterfall := *out
-	waterfall.LogsPending = true
-	publishPart(ctx, &waterfall)
-	// The percentile and the logs are extras: they run beside each other
-	// under their own deadline, so a slow Loki or Prometheus never holds the
-	// waterfall (it once held it for the client's 30 s timeout).
-	extras, cancel := context.WithTimeout(ctx, traceExtrasTimeout)
-	defer cancel()
-	var wg sync.WaitGroup
-	if root := out.Spans[0]; root.Kind == "server" || root.Kind == "consumer" {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			out.RootPercentile = s.spanPercentile(extras, w, root.Service, root.Name, root.DurationMs, out.Start)
-		}()
-	}
-	// Logs around the trace, by trace id; a failure leaves the waterfall alone.
-	from, to := out.Start.Add(-time.Minute), out.Start.Add(time.Duration(out.DurationMs*float64(time.Millisecond))+time.Minute)
-	out.Logs = s.traceLogs(extras, w, traceID, from, to)
-	out.NearbyLogs = s.nearbyLogs(extras, w, out)
-	wg.Wait()
 	return out, nil
 }
 
@@ -1469,6 +1572,9 @@ type RUM struct {
 	Systems    []NameCount   `json:"systems"`
 	// FailedTotal counts every failed request in the range; Failed lists the latest 50.
 	FailedTotal float64 `json:"failed_total"`
+	// Pending names the parts still being read: apps, exceptions, failed,
+	// pages, sessions, vitals.
+	Pending []string `json:"pending,omitempty"`
 }
 
 // countsBy reads a vector into counts by one label, largest first; an empty
@@ -1572,85 +1678,143 @@ func (s *Service) rumRead(ctx context.Context, w Workspace, r Range) (*RUM, erro
 	step := promDuration(r.Step)
 	trend := make([][]Series, 3) // LCP, INP, CLS
 	navigation := `kind="event" |~ "faro.performance.navigation|view_changed"`
+	var (
+		mu   sync.Mutex
+		left = map[string]int{} // reads to come, by part of the page
+	)
+	build := func() *RUM {
+		out := s.rumFrom(w, r, end, rumReads{counts: counts, apps: apps, activity: activity, exceptions: exceptions, fail: fail, sessions: sessions, views: views,
+			pages: pages, browsers: browsers, systems: systems, failTotal: failTotal, vitals: vitalValues, trend: trend})
+		for name := range left {
+			out.Pending = append(out.Pending, name)
+		}
+		sort.Strings(out.Pending)
+		return out
+	}
+	// What each event holds is read from its line: over a month that takes a
+	// minute, the counts by kind seconds (2026-12-23). The page is given each
+	// part as it lands, after the counts, which say whether there is anything.
+	part := func(name string, read func() (func(), error)) func() error {
+		left[name]++
+		return func() error {
+			fill, err := read()
+			if err != nil {
+				return err
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			fill()
+			if left[name]--; left[name] == 0 {
+				delete(left, name)
+				if left["counts"] == 0 && len(left) > 0 {
+					publishPart(ctx, build())
+				}
+			}
+			return nil
+		}
+	}
+	counted := []func() error{
+		part("counts", func() (func(), error) {
+			got, err := s.lt.LokiVector(ctx, fmt.Sprintf(`sum by (kind) (count_over_time(%s [%s]))`, base, window), end)
+			return func() { counts = got }, err
+		}),
+		part("counts", func() (func(), error) {
+			got, err := s.lt.LokiMatrix(ctx, fmt.Sprintf(`sum by (kind) (count_over_time(%s [%s]))`, base, promDuration(r.Step)), start, end, r.Step)
+			return func() { activity = got }, err
+		}),
+	}
 	funcs := []func() error{
-		func() (err error) {
-			sessions, err = s.lt.LokiMatrix(ctx, fmt.Sprintf(`count(sum by (session_id) (count_over_time(%s | logfmt | __error__="" | session_id!="" [%s])))`, base, step), start, end, r.Step)
-			return
-		},
-		func() (err error) {
-			views, err = s.lt.LokiMatrix(ctx, fmt.Sprintf(`sum(count_over_time(%s | %s [%s]))`, base, navigation, step), start, end, r.Step)
-			return
-		},
-		func() (err error) {
+		part("sessions", func() (func(), error) {
+			got, err := s.lt.LokiMatrix(ctx, fmt.Sprintf(`count(sum by (session_id) (count_over_time(%s | logfmt | __error__="" | session_id!="" [%s])))`, base, step), start, end, r.Step)
+			return func() { sessions = got }, err
+		}),
+		part("pages", func() (func(), error) {
+			got, err := s.lt.LokiMatrix(ctx, fmt.Sprintf(`sum(count_over_time(%s | %s [%s]))`, base, navigation, step), start, end, r.Step)
+			return func() { views = got }, err
+		}),
+		part("pages", func() (func(), error) {
 			// Page views per page, like the Page views counter, not every event a page sent.
-			pages, err = s.lt.LokiVector(ctx, fmt.Sprintf(`topk(30, sum by (page_url) (count_over_time(%s | %s | logfmt | __error__="" | page_url!="" [%s])))`, base, navigation, window), end)
-			return
-		},
-		func() (err error) {
-			browsers, err = s.lt.LokiVector(ctx, fmt.Sprintf(`count by (browser_name) (sum by (browser_name, session_id) (count_over_time(%s | logfmt | __error__="" | session_id!="" [%s])))`, base, window), end)
-			return
-		},
-		func() (err error) {
-			systems, err = s.lt.LokiVector(ctx, fmt.Sprintf(`count by (browser_os) (sum by (browser_os, session_id) (count_over_time(%s | logfmt | __error__="" | session_id!="" [%s])))`, base, window), end)
-			return
-		},
-		func() (err error) {
-			failTotal, err = s.lt.LokiVector(ctx, fmt.Sprintf(`sum(count_over_time(%s | kind="event" | logfmt | __error__="" | event_data_http_response_status_code >= 400 or event_data_responseStatus >= 400 | __error__="" [%s]))`, base, window), end)
-			return
-		},
-		func() (err error) {
-			counts, err = s.lt.LokiVector(ctx, fmt.Sprintf(`sum by (kind) (count_over_time(%s [%s]))`, base, window), end)
-			return
-		},
-		func() (err error) {
+			got, err := s.lt.LokiVector(ctx, fmt.Sprintf(`topk(30, sum by (page_url) (count_over_time(%s | %s | logfmt | __error__="" | page_url!="" [%s])))`, base, navigation, window), end)
+			return func() { pages = got }, err
+		}),
+		part("sessions", func() (func(), error) {
+			got, err := s.lt.LokiVector(ctx, fmt.Sprintf(`count by (browser_name) (sum by (browser_name, session_id) (count_over_time(%s | logfmt | __error__="" | session_id!="" [%s])))`, base, window), end)
+			return func() { browsers = got }, err
+		}),
+		part("sessions", func() (func(), error) {
+			got, err := s.lt.LokiVector(ctx, fmt.Sprintf(`count by (browser_os) (sum by (browser_os, session_id) (count_over_time(%s | logfmt | __error__="" | session_id!="" [%s])))`, base, window), end)
+			return func() { systems = got }, err
+		}),
+		part("failed", func() (func(), error) {
+			got, err := s.lt.LokiVector(ctx, fmt.Sprintf(`sum(count_over_time(%s | kind="event" | logfmt | __error__="" | event_data_http_response_status_code >= 400 or event_data_responseStatus >= 400 | __error__="" [%s]))`, base, window), end)
+			return func() { failTotal = got }, err
+		}),
+		part("apps", func() (func(), error) {
 			// The frontend a line names (app_component) when one key serves several, as the explorer does.
-			apps, err = s.lt.LokiVector(ctx, fmt.Sprintf(`sum by (service_name, app_component) (count_over_time(%s | logfmt | __error__="" [%s]))`, base, window), end)
-			return
-		},
-		func() (err error) {
-			activity, err = s.lt.LokiMatrix(ctx, fmt.Sprintf(`sum by (kind) (count_over_time(%s [%s]))`, base, promDuration(r.Step)), start, end, r.Step)
-			return
-		},
-		func() (err error) {
-			exceptions, err = s.lt.LokiStreams(ctx, base+` | kind="exception"`, start, end, 50)
-			return
-		},
-		func() (err error) {
+			got, err := s.lt.LokiVector(ctx, fmt.Sprintf(`sum by (service_name, app_component) (count_over_time(%s | logfmt | __error__="" [%s]))`, base, window), end)
+			return func() { apps = got }, err
+		}),
+		part("exceptions", func() (func(), error) {
+			got, err := s.lt.LokiStreams(ctx, base+` | kind="exception"`, start, end, 50)
+			return func() { exceptions = got }, err
+		}),
+		part("failed", func() (func(), error) {
 			// Any request the browser saw fail (fetch, XHR, a document), as the explorer counts them.
-			fail, err = s.lt.LokiStreams(ctx, base+` | kind="event" | logfmt | event_data_http_response_status_code >= 400 or event_data_responseStatus >= 400`, start, end, 50)
-			return
-		},
+			got, err := s.lt.LokiStreams(ctx, base+` | kind="event" | logfmt | event_data_http_response_status_code >= 400 or event_data_responseStatus >= 400`, start, end, 50)
+			return func() { fail = got }, err
+		}),
 	}
 	for i, v := range vitals[:3] {
 		i, v := i, v
-		funcs = append(funcs, func() (err error) {
+		funcs = append(funcs, part("vitals", func() (func(), error) {
 			// One p75 over every page's measurements ("by ()"), not the worst page's.
 			q := fmt.Sprintf(`quantile_over_time(0.75, %s | kind="measurement" | logfmt | type="web-vitals" | unwrap %s | __error__="" [%s]) by ()`, base, v.field, step)
-			trend[i], err = s.lt.LokiMatrix(ctx, q, start, end, r.Step)
-			return
-		})
+			got, err := s.lt.LokiMatrix(ctx, q, start, end, r.Step)
+			return func() { trend[i] = got }, err
+		}))
 	}
 	for i, v := range vitals {
 		i, v := i, v
-		funcs = append(funcs, func() (err error) {
+		funcs = append(funcs, part("vitals", func() (func(), error) {
 			q := fmt.Sprintf(`quantile_over_time(0.75, %s | kind="measurement" | logfmt | type="web-vitals" | unwrap %s | __error__="" [%s]) by ()`, base, v.field, window)
-			vitalValues[i], err = s.lt.LokiVector(ctx, q, end)
-			return
-		})
+			got, err := s.lt.LokiVector(ctx, q, end)
+			return func() { vitalValues[i] = got }, err
+		}))
+	}
+	if r.Duration > 7*24*time.Hour && partsWanted(ctx) {
+		// Beside the reads of every line these took 24 s of a month, alone 4.
+		if err := parallel(counted...); err != nil {
+			return nil, err
+		}
+	} else {
+		funcs = append(funcs, counted...)
 	}
 	if err := parallel(funcs...); err != nil {
 		return nil, err
 	}
+	return build(), nil
+}
+
+// rumReads is what rumRead has read so far.
+type rumReads struct {
+	counts, apps, pages, browsers, systems, failTotal []Sample
+	activity, sessions, views                         []Series
+	exceptions, fail                                  []LogStream
+	vitals                                            [][]Sample
+	trend                                             [][]Series // LCP, INP, CLS
+}
+
+func (s *Service) rumFrom(w Workspace, r Range, end time.Time, in rumReads) *RUM {
 	out := &RUM{Workspace: w, Range: r.Key, GeneratedAt: end.UTC(), Apps: []string{}, Vitals: []Vital{}, Counts: []NameCount{}, Exceptions: []RumEvent{}, Failed: []RumEvent{},
-		Sessions: named(sessions, "", 1), PageViews: named(views, "", 1), VitalTrend: []NamedSeries{}, TopPages: []NameCount{},
-		Browsers: countsBy(browsers, "browser_name"), Systems: countsBy(systems, "browser_os")}
-	for i, series := range trend {
+		Sessions: named(in.sessions, "", 1), PageViews: named(in.views, "", 1), VitalTrend: []NamedSeries{}, TopPages: []NameCount{},
+		Browsers: countsBy(in.browsers, "browser_name"), Systems: countsBy(in.systems, "browser_os")}
+	for i, series := range in.trend {
 		for _, line := range named(series, "", 1) {
 			out.VitalTrend = append(out.VitalTrend, NamedSeries{Name: vitals[i].name, Points: line.Points})
 		}
 	}
 	byPage := map[string]float64{}
-	for _, sample := range pages {
+	for _, sample := range in.pages {
 		if page := rumPageURL(sample.Labels["page_url"]); page != "" {
 			byPage[page] += sample.Value
 		}
@@ -1665,7 +1829,7 @@ func (s *Service) rumRead(ctx context.Context, w Workspace, r Range) (*RUM, erro
 		out.TopPages = out.TopPages[:10]
 	}
 	seenApp := map[string]bool{}
-	for _, sample := range apps {
+	for _, sample := range in.apps {
 		name := sample.Labels["service_name"]
 		if c := sample.Labels["app_component"]; c != "" && ValidLabel(c) {
 			name = c
@@ -1679,7 +1843,7 @@ func (s *Service) rumRead(ctx context.Context, w Workspace, r Range) (*RUM, erro
 	for i, v := range vitals {
 		vital := Vital{Name: v.name, Unit: v.unit}
 		best := -1.0
-		for _, sample := range vitalValues[i] {
+		for _, sample := range in.vitals[i] {
 			if n := number(sample.Value); n != nil && *n > best {
 				best = *n
 			}
@@ -1690,17 +1854,17 @@ func (s *Service) rumRead(ctx context.Context, w Workspace, r Range) (*RUM, erro
 		}
 		out.Vitals = append(out.Vitals, vital)
 	}
-	for _, sample := range failTotal {
+	for _, sample := range in.failTotal {
 		out.FailedTotal += sample.Value
 	}
 	if n := float64(len(out.Failed)); n > out.FailedTotal {
 		out.FailedTotal = n
 	}
-	for _, sample := range counts {
+	for _, sample := range in.counts {
 		out.Counts = append(out.Counts, NameCount{Name: sample.Labels["kind"], Count: sample.Value})
 	}
 	sort.Slice(out.Counts, func(i, j int) bool { return out.Counts[i].Name < out.Counts[j].Name })
-	out.Activity = named(activity, "kind", 1)
+	out.Activity = named(in.activity, "kind", 1)
 	event := func(stream LogStream, entry LogEntry, kind, message string) RumEvent {
 		page := logfmtValue(entry.Line, "page_url")
 		if page == "" {
@@ -1716,7 +1880,7 @@ func (s *Service) rumRead(ctx context.Context, w Workspace, r Range) (*RUM, erro
 		}
 		return RumEvent{Time: entry.Time, App: rumApp(stream.Labels["service_name"], entry.Line), Kind: kind, Message: message, Page: page, TraceID: trace, Session: session}
 	}
-	for _, stream := range exceptions {
+	for _, stream := range in.exceptions {
 		for _, entry := range stream.Lines {
 			message := logfmtValue(entry.Line, "value")
 			if t := logfmtValue(entry.Line, "type"); t != "" {
@@ -1725,7 +1889,7 @@ func (s *Service) rumRead(ctx context.Context, w Workspace, r Range) (*RUM, erro
 			out.Exceptions = append(out.Exceptions, event(stream, entry, "exception", message))
 		}
 	}
-	for _, stream := range fail {
+	for _, stream := range in.fail {
 		for _, entry := range stream.Lines {
 			status := firstRumField(entry.Line, "event_data_http.response.status_code", "event_data_http_response_status_code", "event_data_responseStatus")
 			method := firstRumField(entry.Line, "event_data_http.request.method", "event_data_http_request_method")
@@ -1741,42 +1905,5 @@ func (s *Service) rumRead(ctx context.Context, w Workspace, r Range) (*RUM, erro
 	for _, list := range []*[]RumEvent{&out.Exceptions, &out.Failed} {
 		sort.SliceStable(*list, func(i, j int) bool { return (*list)[i].Time.After((*list)[j].Time) })
 	}
-	return out, nil
-}
-
-// --- Statement text for the database page ---
-
-// statementTexts maps query ids to the normalized text the database agent
-// logged (literals are redacted by the agent). Best effort: any failure
-// leaves the ids without text.
-func (s *Service) statementTexts(ctx context.Context, w Workspace, ids []string) map[string]string {
-	texts := map[string]string{}
-	if s.lt == nil || len(ids) == 0 {
-		return texts
-	}
-	pattern := []string{}
-	for _, id := range ids {
-		if isQueryID(id) {
-			pattern = append(pattern, regexp.QuoteMeta(id))
-		}
-	}
-	if len(pattern) == 0 {
-		return texts
-	}
-	end := s.now()
-	// op is structured metadata: filtered in the pipeline, not the selector.
-	query := fmt.Sprintf(`{cluster=%s, project=%s, source="dbo"} | op="query_association" | logfmt | queryid=~"^(%s)$"`, quote(w.Cluster), quote(w.Project), strings.Join(pattern, "|"))
-	streams, err := s.lt.LokiStreams(ctx, query, end.Add(-24*time.Hour), end, 1000)
-	if err != nil {
-		return texts
-	}
-	for _, stream := range streams {
-		for _, entry := range stream.Lines {
-			id, text := logfmtValue(entry.Line, "queryid"), logfmtValue(entry.Line, "querytext")
-			if id != "" && text != "" && texts[id] == "" {
-				texts[id] = text
-			}
-		}
-	}
-	return texts
+	return out
 }

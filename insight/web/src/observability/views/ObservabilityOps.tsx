@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState, type FormEvent, type JSX } from "react";
+import { isPending } from "../domain/staleAge.ts";
 import { explainAnomaly, explainEvent } from "../domain/observabilityExplain.ts";
 import { ExplainCard } from "./observabilityErrorParts.tsx";
 import { Icon } from "../components/Icon.tsx";
@@ -291,7 +292,8 @@ export function EventsTab({ api, workspace, range, tick, onOpen }: TabProps & { 
     <div className="obs-explorer-main">
       <QueryBar value={search} onSubmit={setSearch} facets={Object.fromEntries(facets.map((f) => [f.key, f.values.map((v) => v.value)]))} placeholder="e.g. kind:k8s -namespace:kube-system BackOff" />
       <EventBars series={eventSeries(shown, data.range)} range={data.range} hint={`${shown.length} of ${data.events.length} events`} />
-      {!shown.length ? <p className="muted obs-empty">{data.events.length ? "No events match the search." : "No events in this range."}</p> : <Paged rows={shown} reset={search}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell">
+      {isPending(data) && <p className="muted"><span className="obs-chip" role="status">Reading more…</span> New versions and anomalies are still being read.</p>}
+      {!shown.length ? <p className="muted obs-empty">{data.events.length ? "No events match the search." : isPending(data) ? "No events so far." : "No events in this range."}</p> : <Paged rows={shown} reset={search}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell">
         <table className="ui-analytics-table obs-table obs-events">
           <thead><tr><th>Time</th><th>Type</th><th>Event</th><th>Namespace / service</th></tr></thead>
           <tbody>{page.map((e, index) => <tr key={index} className={`obs-row-open obs-event-row is-${e.severity}`} onClick={() => setOpen(e)}>

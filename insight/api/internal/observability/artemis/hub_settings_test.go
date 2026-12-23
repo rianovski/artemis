@@ -156,3 +156,35 @@ func TestHubAutoGrowth(t *testing.T) {
 		t.Errorf("cap below the size accepted: %v", err)
 	}
 }
+
+func TestHubTraceThinValidation(t *testing.T) {
+	month := map[string]int{"traces": 30 * 24}
+	thin := func(change func(*HubTraceThin)) *HubTraceThin {
+		t := HubTraceThin{Enabled: true, FullDays: 15, SlowMs: 1000, SamplePercent: 1}
+		change(&t)
+		return &t
+	}
+	same := func(*HubTraceThin) {}
+	for name, s := range map[string]HubSettings{
+		"inside the retention":         {RetentionHours: month, TraceThin: thin(same)},
+		"off, whatever the retention":  {TraceThin: thin(func(t *HubTraceThin) { t.Enabled = false })},
+		"nothing sampled of the usual": {RetentionHours: month, TraceThin: thin(func(t *HubTraceThin) { t.SamplePercent = 0 })},
+	} {
+		if err := ValidateHubSettings(s); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, s := range map[string]HubSettings{
+		"as long as the default retention": {TraceThin: thin(same)},
+		"no full day":                      {RetentionHours: month, TraceThin: thin(func(t *HubTraceThin) { t.FullDays = 0 })},
+		"no slow time":                     {RetentionHours: month, TraceThin: thin(func(t *HubTraceThin) { t.SlowMs = 0 })},
+		"over everything":                  {RetentionHours: month, TraceThin: thin(func(t *HubTraceThin) { t.SamplePercent = 101 })},
+	} {
+		if err := ValidateHubSettings(s); !errors.Is(err, ErrInvalidHubSettings) {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+	if got := (HubSettings{RetentionHours: month, TraceThin: thin(same)}).withDefaults().TraceThin; got == nil || got.FullDays != 15 {
+		t.Errorf("defaults dropped the rules: %+v", got)
+	}
+}

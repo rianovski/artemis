@@ -381,17 +381,18 @@ func TestTracedQueryUsesTheSampleOfTheSameSpan(t *testing.T) {
 		{Time: now, Line: `datname="shop" queryid="42" trace_id="0af7651916cd43dd8448eb211c80319c" span_id="b7ad6b7169203331"`},
 	}}}}
 	s := NewService(f).WithClock(func() time.Time { return now })
-	r, _ := ParseRange("1h")
-	queries := []QueryMetricRow{{StatementRow: StatementRow{QueryID: "42", Text: "SELECT * FROM orders WHERE id = $1"}}}
-	got := s.tracedQuery(context.Background(), demo, r, queries, "0AF7651916CD43DD8448EB211C80319C", "b7ad6b7169203331")
-	if got == nil || !got.Traced || !got.Exact || len(got.Queries) != 1 || got.Queries[0].Text != "SELECT * FROM orders WHERE id = $1" {
+	got := s.tracedQuery(context.Background(), demo, now, "0AF7651916CD43DD8448EB211C80319C", "b7ad6b7169203331")
+	if got == nil || !got.Traced || !got.Exact || len(got.Queries) != 1 || got.Queries[0].QueryID != "42" || got.Queries[0].Database != "shop" {
 		t.Fatalf("traced = %+v", got)
 	}
-	if s.tracedQuery(context.Background(), demo, r, queries, "0af7651916cd43dd8448eb211c80319c", "2222222222222222") != nil {
+	if s.tracedQuery(context.Background(), demo, now, "0af7651916cd43dd8448eb211c80319c", "2222222222222222") != nil {
 		t.Fatal("another span of the trace matched")
 	}
-	if s.tracedQuery(context.Background(), demo, r, queries, `x"} or {`, "b7ad6b7169203331") != nil {
+	if s.tracedQuery(context.Background(), demo, now, `x"} or {`, "b7ad6b7169203331") != nil {
 		t.Fatal("a malformed trace id was queried")
+	}
+	if w := f.windows[0]; !w[0].Equal(now.Add(-tracedQueryAround)) || !w[1].Equal(now.Add(tracedQueryAround)) {
+		t.Fatalf("read %v, not the minutes around the span", w)
 	}
 	for _, q := range f.logQL {
 		if strings.Contains(q, `or {`) {

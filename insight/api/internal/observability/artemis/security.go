@@ -54,16 +54,18 @@ type WorkloadFindings struct {
 	Misconfigs      SeverityCounts `json:"misconfigurations"`
 }
 
-// RuntimeRow is one workload/binary pair of process executions.
+// RuntimeRow is a workload's process executions, or one program's on a host.
 type RuntimeRow struct {
 	Namespace string `json:"namespace"`
 	Workload  string `json:"workload"`
 	// Node is set for a process on the host itself (no pod).
-	Node   string  `json:"node"`
+	Node string `json:"node"`
+	// Binary is set on a host's row. The agent counts a pod's per workload;
+	// their names are an answer of their own (security_runtime.go).
 	Binary string  `json:"binary"`
 	Execs  float64 `json:"execs"`
-	// New is set when the workload (or host) did not run this binary in the
-	// week before the range: drift from its usual programs.
+	// New is set when the host did not run this binary, or the workload
+	// started nothing, in the week before the range.
 	New bool `json:"new"`
 }
 
@@ -128,9 +130,22 @@ func (s *Service) securityRead(ctx context.Context, w Workspace, r Range) (*Secu
 	tetragon := func(fn, by string, window time.Duration, extra ...string) string {
 		podSel := nodeSelector(w, append([]string{`namespace!=""`}, extra...)...)
 		hostSel := nodeSelector(w, append([]string{`namespace=""`}, extra...)...)
-		pods := inNamespaces(w, fmt.Sprintf("sum by (cluster, namespace, %s) (%s(tetragon_events_total%s[%s]))", by, fn, podSel, promDuration(window)))
-		hosts := fmt.Sprintf("sum by (cluster, node, %s) (%s(tetragon_events_total%s[%s])) * on (cluster, node) group_left() %s",
-			by, fn, hostSel, promDuration(window), ownedHosts(w))
+		// The points of a chart look back their window more than the range.
+		days := b.days()
+		if fn == "rate" {
+			days = b.daysBy(window)
+		}
+		counted := func(sel string) string {
+			switch {
+			case !days:
+				return fmt.Sprintf("%s(tetragon_events_total%s[%s])", fn, sel, promDuration(window))
+			case fn == "rate":
+				return fmt.Sprintf("(sum_over_time(%s%s[%s]) / %d)", dayTetragon, sel, promDuration(window), int(window.Seconds()))
+			}
+			return fmt.Sprintf("sum_over_time(%s%s[%s])", dayTetragon, sel, promDuration(window))
+		}
+		pods := inNamespaces(w, fmt.Sprintf("sum by (cluster, namespace, %s) (%s)", by, counted(podSel)))
+		hosts := fmt.Sprintf("sum by (cluster, node, %s) (%s) * on (cluster, node) group_left() %s", by, counted(hostSel), ownedHosts(w))
 		return fmt.Sprintf("(%s) or (%s)", pods, hosts)
 	}
 	b.instant("runtime", topPods(tetragon("increase", "workload, binary", r.Duration, `type="PROCESS_EXEC"`), maxRuntimeRows))
@@ -139,6 +154,9 @@ func (s *Service) securityRead(ctx context.Context, w Workspace, r Range) (*Secu
 	// A pod's row has no node and a host's no namespace: each baseline keeps
 	// the same labels as its rows, so "unless" matches them.
 	baseline := func(by, sel string) string {
+		if hasDays(r, runtimeBaseline) {
+			return fmt.Sprintf("group by (%s) (last_over_time(%s%s[%s] offset %s))", by, dayTetragon, sel, promDuration(runtimeBaseline), window)
+		}
 		return fmt.Sprintf("group by (%s) (increase(tetragon_events_total%s[%s] offset %s) > 0)", by, sel, promDuration(runtimeBaseline), window)
 	}
 	// Optional: on a cluster whose CronJobs give every run its own workload
@@ -149,8 +167,11 @@ func (s *Service) securityRead(ctx context.Context, w Workspace, r Range) (*Secu
 		baseline("cluster, namespace, workload, binary", nodeSelector(w, `namespace!=""`, `type="PROCESS_EXEC"`)),
 		baseline("cluster, node, workload, binary", nodeSelector(w, `namespace=""`, `type="PROCESS_EXEC"`))), maxRuntimeRows))
 	b.instant("runtime_types", tetragon("increase", "type", r.Duration))
-	b.instant("host_events", fmt.Sprintf("sum(sum by (cluster, node) (increase(tetragon_events_total%s[%s])) * on (cluster, node) group_left() %s)",
-		nodeSelector(w, `namespace=""`), window, ownedHosts(w)))
+	hostEvents := fmt.Sprintf("increase(tetragon_events_total%s[%s])", nodeSelector(w, `namespace=""`), window)
+	if b.days() {
+		hostEvents = fmt.Sprintf("sum_over_time(%s%s[%s])", dayTetragon, nodeSelector(w, `namespace=""`), window)
+	}
+	b.instant("host_events", fmt.Sprintf("sum(sum by (cluster, node) (%s) * on (cluster, node) group_left() %s)", hostEvents, ownedHosts(w)))
 	b.rangeQuery("activity", fmt.Sprintf("sum by (type) (%s)", tetragon("rate", "type", r.Window)))
 	s.securityExtras(b, w, r)
 	if err := b.wait(); err != nil {

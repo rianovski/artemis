@@ -2,7 +2,7 @@
 // hub's disk guards, disk alerts, retention and volume sizes (the same limits core-api
 // enforces, artemis.ValidateHubSettings) and how far the hub's controller got
 // with the saved revision.
-import type { ObsHubAutoGrow, ObsHubClaim, ObsHubGuardSettings, ObsHubSettingsState, ObsHubVolume, ObsHubVolumeAlert } from "../api/observability.ts";
+import type { ObsHubAutoGrow, ObsHubClaim, ObsHubGuardSettings, ObsHubSettingsState, ObsHubTraceThin, ObsHubVolume, ObsHubVolumeAlert } from "../api/observability.ts";
 
 export const HUB_GUARD_STORES: ReadonlyArray<readonly [string, string]> = [["tempo", "Trace store"], ["pyroscope", "Profile store"]];
 
@@ -65,6 +65,21 @@ export function hubRetentionProblem(hours: number, guard?: ObsHubGuardSettings):
   const L = HUB_RETENTION_LIMITS;
   if (!Number.isInteger(hours) || hours < L.minDays * 24 || hours > L.maxDays * 24) return `Keep between ${L.minDays} and ${L.maxDays} days, in whole hours.`;
   if (guard && hours * 60 < guard.min_age_minutes) return `Keep at least the ${guard.min_age_minutes / 60} hours its disk guard never deletes.`;
+  return "";
+}
+
+/** What the form offers before anyone set rules. Off: the store keeps every trace until told otherwise. */
+export function hubTraceThinDefault(): ObsHubTraceThin {
+  return { enabled: false, full_days: 15, slow_ms: 1000, sample_percent: 1 };
+}
+
+/** Why the rules for older traces cannot be saved, or "". */
+export function hubTraceThinProblem(t: ObsHubTraceThin, retentionHours: number): string {
+  if (!t.enabled) return "";
+  if (!Number.isInteger(t.full_days) || t.full_days < 1) return "Keep every trace for at least 1 day.";
+  if (t.full_days * 24 >= retentionHours) return `Keep every trace for fewer than the ${Math.round(retentionHours / 24)} days traces are kept, or keep them all.`;
+  if (!Number.isInteger(t.slow_ms) || t.slow_ms < 1 || t.slow_ms > 3_600_000) return "A slow trace takes between 1 ms and an hour.";
+  if (!(t.sample_percent >= 0 && t.sample_percent <= 100)) return "Sample between 0% and 100%.";
   return "";
 }
 

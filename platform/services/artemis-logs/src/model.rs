@@ -32,7 +32,7 @@ pub enum Error {
     Limit(&'static str),
 }
 
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Message)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Message)]
 pub struct Label {
     #[prost(string, tag = "1")]
     pub name: String,

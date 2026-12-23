@@ -6,6 +6,7 @@ const ms = (v: number) => `${v.toFixed(0)} ms`;
 // The basis names how many requests joined, and says so when some calls may be missing.
 assert.match(breakdownBasis({ sampled: 20, joined: 12, partial: false }), /^From 12 of the last hour's 20 sampled requests/);
 assert.match(breakdownBasis({ sampled: 1, joined: 1, partial: true }), /1 sampled request,.*Some calls may be missing/);
+assert.match(breakdownBasis({ sampled: 6, joined: 5, partial: false, pending: true }), /6 sampled requests.*still being joined/);
 
 // Nothing joined: no request stored, or a runtime that cannot be joined.
 assert.equal(notJoinedReason({ sampled: 0, joined: 0 }), "No request to this endpoint was stored in the last hour.");

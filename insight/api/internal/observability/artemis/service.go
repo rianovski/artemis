@@ -59,6 +59,9 @@ type Service struct {
 	// nowhere. Guarded by mu.
 	keeper *keeper
 
+	// Query texts already read (statement_texts.go).
+	texts knownTexts
+
 	mobileSettings *mobileSettingsCache
 	// Stored issue statuses, for mobile issues (mobile_issues.go); nil = none.
 	issueStates IssueStatesSource
@@ -73,6 +76,8 @@ type cacheEntry struct {
 	// fresh, and how long it may still be served while a newer one is read.
 	// Zero means cacheTTL and no stale serving.
 	ttl, keep time.Duration
+	// holes: the answer left out a part still being read (leftOut).
+	holes bool
 }
 
 // fresh is how long the entry answers without a new read.
@@ -270,6 +275,9 @@ func (b *batch) wasSkipped(name string) bool {
 }
 
 func (b *batch) rangeQuery(name, expr string) {
+	if b.days() {
+		expr = namespacesOnce(expr)
+	}
 	b.wg.Add(1)
 	go func() {
 		defer b.wg.Done()
@@ -292,13 +300,16 @@ const splitRangeSpan = 12 * time.Hour
 
 // rangeQuerySplit is rangeQuery read in pieces of at most splitRangeSpan
 // (aligned to the step, four at a time) and joined per series.
-func (b *batch) rangeQuerySplit(name, expr string) {
+func (b *batch) rangeQuerySplit(name, expr string) { b.rangeQueryPieces(name, expr, splitRangeSpan) }
+
+// rangeQueryPieces is rangeQuerySplit in pieces of at most longest.
+func (b *batch) rangeQueryPieces(name, expr string, longest time.Duration) {
 	start, end, step := b.at.Add(-b.r.Duration), b.at, b.r.Step
-	if b.r.Duration <= splitRangeSpan || step <= 0 {
+	if b.r.Duration <= longest || step <= 0 {
 		b.rangeQuery(name, expr)
 		return
 	}
-	span := splitRangeSpan.Truncate(step)
+	span := longest.Truncate(step)
 	if span <= 0 {
 		span = step
 	}
@@ -1064,6 +1075,51 @@ type ServiceDetail struct {
 	Compare *Compare `json:"compare"`
 	// Heatmap is the latency histogram over time (null when it cannot be read).
 	Heatmap *Heatmap `json:"heatmap"`
+	// Pending names the parts still being read (servicePart...): the page
+	// shows the rest and asks again. Empty in a whole answer.
+	Pending []string `json:"pending,omitempty"`
+}
+
+// The parts of a service page that come after its figures and charts.
+const (
+	servicePartCharts       = "charts" // errors and latency, which wait for the noise
+	servicePartEndpoints    = "endpoints"
+	servicePartDependencies = "dependencies"
+	servicePartDeployments  = "deployments"
+	servicePartLatency      = "latency" // distribution, heatmap and the comparison
+)
+
+// serviceParts collects a service page read in parts. The page used to wait
+// for its slowest read, ~10 s over a day of a busy service (2026-12-23).
+type serviceParts struct {
+	mu      sync.Mutex
+	out     ServiceDetail
+	pending []string
+	// shown: the figures and charts are in, so what there is can be shown.
+	shown bool
+}
+
+// add puts one part in and gives the page what there is by now. What fill
+// sets must not change afterwards.
+func (p *serviceParts) add(ctx context.Context, part string, fill func(*ServiceDetail)) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	fill(&p.out)
+	if part == "" {
+		p.shown = true
+	}
+	left := []string{}
+	for _, name := range p.pending {
+		if name != part {
+			left = append(left, name)
+		}
+	}
+	p.pending = left
+	if p.shown && len(left) > 0 {
+		soFar := p.out
+		soFar.Pending = left
+		publishPart(ctx, &soFar)
+	}
 }
 
 // maxEndpoints keeps the table readable and the response small.
@@ -1114,8 +1170,15 @@ func (s *Service) ServiceDetailFor(ctx context.Context, w Workspace, name string
 func (s *Service) serviceDetailForRead(ctx context.Context, w Workspace, name string, r Range, f ServiceFilter, key string) (*ServiceDetail, error) {
 	// Each stage's time, logged when the read is slow (service page and insights waited 14 s here).
 	began, marks := time.Now(), []any{}
-	mark := func(stage string) { marks = append(marks, slog.Duration(stage, time.Since(began))) }
+	var marking sync.Mutex
+	mark := func(stage string) {
+		marking.Lock()
+		defer marking.Unlock()
+		marks = append(marks, slog.Duration(stage, time.Since(began)))
+	}
 	defer func() {
+		marking.Lock()
+		defer marking.Unlock()
 		if time.Since(began) > 5*time.Second {
 			slog.Default().InfoContext(ctx, "observability: service detail: slow read", append([]any{slog.String("service", name), slog.String("range", r.Key)}, marks...)...)
 		}
@@ -1137,47 +1200,206 @@ func (s *Service) serviceDetailForRead(ctx context.Context, w Workspace, name st
 	filtered := len(f.matchers()) > 0
 	group := row.Kind == KindJob && row.Group == name
 	sel := append([]string{serviceLabelFor(name, group)}, f.matchers()...)
+	current := 5 * time.Minute
+	at := s.batchEnd(r)
+	newBatch := func() *batch {
+		b := s.newBatch(ctx, r)
+		b.at = at
+		return b
+	}
+	parts := &serviceParts{pending: []string{servicePartCharts, servicePartEndpoints, servicePartDependencies, servicePartDeployments, servicePartLatency},
+		out: ServiceDetail{Workspace: w, Range: r.Key, GeneratedAt: at.UTC(), Service: *row, Requests: []NamedSeries{}, ErrorPct: []NamedSeries{},
+			Latency: []NamedSeries{}, Endpoints: []EndpointRow{}, LatencyBuckets: []LatencyBucket{}, Upstream: []DependencyRow{}, Downstream: []DependencyRow{},
+			Outgoing: []OutgoingOperation{}, Deployments: []ServiceDeployment{}}}
+
+	// What needs no noise is asked at once, beside the noise.
+	eps := newBatch()
+	eps.instant("ep_rps", requestRate(w, "span_name", current, sel...))
+	eps.instant("ep_err", errorPercent(w, "span_name", current, sel...))
+	eps.instant("ep_p95", latencyQuantile(w, 0.95, "span_name", current, sel...))
+	before := func(expr string) string {
+		return strings.ReplaceAll(expr, "["+promDuration(current)+"]", "["+promDuration(current)+"] offset "+promDuration(r.Duration))
+	}
+	eps.instant("ep_rps_prev", before(requestRate(w, "span_name", current, sel...)))
+	eps.instant("ep_err_prev", before(errorPercent(w, "span_name", current, sel...)))
+	eps.instant("ep_p95_prev", before(latencyQuantile(w, 0.95, "span_name", current, sel...)))
+	rangeTotal := func(metric string, extra ...string) string {
+		return fmt.Sprintf("sum by (span_name) (%s)", callIncrease(metric, apmSelector(w, append(append([]string{}, sel...), extra...)...), "span_name", r.Duration, ""))
+	}
+	eps.instant("ep_requests", rangeTotal(callsMetric))
+	eps.instant("ep_errors", rangeTotal(callsMetric, errorSpans))
+	eps.instant("ep_time", rangeTotal(durationSumMetric))
+	eps.instant("ep_range_p95", fmt.Sprintf("histogram_quantile(0.95, sum by (span_name, le) (%s))", bucketIncrease(durationMetric+apmSelector(w, sel...), "span_name", r.Duration)))
+
+	// The requests need no noise either: the page opens on them, 1-2 s in,
+	// while the errors and the latency are still read (7.5 s over a week of a
+	// busy service, 2026-12-23).
+	requests := newBatch()
+	requests.rangeQuery("requests", requestRate(w, "service_name", r.Window, sel...))
+	if filtered {
+		requests.instant("rps", requestRate(w, "service_name", current, sel...))
+	}
+	first := func(b *batch, name string, factor float64) *float64 {
+		for _, sample := range b.samples[name] {
+			return scaled(number(sample.Value), factor)
+		}
+		return nil
+	}
+
+	var wg sync.WaitGroup
+	var requestsErr, depsErr, epsErr error
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		if requestsErr = requests.wait(); requestsErr != nil {
+			return
+		}
+		mark("requests")
+		parts.add(ctx, "", func(d *ServiceDetail) {
+			if filtered {
+				// The overview's figures are of every version and environment.
+				d.Service.RPS = first(requests, "rps", 1)
+				if hasString(parts.pending, servicePartCharts) {
+					d.Service.ErrorPct, d.Service.P95Ms = nil, nil
+				}
+			}
+			if f.Env != "" {
+				d.Service.Environment = f.Env
+			}
+			d.Requests = named(requests.series["requests"], "", 1)
+			for i := range d.Requests {
+				d.Requests[i].Name = "requests"
+			}
+		})
+	}()
+	go func() {
+		defer wg.Done()
+		var found *serviceConnections
+		if found, depsErr = s.connectionsOf(ctx, w, name, r); depsErr == nil {
+			parts.add(ctx, servicePartDependencies, func(d *ServiceDetail) { d.Downstream, d.Upstream = found.down, found.up })
+		}
+	}()
+
 	noise := s.serviceNoise(ctx, w, name, group, r, sel)
 	mark("noise")
 	latEx, errEx := latencyExclusionsFor(noise), errorExclusionsFor(noise)
 	noisy := len(noise.healthChecks)+len(noise.shapePolls) > 0
-	current := 5 * time.Minute
-	// The comparison, the heatmap and the deltas are read beside the page and
-	// never fail it.
-	extras := make(chan serviceExtras, 1)
+	wg.Add(3)
 	go func() {
-		extras <- s.serviceExtras(ctx, w, r, f.Compare, sel, latEx, errEx, noise)
+		defer wg.Done()
+		found := s.serviceDeployments(ctx, w, name, group, r, sel[:1], latEx, errEx)
+		parts.add(ctx, servicePartDeployments, func(d *ServiceDetail) { d.Deployments = found })
 	}()
-	// Deployments need only the noise, so they are read beside the batch.
-	deployments := make(chan []ServiceDeployment, 1)
 	go func() {
-		deployments <- s.serviceDeployments(ctx, w, name, group, r, sel[:1], latEx, errEx)
+		defer wg.Done()
+		if epsErr = eps.wait(); epsErr != nil {
+			return
+		}
+		label := func(name string) map[string]float64 { return byLabel(eps.samples[name], "span_name") }
+		rows := endpointRows(eps.samples, label("ep_err"), label("ep_p95"), label("ep_rps_prev"), label("ep_err_prev"), label("ep_p95_prev"), noise)
+		rows, probes := summarizeProbes(rows)
+		rows, checks := summarizeHealthChecks(rows)
+		if len(rows) > maxEndpoints {
+			rows = rows[:maxEndpoints]
+		}
+		parts.add(ctx, servicePartEndpoints, func(d *ServiceDetail) {
+			d.Endpoints, d.Probes, d.HealthChecks = rows, probes, checks
+			if noise.outgoing != nil {
+				d.Outgoing = noise.outgoing
+			}
+		})
 	}()
-	b := s.newBatch(ctx, r)
-	b.instant("ep_rps", requestRate(w, "span_name", current, sel...))
-	b.instant("ep_err", errorPercent(w, "span_name", current, sel...))
-	b.instant("ep_p95", latencyQuantile(w, 0.95, "span_name", current, sel...))
-	before := func(expr string) string {
-		return strings.ReplaceAll(expr, "["+promDuration(current)+"]", "["+promDuration(current)+"] offset "+promDuration(r.Duration))
-	}
-	b.instant("ep_rps_prev", before(requestRate(w, "span_name", current, sel...)))
-	b.instant("ep_err_prev", before(errorPercent(w, "span_name", current, sel...)))
-	b.instant("ep_p95_prev", before(latencyQuantile(w, 0.95, "span_name", current, sel...)))
-	rangeTotal := func(metric string, extra ...string) string {
-		return fmt.Sprintf("sum by (span_name) (increase(%s%s[%s]))", metric, apmSelector(w, append(append([]string{}, sel...), extra...)...), promDuration(r.Duration))
-	}
-	b.instant("ep_requests", rangeTotal(callsMetric))
-	b.instant("ep_errors", rangeTotal(callsMetric, errorSpans))
-	b.instant("ep_time", rangeTotal(strings.TrimSuffix(durationMetric, "_bucket")+"_sum"))
-	b.instant("ep_range_p95", fmt.Sprintf("histogram_quantile(0.95, sum by (span_name, le) (%s))", bucketIncrease(durationMetric+apmSelector(w, sel...), r.Duration)))
-	b.instant("buckets", fmt.Sprintf("sum by (le) (%s)", bucketIncrease(durationMetric+apmSelector(w, withMatchers(sel, latEx)...), r.Duration)))
-	if filtered {
-		b.instant("rps", requestRate(w, "service_name", current, sel...))
-	}
+	// The comparison, the heatmap and the distribution never fail the page.
+	go func() {
+		defer wg.Done()
+		dist := newBatch()
+		dist.optional("buckets", fmt.Sprintf("sum by (le) (%s)", bucketIncrease(durationMetric+apmSelector(w, withMatchers(sel, latEx)...), "le", r.Duration)))
+		extra := s.serviceExtras(ctx, w, r, f.Compare, sel, latEx, errEx, noise)
+		_ = dist.wait()
+		if len(dist.skipped) > 0 {
+			leftOut(ctx)
+		}
+		parts.add(ctx, servicePartLatency, func(d *ServiceDetail) {
+			d.Compare, d.Heatmap, d.LatencyBuckets = extra.compare, extra.heatmap, latencyBuckets(dist.samples["buckets"])
+		})
+	}()
+
+	b := newBatch()
 	if filtered || noisy {
 		b.instant("err", errorPercent(w, "service_name", current, withMatchers(sel, errEx)...))
 		b.instant("p95", latencyQuantile(w, 0.95, "service_name", current, withMatchers(sel, latEx)...))
 	}
+	b.rangeQuery("errors", errorPercent(w, "service_name", r.Window, withMatchers(sel, errEx)...))
+	b.percentileChart(w, "service_name", withMatchers(sel, latEx)...)
+	err = b.wait()
+	mark("charts")
+	if err == nil {
+		parts.add(ctx, servicePartCharts, func(d *ServiceDetail) {
+			if filtered || noisy {
+				d.Service.ErrorPct, d.Service.P95Ms = first(b, "err", 1), first(b, "p95", 1000)
+			}
+			d.ErrorPct = named(b.series["errors"], "", 1)
+			for i := range d.ErrorPct {
+				d.ErrorPct[i].Name = "error %"
+			}
+			d.Latency = append(d.Latency, b.percentileLines("service_name")...)
+		})
+	}
+	wg.Wait()
+	mark("parts")
+	for _, failed := range []error{err, requestsErr, epsErr, depsErr} {
+		if failed != nil {
+			return nil, failed
+		}
+	}
+	out := parts.out
+	return &out, nil
+}
+
+// serviceConnections is a service with what it calls and who calls it.
+type serviceConnections struct {
+	row      ServiceRow
+	down, up []DependencyRow
+}
+
+// connectionsOf is read once for the service page and its Linked panel, which
+// used to wait for the whole page: 11 s over a week (2026-12-23). A reader
+// must not change the answer.
+func (s *Service) connectionsOf(ctx context.Context, w Workspace, name string, r Range) (*serviceConnections, error) {
+	key := "service-connections|" + w.Key() + "|" + name + "|" + r.Key
+	// An answer still missing its peers (the trace store was busy) is not
+	// handed on: the page made from it would lack them longer than it must.
+	s.mu.Lock()
+	if s.cache[key].holes {
+		delete(s.cache, key)
+	}
+	s.mu.Unlock()
+	value, err := s.shared(ctx, key, r, func(ctx context.Context) (any, error) {
+		overview, err := s.Overview(ctx, w, r)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range overview.Services {
+			if row.Name != name {
+				continue
+			}
+			down, up, err := s.serviceDependencies(ctx, w, name, row.Kind == KindJob && row.Group == name, r, s.newBatch(ctx, r), knownServices(overview))
+			if err != nil {
+				return nil, err
+			}
+			return &serviceConnections{row: row, down: down, up: up}, nil
+		}
+		return nil, ErrUnknownService
+	})
+	if err != nil {
+		return nil, err
+	}
+	return value.(*serviceConnections), nil
+}
+
+// serviceDependencies reads what a service calls and who calls it, with b.
+func (s *Service) serviceDependencies(ctx context.Context, w Workspace, name string, group bool, r Range, b *batch, known map[string]bool) (down, up []DependencyRow, err error) {
+	current := 5 * time.Minute
 	b.instant("down", downstreamRate(w, name, current, false))
 	b.instant("down_failed", downstreamRate(w, name, current, true))
 	b.instant("up", upstreamRate(w, name, current, false))
@@ -1190,81 +1412,19 @@ func (s *Service) serviceDetailForRead(ctx context.Context, w Workspace, name st
 	b.rangeQuery("up_trend", upstreamRate(w, name, r.Window, false))
 	b.rangeQuery("up_failed_trend", upstreamRate(w, name, r.Window, true))
 	b.rangeQuery("up_p95_trend", dependencyP95(w, name, r.Window, false))
-	b.rangeQuery("requests", requestRate(w, "service_name", r.Window, sel...))
-	b.rangeQuery("errors", errorPercent(w, "service_name", r.Window, withMatchers(sel, errEx)...))
-	for _, q := range []struct {
-		name string
-		q    float64
-	}{{"p50", 0.5}, {"p95", 0.95}, {"p99", 0.99}} {
-		b.rangeQuery(q.name, latencyQuantile(w, q.q, "service_name", r.Window, withMatchers(sel, latEx)...))
+	if err := b.wait(); err != nil {
+		return nil, nil, err
 	}
-	err = b.wait()
-	mark("batch")
-	if err != nil {
-		return nil, err
-	}
-
-	out := &ServiceDetail{Workspace: w, Range: r.Key, GeneratedAt: b.at.UTC(), Service: *row}
-	extra := <-extras
-	out.Compare, out.Heatmap = extra.compare, extra.heatmap
-	if filtered || noisy {
-		first := func(name string, factor float64) *float64 {
-			for _, sample := range b.samples[name] {
-				return scaled(number(sample.Value), factor)
-			}
-			return nil
-		}
-		if filtered {
-			out.Service.RPS = first("rps", 1)
-		}
-		out.Service.ErrorPct, out.Service.P95Ms = first("err", 1), first("p95", 1000)
-		if f.Env != "" {
-			out.Service.Environment = f.Env
-		}
-	}
-	out.Requests = named(b.series["requests"], "", 1)
-	for i := range out.Requests {
-		out.Requests[i].Name = "requests"
-	}
-	out.ErrorPct = named(b.series["errors"], "", 1)
-	for i := range out.ErrorPct {
-		out.ErrorPct[i].Name = "error %"
-	}
-	out.Latency = []NamedSeries{}
-	for _, q := range []string{"p50", "p95", "p99"} {
-		for _, line := range named(b.series[q], "", 1000) {
-			line.Name = q
-			out.Latency = append(out.Latency, line)
-		}
-	}
-
-	epErr, epP95 := byLabel(b.samples["ep_err"], "span_name"), byLabel(b.samples["ep_p95"], "span_name")
-	prevRPS, prevErr, prevP95 := byLabel(b.samples["ep_rps_prev"], "span_name"), byLabel(b.samples["ep_err_prev"], "span_name"), byLabel(b.samples["ep_p95_prev"], "span_name")
-	out.LatencyBuckets = latencyBuckets(b.samples["buckets"])
-	rows := endpointRows(b.samples, epErr, epP95, prevRPS, prevErr, prevP95, noise)
-	rows, out.Probes = summarizeProbes(rows)
-	out.Endpoints, out.HealthChecks = summarizeHealthChecks(rows)
-	out.Outgoing = noise.outgoing
-	if out.Outgoing == nil {
-		out.Outgoing = []OutgoingOperation{}
-	}
-	if len(out.Endpoints) > maxEndpoints {
-		out.Endpoints = out.Endpoints[:maxEndpoints]
-	}
-	down := withTrends(dependencies(b.samples["down"], b.samples["down_failed"], "server"), "server",
+	down = withTrends(dependencies(b.samples["down"], b.samples["down_failed"], "server"), "server",
 		b.samples["down_p95"], b.series["down_trend"], b.series["down_failed_trend"], b.series["down_p95_trend"])
-	up := withTrends(dependencies(b.samples["up"], b.samples["up_failed"], "client"), "client",
+	up = withTrends(dependencies(b.samples["up"], b.samples["up_failed"], "client"), "client",
 		b.samples["up_p95"], b.series["up_trend"], b.series["up_failed_trend"], b.series["up_p95_trend"])
 	client := name
 	if group {
 		client = ""
 	}
-	resolved := s.resolvePeerRows(ctx, w, r, knownServices(overview), client, down, up)
-	out.Downstream, out.Upstream = resolved[0], resolved[1]
-	mark("peers")
-	out.Deployments = <-deployments
-	mark("deployments")
-	return out, nil
+	resolved := s.resolvePeerRows(ctx, w, r, known, client, down, up)
+	return resolved[0], resolved[1], nil
 }
 
 // endpointRows joins the last five minutes with the range's totals, so an
@@ -1328,7 +1488,7 @@ func dependencyP95(w Workspace, service string, window time.Duration, downstream
 		self, peer = "client", "server"
 	}
 	sel := fmt.Sprintf(`{%s=%s,%s_k8s_cluster_name=%s,%s_artemis_project=%s}`, self, quote(service), self, quote(w.Cluster), self, quote(w.Project))
-	return fmt.Sprintf("histogram_quantile(0.95, sum by (%s, le) (%s))", peer, rateExpr(graphLatency, sel, window))
+	return fmt.Sprintf("histogram_quantile(0.95, sum by (%s, le) (%s))", peer, callBuckets(graphLatency, sel, peer+", le", window))
 }
 
 const graphLatency = "traces_service_graph_request_server_seconds_bucket"
@@ -1510,6 +1670,8 @@ type Workloads struct {
 	// charts' top pods.
 	PodCPU    []NamedSeries `json:"pod_cpu"`
 	PodMemory []NamedSeries `json:"pod_memory"`
+	// Pending names the parts still being read: charts (all four series).
+	Pending []string `json:"pending,omitempty"`
 }
 
 // podImages is each pod's distinct images, ordered by container name.
@@ -1562,7 +1724,42 @@ func (s *Service) Workloads(ctx context.Context, w Workspace, r Range) (*Workloa
 	return value.(*Workloads), nil
 }
 
+// workloadsRead gives the tables while the charts, which read every pod's
+// CPU and memory over the range, are still being read.
 func (s *Service) workloadsRead(ctx context.Context, w Workspace, r Range) (*Workloads, error) {
+	// The charts' top pods come from the per-pod series below (topSeries).
+	b := s.newBatch(ctx, r)
+	b.rangeQuery("pod_cpu", b.podCPUChart(w))
+	b.rangeQuery("pod_mem", b.podMemoryChart(w))
+	tables, err := s.workloadTables(ctx, w, r)
+	if err != nil {
+		return nil, err
+	}
+	soFar := *tables
+	soFar.Pending = []string{"charts"}
+	publishPart(ctx, &soFar)
+	if err := b.wait(); err != nil {
+		return nil, err
+	}
+	out := *tables
+	out.CPU = named(topSeries(foldJobRuns(b.series["pod_cpu"]), chartPods), "pod", 1)
+	out.Memory = named(topSeries(foldJobRuns(b.series["pod_mem"]), chartPods), "pod", 1)
+	out.PodCPU, out.PodMemory = namedByPod(b.series["pod_cpu"]), namedByPod(b.series["pod_mem"])
+	return &out, nil
+}
+
+// workloadTables is the workloads page without its charts: what each pod and
+// deployment is now, and its restarts in the range. A reader changes a copy.
+func (s *Service) workloadTables(ctx context.Context, w Workspace, r Range) (*Workloads, error) {
+	key := "workload-tables|" + w.Key() + "|" + r.Key
+	value, err := s.shared(ctx, key, r, func(ctx context.Context) (any, error) { return s.workloadTablesRead(ctx, w, r) })
+	if err != nil {
+		return nil, err
+	}
+	return value.(*Workloads), nil
+}
+
+func (s *Service) workloadTablesRead(ctx context.Context, w Workspace, r Range) (*Workloads, error) {
 	current := 5 * time.Minute
 	b := s.newBatch(ctx, r)
 	b.instant("phase", podPhase(w))
@@ -1581,9 +1778,6 @@ func (s *Service) workloadsRead(ctx context.Context, w Workspace, r Range) (*Wor
 	b.instant("desired", deploymentGauge(w, "kube_deployment_spec_replicas"))
 	b.instant("available", deploymentGauge(w, "kube_deployment_status_replicas_available"))
 	b.instant("unavailable", deploymentGauge(w, "kube_deployment_status_replicas_unavailable"))
-	// The charts' top pods come from the per-pod series below (topSeries).
-	b.rangeQuery("pod_cpu", podCPU(w, r.Window))
-	b.rangeQuery("pod_mem", podMemory(w))
 	if err := b.wait(); err != nil {
 		return nil, err
 	}
@@ -1595,7 +1789,8 @@ func (s *Service) workloadsRead(ctx context.Context, w Workspace, r Range) (*Wor
 		return out
 	}
 	cpu, cpuLimit, mem, memLimit, restarts := index("cpu"), index("cpu_limit"), index("mem"), index("mem_limit"), index("restarts")
-	out := &Workloads{Workspace: w, Range: r.Key, GeneratedAt: b.at.UTC(), Pods: []PodRow{}, Deployments: []DeploymentRow{}}
+	out := &Workloads{Workspace: w, Range: r.Key, GeneratedAt: b.at.UTC(), Pods: []PodRow{}, Deployments: []DeploymentRow{},
+		CPU: []NamedSeries{}, Memory: []NamedSeries{}, PodCPU: []NamedSeries{}, PodMemory: []NamedSeries{}}
 	nodes := map[string]string{}
 	for _, sample := range b.samples["placement"] {
 		nodes[podKey(sample.Labels)] = sample.Labels["node"]
@@ -1643,8 +1838,5 @@ func (s *Service) workloadsRead(ctx context.Context, w Workspace, r Range) (*Wor
 	sort.Slice(out.Deployments, func(i, j int) bool {
 		return out.Deployments[i].Namespace+"/"+out.Deployments[i].Name < out.Deployments[j].Namespace+"/"+out.Deployments[j].Name
 	})
-	out.CPU = named(topSeries(foldJobRuns(b.series["pod_cpu"]), chartPods), "pod", 1)
-	out.Memory = named(topSeries(foldJobRuns(b.series["pod_mem"]), chartPods), "pod", 1)
-	out.PodCPU, out.PodMemory = namedByPod(b.series["pod_cpu"]), namedByPod(b.series["pod_mem"])
 	return out, nil
 }

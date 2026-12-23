@@ -48,6 +48,13 @@ ingester_apm = pick("apm").replace(
     '[apm]\ninstance_label = "artemis_generator"\ninstance_env = "POD_NAME"\n', 1)
 # 15 days (2026-12-22). A value saved on running ingesters through
 # PUT /settings wins over this one.
+# Versions after 0.2.212 can also thin: 30 days in all, past 15 only failed,
+# slow and example traces and 1%. An ingester on a new volume starts with every
+# trace for 15 days until it is sent the same:
+# {"retention_secs":2592000,"disk_guard":null,
+#  "thin":{"after_secs":1296000,"slow_ms":1000,"sample_ppm":10000}}
+# With `thin` saved, versions up to 0.2.212 do not start (unknown field):
+# PUT the settings without it first.
 top_ingester = re.sub(r"(?m)^retention_secs = .*$", "retention_secs = 1296000", top)
 assert "retention_secs = 1296000" in top_ingester
 ingester = (top_ingester + no_comments(pick("limits", "indexes", "redact")) + no_comments(ingester_apm)

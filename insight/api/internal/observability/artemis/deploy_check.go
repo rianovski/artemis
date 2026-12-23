@@ -89,8 +89,8 @@ func firstValue(samples []Sample) *float64 {
 // stat reads requests/s, error % and p95 (ms) over the window ending at end.
 func (s *Service) stat(ctx context.Context, w Workspace, end time.Time, window time.Duration, sel, latEx, errEx []string) (windowStat, error) {
 	exprs := [3]string{
-		requestRate(w, "artemis_project", window, sel...),
-		errorPercent(w, "artemis_project", window, withMatchers(sel, errEx)...),
+		requestMean(w, "artemis_project", window, sel...),
+		errorPercentMean(w, "artemis_project", window, withMatchers(sel, errEx)...),
 		latencyQuantile(w, 0.95, "artemis_project", window, withMatchers(sel, latEx)...),
 	}
 	var (
@@ -112,6 +112,17 @@ func (s *Service) stat(ctx context.Context, w Workspace, end time.Time, window t
 		}
 	}
 	return windowStat{rps: firstValue(out[0]), errorPct: firstValue(out[1]), p95Ms: scaled(firstValue(out[2]), 1000)}, nil
+}
+
+// figuresWindow is the window the figures of a version that ran for span are
+// read over: whole hours for one that ran for days, which the hourly points
+// hold. 22 days to the second read every raw point of them, 11 s
+// (2026-12-23). The first of those hours may begin before the version did.
+func figuresWindow(span time.Duration) time.Duration {
+	if span < hourlyFrom {
+		return span
+	}
+	return span.Truncate(time.Hour)
 }
 
 // judgeDeployment says whether the service got worse across a deployment.
@@ -238,7 +249,7 @@ func (s *Service) serviceDeployments(ctx context.Context, w Workspace, name stri
 			}
 			if span := end.Sub(start); span >= 2*time.Minute {
 				jobs = append(jobs, func() {
-					got, err := s.stat(ctx, w, end, span, sel, latEx, errEx)
+					got, err := s.stat(ctx, w, end, figuresWindow(span), sel, latEx, errEx)
 					if err != nil {
 						return
 					}

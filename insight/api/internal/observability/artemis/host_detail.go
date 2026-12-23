@@ -67,6 +67,8 @@ type HostDetail struct {
 	DiskIO    []NamedSeries `json:"disk_io"`
 	Load      []NamedSeries `json:"load"`
 	DiskUsage []NamedSeries `json:"disk_usage"`
+	// Pending names the parts still being read: charts.
+	Pending []string `json:"pending,omitempty"`
 }
 
 // HostFilesystem is one mounted filesystem.
@@ -111,9 +113,16 @@ func (s *Service) HostDetailOf(ctx context.Context, w Workspace, r Range, node s
 		return nil, ErrNotFound
 	}
 	key := fmt.Sprintf("host-detail|%s|%s|%s", w.Key(), r.Key, node)
-	if value, ok := s.cached(key); ok {
-		return value.(*HostDetail), nil
+	value, err := s.shared(ctx, key, r, func(ctx context.Context) (any, error) { return s.hostDetailRead(ctx, w, r, node) })
+	if err != nil {
+		return nil, err
 	}
+	return value.(*HostDetail), nil
+}
+
+// hostDetailRead gives a Linux host's numbers while its charts, which read
+// the range, are still being read.
+func (s *Service) hostDetailRead(ctx context.Context, w Workspace, r Range, node string) (*HostDetail, error) {
 	one := nodeSelector(w, "node="+quote(node))
 	sel := func(extra string) string { return nodeSelector(w, "node="+quote(node), extra) }
 	cur := 5 * time.Minute
@@ -154,12 +163,21 @@ func (s *Service) HostDetailOf(ctx context.Context, w Workspace, r Range, node s
 	b.instant("d_write", fmt.Sprintf(`sum by (device) (%s)`, rateExpr("node_disk_written_bytes_total", disk, cur)))
 	b.instant("d_busy", fmt.Sprintf(`100 * sum by (device) (%s)`, rateExpr("node_disk_io_time_seconds_total", disk, cur)))
 
-	b.rangeQuery("s_modes", fmt.Sprintf(`100 * avg by (mode) (%s)`, rateExpr("node_cpu_seconds_total", sel(`mode=~"user|system|iowait|steal|irq|softirq|nice"`), win)))
-	b.rangeQuery("s_mem", fmt.Sprintf(`label_replace(max(node_memory_MemTotal_bytes%s - node_memory_MemAvailable_bytes%s), "kind", "used", "", "") or label_replace(max(node_memory_Cached_bytes%s), "kind", "cached", "", "") or label_replace(max(node_memory_Buffers_bytes%s), "kind", "buffers", "", "")`, one, one, one, one))
-	b.rangeQuery("s_net", fmt.Sprintf(`label_replace(sum(%s), "dir", "received", "", "") or label_replace(sum(%s), "dir", "sent", "", "")`, rateExpr("node_network_receive_bytes_total", nic, win), rateExpr("node_network_transmit_bytes_total", nic, win)))
-	b.rangeQuery("s_disk", fmt.Sprintf(`label_replace(sum(%s), "dir", "read", "", "") or label_replace(sum(%s), "dir", "written", "", "")`, rateExpr("node_disk_read_bytes_total", disk, win), rateExpr("node_disk_written_bytes_total", disk, win)))
-	b.rangeQuery("s_load", fmt.Sprintf(`label_replace(max(node_load1%s), "kind", "load 1m", "", "") or label_replace(count(count by (cpu) (node_cpu_seconds_total%s)), "kind", "cores", "", "")`, one, one))
-	b.rangeQuery("s_fs", fmt.Sprintf(`max by (mountpoint) (100 * (1 - node_filesystem_avail_bytes%s / node_filesystem_size_bytes%s))`, fs, fs))
+	charts := s.newBatch(ctx, r)
+	draw := func() {
+		charts.rangeQuery("s_modes", fmt.Sprintf(`100 * avg by (mode) (%s)`, rateExpr("node_cpu_seconds_total", sel(`mode=~"user|system|iowait|steal|irq|softirq|nice"`), win)))
+		charts.rangeQuery("s_mem", fmt.Sprintf(`label_replace(max(node_memory_MemTotal_bytes%s - node_memory_MemAvailable_bytes%s), "kind", "used", "", "") or label_replace(max(node_memory_Cached_bytes%s), "kind", "cached", "", "") or label_replace(max(node_memory_Buffers_bytes%s), "kind", "buffers", "", "")`, one, one, one, one))
+		charts.rangeQuery("s_net", fmt.Sprintf(`label_replace(sum(%s), "dir", "received", "", "") or label_replace(sum(%s), "dir", "sent", "", "")`, rateExpr("node_network_receive_bytes_total", nic, win), rateExpr("node_network_transmit_bytes_total", nic, win)))
+		charts.rangeQuery("s_disk", fmt.Sprintf(`label_replace(sum(%s), "dir", "read", "", "") or label_replace(sum(%s), "dir", "written", "", "")`, rateExpr("node_disk_read_bytes_total", disk, win), rateExpr("node_disk_written_bytes_total", disk, win)))
+		charts.rangeQuery("s_load", fmt.Sprintf(`label_replace(max(node_load1%s), "kind", "load 1m", "", "") or label_replace(count(node_cpu_seconds_total%s), "kind", "cores", "", "")`, one, sel(`mode="idle"`)))
+		charts.rangeQuery("s_fs", fmt.Sprintf(`max by (mountpoint) (100 * (1 - node_filesystem_avail_bytes%s / node_filesystem_size_bytes%s))`, fs, fs))
+	}
+	// Few queries over more than longWindow run at once (limit.go): six charts
+	// took every place, and the kills counted over the range waited for them.
+	numbersFirst := r.Duration > longWindow
+	if !numbersFirst {
+		draw()
+	}
 	if err := b.wait(); err != nil {
 		return nil, err
 	}
@@ -178,7 +196,6 @@ func (s *Service) HostDetailOf(ctx context.Context, w Workspace, r Range, node s
 		if err := s.windowsHostDetail(ctx, w, r, node, out); err != nil {
 			return nil, err
 		}
-		s.remember(key, out)
 		return out, nil
 	}
 	out.Containers = s.dockerContainers(ctx, w, r, node)
@@ -244,13 +261,23 @@ func (s *Service) HostDetailOf(ctx context.Context, w Workspace, r Range, node s
 	for _, d := range sortedDevices(rd, wr, busy) {
 		out.Disks = append(out.Disks, HostDisk{Device: d, ReadBps: lookup(rd, d), WriteBps: lookup(wr, d), BusyPct: lookup(busy, d)})
 	}
-	out.CPUModes = named(b.series["s_modes"], "mode", 1)
-	out.Memory = named(b.series["s_mem"], "kind", 1)
-	out.Network = named(b.series["s_net"], "dir", 1)
-	out.DiskIO = named(b.series["s_disk"], "dir", 1)
-	out.Load = named(b.series["s_load"], "kind", 1)
-	out.DiskUsage = named(b.series["s_fs"], "mountpoint", 1)
-	s.remember(key, out)
+	if numbersFirst {
+		draw()
+	}
+	soFar := *out
+	soFar.CPUModes, soFar.Memory, soFar.Network = []NamedSeries{}, []NamedSeries{}, []NamedSeries{}
+	soFar.DiskIO, soFar.Load, soFar.DiskUsage = []NamedSeries{}, []NamedSeries{}, []NamedSeries{}
+	soFar.Pending = []string{"charts"}
+	publishPart(ctx, &soFar)
+	if err := charts.wait(); err != nil {
+		return nil, err
+	}
+	out.CPUModes = named(charts.series["s_modes"], "mode", 1)
+	out.Memory = named(charts.series["s_mem"], "kind", 1)
+	out.Network = named(charts.series["s_net"], "dir", 1)
+	out.DiskIO = named(charts.series["s_disk"], "dir", 1)
+	out.Load = named(charts.series["s_load"], "kind", 1)
+	out.DiskUsage = named(charts.series["s_fs"], "mountpoint", 1)
 	return out, nil
 }
 

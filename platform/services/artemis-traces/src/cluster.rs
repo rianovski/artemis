@@ -956,9 +956,14 @@ impl Querier {
         &self,
         tenant: &str,
         id: &[u8; 16],
+        query: &str,
     ) -> Result<Option<ExportTraceServiceRequest>, Status> {
         let hex: String = id.iter().map(|b| format!("{b:02x}")).collect();
-        let path = format!("/api/v2/traces/{hex}");
+        let mut path = format!("/api/v2/traces/{hex}");
+        if !query.is_empty() {
+            path.push('?');
+            path.push_str(query);
+        }
         let mut members: Vec<&Member> = self
             .ring
             .owners(trace_key(id))

@@ -266,7 +266,7 @@ func (s *Service) kubernetesRead(ctx context.Context, w Workspace, r Range) (*Ku
 	b.instant("terminated", inPods(w, fmt.Sprintf(`max by (cluster, namespace, pod, container, reason) (kube_pod_container_status_last_terminated_timestamp{cluster=%s} * on (cluster, namespace, pod, container) group_left(reason) (kube_pod_container_status_last_terminated_reason{cluster=%s,reason!="Completed"} == 1))`, c, c)))
 	b.instant("exit_code", inPods(w, fmt.Sprintf("max by (cluster, namespace, pod, container) (kube_pod_container_status_last_terminated_exitcode{cluster=%s})", c)))
 	// Memory kills inside a container's cgroup, whether or not the container died.
-	b.instant("oom_events", inPods(w, fmt.Sprintf(`sum by (cluster, namespace, pod, container) (increase(container_oom_events_total{cluster=%s,container!="",container!="POD"}[%s])) > 0`, c, window)))
+	b.instant("oom_events", inPods(w, fmt.Sprintf("sum by (cluster, namespace, pod, container) (%s) > 0", oomKills(w, r.Duration, b.days()))))
 	// Rightsizing
 	ctr := fmt.Sprintf(`{cluster=%s,component="cadvisor",container!="",container!="POD"}`, c)
 	by := "cluster, namespace, pod, container"
@@ -274,9 +274,27 @@ func (s *Service) kubernetesRead(ctx context.Context, w Workspace, r Range) (*Ku
 	b.instant("lim_cpu", inPods(w, fmt.Sprintf(`sum by (%s) (kube_pod_container_resource_limits{cluster=%s,resource="cpu"})`, by, c)))
 	b.instant("req_mem", inPods(w, fmt.Sprintf(`sum by (%s) (kube_pod_container_resource_requests{cluster=%s,resource="memory"})`, by, c)))
 	b.instant("lim_mem", inPods(w, fmt.Sprintf(`sum by (%s) (kube_pod_container_resource_limits{cluster=%s,resource="memory"})`, by, c)))
-	b.instant("cpu_avg", inPods(w, fmt.Sprintf("sum by (%s) (rate(container_cpu_usage_seconds_total%s[%s]))", by, ctr, window)))
-	b.instant("cpu_peak", inPods(w, fmt.Sprintf("max_over_time(sum by (%s) (rate(container_cpu_usage_seconds_total%s[5m]))[%s:%s])", by, ctr, window, promDuration(r.Step))))
-	b.instant("mem_peak", inPods(w, fmt.Sprintf("max by (%s) (max_over_time(container_memory_working_set_bytes%s[%s]))", by, ctr, window)))
+	cpu := "container_cpu_usage_seconds_total" + ctr
+	// Over the time the container was there: each restart is a series of its
+	// own, and their rates over seconds added up to 2,000 times the cores a
+	// container that keeps restarting used (2026-12-23).
+	cores := func(window string) string {
+		return fmt.Sprintf("sum by (%[1]s) (increase(%[2]s[%[3]s])) / clamp_min(max by (%[1]s) (tlast_over_time(%[2]s[%[3]s])) - min by (%[1]s) (tfirst_over_time(%[2]s[%[3]s])), 15)", by, cpu, window)
+	}
+	cpuAvg := cores(window)
+	cpuPeak := fmt.Sprintf("max_over_time(sum by (%s) (rate(%s[5m]))[%s:%s])", by, cpu, window, promDuration(r.Step))
+	memPeak := fmt.Sprintf("max_over_time(container_memory_working_set_bytes%s[%s])", ctr, window)
+	if b.days() {
+		// The last hours beside the points: a pod younger than them has none.
+		sel := nodeSelector(w)
+		cpuAvg = fmt.Sprintf("avg_over_time(%s%s[%s]) or %s", dayCPU, sel, window, cores(promDuration(dayTail)))
+		cpuPeak = fmt.Sprintf(`max by (%s) (label_replace(max_over_time(%s%s[%s]), "part", "hours", "", "") or max_over_time(sum by (%s) (rate(%s[5m]))[%s:5m]))`,
+			by, dayCPUPeak, sel, window, by, cpu, promDuration(dayTail))
+		memPeak = overDays("max_over_time", dayMemoryPeak+sel, "max_over_time", "container_memory_working_set_bytes"+ctr, r.Duration)
+	}
+	b.instant("cpu_avg", inPods(w, cpuAvg))
+	b.instant("cpu_peak", inPods(w, cpuPeak))
+	b.instant("mem_peak", inPods(w, fmt.Sprintf("max by (%s) (%s)", by, memPeak)))
 	if err := b.wait(); err != nil {
 		return nil, err
 	}

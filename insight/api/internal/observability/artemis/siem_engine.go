@@ -658,7 +658,12 @@ func (e *siemEngine) knownExploited(ctx context.Context, k siemKey, at time.Time
 	if len(names) == 0 {
 		return "", nil
 	}
-	found, _ := e.exploits.Exploits(rctx, names)
+	found, sources := e.exploits.Exploits(rctx, names)
+	if sources["kev"] != "ok" {
+		// Not read is not "none": the run fails, so its window is read again
+		// and the rule shows under Need attention.
+		return "", fmt.Errorf("artemis: CISA KEV is %s", sources["kev"])
+	}
 	kev := []string{}
 	for id, x := range found {
 		if x.KEV != nil {

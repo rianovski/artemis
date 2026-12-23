@@ -21,6 +21,16 @@ export function ownersOf(workloads: Pick<ObsPlacement, "namespace" | "workload">
 }
 
 /**
+ * When an answer was read, to judge its scans by. The first one after a while
+ * was kept for hours and is shown while a newer one is read: by the clock,
+ * every scan in it would have stopped.
+ */
+export function readAt(generatedAt: string, now = Date.now()): number {
+  const at = Date.parse(generatedAt);
+  return Number.isFinite(at) ? Math.min(at, now) : now;
+}
+
+/**
  * When the hub's CVE matcher stopped: its results age out of every read after
  * 25 minutes, so a stopped matcher reads as "not scanned" unless its last match
  * (kept 30 days) says otherwise. Null while it matches.

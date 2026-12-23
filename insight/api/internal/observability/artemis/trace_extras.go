@@ -140,8 +140,8 @@ func (s *Service) PodMetricsOf(ctx context.Context, w Workspace, r Range, namesp
 	b.instant("cpu_limit", in(podLimit(w, "cpu")))
 	b.instant("mem_limit", in(podLimit(w, "memory")))
 	b.instant("restarts", in(fmt.Sprintf(`sum by (namespace, pod) (kube_pod_container_status_restarts_total{cluster=%s})`, quote(w.Cluster))))
-	b.rangeQuery("cpu", in(podCPU(w, r.Window)))
-	b.rangeQuery("memory", in(podMemory(w)))
+	b.rangeQuery("cpu", in(b.podCPUChart(w)))
+	b.rangeQuery("memory", in(b.podMemoryChart(w)))
 	if err := b.wait(); err != nil {
 		return nil, err
 	}
