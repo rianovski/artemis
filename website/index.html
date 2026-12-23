@@ -21,71 +21,65 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="hero">
-  <nav class="wrap nav" aria-label="Main">
+<nav class="nav" id="nav" aria-label="Main">
+  <div class="wrap">
     <a class="lockup" href="/"><img src="/assets/archer.svg" alt="" width="48" height="43"><span><b>Artemis</b> Insight</span></a>
     <div class="nav-links">
       <a href="#replay">How it finds the cause</a>
       <a href="#product">Product</a>
+      <a href="#performance">Performance</a>
       <a href="#run">Where it runs</a>
       <a href="#why">Strengths and limits</a>
       <a href="#cryptography">Security</a>
-      <a href="#questions">Questions</a>
     </div>
-    <a class="btn btn-line btn-small" href="#contact">Get a license</a>
-  </nav>
-
-  <div class="wrap hero-copy">
-    <h1><span>Don't just see it break.</span> <span>See where it starts.</span></h1>
-    <div>
-      <p>One observability platform for your services, servers, apps and users, running on your own infrastructure.</p>
-      <div class="actions">
-        <a class="btn btn-white" href="/demo">Open the live demo</a>
-        <a class="btn btn-line" href="#contact">Ask about a license</a>
-      </div>
-      <small>No sign-up. Any username and password open the demo.</small>
-    </div>
+    <a class="btn btn-small" href="#contact">Get a license</a>
   </div>
-
-  <div class="wrap scene" id="scene" role="img" aria-label="The Artemis archer shoots an arrow over a map of services. Checkout, payments and card-api are failing. The arrow lands on card-api, where the trouble most likely starts."></div>
-</header>
+</nav>
 
 <main id="main">
 
-<section class="band tint" id="replay">
-  <div class="wrap">
-    <div class="head">
-      <h2><span>Three things fail.</span> <span>Only one is the cause.</span></h2>
-      <p>Drag the clock through an incident and watch what Artemis says at each minute. It reads the service map, the errors and the releases together, so your team starts at the cause and not at the loudest alert.</p>
-    </div>
-    <div class="replay card">
-      <div class="lanes-side">
-        <div class="lanes" id="lanes">
-          <div class="lane-rows" id="lane-rows"></div>
-          <div class="lane-track">
-            <span class="playhead" id="playhead"><b id="clock">09:52</b></span>
-            <input id="minute" type="range" min="0" max="59" value="52" step="1" aria-label="Minute of the incident">
-          </div>
+<section class="story" id="story" aria-label="An incident, minute by minute">
+  <span class="story-anchor" id="replay"></span>
+  <div class="story-stage">
+    <canvas id="city" role="img" aria-label="A model city where every tower is a service and requests travel along the roads. card-api, payments and checkout turn red one after another. An arrow lands on card-api, where the trouble most likely starts."></canvas>
+    <div class="labels" id="city-labels" aria-hidden="true"></div>
+
+    <div class="wrap opening" id="opening">
+      <h1><span>Don't just see it break.</span> <span>See where it starts.</span></h1>
+      <div class="opening-side">
+        <p>One observability platform for your services, servers, apps and users, running on your own infrastructure.</p>
+        <div class="actions">
+          <a class="btn btn-white" href="/demo">Open the live demo</a>
+          <a class="btn btn-line" href="#contact">Ask about a license</a>
         </div>
-        <div class="axis" aria-hidden="true"><span>09:00</span><span>09:15</span><span>09:30</span><span>09:45</span><span>10:00</span></div>
+        <small>No sign-up. Any username and password open the demo.</small>
       </div>
-      <div class="verdict" id="verdict"></div>
     </div>
-    <p class="fine">Sample incident with made-up data.</p>
+
+    <div class="wrap hud" id="hud">
+      <div class="verdict" id="verdict"></div>
+      <div class="timeline">
+        <div class="bars" id="bars" aria-hidden="true"></div>
+        <span class="release" id="release" aria-hidden="true">payments 2.14.0</span>
+        <span class="playhead" aria-hidden="true"><b id="clock">09:14</b></span>
+        <input id="minute" type="range" min="14" max="59" value="14" step="1" aria-label="Minute of the incident">
+        <p>Errors per minute. Scroll or drag through a sample incident with made-up data.</p>
+      </div>
+    </div>
   </div>
 </section>
 
-<section class="band" id="product">
-  <div class="wrap">
-    <div class="head">
-      <h2>From the first alert to the fix, in one app</h2>
-      <p>These are screens of the real product, running on the same made-up shop as the live demo.</p>
-    </div>
-    <div class="tour">
-      <div class="tabs" id="tabs" role="tablist" aria-label="Product screens"></div>
+<section class="band product" id="product">
+  <div class="tour-stage">
+    <div class="wrap tour">
+      <div class="tour-side">
+        <h2>From the first alert to the fix, in one app</h2>
+        <div class="tabs" id="tabs" role="tablist" aria-label="Product screens"></div>
+      </div>
       <figure class="shot" id="shot" role="tabpanel" aria-labelledby="tab-home" tabindex="0">
         <div class="frame"><img id="shot-img" src="/assets/screens/home.webp" width="1792" height="1344" loading="lazy" alt="Home page naming card-api as the most likely start of an incident"></div>
-        <figcaption id="shot-text"></figcaption>
+        <canvas id="gallery" aria-hidden="true"></canvas>
+        <figcaption><span id="shot-text"></span> <small>A screen of the real product, on the same made-up shop as the live demo.</small></figcaption>
       </figure>
     </div>
   </div>
@@ -98,31 +92,16 @@
       <p>You host the agent, the stores and the web app. Telemetry does not have to leave your infrastructure.</p>
     </div>
     <div class="estate">
-      <div class="outside">
-        <h3>Your users</h3>
-        <ul class="nodes"><li>Android apps</li><li>iOS apps</li><li>React Native apps</li><li>Web apps</li></ul>
+      <div class="estate-view">
+        <canvas id="estate" role="img" aria-label="Three decks, one above another. Hosts with an agent each send data up to the Artemis hub and its four stores, and the web app sits on top."></canvas>
+        <div class="labels" id="estate-labels" aria-hidden="true"></div>
       </div>
-      <div class="link"><span>Artemis SDKs</span></div>
-      <div class="inside">
-        <h3>Your infrastructure</h3>
-        <div class="flow">
-          <div>
-            <h4>One agent per host</h4>
-            <ul class="nodes"><li>Kubernetes</li><li>Linux VMs</li><li>Windows Server <small>early support</small></li></ul>
-          </div>
-          <div class="link"><span>encrypted, mTLS</span></div>
-          <div class="hub">
-            <h4>Artemis hub</h4>
-            <ul class="stores"><li>Metrics</li><li>Logs</li><li>Traces</li><li>Profiles</li></ul>
-          </div>
-          <div class="link"><span>queries</span></div>
-          <div class="app">
-            <img src="/assets/archer.svg" alt="" width="96" height="85">
-            <h4>Artemis Insight</h4>
-            <p>What your team opens</p>
-          </div>
-        </div>
-      </div>
+      <ol class="decks">
+        <li><h3>Artemis Insight</h3><p>The web app your team opens. It asks the hub, and shows the answer.</p></li>
+        <li><h3>Artemis hub</h3><p>Four stores of our own for metrics, logs, traces and profiles.</p></li>
+        <li><h3>One agent per host</h3><p>For Kubernetes, Linux VMs and Windows Server, which is in early support. It sends over an encrypted connection with its own certificate.</p></li>
+        <li><h3>Your users' devices</h3><p>Artemis SDKs report from Android, iOS, React Native and web apps.</p></li>
+      </ol>
     </div>
     <dl class="reasons">
       <div><dt>Start without touching code</dt><dd>The eBPF agent sees HTTP, PostgreSQL, MySQL, Redis and Kafka requests with no change to your application.</dd></div>
@@ -132,7 +111,34 @@
   </div>
 </section>
 
-<section class="band" id="coverage">
+<section class="band" id="performance">
+  <div class="wrap">
+    <div class="head">
+      <h2>Less memory, faster answers</h2>
+      <p>In our own tests against popular open-source tools, Artemis needed 5 to 11 times less memory for logs, traces, profiles and collecting. It answered log, trace and profile queries 7 to 128 times faster.</p>
+    </div>
+    <div class="weight-view">
+      <canvas id="weight" role="img" aria-label="Memory drawn as piles of blocks, one block for each MiB. Artemis has the smaller pile next to Loki, Tempo, Pyroscope and Alloy, and a slightly larger one next to VictoriaMetrics."></canvas>
+      <div class="labels" id="weight-labels" aria-hidden="true"></div>
+    </div>
+    <p class="weight-key">One block is 1 MiB of memory at the largest size we tested.</p>
+    <div class="card crypto speed">
+      <table>
+        <thead><tr><th scope="col">Job</th><th scope="col">Memory while writing</th><th scope="col">Query time</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Logs<small>against Loki 3.7.9</small></th><td><b class="yes">8 times less</b><small>18.4 MiB against 146.8 MiB</small></td><td><b class="yes">7.6 times faster</b><small>0.26 ms against 1.98 ms</small></td></tr>
+          <tr><th scope="row">Traces<small>against Tempo 3.1.1</small></th><td><b class="yes">5.2 times less</b><small>41.3 MiB against 214.8 MiB</small></td><td><b class="yes">114 times faster</b><small>0.107 ms against 12.3 ms</small></td></tr>
+          <tr><th scope="row">Profiles<small>against Pyroscope v1</small></th><td><b class="yes">11.7 times less</b><small>9.0 MiB against 105.6 MiB</small></td><td><b class="yes">128 times faster</b><small>0.14 ms against 18 ms</small></td></tr>
+          <tr><th scope="row">Collecting metrics<small>against Grafana Alloy 1.21.3</small></th><td><b class="yes">7.3 times less</b><small>28.8 MiB against 211.2 MiB</small></td><td><small>No queries: it only forwards.</small></td></tr>
+          <tr><th scope="row">Storing metrics<small>against VictoriaMetrics 1.155.0</small></th><td><b class="no">1.2 times more</b><small>57.7 MiB against 49.7 MiB</small></td><td><b class="no">2.8 times slower</b><small>2.4 ms against 0.85 ms</small></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">Measured by us in November 2026 on one machine, with small made-up data sets already in memory: medians of five runs, and the time that 95% (logs, profiles) or 99% (traces, metrics) of queries stayed under. Tempo confirmed new spans 1.4 times faster than Artemis. Commercial products were not tested, and results on your data will differ. <a href="https://github.com/rianovski/artemis/blob/main/platform/BENCHMARKS.md">Read the method and raw results</a>.</p>
+  </div>
+</section>
+
+<section class="band tint" id="coverage">
   <div class="wrap coverage">
     <h2>What Artemis watches</h2>
     <dl>
@@ -143,6 +149,41 @@
       <div><dt>Response</dt><dd>Monitors, incidents with an owner, time to acknowledge and time to resolve</dd></div>
       <div><dt>Exploration</dt><dd>Log search and patterns, metric explorer, dashboards and notebooks</dd></div>
     </dl>
+  </div>
+</section>
+
+<section class="band" id="languages">
+  <div class="wrap">
+    <div class="head">
+      <h2>Works with the languages you run</h2>
+      <p>The agent reads HTTP, database, cache and Kafka requests from the Linux kernel, whatever the service is written in. Some languages get more.</p>
+    </div>
+    <ol class="layers">
+      <li><h3>Full traces</h3><p>On Kubernetes, Artemis adds OpenTelemetry to new pods for you. No change to your image or code.</p><ul><li>Java</li><li>.NET</li><li>Node.js</li><li>Python</li></ul></li>
+      <li><h3>Compiled</h3><p>CPU profiles down to the function, with no change to your code. Go's encrypted requests are read too.</p><ul><li>Go</li><li>Rust</li><li>C and C++</li></ul></li>
+      <li><h3>Recognised</h3><p>Named on their workloads, with their requests read from the kernel. Add OpenTelemetry for your own spans.</p><ul><li>PHP</li><li>Ruby</li><li>Erlang</li><li>Deno</li><li>Perl</li></ul></li>
+      <li><h3>On devices</h3><p>Artemis SDKs report crashes, slow screens and failed calls.</p><ul><li>Kotlin</li><li>Swift</li><li>React Native</li><li>JavaScript</li></ul></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band ai" id="assistants">
+  <div class="wrap ai-grid">
+    <div>
+      <h2>Ask your AI assistant what broke</h2>
+      <p>Artemis has a Model Context Protocol (MCP) server built in. Your assistant can follow a problem through services, errors, logs, traces, deployments and Kubernetes, on your own data.</p>
+      <ul>
+        <li><b>Setup is included</b> for Claude Code, Cursor and VS Code.</li>
+        <li><b>Read-only unless you say so.</b> A token has the same access as the person who made it, for at most 90 days.</li>
+        <li><b>Your choice.</b> One setting turns it off. What an assistant reads goes to the AI provider you pick.</li>
+      </ul>
+    </div>
+    <figure class="chat">
+      <p class="ask">Why is checkout failing?</p>
+      <ul aria-label="Tools the assistant used"><li>get_health</li><li>get_service_map</li><li>list_deployments</li></ul>
+      <p class="answer"><b>It most likely starts at card-api.</b> card-api began to fail at 09:32. payments and checkout call it, so they fail too. payments 2.14.0 went out 5 minutes before.</p>
+      <figcaption>An example with made-up data.</figcaption>
+    </figure>
   </div>
 </section>
 
@@ -159,7 +200,9 @@
           <div><dt>It names a likely cause</dt><dd>The service map, errors and releases are read together, and the reasoning is on screen for your team to check.</dd></div>
           <div><dt>One place for the whole story</dt><dd>Metrics, logs, traces, profiles, real users and security share one app, so nobody copies timestamps between tools.</dd></div>
           <div><dt>Useful before any code change</dt><dd>The eBPF agent sees HTTP, database, cache and Kafka requests from the kernel.</dd></div>
-          <div><dt>Your data stays with you</dt><dd>The agent, the stores and the web app all run on infrastructure you control.</dd></div>
+          <div><dt>Self-hosted, all of it</dt><dd>The agent, the stores and the web app run on infrastructure you control, so your data can stay there.</dd></div>
+          <div><dt>Light on memory</dt><dd>5 to 11 times less than Loki, Tempo, Pyroscope and Alloy in <a href="#performance">our tests</a>.</dd></div>
+          <div><dt>Ready for AI assistants</dt><dd>A built-in MCP server lets them investigate with the access of the person who asks.</dd></div>
           <div><dt>Writes are on disk before they are confirmed</dt><dd>The metric, log and trace stores sync new data to disk first, then answer the sender.</dd></div>
           <div><dt>Open ways in</dt><dd>OpenTelemetry and Prometheus remote write are supported, so your instrumentation is not tied to us.</dd></div>
         </dl>
@@ -170,6 +213,7 @@
           <div><dt>There is no hosted version</dt><dd>Your team runs it, including storage, upgrades and backups.</dd></div>
           <div><dt>The standard install keeps one copy of each store</dt><dd>The stores can also run as a cluster with two copies of the data, but that takes extra setup.</dd></div>
           <div><dt>Query languages are subsets</dt><dd>Common PromQL, LogQL and TraceQL work. Some existing Grafana panels may need a change.</dd></div>
+          <div><dt>Metrics storage is not the fastest</dt><dd>VictoriaMetrics answered 2.8 times faster than our store in the largest metrics test.</dd></div>
           <div><dt>Windows Server support is early</dt><dd>The agent is built for it but still needs proving on real servers. Database monitoring is not offered there.</dd></div>
           <div><dt>Encryption on disk is off until you turn it on</dt><dd>Give the stores a key to encrypt telemetry. User sessions, replays and index metadata are not covered, so use encrypted volumes for those.</dd></div>
           <div><dt>No independent security audit yet</dt><dd>We review and scan the code ourselves, and you can read the source.</dd></div>
@@ -200,6 +244,13 @@
     <div class="head">
       <h2>How your data is protected</h2>
       <p>Connections from the agent, and connections to the Artemis gateway, offer a post-quantum key exchange first. Certificates are not post-quantum yet. This table shows where each part stands.</p>
+    </div>
+    <div class="cable">
+      <div class="cable-view">
+        <canvas id="cable" role="img" aria-label="A connection drawn as a cable. Telemetry runs in the middle, inside a sleeve for X25519 and a woven sleeve for ML-KEM-768."></canvas>
+        <div class="labels" id="cable-labels" aria-hidden="true"></div>
+      </div>
+      <p><b>One connection, two key exchanges.</b> When both ends support it, the keys come from X25519 and ML-KEM-768 together. Recorded traffic stays private as long as one of the two holds.</p>
     </div>
     <div class="card crypto">
       <table>
@@ -247,7 +298,7 @@
         <a class="btn btn-line" href="/demo">Open the live demo</a>
       </div>
     </div>
-    <img src="/assets/archer.svg" alt="" width="520" height="461" loading="lazy">
+    <div class="archer"><img src="/assets/archer.svg" alt="" width="520" height="461" loading="lazy"><canvas id="archer" aria-hidden="true"></canvas></div>
   </div>
   <div class="wrap legal">
     <span>© 2026 Moh. Ferian Fakhrul Zain. All rights reserved.</span>
