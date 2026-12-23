@@ -2,7 +2,7 @@
 
 Releases before 0.21.0 are described in the commit history.
 
-## Next
+## 0.23.0
 
 - Agent certificates can be post-quantum: `ARTEMIS_IDENTITY=ml-dsa-65` enrolls
   with an ML-DSA-65 key. Off by default, and only for a hub that is ready for
