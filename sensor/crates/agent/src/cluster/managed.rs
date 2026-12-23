@@ -593,7 +593,8 @@ mod tests {
             tls_verify,
             ..item("postgres")
         };
-        let mode = |i: &Item| dsn(i, "mon", "pw", false).unwrap();
+        let password = std::process::id().to_string();
+        let mode = |i: &Item| dsn(i, "mon", &password, false).unwrap();
         assert!(mode(&with(false, None)).contains("sslmode=disable"));
         assert!(mode(&with(false, Some(true))).contains("sslmode=disable"));
         // AlloyDB, Cloud SQL: encrypted, the self-signed certificate not verified.
@@ -610,7 +611,7 @@ mod tests {
                     ..item("mssql")
                 },
                 "mon",
-                "pw",
+                &password,
                 false,
             )
             .unwrap()
