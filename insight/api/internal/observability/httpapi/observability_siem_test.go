@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,29 +12,47 @@ import (
 	"artemis-insight/internal/observability/artemis"
 )
 
+// The handler finds both by their methods: one that no longer fits would only
+// show as a page that is unavailable.
+var (
+	_ observabilitySiemMetrics = (*artemis.Service)(nil)
+	_ ObservabilitySiemStore   = (*artemis.SQLAdapter)(nil)
+)
+
 type siemMetrics struct {
 	*fakeObservabilityMetrics
 	namespaces []string
+	trend      artemis.SiemTrend
 }
 
 func (m siemMetrics) WorkspaceNamespaces(context.Context, artemis.Workspace) ([]string, error) {
 	return m.namespaces, nil
 }
 
-func (m siemMetrics) SiemTrend(context.Context, artemis.Workspace, artemis.Range, []string) []artemis.NamedSeries {
-	return []artemis.NamedSeries{}
+// SiemTrend asks the store it is given, as the real one does.
+func (m siemMetrics) SiemTrend(ctx context.Context, w artemis.Workspace, _ artemis.Range, namespaces []string, rules artemis.SiemRuleDetections) artemis.SiemTrend {
+	found, _ := rules.SiemRuleTrend(ctx, w.Cluster, namespaces, time.Time{}, time.Time{}, time.Minute)
+	m.trend.Series, m.trend.RulesUncounted, m.trend.RulesFrom = found.Series, found.Uncounted, found.Since
+	return m.trend
 }
 
 type fakeSiem struct {
 	fakeIssueStates
 	asked   []string
+	since   time.Time
+	from    *time.Time
 	changes []artemis.SiemChange
 	actor   string
 }
 
+func (f *fakeSiem) SiemRuleTrend(context.Context, string, []string, time.Time, time.Time, time.Duration) (artemis.SiemRuleCounts, error) {
+	return artemis.SiemRuleCounts{Series: []artemis.NamedSeries{{Name: "high", Points: []artemis.Point{{T: 1, V: 388}}}}, Since: f.from, Uncounted: f.from != nil}, nil
+}
+
 func (f *fakeSiem) SiemCursor(context.Context, string) (*time.Time, error) { return nil, nil }
 
-func (f *fakeSiem) SiemSignalList(_ context.Context, cluster string, namespaces []string, _ time.Time) ([]artemis.SiemSignal, error) {
+func (f *fakeSiem) SiemSignalList(_ context.Context, cluster string, namespaces []string, since time.Time) ([]artemis.SiemSignal, error) {
+	f.since = since
 	f.asked = append(f.asked, cluster+":"+strings.Join(namespaces, ","))
 	return []artemis.SiemSignal{{ID: 7, Cluster: cluster, Namespace: namespaces[0], Rule: "TD-003"}}, nil
 }
@@ -54,11 +73,15 @@ func (f *fakeSiem) UpdateSiemSignal(_ context.Context, _ string, _ []string, cha
 }
 
 func siemHandler(store *fakeSiem, role string, siem bool) http.Handler {
+	return siemHandlerWith(store, role, siem, artemis.SiemTrend{})
+}
+
+func siemHandlerWith(store *fakeSiem, role string, siem bool, trend artemis.SiemTrend) http.Handler {
 	callers := func(*http.Request) Caller {
 		return Caller{Authenticated: true, Role: role, Username: "ana", Observability: true, SIEM: siem, Teams: teamList("lab")}
 	}
 	grants := &fakeObservabilityGrants{allowed: map[string]map[string]bool{"lab": {obsDemo.Key(): true}}}
-	metrics := siemMetrics{fakeObservabilityMetrics: discovered(), namespaces: []string{"shop"}}
+	metrics := siemMetrics{fakeObservabilityMetrics: discovered(), namespaces: []string{"shop"}, trend: trend}
 	return NewObservabilityHandler(metrics, grants, callers).WithIssueStates(store)
 }
 
@@ -120,5 +143,24 @@ func TestSiemTriage(t *testing.T) {
 	}
 	if r := siemRequest(h, http.MethodDelete, observabilityPath+"/siem-signal"+ws, ""); r.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("delete: %d", r.Code)
+	}
+}
+
+func TestSiemSignalsCarryTheChartAndWhatItLeavesOut(t *testing.T) {
+	from := time.Date(2026, 12, 23, 12, 5, 0, 0, time.UTC)
+	store := &fakeSiem{from: &from}
+	h := siemHandlerWith(store, "staff", true, artemis.SiemTrend{Missing: []string{"agents"}})
+	ws := "cluster=shop-k3s&project=shop-platform"
+	r := siemRequest(h, http.MethodGet, observabilityPath+"/siem-signals?range=24h&"+ws, "")
+	for _, want := range []string{`"trend":[{"name":"high","points":[{"t":1,"v":388}]}]`, `"trend_missing":["agents"]`, `"trend_rules_uncounted":true`, `"trend_rules_from":"2026-12-23T12:05:00Z"`} {
+		if !strings.Contains(r.Body.String(), want) {
+			t.Fatalf("%s is not in %s", want, r.Body.String())
+		}
+	}
+	// A window that ended lists what was closed since it began.
+	end := time.Now().Add(-48 * time.Hour).Truncate(time.Second)
+	start := end.Add(-time.Hour)
+	if r := siemRequest(h, http.MethodGet, fmt.Sprintf("%s/siem-signals?range=abs:%d-%d&%s", observabilityPath, start.Unix(), end.Unix(), ws), ""); r.Code != http.StatusOK || !store.since.Equal(start) {
+		t.Fatalf("%d, listed since %s, want %s", r.Code, store.since, start)
 	}
 }

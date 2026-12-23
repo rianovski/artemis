@@ -82,9 +82,9 @@ func (m *siemPrewarmMetrics) WorkspaceNamespaces(context.Context, artemis.Worksp
 	return []string{"app"}, nil
 }
 
-func (m *siemPrewarmMetrics) SiemTrend(context.Context, artemis.Workspace, artemis.Range, []string) []artemis.NamedSeries {
+func (m *siemPrewarmMetrics) SiemTrend(context.Context, artemis.Workspace, artemis.Range, []string, artemis.SiemRuleDetections) artemis.SiemTrend {
 	m.trends.Add(1)
-	return nil
+	return artemis.SiemTrend{}
 }
 
 func TestTheSiemTrendIsPrewarmedOnlyForCallersWhoSeeSignals(t *testing.T) {

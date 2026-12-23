@@ -1,0 +1,26 @@
+# For clusters whose volumes are on Longhorn. Gives blocks that the stores'
+# filesystems no longer use back to the nodes' disks, one volume at a time. The
+# volumes' data is left as it is. The job also purges the snapshots Longhorn
+# makes by itself when it rebuilds or grows a volume; they pin old blocks. The
+# stores' own snapshots (cluster-snapshots.yaml) are files inside the volumes
+# and stay. Volumes that are not attached are skipped.
+#
+# Longhorn starts no stopped volume on a disk with less than 25 % free. Queues
+# and merged blocks leave most of a volume allocated: a distributor's volume can
+# hold tens of GB for a queue that has emptied.
+#
+# The group `default` is every volume of the cluster without a recurring job of
+# its own, not only the hub's. The schedule is on the servers' clock: Sundays
+# 01:00, between the store snapshots.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: weekly-trim
+  namespace: longhorn-system
+spec:
+  name: weekly-trim
+  task: filesystem-trim
+  cron: "0 1 * * 0"
+  groups: [default]
+  concurrency: 1
+  retain: 0

@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObservabilityApi, ObsNameCount, ObsSiemChange, ObsSiemResolution, ObsSiemSignal, ObsSiemSignalDetail, ObsSiemSignals, ObsWorkspace } from "../api/observability.ts";
 import { formatQuery, matchesQuery, parseQuery } from "../domain/observabilityQuery.ts";
-import { RESOLUTION_LABELS, ago, noisiestSignals, severityTone, siemFacets, siemSummary, signalFields, signalSource, signalTarget, sortSignals, statusText } from "../domain/observabilitySiem.ts";
+import { RESOLUTION_LABELS, ago, noisiestSignals, severityTone, siemFacets, siemSummary, signalFields, signalSource, signalTarget, sortSignals, statusText, trendGaps } from "../domain/observabilitySiem.ts";
 import { FacetPanel, QueryBar, SidePanel } from "./observabilityKit.tsx";
 import { EmptyCard, LoadError, Stat, TimeChart, usePageData } from "./observabilityShared.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
@@ -55,6 +55,7 @@ export function SignalsTab({ api, workspace, range, tick, canTriage }: TabProps 
   const sum = siemSummary(all);
   const freshness = data.ingested_until ? `Detections read up to ${when(data.ingested_until)}.` : "Detections have not been read yet; the first pass runs within a minute of starting.";
   const noisy = noisiestSignals(all);
+  const gaps = trendGaps(data, when);
   const panel = state.signal ? <SignalPanel key={state.signal} api={api} workspace={workspace} id={state.signal} canTriage={canTriage} startClosing={closeId === state.signal}
     onOpen={open} onChanged={() => setVersion((v) => v + 1)} onClose={() => { setCloseId(null); open(undefined); }} /> : null;
   if (!all.length) return <div className="obs-page">
@@ -86,7 +87,9 @@ export function SignalsTab({ api, workspace, range, tick, canTriage }: TabProps 
       <FacetPanel facets={facets} query={query} onChange={(next) => setSearch(formatQuery(next))} />
       <div className="obs-explorer-main">
         <QueryBar value={search} onSubmit={setSearch} facets={Object.fromEntries(facets.map((f) => [f.key, f.values.map((v) => v.value)]))} placeholder="e.g. -status:closed severity:high yarn" />
-        {data.trend.length > 0 && <TimeChart title="Detections" hint="per severity" series={data.trend} rangeKey={data.range} format={count} integer />}
+        {gaps.unread && <p className="notice warning">{gaps.unread}</p>}
+        {data.trend.length > 0 && <TimeChart title="Detections" hint={data.trend.length > 1 ? "per severity" : `${data.trend[0].name} severity only`} series={data.trend} rangeKey={data.range} format={count} integer totals />}
+        {gaps.earlier && <small className="muted obs-block">{gaps.earlier}</small>}
         {!shown.length ? <p className="muted obs-empty">No signals match the search.</p> : <Paged rows={shown} reset={search}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell">
           <table className="ui-analytics-table obs-table">
             <thead><tr><th>Signal</th><th>Affected</th><th>Status</th><th className="num">Detections</th></tr></thead>

@@ -25,6 +25,7 @@ import (
 type ObservabilitySiemStore interface {
 	SiemCursor(ctx context.Context, source string) (*time.Time, error)
 	SiemSignalList(ctx context.Context, cluster string, namespaces []string, since time.Time) ([]artemis.SiemSignal, error)
+	artemis.SiemRuleDetections
 	SiemSignalDetail(ctx context.Context, cluster string, namespaces []string, id int64) (*artemis.SiemSignalDetail, error)
 	UpdateSiemSignal(ctx context.Context, cluster string, namespaces []string, change artemis.SiemChange, actor string) error
 }
@@ -32,7 +33,7 @@ type ObservabilitySiemStore interface {
 // observabilitySiemMetrics reads the workspace's namespaces and detection trend.
 type observabilitySiemMetrics interface {
 	WorkspaceNamespaces(ctx context.Context, w artemis.Workspace) ([]string, error)
-	SiemTrend(ctx context.Context, w artemis.Workspace, r artemis.Range, namespaces []string) []artemis.NamedSeries
+	SiemTrend(ctx context.Context, w artemis.Workspace, r artemis.Range, namespaces []string, rules artemis.SiemRuleDetections) artemis.SiemTrend
 }
 
 func (h *ObservabilityHandler) siem(w http.ResponseWriter, r *http.Request, caller observabilityCaller, sub string) {
@@ -72,7 +73,11 @@ func (h *ObservabilityHandler) siem(w http.ResponseWriter, r *http.Request, call
 			writeJSONError(w, http.StatusBadRequest, "unknown range")
 			return
 		}
-		signals, err := store.SiemSignalList(r.Context(), ws.Cluster, namespaces, time.Now().Add(-rng.Duration))
+		end := time.Now()
+		if !rng.End.IsZero() {
+			end = rng.End
+		}
+		signals, err := store.SiemSignalList(r.Context(), ws.Cluster, namespaces, end.Add(-rng.Duration))
 		if err != nil {
 			h.logFailure(r, "siem signals", err)
 			writeJSONError(w, http.StatusInternalServerError, "Signals cannot be read right now. Try again in a moment.")
@@ -90,8 +95,10 @@ func (h *ObservabilityHandler) siem(w http.ResponseWriter, r *http.Request, call
 				catalog = artemis.SiemRuleCatalog(custom)
 			}
 		}
+		trend := metrics.SiemTrend(r.Context(), ws, rng, namespaces, store)
 		writeJSON(w, r, http.StatusOK, artemis.SiemSignals{Workspace: ws, Range: rng.Key, GeneratedAt: time.Now().UTC(), IngestedUntil: until,
-			Signals: signals, Trend: metrics.SiemTrend(r.Context(), ws, rng, namespaces), Rules: catalog})
+			Signals: signals, Trend: trend.Series, TrendMissing: trend.Missing,
+			TrendRulesUncounted: trend.RulesUncounted, TrendRulesFrom: trend.RulesFrom, Rules: catalog})
 	case r.Method == http.MethodGet:
 		id, err := strconv.ParseInt(r.URL.Query().Get("id"), 10, 64)
 		if err != nil || id <= 0 {

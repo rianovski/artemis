@@ -154,7 +154,17 @@ export interface ObsSiemSignal {
   samples?: ObsSiemSample[]; updated_at: string;
 }
 export interface ObsSiemEvent { at: string; actor: string; kind: "created" | "status" | "assign" | "note" | "suppress"; detail: string }
-export interface ObsSiemSignals { workspace: { cluster: string; project: string }; range: string; generated_at: string; ingested_until: string | null; signals: ObsSiemSignal[]; trend: ObsSeries[]; rules: ObsSiemRule[] }
+export interface ObsSiemSignals {
+  workspace: { cluster: string; project: string }; range: string; generated_at: string; ingested_until: string | null; signals: ObsSiemSignal[]; rules: ObsSiemRule[];
+  /** Detections per severity, by agents and by detection rules. */
+  trend: ObsSeries[];
+  /** What could not be counted: "agents", "rules". */
+  trend_missing?: string[];
+  /** Rules found something before their detections were counted by time, so it is not on the chart. */
+  trend_rules_uncounted?: boolean;
+  /** When that counting began; unset before the first one. */
+  trend_rules_from?: string;
+}
 export interface ObsSiemSignalDetail { signal: ObsSiemSignal; rule: ObsSiemRule; events: ObsSiemEvent[]; related: ObsSiemSignal[] }
 // SIEM phase S1: detection rules over the hub's logs and metrics.
 export interface ObsSiemSource { id: string; label: string; scope: "workload" | "host" | "database" | string; heavy: boolean; custom: boolean }

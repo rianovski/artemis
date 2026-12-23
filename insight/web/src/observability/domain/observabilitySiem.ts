@@ -2,7 +2,7 @@
 // Facets and search run on the page (the server sends the range's signals
 // whole), like the Event Explorer.
 
-import type { ObsSiemResolution, ObsSiemRuleDraft, ObsSiemRuleRow, ObsSiemSignal, ObsSiemStatus } from "../api/observability.ts";
+import type { ObsSiemResolution, ObsSiemRuleDraft, ObsSiemRuleRow, ObsSiemSignal, ObsSiemSignals, ObsSiemStatus } from "../api/observability.ts";
 
 export const SEVERITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 export const STATUS_LABELS: Record<ObsSiemStatus, string> = { open: "Open", review: "Under review", closed: "Closed" };
@@ -111,6 +111,23 @@ export function noisiestSignals(signals: ObsSiemSignal[], limit = 3, minMatches 
     .sort((a, b) => b.matches - a.matches || a.id - b.id)
     .slice(0, limit)
     .map((s) => ({ signal: s, share: Math.round((100 * s.matches) / total), program: [...s.entities.binaries].sort((a, b) => b.count - a.count)[0]?.name ?? "" }));
+}
+
+/**
+ * What the Detections chart leaves out: a count that could not be read, and
+ * what detection rules found before its time was kept.
+ */
+export function trendGaps(data: Pick<ObsSiemSignals, "trend" | "trend_missing" | "trend_rules_uncounted" | "trend_rules_from">, when: (iso: string) => string): { unread: string; earlier: string } {
+  const missing = data.trend_missing ?? [];
+  const drawn = data.trend.length > 0;
+  const what = missing.length > 1 ? "Detections over time" : missing[0] === "agents" ? "What the agents detected over time" : "What detection rules found over time";
+  const from = data.trend_rules_from;
+  return {
+    unread: missing.length ? `${what} could not be read right now, so ${drawn ? "the chart leaves it out" : "there is no chart"}.` : "",
+    earlier: !drawn || !data.trend_rules_uncounted ? ""
+      : from ? `What detection rules found is on this chart from ${when(from)} on. The time of earlier detections was not kept.`
+      : "What detection rules found is not on this chart: the time of those detections was not kept.",
+  };
 }
 
 /** How long ago, compact: "5 min", "3 h", "2 d". */

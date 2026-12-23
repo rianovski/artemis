@@ -193,9 +193,11 @@ function ValueTick(props: unknown) {
   return <text x={x} y={y} dy="0.32em" textAnchor="end" fill="var(--text-muted)" fontSize={11}>{tickFormatter ? tickFormatter(payload.value) : String(payload.value)}</text>;
 }
 
-export function TimeChart({ title, hint, series, rangeKey, format, unit, bands, forecast, markers, compare, colorOf, thresholds, integer }: { integer?: boolean; title: string; hint?: string; series: ObsSeries[]; rangeKey: string; format: (value: number) => string; unit?: string; bands?: ObsBand[]; forecast?: ObsSeries[]; markers?: ChartMarker[]; compare?: ChartCompare;
+export function TimeChart({ title, hint, series, rangeKey, format, unit, bands, forecast, markers, compare, colorOf, thresholds, integer, totals }: { integer?: boolean; title: string; hint?: string; series: ObsSeries[]; rangeKey: string; format: (value: number) => string; unit?: string; bands?: ObsBand[]; forecast?: ObsSeries[]; markers?: ChartMarker[]; compare?: ChartCompare;
   /** A colour that carries meaning (a vital's rating) instead of the name's identity colour. */
-  colorOf?: (name: string) => string | undefined; thresholds?: ChartThreshold[] }) {
+  colorOf?: (name: string) => string | undefined; thresholds?: ChartThreshold[];
+  /** Each point counts what happened in its own step: the legend adds them up instead of averaging them. */
+  totals?: boolean }) {
   const answer = useMemo(() => chartRows(series, bands, forecast, compare), [series, bands, forecast, compare]);
   const label = timeLabel(rangeKey);
   // The value axis is as wide as its longest label ("2.79 GiB", "3000m"):
@@ -320,17 +322,17 @@ export function TimeChart({ title, hint, series, rangeKey, format, unit, bands, 
           {drag && drag.from !== drag.to && <ReferenceArea x1={drag.from} x2={drag.to} fill="var(--accent-tint)" stroke="var(--accent-color)" strokeOpacity={0.4} />}
         </ComposedChart>
       </ResponsiveContainer>}
-    {rows.length >= 2 && series.length > 1 && <ChartLegend series={series} colors={colors} format={format} focus={focus} only={only} compare={compare?.label}
+    {rows.length >= 2 && series.length > 1 && <ChartLegend series={series} colors={colors} format={format} totals={totals} focus={focus} only={only} compare={compare?.label}
       onFocus={setFocus} onOnly={(name) => setOnly((current) => (current === name ? null : name))} />}
   </article>;
 }
 
 const LEGEND_ROWS = 8;
 
-/** Mean of a series' finite points, for ranking the legend. */
-function meanOf(points: ObsSeries["points"]): number | null {
+/** Mean (or total) of a series' finite points, for ranking the legend. */
+function statOf(points: ObsSeries["points"], totals?: boolean): number | null {
   const values = points.map((p) => p.v).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-  return values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : null;
+  return values.length ? values.reduce((sum, v) => sum + v, 0) / (totals ? 1 : values.length) : null;
 }
 
 /**
@@ -338,13 +340,13 @@ function meanOf(points: ObsSeries["points"]): number | null {
  * graph's series: hovering a name brings its line forward, clicking shows it
  * alone. Past eight names the rest fold behind "+N more".
  */
-function ChartLegend({ series, colors, format, focus, only, compare, onFocus, onOnly }: {
-  series: ObsSeries[]; colors: Map<string, string>; format: (value: number) => string; focus: string | null; only: string | null; compare?: string;
+function ChartLegend({ series, colors, format, totals, focus, only, compare, onFocus, onOnly }: {
+  series: ObsSeries[]; colors: Map<string, string>; format: (value: number) => string; totals?: boolean; focus: string | null; only: string | null; compare?: string;
   onFocus: (name: string | null) => void; onOnly: (name: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const ranked = useMemo(() => series.map((line) => ({ name: line.name, mean: meanOf(line.points) }))
-    .sort((a, b) => (b.mean ?? -Infinity) - (a.mean ?? -Infinity)), [series]);
+  const ranked = useMemo(() => series.map((line) => ({ name: line.name, stat: statOf(line.points, totals) }))
+    .sort((a, b) => (b.stat ?? -Infinity) - (a.stat ?? -Infinity)), [series, totals]);
   const shown = open ? ranked : ranked.slice(0, LEGEND_ROWS);
   return <div className="obs-legend" onMouseLeave={() => onFocus(null)}>
     <ul>
@@ -354,7 +356,7 @@ function ChartLegend({ series, colors, format, focus, only, compare, onFocus, on
           onMouseEnter={() => onFocus(item.name)} onFocus={() => onFocus(item.name)} onBlur={() => onFocus(null)} onClick={() => onOnly(item.name)}>
           <i style={{ background: colors.get(item.name) }} />
           <span className="obs-legend-name">{item.name}</span>
-          {item.mean !== null && <span className="obs-legend-value">avg {format(item.mean)}</span>}
+          {item.stat !== null && <span className="obs-legend-value">{totals ? "total" : "avg"} {format(item.stat)}</span>}
         </button>
       </li>)}
     </ul>
