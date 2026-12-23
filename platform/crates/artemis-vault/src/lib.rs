@@ -33,7 +33,7 @@ use std::{
 use ring::{
     aead::{AES_256_GCM, Aad, LessSafeKey, NONCE_LEN, Nonce, UnboundKey},
     digest, hkdf,
-    rand::{SecureRandom, SystemRandom},
+    rand::{self, SystemRandom},
 };
 use zeroize::Zeroizing;
 
@@ -163,12 +163,9 @@ fn hex(bytes: &[u8]) -> String {
 
 fn salt() -> Result<[u8; SALT], VaultError> {
     static RANDOM: OnceLock<SystemRandom> = OnceLock::new();
-    let mut salt = [0; SALT];
-    RANDOM
-        .get_or_init(SystemRandom::new)
-        .fill(&mut salt)
-        .map_err(|_| VaultError::Random)?;
-    Ok(salt)
+    rand::generate(RANDOM.get_or_init(SystemRandom::new))
+        .map(|random| random.expose())
+        .map_err(|_| VaultError::Random)
 }
 
 fn nonce(page: u64, last: bool) -> Nonce {
