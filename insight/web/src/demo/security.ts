@@ -1,4 +1,5 @@
 // Demo answers for Security, SIEM and Azure.
+import siemCatalog from "./siemRules.json";
 import { CLUSTER, SERVICES, WORKSPACE, hexId, iso, now, rangeOf, round, series } from "./core";
 
 const sev = (critical: number, high: number, medium: number, low: number) => ({ critical, high, medium, low });
@@ -42,8 +43,8 @@ export function security(params: URLSearchParams) {
     activity: [series("process", 2, r, { spread: 0.8 }), series("network", 0.5, r, { spread: 0.8 })],
     scanners: { posture_at: iso(now() - 3600), posture_complete: true, vulndb_at: iso(now() - 7200), matched_at: iso(now() - 3500), images: 14, running_images: 11, threat_learning: 0, threat_watching: 9, threat: true },
     signals: [
-      { key: "t1", namespace: "messaging", workload: "notifications", rule: "shell-in-container", title: "Shell started in a container", severity: "high", count: 41 },
-      { key: "t2", namespace: "orders", workload: "orders-api", rule: "unexpected-network-tool", title: "Network tool run (curl)", severity: "medium", count: 2 },
+      { key: "t1", namespace: "storefront", workload: "web-frontend", rule: "TD-003", title: "Program run from a temporary directory", severity: "high", count: 2 },
+      { key: "t2", namespace: "orders", workload: "orders-api", rule: "TD-004", title: "Network tool run in a container", severity: "medium", count: 2 },
     ],
     can_triage: false,
   };
@@ -113,15 +114,15 @@ export function securityOverview(params: URLSearchParams) {
       { name: "vulnerabilities", label: "Image scan", state: "ok", at: iso(now() - 3500), note: "" }, { name: "posture", label: "Configuration", state: "ok", at: iso(now() - 3600), note: "" },
       { name: "runtime", label: "Runtime", state: "ok", at: iso(now() - 30), note: "" }, { name: "siem", label: "Signals", state: "ok", at: iso(now() - 60), note: "" },
     ],
-    totals: { known_exploited: 1, exposed_known_exploited: 1, critical: 3, high: 11, misconfig_high: 6, cluster_high: 2, open_signals: 3, overdue: 3, expiring_decisions: 1 },
+    totals: { known_exploited: 1, exposed_known_exploited: 1, critical: 3, high: 11, misconfig_high: 6, cluster_high: 2, open_signals: openSignals(), overdue: 3, expiring_decisions: 1 },
     actions: [
       { kind: "kev", severity: "high", title: "Upgrade golang.org/x/net to 0.17.0", detail: "CVE-2023-44487 (HTTP/2 Rapid Reset) is known exploited and api-gateway is reachable from the internet", namespace: "storefront", workload: "api-gateway", workload_kind: "Deployment", target: "CVE-2023-44487", view: "vulnerabilities", exposed: "internet", reasons: ["Known exploited", "Internet-facing"] },
-      { kind: "signal", severity: "high", title: "Shell started in notifications", detail: "41 shells in the last hour from /bin/sh", namespace: "messaging", workload: "notifications", workload_kind: "Deployment", target: "1", view: "signals", reasons: ["New behaviour"] },
+      { kind: "signal", severity: "high", title: "Several attack techniques on web-frontend", detail: "A shell started by the application, then a program run from /tmp", namespace: "storefront", workload: "web-frontend", workload_kind: "Deployment", target: "5", view: "signals", reasons: ["New behaviour"] },
       { kind: "misconfig", severity: "high", title: "Privileged container in notifications", detail: "privileged: true gives the container the node's kernel", namespace: "messaging", workload: "notifications", workload_kind: "Deployment", target: "C-0057", view: "misconfigurations", reasons: ["High severity"] },
       { kind: "overdue", severity: "critical", title: "CVE-2024-45337 overdue by 25 days", detail: "golang.org/x/crypto in payments, api-gateway, inventory", target: "CVE-2024-45337", view: "vulnerabilities", reasons: ["Past the 15-day policy"] },
     ],
     more_actions: 6,
-    workloads: SERVICES.slice(0, 6).map((s, i) => ({ namespace: s.namespace, workload: s.name, kind: "Deployment", score: 90 - i * 12, reasons: i === 0 ? ["Internet-facing", "Known exploited"] : ["Fixable high"], exposed: s.namespace === "storefront" ? "internet" : "", known_exploited: i < 2 ? 1 : 0, fixable: 3 - (i % 3), misconfigurations: sev(0, 1, 2, 1), signals: s.name === "notifications" ? 1 : 0, overdue: i < 3 ? 1 : 0 })),
+    workloads: SERVICES.slice(0, 6).map((s, i) => ({ namespace: s.namespace, workload: s.name, kind: "Deployment", score: 90 - i * 12, reasons: i === 0 ? ["Internet-facing", "Known exploited"] : ["Fixable high"], exposed: s.namespace === "storefront" ? "internet" : "", known_exploited: i < 2 ? 1 : 0, fixable: 3 - (i % 3), misconfigurations: sev(0, 1, 2, 1), signals: SIGNALS.filter((x) => x.workload === s.name && x.status !== "closed").length, overdue: i < 3 ? 1 : 0 })),
     trend: { vulnerabilities: [series("critical", 3, r, { spread: 0.05 }), series("high", 11, r, { spread: 0.05 })], misconfigurations: [series("high", 6, r, { spread: 0.03 })], detections: [series("signals", 1, r, { spread: 0.8 })] },
     missing: [], can_triage: false, can_siem: true,
   };
@@ -180,24 +181,39 @@ export function image(params: URLSearchParams) {
 
 // --- SIEM ---
 
-const SIEM_RULES = [
-  { id: "shell-in-container", title: "Shell started in a container", severity: "high", tactic: "Execution", technique_id: "T1059", technique: "Command and Scripting Interpreter", what: "An interactive shell ran inside an application container.", why: "Application images rarely need a shell; attackers use one after gaining access.", check: ["Who exec'd into the pod?", "Was there a deploy at the time?"], contain: ["Isolate the pod with a NetworkPolicy", "Rotate the workload's secrets"], benign: "Engineers debugging with kubectl exec." },
-  { id: "unexpected-network-tool", title: "Network tool run", severity: "medium", tactic: "Discovery", technique_id: "T1046", technique: "Network Service Discovery", what: "curl, wget or nc ran in a container that never ran it before.", why: "Often the first step of reconnaissance or data exfiltration.", check: ["Which URL did it reach?"], contain: ["Block egress for the workload"], benign: "Health checks or init scripts." },
-  { id: "brute-force-login", title: "Many failed logins", severity: "medium", tactic: "Credential Access", technique_id: "T1110", technique: "Brute Force", what: "More than 50 failed logins from one address in 10 minutes.", why: "Password guessing against user accounts.", check: ["Is the address known?"], contain: ["Rate-limit or block the address"], benign: "A misconfigured client retrying." },
-];
-const signal = (id: number, rule: (typeof SIEM_RULES)[number], workload: string, namespace: string, status: string, matches: number, age: number) => ({
-  id, cluster: CLUSTER, namespace, workload, rule: rule.id, title: rule.title, severity: rule.severity, tactic: rule.tactic, technique_id: rule.technique_id, technique: rule.technique,
-  status, resolution: status === "closed" ? "benign" : "", assignee: status === "review" ? "demo" : "", suppressed_until: null, first_seen: iso(now() - age), last_seen: iso(now() - 60), matches, suppressed_matches: 0,
-  entities: { pods: [{ name: `${workload}-${hexId(id, 5)}`, count: matches }], nodes: [{ name: "node-4", count: matches }], binaries: [{ name: rule.id === "shell-in-container" ? "/bin/sh" : "/usr/bin/curl", count: matches }], parents: [{ name: "runc", count: matches }], users: [{ name: "root", count: matches }], ips: rule.id === "brute-force-login" ? [{ name: "203.0.113.45", count: matches }] : [] },
-  samples: [0, 1, 2].map((k) => ({ time: iso(now() - 60 - k * 200), pod: `${workload}-${hexId(id, 5)}`, node: "node-4", binary: rule.id === "shell-in-container" ? "/bin/sh" : "/usr/bin/curl", parent: "runc", line: rule.id === "shell-in-container" ? "sh -c 'cat /etc/secrets/smtp'" : "curl -s http://169.254.169.254/latest/meta-data/" })),
-  updated_at: iso(now() - 60),
-});
+// The rules are the product's own: siemRules.json is SiemRules (agent),
+// siemBuiltinRules, SiemSources and siemTactics of
+// insight/api/internal/observability/artemis as JSON. The signals tell one
+// made-up break-in: from the shop's web app to a Linux host and its database.
+const ruleOf = (id: string) => [...siemCatalog.agent, ...siemCatalog.built_in].find((r) => r.id === id)!;
+const names = (matches: number, ...list: string[]) => list.map((name) => ({ name, count: matches }));
+interface SignalSpec { namespace?: string; status?: string; matches: number; first: number; last?: number; binary?: string; parent?: string; users?: string[]; ips?: string[]; paths?: string[]; lines?: string[] }
+const signal = (id: number, ruleId: string, workload: string, x: SignalSpec) => {
+  const rule = ruleOf(ruleId), status = x.status ?? "open", pod = x.namespace ? `${workload}-${hexId(id, 5)}` : "", node = x.namespace ? "node-4" : workload;
+  const last = x.last ?? 60;
+  return {
+    id, cluster: CLUSTER, namespace: x.namespace ?? "", workload, rule: rule.id, title: rule.title, severity: rule.severity, tactic: rule.tactic, technique_id: rule.technique_id, technique: rule.technique,
+    status, resolution: status === "closed" ? "benign" : "", assignee: status === "review" ? "demo" : "", suppressed_until: null, first_seen: iso(now() - x.first), last_seen: iso(now() - last), matches: x.matches, suppressed_matches: 0,
+    entities: { pods: pod ? names(x.matches, pod) : [], nodes: names(x.matches, node), binaries: x.binary ? names(x.matches, x.binary) : [], parents: x.parent ? names(x.matches, x.parent) : [], users: names(x.matches, ...(x.users ?? [])), ips: names(x.matches, ...(x.ips ?? [])), paths: names(x.matches, ...(x.paths ?? [])) },
+    samples: (x.lines ?? [""]).map((line, k) => ({ time: iso(now() - last - k * 40), pod, node, binary: x.binary ?? "", parent: x.parent ?? "", line })),
+    updated_at: iso(now() - last),
+  };
+};
+const OUTSIDE = "203.0.113.45", INSIDE = "10.20.4.17", HOST = "vm-orders-1";
 const SIGNALS = [
-  signal(1, SIEM_RULES[0], "notifications", "messaging", "open", 41, 3000),
-  signal(2, SIEM_RULES[1], "orders-api", "orders", "review", 2, 5400),
-  signal(3, SIEM_RULES[2], "users", "identity", "open", 220, 1200),
-  signal(4, SIEM_RULES[0], "catalog", "catalog", "closed", 3, 86400 * 2),
+  signal(1, "SD-001", "orders-db", { matches: 6, first: 540, users: ["svc_report2"], lines: ["op=query_sample datname=orders user=svc_report2 state=active"] }),
+  signal(2, "SH-006", HOST, { matches: 2, first: 780, last: 420, users: ["deploy"], lines: ["pam_unix(sudo:session): session opened for user root(uid=0) by deploy(uid=1001)"] }),
+  signal(3, "SH-002", HOST, { matches: 1, first: 960, last: 960, users: ["deploy"], ips: [INSIDE], lines: [`Accepted password for deploy from ${INSIDE} port 51544 ssh2`, `Failed password for deploy from ${INSIDE} port 51502 ssh2`] }),
+  signal(4, "SH-001", HOST, { matches: 64, first: 1260, last: 970, users: ["admin", "deploy", "root"], ips: [INSIDE], lines: [`Failed password for root from ${INSIDE} port 51382 ssh2`] }),
+  signal(5, "SE-001", "web-frontend", { namespace: "storefront", status: "review", matches: 3, first: 1500, last: 1380, binary: "/tmp/.cache/agent", parent: "/bin/sh" }),
+  signal(6, "TD-003", "web-frontend", { namespace: "storefront", matches: 2, first: 1560, last: 1400, binary: "/tmp/.cache/agent", parent: "/bin/sh" }),
+  signal(7, "TD-002", "web-frontend", { namespace: "storefront", matches: 9, first: 1620, last: 1380, binary: "/bin/sh", parent: "/usr/local/bin/node" }),
+  signal(8, "SA-002", "web-frontend", { namespace: "storefront", matches: 38, first: 1980, last: 1640, ips: [OUTSIDE], paths: ["/search"], lines: ['"GET /search?q=1%20union%20select%20null HTTP/1.1" 500'] }),
+  signal(9, "SA-003", "web-frontend", { namespace: "storefront", matches: 220, first: 2280, last: 1960, ips: [OUTSIDE], paths: ["/.env", "/.git/config", "/wp-admin"], lines: ['"GET /.env HTTP/1.1" 404', '"GET /.git/config HTTP/1.1" 404'] }),
+  signal(10, "TD-004", "orders-api", { namespace: "orders", status: "review", matches: 2, first: 5400, binary: "/usr/bin/curl", parent: "/bin/sh" }),
+  signal(11, "TD-001", "catalog", { namespace: "catalog", status: "closed", matches: 3, first: 86400 * 2, last: 86400 * 2 - 600, binary: "/bin/sh", parent: "runc" }),
 ];
+const openSignals = () => SIGNALS.filter((s) => s.status !== "closed").length;
 
 /** Detections are counted, so every point is a whole number. */
 function detections(name: string, base: number, r: ReturnType<typeof rangeOf>) {
@@ -207,13 +223,13 @@ function detections(name: string, base: number, r: ReturnType<typeof rangeOf>) {
 
 export function siemSignals(params: URLSearchParams) {
   const r = rangeOf(params);
-  return { workspace: WORKSPACE, range: r.key, generated_at: iso(now()), ingested_until: iso(now() - 30), signals: SIGNALS, trend: [detections("high", 1, r), detections("medium", 2, r)], trend_missing: [], rules: SIEM_RULES };
+  return { workspace: WORKSPACE, range: r.key, generated_at: iso(now()), ingested_until: iso(now() - 30), signals: SIGNALS, trend: [detections("high", 1, r), detections("medium", 2, r)], trend_missing: [], rules: [...siemCatalog.agent, ...siemCatalog.built_in] };
 }
 
 export function siemSignal(params: URLSearchParams) {
   const s = SIGNALS.find((x) => x.id === Number(params.get("id"))) ?? SIGNALS[0];
   return {
-    signal: s, rule: SIEM_RULES.find((r) => r.id === s.rule)!,
+    signal: s, rule: ruleOf(s.rule),
     events: [{ at: s.first_seen, actor: "artemis", kind: "created", detail: "Rule matched" }, ...(s.status === "review" ? [{ at: iso(now() - 1800), actor: "demo", kind: "assign", detail: "Assigned to demo" }] : [])],
     related: SIGNALS.filter((x) => x.id !== s.id && x.workload === s.workload),
   };
@@ -221,12 +237,11 @@ export function siemSignal(params: URLSearchParams) {
 
 export function siemRules() {
   return {
-    workspace: WORKSPACE, generated_at: iso(now()), can_edit: false,
-    sources: [{ id: "process", label: "Process starts", scope: "workload", heavy: false, custom: false }, { id: "logs", label: "Logs", scope: "workload", heavy: true, custom: true }, { id: "auth", label: "Sign-ins", scope: "host", heavy: false, custom: true }],
-    tactics: ["Execution", "Discovery", "Credential Access", "Persistence", "Exfiltration"], windows: [5, 10, 15, 30, 60],
-    rules: SIEM_RULES.map((r, i) => ({
-      ...r, kind: i === 2 ? "threshold" : "new_value", source: i === 2 ? "auth" : "process", window_minutes: 10, threshold: i === 2 ? 50 : 1, logic: i === 2 ? "count by ip > 50" : "binary not seen in 7 days", default_on: true, built_in: true,
-      source_label: i === 2 ? "Sign-ins" : "Process starts", enabled: true, state: { rule: r.id, last_run: iso(now() - 60), last_ok: iso(now() - 60), failures: 0, duration_ms: 120 + i * 40, signals: 1 }, open_signals: SIGNALS.filter((s) => s.rule === r.id && s.status !== "closed").length, signals_24h: SIGNALS.filter((s) => s.rule === r.id).length,
+    workspace: WORKSPACE, generated_at: iso(now()), can_edit: false, sources: siemCatalog.sources, tactics: siemCatalog.tactics, windows: [5, 10, 15, 30, 60],
+    rules: siemCatalog.built_in.map((r, i) => ({
+      ...r, source_label: { threats: "Agent runtime detections", posture: "Configuration checks" }[r.source] ?? siemCatalog.sources.find((x) => x.id === r.source)?.label ?? r.source,
+      enabled: true, state: { rule: r.id, last_run: iso(now() - 60), last_ok: iso(now() - 60), failures: 0, duration_ms: 120 + i * 17, signals: 1 },
+      open_signals: SIGNALS.filter((s) => s.rule === r.id && s.status !== "closed").length, signals_24h: SIGNALS.filter((s) => s.rule === r.id && s.first_seen > iso(now() - 86400)).length,
     })),
   };
 }

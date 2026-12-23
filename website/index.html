@@ -27,10 +27,11 @@
     <div class="nav-links">
       <a href="#replay">How it finds the cause</a>
       <a href="#product">Product</a>
+      <a href="#coverage">Capabilities</a>
+      <a href="#security">Security</a>
       <a href="#performance">Performance</a>
       <a href="#run">Where it runs</a>
       <a href="#why">Strengths and limits</a>
-      <a href="#cryptography">Security</a>
     </div>
     <a class="btn btn-small" href="#contact">Get a license</a>
   </div>
@@ -85,29 +86,80 @@
   </div>
 </section>
 
-<section class="band tint" id="run">
+<section class="band" id="coverage">
   <div class="wrap">
     <div class="head">
-      <h2>It runs where your systems run</h2>
-      <p>You host the agent, the stores and the web app. Telemetry does not have to leave your infrastructure.</p>
+      <h2>Everything Artemis does</h2>
+      <p>One login, one timeline and one set of filters for all of it. Pick any name below to open it in the live demo, where any username and password work.</p>
     </div>
-    <div class="estate">
-      <div class="estate-view">
-        <canvas id="estate" role="img" aria-label="Three decks, one above another. Hosts with an agent each send data up to the Artemis hub and its four stores, and the web app sits on top."></canvas>
-        <div class="labels" id="estate-labels" aria-hidden="true"></div>
-      </div>
-      <ol class="decks">
-        <li><h3>Artemis Insight</h3><p>The web app your team opens. It asks the hub, and shows the answer.</p></li>
-        <li><h3>Artemis hub</h3><p>Four stores of our own for metrics, logs, traces and profiles.</p></li>
-        <li><h3>One agent per host</h3><p>For Kubernetes, Linux VMs and Windows Server, which is in early support. It sends over an encrypted connection with its own certificate.</p></li>
-        <li><h3>Your users' devices</h3><p>Artemis SDKs report from Android, iOS, React Native and web apps.</p></li>
-      </ol>
+    <div class="shows">
+      <article class="show show-home">
+        <div><h3>Home says what is wrong, before you go looking</h3><p>One page names what is broken, where it most likely starts, how far it has spread and which release came just before.</p><ul><li><a href="/demo/observability?view=home">What needs attention</a></li><li><a href="/demo/observability?view=map">Service map</a></li><li><a href="/demo/observability?view=watchdog">Anomaly radar</a></li></ul></div>
+        <figure><img src="/assets/screens/wide-home.webp" width="1600" height="1125" loading="lazy" alt="Home page: one critical problem that most likely starts at card-api, with its spread and a timeline"></figure>
+      </article>
+      <article class="show show-apm">
+        <figure><img src="/assets/screens/wide-apm.webp" width="1600" height="1125" loading="lazy" alt="Service directory with requests, error rate and latency for nine services"><img class="over" src="/assets/screens/wide-traces.webp" width="1600" height="1125" loading="lazy" alt="Trace list with the time each service took in every request"></figure>
+        <div><h3>APM follows every request through every service</h3><p>See requests, errors and latency for each service. Then open one trace, or the function that used the most CPU.</p><ul><li><a href="/demo/observability?view=overview">Service directory</a></li><li><a href="/demo/observability?view=traces">Traces</a></li><li><a href="/demo/observability?view=errors">Error inbox</a></li><li><a href="/demo/observability?view=deployments">Deployments</a></li><li><a href="/demo/observability?view=profiling">Continuous profiling</a></li><li><a href="/demo/observability?view=slos">SLOs and error budgets</a></li><li><a href="/demo/observability?view=scorecards">Readiness scorecards</a></li><li><a href="/demo/observability?view=catalog">Ownership</a></li><li><a href="/demo/observability?view=usm">Discovered services</a></li></ul></div>
+      </article>
+      <article class="show show-half">
+        <div><h3>Infrastructure, from the host to one process</h3><p>Hosts, containers, Kubernetes and network flows sit on the same timeline as your services.</p><ul><li><a href="/demo/observability?view=hosts">Hosts</a></li><li><a href="/demo/observability?view=processes">Processes</a></li><li><a href="/demo/observability?view=workloads">Containers</a></li><li><a href="/demo/observability?view=kubernetes">Kubernetes</a></li><li><a href="/demo/observability?view=network">Network and DNS</a></li><li><a href="/demo/observability?view=azure">Azure resources</a></li></ul></div>
+        <figure><img src="/assets/screens/wide-infra.webp" width="1600" height="1125" loading="lazy" alt="Containers as a grid, coloured by how much of their CPU limit they use"></figure>
+      </article>
+      <article class="show show-half">
+        <div><h3>Logs you can search, group and follow</h3><p>Filter by service, level or namespace, group repeated lines into patterns, and open the trace behind a line.</p><ul><li><a href="/demo/observability?view=logs">Log explorer</a></li><li><a href="/demo/observability?view=events">Events</a></li></ul></div>
+        <figure><img src="/assets/screens/wide-logs.webp" width="1600" height="1125" loading="lazy" alt="Log explorer with volume by level, filters and matching lines"></figure>
+      </article>
     </div>
-    <dl class="reasons">
-      <div><dt>Start without touching code</dt><dd>The eBPF agent sees HTTP, PostgreSQL, MySQL, Redis and Kafka requests with no change to your application.</dd></div>
-      <div><dt>Keep what you already use</dt><dd>OpenTelemetry and Prometheus remote write go in. Your existing Grafana can read the stores through the supported query APIs.</dd></div>
-      <div><dt>Give each team its own view</dt><dd>Single sign-on with OIDC, roles, teams and access per workspace.</dd></div>
+    <dl class="more">
+      <div><dt>Databases and queues</dt><dd><ul><li><a href="/demo/observability?view=databases">PostgreSQL, MySQL and SQL Server</a></li><li><a href="/demo/observability?view=db-queries">Query metrics</a></li><li><a href="/demo/observability?view=queues">Queues</a></li></ul></dd></div>
+      <div><dt>People using your apps</dt><dd><ul><li><a href="/demo/observability?view=rum">Web vitals and sessions</a></li><li><a href="/demo/observability?view=rum-explorer">Web explorer</a></li><li><a href="/demo/observability?view=mobile">Android, iOS and React Native</a></li><li><a href="/demo/observability?view=synthetics">Uptime checks</a></li></ul></dd></div>
+      <div><dt>Metrics and dashboards</dt><dd><ul><li><a href="/demo/observability?view=explorer">Metric explorer</a></li><li><a href="/demo/observability?view=metrics-summary">Metric inventory</a></li><li><a href="/demo/observability?view=dashboards">Dashboards</a></li><li><a href="/demo/observability?view=notebooks">Notebooks</a></li></ul></dd></div>
+      <div><dt>Response</dt><dd><ul><li><a href="/demo/observability?view=monitors">Monitors</a></li><li><a href="/demo/observability?view=incidents">Incidents</a></li></ul></dd></div>
+      <div><dt>Security</dt><dd><ul><li><a href="/demo/observability?view=security">Vulnerabilities and misconfigurations</a></li><li><a href="/demo/observability?view=siem">Security signals</a></li><li><a href="/demo/observability?view=siem-rules">Detection rules</a></li></ul></dd></div>
     </dl>
+    <p class="fine">Monitors start from 64 ready-made templates and can send alerts to Microsoft Teams.</p>
+  </div>
+</section>
+
+<section class="trail-head tint" id="security">
+  <div class="wrap">
+    <div class="head">
+      <h2>Follow a break-in, from the web app to the database</h2>
+      <p>Attackers now let AI run known techniques at machine speed. The FBI reports that some intrusions with the ARTEX framework went from <a href="https://www.ic3.gov/CSA/2026/261113.pdf">first targeting to privileged access in under three hours</a>. This is how such a path can show up in Artemis.</p>
+    </div>
+  </div>
+</section>
+<section class="trail tint" id="trail" aria-label="An example break-in, step by step">
+  <div class="trail-stage">
+    <canvas id="trail-view" role="img" aria-label="Two sites joined by a private link. A red line runs from the internet into a web app in the cloud, over the link to two Linux hosts in the data centre, and to a database. The agent on each one raises a signal as the line reaches it."></canvas>
+    <div class="labels" id="trail-labels" aria-hidden="true"></div>
+    <ol class="wrap steps" id="steps">
+      <li><h3>They search the web app for a way in</h3><p>Hundreds of requests try secret files, admin pages and injections.</p><h4>What Artemis reports</h4><ul><li data-severity="low">Web scanner probing</li><li data-severity="medium">Attack payloads in web requests</li></ul></li>
+      <li><h3>The web app starts a shell</h3><p>One request works. The app runs a command, then a program that was dropped in a temporary folder.</p><h4>What Artemis reports</h4><ul><li data-severity="medium">Shell started by an application</li><li data-severity="high">Program run from a temporary directory</li><li data-severity="high">Several attack techniques on one workload</li></ul></li>
+      <li><h3>They cross into your data centre</h3><p>From the cloud they try passwords on a Linux host until one of them works.</p><h4>What Artemis reports</h4><ul><li data-severity="medium">SSH password guessing on a host</li><li data-severity="high">SSH login after repeated failures</li></ul></li>
+      <li><h3>They become root on the next server</h3><p>The stolen account works there too. It takes full control, and a new account keeps the door open.</p><h4>What Artemis reports</h4><ul><li data-severity="low">New account logging in over SSH</li><li data-severity="medium">New account using sudo</li><li data-severity="medium">Local account created or added to an admin group</li></ul></li>
+      <li><h3>They reach the database</h3><p>A database user that nobody has seen in the last seven days starts to run queries.</p><h4>What Artemis reports</h4><ul><li data-severity="medium">New database user active</li></ul></li>
+    </ol>
+  </div>
+</section>
+<section class="band tint trail-foot">
+  <div class="wrap">
+    <p class="fine">This is an example, not a real incident, and we have not tested Artemis against ARTEX itself. Microsoft has <a href="https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/">described how it works and what to watch for</a>.</p>
+    <dl class="reasons">
+      <div><dt>Close the way in first</dt><dd>Artemis ranks vulnerable images by what attackers already use, how likely an attack is and what the internet can reach. 25 checks find risky Kubernetes settings, such as privileged containers and cluster-wide admin rights.</dd></div>
+      <div><dt>Catch it while it moves</dt><dd>26 built-in rules cover containers, Linux hosts, databases, web requests and changes in Kubernetes rights, each with its MITRE ATT&amp;CK tactic. Add your own rules on logs, Windows events and database sessions.</dd></div>
+      <div><dt>Know what to do next</dt><dd>Every built-in rule says what happened, why it matters, what to check, how to contain it and when it is harmless. Assign the signal, add notes and close it with a reason.</dd></div>
+    </dl>
+    <div class="card bounds">
+      <h3>Know where it stops</h3>
+      <ul>
+        <li><b>Artemis detects. It does not block.</b> Your team contains the attack, so keep your firewall, endpoint protection and offline backups.</li>
+        <li><b>Rules on web requests start switched off.</b> They read application logs, so each workspace turns them on.</li>
+        <li><b>Some rules learn for seven days</b> before they report what is new on a workload, host or database.</li>
+        <li><b>There is no built-in rule yet</b> for Windows sign-ins, cloud identity sign-ins, new files in web folders or reads of secret files.</li>
+        <li><b>ERP systems have no module of their own.</b> The agent can watch the Linux server that one runs on.</li>
+      </ul>
+    </div>
   </div>
 </section>
 
@@ -138,16 +190,28 @@
   </div>
 </section>
 
-<section class="band tint" id="coverage">
-  <div class="wrap coverage">
-    <h2>What Artemis watches</h2>
-    <dl>
-      <div><dt>Applications</dt><dd>Service map, traces, error inbox, continuous profiling, deployments and SLOs</dd></div>
-      <div><dt>Infrastructure</dt><dd>Hosts, processes, containers, Kubernetes, network flows, databases and queues</dd></div>
-      <div><dt>Users</dt><dd>Web vitals, mobile crashes and ANRs, slow starts, failed calls, session replay and uptime checks</dd></div>
-      <div><dt>Security</dt><dd>Vulnerabilities, misconfigurations, threat signals and detection rules</dd></div>
-      <div><dt>Response</dt><dd>Monitors, incidents with an owner, time to acknowledge and time to resolve</dd></div>
-      <div><dt>Exploration</dt><dd>Log search and patterns, metric explorer, dashboards and notebooks</dd></div>
+<section class="band tint" id="run">
+  <div class="wrap">
+    <div class="head">
+      <h2>It runs where your systems run</h2>
+      <p>You host the agent, the stores and the web app. Telemetry does not have to leave your infrastructure.</p>
+    </div>
+    <div class="estate">
+      <div class="estate-view">
+        <canvas id="estate" role="img" aria-label="Three decks, one above another. Hosts with an agent each send data up to the Artemis hub and its four stores, and the web app sits on top."></canvas>
+        <div class="labels" id="estate-labels" aria-hidden="true"></div>
+      </div>
+      <ol class="decks">
+        <li><h3>Artemis Insight</h3><p>The web app your team opens. It asks the hub, and shows the answer.</p></li>
+        <li><h3>Artemis hub</h3><p>Four stores of our own for metrics, logs, traces and profiles.</p></li>
+        <li><h3>One agent per host</h3><p>For Kubernetes, Linux VMs and Windows Server, which is in early support. It sends over an encrypted connection with its own certificate.</p></li>
+        <li><h3>Your users' devices</h3><p>Artemis SDKs report from Android, iOS, React Native and web apps.</p></li>
+      </ol>
+    </div>
+    <dl class="reasons">
+      <div><dt>Start without touching code</dt><dd>The eBPF agent sees HTTP, PostgreSQL, MySQL, Redis and Kafka requests with no change to your application.</dd></div>
+      <div><dt>Keep what you already use</dt><dd>OpenTelemetry and Prometheus remote write go in. Your existing Grafana can read the stores through the supported query APIs.</dd></div>
+      <div><dt>Give each team its own view</dt><dd>Single sign-on with OIDC, roles, teams and access per workspace.</dd></div>
     </dl>
   </div>
 </section>
@@ -202,6 +266,7 @@
           <div><dt>Useful before any code change</dt><dd>The eBPF agent sees HTTP, database, cache and Kafka requests from the kernel.</dd></div>
           <div><dt>Self-hosted, all of it</dt><dd>The agent, the stores and the web app run on infrastructure you control, so your data can stay there.</dd></div>
           <div><dt>Light on memory</dt><dd>5 to 11 times less than Loki, Tempo, Pyroscope and Alloy in <a href="#performance">our tests</a>.</dd></div>
+          <div><dt>Watches for attacks too</dt><dd>26 built-in rules follow an intruder across containers, Linux hosts and databases, in the same app your team already uses.</dd></div>
           <div><dt>Ready for AI assistants</dt><dd>A built-in MCP server lets them investigate with the access of the person who asks.</dd></div>
           <div><dt>Writes are on disk before they are confirmed</dt><dd>The metric, log and trace stores sync new data to disk first, then answer the sender.</dd></div>
           <div><dt>Open ways in</dt><dd>OpenTelemetry and Prometheus remote write are supported, so your instrumentation is not tied to us.</dd></div>
@@ -216,6 +281,7 @@
           <div><dt>Metrics storage is not the fastest</dt><dd>VictoriaMetrics answered 2.8 times faster than our store in the largest metrics test.</dd></div>
           <div><dt>Windows Server support is early</dt><dd>The agent is built for it but still needs proving on real servers. Database monitoring is not offered there.</dd></div>
           <div><dt>Encryption on disk is off until you turn it on</dt><dd>Give the stores a key to encrypt telemetry. User sessions, replays and index metadata are not covered, so use encrypted volumes for those.</dd></div>
+          <div><dt>It detects attacks, it does not stop them</dt><dd>Artemis tells your team what to do. It does not replace a firewall or endpoint protection.</dd></div>
           <div><dt>No independent security audit yet</dt><dd>We review and scan the code ourselves, and you can read the source.</dd></div>
         </dl>
       </div>
