@@ -192,7 +192,7 @@ hub:
   metricsBridge: {}
 images:
   kubeStateMetrics: registry.example.com/platform/kube-state-metrics:v2.17.0@sha256:2bbc915567334b13632bf62c0a97084aff72a36e13c4dabd5f2f11c898c5bacd
-  alloy: registry.example.com/artemis/alloy:v1.20.1@sha256:5133c159d34c7acf37a1b6d91682abcb6b28b2a29bae152ff5cf4753296f956c
+  alloy: registry.example.com/artemis/alloy:v1.22.1@sha256:4572ce4de9bbd0d4b5d2165c404f243f25b6ad688b3e41bcb533103b9462459f
   kafkaExporter: docker.io/danielqsj/kafka-exporter:v1.9.0@sha256:4150e46b2e9697ac30e4be8de03ec1704b4bdc7037577b83b8d35a32be298c16
   tetragon: quay.io/cilium/tetragon:v1.7.1@sha256:afc9458ba4bc3f2795da3df6b03d88ce50e175ac3903027de8036e2046b84a02
   pyroscope: docker.io/grafana/pyroscope:1.18.1@sha256:0ad897bb457228c7d1133ce7004f83052e635be9daf4a7cc90364317637e9754
@@ -299,7 +299,8 @@ enroll:
   renewSchedule: "17 3 * * *"
   # The certificate's key: p256, or ml-dsa-65 (post-quantum; agent 0.23). Read
   # docs/identity.md first: the hub's edge and Artemis Insight must be ready for
-  # it, and images.alloy must be 1.22 or newer. Changing it needs a new token.
+  # it, and an images.alloy of your own must be 1.22 or newer. Changing it needs
+  # a new token.
   identity: p256
 # The cluster's remote control (templates/control.yaml): pause, resume, update
 # and uninstall from Artemis Insight › Manage Observability.

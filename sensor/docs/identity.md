@@ -17,7 +17,7 @@ on when every part below is ready.
 | Enrollment CA | An ML-DSA root and issuing certificate. A P-256 CA works too, but then the chain is only as strong as P-256 |
 | Artemis Insight | `ARTEMIS_ENROLL_ML_DSA=on` |
 | Agent | 0.23 or newer |
-| Alloy, where it runs | 1.22 or newer, as it presents the same certificate (tested with 1.22.1; 1.20.1 cannot read the key and does not start) |
+| Alloy, where it runs | 1.22 or newer, as it presents the same certificate; the chart and the VM modules bring 1.22.1 (tested with 1.22.1; 1.20.1 cannot read the key and does not start) |
 
 The edge keeps accepting P-256 agents if its client CA file holds the old CA as
 well as the new one, so clusters can move one at a time.

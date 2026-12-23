@@ -21,7 +21,7 @@ services:
       resources:
         limits: {cpus: "0.25", memory: 512M}
   profiler:
-    image: registry.example.com/artemis/alloy:v1.20.1@sha256:5133c159d34c7acf37a1b6d91682abcb6b28b2a29bae152ff5cf4753296f956c
+    image: registry.example.com/artemis/alloy:v1.22.1@sha256:4572ce4de9bbd0d4b5d2165c404f243f25b6ad688b3e41bcb533103b9462459f
     command: [run, --server.http.listen-addr=127.0.0.1:12347, --storage.path=/tmp/alloy, --disable-reporting, /etc/alloy/profiler.alloy]
     restart: unless-stopped
     privileged: true
