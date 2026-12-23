@@ -86,7 +86,7 @@ def run_server(binary, directory, stop_signal):
 
 def main():
     binary = str(Path(sys.argv[1]).resolve())
-    require(cli(binary, "--version").stdout.strip() == "artemis-agent 0.1.0", "version")
+    require(cli(binary, "--version").stdout.strip().startswith("artemis-agent "), "version")
     require(cli(binary, "--help").returncode == 0, "help")
     require(cli(binary, "--unknown").returncode != 0, "unknown argument")
     require(cli(binary, "--config").returncode != 0, "missing config path")

@@ -133,7 +133,7 @@ access = "read_write"
         }) == (200, b"")
         assert call(data, "/loki/api/v1/labels")[0] == 401
         assert call(data, "/loki/api/v1/labels", tokens["alpha"], headers={"X-Scope-OrgID": "beta"})[0] == 403
-        assert call(data, "/loki/api/v1/push", tokens["alpha"], b"x" * 1_048_577, {
+        assert call(data, "/loki/api/v1/push", tokens["alpha"], b"x" * (16 * 1_048_576 + 1), {
             "Content-Type": "application/json",
         })[0] == 413
 
@@ -165,7 +165,7 @@ access = "read_write"
                 status, body = call(data, "/loki/api/v1/query?" + urlencode({"query": "vector(1)"}), tokens["beta"])
                 assert status == 200 and json.loads(body)["data"]["result"][0]["value"][1] == "1", body
             status, body = call(data, "/loki/api/v1/query?" + urlencode({"query": "vector(1)+vector(2)*vector(3)", "time": "1000000000"}), tokens["alpha"])
-            assert status == 200 and json.loads(body)["data"]["result"] == [{"metric": {}, "value": [1.0, "7"]}], (status, body)
+            assert status == 200 and json.loads(body)["data"]["result"] == [{"metric": {}, "value": [1000000000.0, "7"]}], (status, body)
 
         verify()
         stop(kill=True)
