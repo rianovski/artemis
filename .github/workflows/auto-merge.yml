@@ -6,8 +6,8 @@ on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
 
-# The jobs that run the code and its dependencies can only read. Merging,
-# which runs none of it, is the one job that may write.
+# The jobs that run the code and its dependencies can only read. Merging
+# and starting the scans, which run none of it, are the jobs that may write.
 permissions:
   contents: read
 
@@ -50,3 +50,26 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/pulls/${PR}/merge" -f merge_method=merge -f sha="$SHA"
+
+  # A merge made with this token starts no push workflows, but may dispatch
+  # them: without this, main would only be scanned once a week.
+  scan:
+    name: Scan main
+    needs: merge
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - name: Start code scanning on the merged commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          scan() { gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/$1/dispatches" -f ref="$BASE"; }
+          scan codeql.yml
+          files=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" --jq '.[].filename')
+          if grep -qE '\.swift$|^\.github/workflows/codeql-swift\.yml$' <<<"$files"; then
+            scan codeql-swift.yml
+          fi
