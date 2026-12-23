@@ -60,7 +60,7 @@ export async function createWeight(canvas, labels, pairs, drop) {
   stage.draw = (time, dt) => {
     on = on === null || still.matches ? drop() : lerp(on, drop(), 1 - Math.exp(-dt * 4));
     // Narrow screens cannot hold all pairs, so the camera walks past them.
-    const full = pairs.length * SPACE + 7, seen = Math.min(full, Math.max(15.5, camera.aspect * 23));
+    const full = pairs.length * SPACE + 7, seen = camera.aspect > 1.6 ? full : Math.max(15.5, camera.aspect * 23);
     const walk = (full - seen) / 2, x = lerp(-walk, walk, clamp((on - 0.25) / 0.7));
     const away = seen / camera.aspect / 2 / Math.tan((camera.fov * Math.PI) / 360);
     camera.position.set(x - away * 0.1, 5 + away * 0.36, away * 0.93);
