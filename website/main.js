@@ -79,6 +79,11 @@ near($("estate"), () => show($("estate"), async () => (await import("./estate.js
   return clamp((innerHeight - box.top - box.height * 0.45) / (innerHeight * 0.55));
 })));
 
+/** 0 when the element comes in from below, 1 when its middle reaches `end` of the window's height. */
+const entered = (element, end) => { const box = element.getBoundingClientRect(); return clamp((innerHeight - box.top) / (box.height / 2 + innerHeight * (1 - end))); };
+near($("cable"), () => show($("cable"), async () => (await import("./cable.js")).createCable($("cable"), $("cable-labels"), () => entered($("cable"), 0.45))));
+near($("archer"), () => show($("archer"), async () => (await import("./archer.js")).createArcher($("archer"), () => entered($("archer"), 0.6))));
+
 // ---- product tour ----
 
 const SCREENS = [
@@ -113,12 +118,39 @@ async function openScreen(i, focus) {
   void shot.offsetWidth;
   shot.classList.add("swap");
 }
+// On large screens the section holds still while scrolling turns the screens;
+// everywhere else the tabs change one picture.
+const roomy = matchMedia("(min-width: 1081px) and (min-height: 680px)");
+const product = $("product");
+const turning = () => roomy.matches;
+const place = () => clamp(-product.getBoundingClientRect().top / (product.offsetHeight - innerHeight)) * SCREENS.length;
+function goTo(i, focus) {
+  if (!turning()) return openScreen(i, focus);
+  if (focus) tabs[i].focus({ preventScroll: true });
+  scrollTo({ top: product.offsetTop + ((i + 0.12) / SCREENS.length) * (product.offsetHeight - innerHeight), behavior: still.matches ? "instant" : "smooth" });
+}
 tabs.forEach((tab, i) => {
-  tab.addEventListener("click", () => openScreen(i, false));
+  tab.addEventListener("click", () => goTo(i, false));
   tab.addEventListener("keydown", (e) => {
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
     if (!step) return;
     e.preventDefault();
-    openScreen((i + step + tabs.length) % tabs.length, true);
+    goTo((i + step + tabs.length) % tabs.length, true);
   });
+});
+let open = 0;
+addEventListener("scroll", () => {
+  if (!turning()) return;
+  const now = Math.min(SCREENS.length - 1, Math.floor(place() + 0.47));
+  if (now !== open) { open = now; openScreen(now, tabs.includes(document.activeElement)); }
+}, { passive: true });
+near(product, () => {
+  let made = false;
+  const make = () => {
+    if (made || !roomy.matches) return;
+    made = true;
+    show($("gallery"), async () => (await import("./gallery.js")).createGallery($("gallery"), SCREENS.map(([id]) => id), () => Math.min(place(), SCREENS.length - 1 + 0.2)));
+  };
+  roomy.addEventListener("change", make);
+  make();
 });

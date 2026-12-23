@@ -1,14 +1,15 @@
 import {
-  AmbientLight, BoxGeometry, CanvasTexture, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Fog, Group,
-  InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PlaneGeometry,
-  QuadraticBezierCurve3, RingGeometry, ShadowMaterial, SRGBColorSpace, TubeGeometry, Vector3,
+  AmbientLight, BoxGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Fog, Group,
+  InstancedMesh, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PlaneGeometry,
+  QuadraticBezierCurve3, RingGeometry, ShadowMaterial, TubeGeometry, Vector3,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { archerRelief, studio, windows } from "./look.js";
 import { clamp, createStage, lerp, pinLabel, ramp, still } from "./stage.js";
 import { FOUND, LANES, RELEASE } from "./incident.js";
 
 const BLUE = "#1f4fd8";
-const WHITE = new Color("#ffffff"), RED = new Color("#e5322d"), AMBER = new Color("#f2a33a"), LINE = new Color("#a9c0fa"), PALE = new Color("#5c98ff");
+const WHITE = new Color("#ffffff"), RED = new Color("#e5322d"), AMBER = new Color("#f2a33a"), LINE = new Color("#a9c0fa"), PALE = new Color("#5c98ff"), GLASS = new Color("#2d62ea");
 
 /** What stands in the city: place, shape and height. */
 const SERVICES = {
@@ -56,7 +57,8 @@ function road([ax, az], [bx, bz]) {
 function buildService(name, { at, shape, floors, height }) {
   const group = new Group();
   group.position.set(at[0], 0, at[1]);
-  const material = new MeshStandardMaterial({ color: WHITE, roughness: 0.55 });
+  const material = new MeshPhysicalMaterial({ color: WHITE, roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.25 });
+  const glass = windows(new MeshPhysicalMaterial({ color: GLASS, roughness: 0.16, metalness: 0.1, clearcoat: 1 }), { width: 0.4, height: 20, base: -10, lit: "#cfe0ff", share: 0.34, frame: 0.07 });
   const plinth = new Mesh(new RoundedBoxGeometry(4.4, 0.3, 4.4, 3, 0.14), new MeshStandardMaterial({ color: "#dbe5ff", roughness: 0.7 }));
   plinth.position.y = 0.15;
   group.add(plinth);
@@ -74,18 +76,24 @@ function buildService(name, { at, shape, floors, height }) {
     top = 2.6;
   } else {
     const round = shape === "disks";
-    const floor = round ? new CylinderGeometry(1.62, 1.62, FLOOR - 0.18, 48) : new RoundedBoxGeometry(3, FLOOR - 0.14, 3, 3, 0.16);
-    const core = new Mesh(round ? new CylinderGeometry(1.45, 1.45, floors * FLOOR - 0.1, 40) : new BoxGeometry(2.72, floors * FLOOR - 0.1, 2.72), new MeshStandardMaterial({ color: "#7f9ff0", roughness: 0.8 }));
-    core.position.y = 0.3 + (floors * FLOOR) / 2 - 0.06;
-    group.add(core);
-    for (let i = 0; i < floors; i += 1) dropped = add(floor, 0, 0.3 + FLOOR * (i + 0.5), 0);
+    const slab = round ? new CylinderGeometry(1.66, 1.66, 0.3, 64) : new RoundedBoxGeometry(3.1, 0.3, 3.1, 3, 0.1);
+    const pane = round ? new CylinderGeometry(1.5, 1.5, FLOOR - 0.28, 64) : new BoxGeometry(2.8, FLOOR - 0.28, 2.8);
+    for (let i = 0; i < floors; i += 1) {
+      dropped = new Group();
+      dropped.position.y = 0.3 + FLOOR * (i + 0.5);
+      const inner = new Mesh(pane, glass), cap = new Mesh(slab, material);
+      inner.position.y = -0.15;
+      cap.position.y = FLOOR / 2 - 0.15;
+      dropped.add(inner, cap);
+      group.add(dropped);
+    }
     top = 0.3 + floors * FLOOR;
   }
   group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const ring = new Mesh(new RingGeometry(0.93, 1, 72), new MeshBasicMaterial({ color: RED, transparent: true, opacity: 0, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2;
   ring.position.set(at[0], 0.07, at[1]);
-  return { name, group, material, ring, dropped, top, lane: LANES.find((l) => l.name === name), color: new Color(WHITE) };
+  return { name, group, material, glass, ring, dropped, top, lane: LANES.find((l) => l.name === name), color: new Color(WHITE) };
 }
 
 /** Low blue blocks all round: the rest of the estate. */
@@ -93,10 +101,10 @@ function buildBlocks(scene) {
   const random = seeded(77), dummy = new Object3D(), places = [];
   const free = (x, z) => !(Math.abs(z) < 11.6 && x > (z < 4 ? -27 : -16) && x < 19);
   for (let x = -62; x <= 66; x += 4) for (let z = -62; z <= 26; z += 4) if (free(x, z) && random() > 0.24) places.push([x, z]);
-  const blocks = new InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 2, 0.05), new MeshLambertMaterial(), places.length);
+  const blocks = new InstancedMesh(new BoxGeometry(1, 1, 1), windows(new MeshStandardMaterial({ roughness: 0.5, envMapIntensity: 0.55 }), { width: 0.44, height: 0.52, lit: "#a9c8ff", share: 0.2 }), places.length);
   const color = new Color();
   places.forEach(([x, z], i) => {
-    const far = clamp((-z - 10) / 45), high = 0.7 + random() ** 3 * (3 + far * 9);
+    const far = clamp((-z - 10) / 45), front = z > 10 ? 0.35 : 1, high = 0.8 + random() ** 2.4 * (4 + far * 13) * front;
     dummy.position.set(x + (random() - 0.5) * 0.5, high / 2, z + (random() - 0.5) * 0.5);
     dummy.scale.set(2.3 + random(), high, 2.3 + random());
     dummy.updateMatrix();
@@ -106,6 +114,7 @@ function buildBlocks(scene) {
   blocks.castShadow = true;
   blocks.receiveShadow = true;
   scene.add(blocks);
+  return { set value(v) { blocks.scale.y = Math.max(0.001, v); } };
 }
 
 function buildArrow() {
@@ -129,20 +138,6 @@ function buildArrow() {
   return arrow;
 }
 
-/** The archer is a drawing: a tall cut-out in the city that always faces the camera. */
-async function buildArcher() {
-  const image = new Image();
-  image.src = "/assets/archer.svg";
-  await image.decode();
-  const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = [1408, 1248];
-  canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
-  const map = new CanvasTexture(canvas);
-  map.colorSpace = SRGBColorSpace;
-  map.anisotropy = 8;
-  return new Mesh(new PlaneGeometry(10.8, 9.6), new MeshBasicMaterial({ map, transparent: true, fog: false, depthWrite: false }));
-}
-
 /**
  * The service city. `state()` gives the minute of the incident to show and how
  * far the page has left the opening shot; labels is where names are written.
@@ -153,20 +148,22 @@ export async function createCity(canvas, labels, state) {
   renderer.shadowMap.type = PCFShadowMap;
   scene.fog = new Fog(BLUE, 42, 92);
 
-  const sun = new DirectionalLight("#ffffff", 2.5);
+  const sun = new DirectionalLight("#fff6e8", 2.6);
   sun.position.set(-24, 34, 20);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 30, bottom: -30, near: 5, far: 95 });
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.04;
-  scene.add(sun, new AmbientLight("#c9d8ff", 1.55));
+  scene.add(sun, new AmbientLight("#c9d8ff", 0.55));
+  scene.environment = studio(renderer);
+  scene.environmentIntensity = 0.75;
 
   const ground = new Mesh(new PlaneGeometry(260, 260), new ShadowMaterial({ color: "#061c66", opacity: 0.42 }));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
-  buildBlocks(scene);
+  const grow = buildBlocks(scene);
 
   const services = Object.entries(SERVICES).map(([name, spec]) => buildService(name, spec));
   const byName = Object.fromEntries(services.map((s) => [s.name, s]));
@@ -195,12 +192,16 @@ export async function createCity(canvas, labels, state) {
   const landing = new Vector3(target.group.position.x, target.top - 0.55, 0);
   const flight = new QuadraticBezierCurve3(new Vector3(-15, 7, -3), new Vector3(3, 24, -2), landing);
   scene.add(arrow);
-  const archer = await buildArcher();
-  archer.position.set(-18.2, 5.6, -6);
+  const archer = await archerRelief({ width: 9.6 });
+  archer.position.set(-18.6, 4.9, -5);
   scene.add(archer);
 
   const dummy = new Object3D(), color = new Color(), at = new Vector3(), ahead = new Vector3(), eye = new Vector3(), look = new Vector3(), up = new Vector3(0, 1, 0);
-  let shown = null, shadowKey = "";
+  let shown = null, shadowKey = "", age = still.matches ? 9 : 0;
+  /** The city builds itself once: each part comes up after its own delay, in seconds. */
+  const rise = (delay) => { const t = clamp((age - delay) / 1.1); return 1 - (1 - t) ** 4; };
+  const pointer = { x: 0, y: 0 }, wish = { x: 0, y: 0 };
+  if (matchMedia("(hover: hover)").matches && !still.matches) addEventListener("pointermove", (e) => { wish.x = (e.clientX / innerWidth) * 2 - 1; wish.y = (e.clientY / innerHeight) * 2 - 1; }, { passive: true });
 
   const aim = (minute, opening) => {
     let i = 0;
@@ -211,6 +212,9 @@ export async function createCity(canvas, labels, state) {
     look.set(...a.to).lerp(at.set(...b.to), t);
     const portrait = clamp((1.25 - camera.aspect) / 0.75);
     eye.sub(look).multiplyScalar(1 + portrait * lerp(0.85, 1.1, opening)).add(look);
+    const arrive = (1 - rise(0)) * 0.35;
+    eye.x += pointer.x * 1.6;
+    eye.y += pointer.y * -0.9 + arrive * 14;
     const back = eye.distanceTo(look) * (1 - 1 / (1 + portrait * lerp(0.85, 1.1, opening)));
     scene.fog.near = 42 + back;
     scene.fog.far = 92 + back;
@@ -231,16 +235,23 @@ export async function createCity(canvas, labels, state) {
     shown.opening = lerp(shown.opening, goal.opening, follow);
     const { minute, opening } = shown;
     const moving = still.matches ? 0 : 1;
+    age += dt;
+    pointer.x = lerp(pointer.x, wish.x, 1 - Math.exp(-dt * 3));
+    pointer.y = lerp(pointer.y, wish.y, 1 - Math.exp(-dt * 3));
     aim(minute, opening);
 
     const found = ramp(minute, FOUND - 0.6, FOUND + 0.4);
+    services.forEach((s, i) => { s.group.scale.y = Math.max(0.001, rise(0.35 + i * 0.12)); });
+    grow.value = rise(0.1);
     for (const s of services) {
       const failing = s.lane ? ramp(minute, s.lane.from - 0.5, s.lane.from + 1) : 0;
       const start = s === target;
       s.color.copy(WHITE).lerp(RED, failing);
       if (!start) s.color.lerp(AMBER, failing * found);
       s.material.color.copy(s.color);
-      s.material.emissive.copy(s.color).multiplyScalar(failing * 0.28);
+      s.material.emissive.copy(s.color).multiplyScalar(failing * 0.18);
+      s.glass.color.copy(GLASS).lerp(s.color, failing);
+      s.glass.emissive.copy(s.color).multiplyScalar(failing * 0.3);
       const wave = moving ? (time * 0.55) % 1 : 0.4;
       s.ring.scale.setScalar(lerp(2.6, start ? 8 : 5, wave));
       s.ring.material.color.copy(start ? WHITE : s.color);
@@ -284,10 +295,13 @@ export async function createCity(canvas, labels, state) {
       arrow.quaternion.setFromUnitVectors(up, ahead);
     }
     labels.style.opacity = 1 - opening;
-    archer.quaternion.copy(camera.quaternion);
-    archer.material.opacity = 1 - ramp(minute, RELEASE - 8, RELEASE - 3) + ramp(minute, 38, 39.5) * (1 - ramp(minute, FOUND, FOUND + 1.5));
+    // The archer turns with the camera, but not all the way, so its thickness shows.
+    archer.rotation.y = Math.atan2(camera.position.x - archer.position.x, camera.position.z - archer.position.z) - 0.3 + pointer.x * 0.12;
+    const present = Math.max(1 - ramp(minute, RELEASE - 8, RELEASE - 4), ramp(minute, 38, 39.5) * (1 - ramp(minute, FOUND + 1, FOUND + 2.5)));
+    archer.scale.setScalar(Math.max(0.001, present * rise(0.5)));
+    archer.visible = present > 0.01;
 
-    const key = `${dropped.position.y.toFixed(2)}|${dropped.visible}|${fly.toFixed(3)}`;
+    const key = `${Math.min(age, 3).toFixed(2)}|${archer.scale.x.toFixed(2)}|${dropped.position.y.toFixed(2)}|${dropped.visible}|${fly.toFixed(3)}`;
     if (key !== shadowKey) { shadowKey = key; renderer.shadowMap.needsUpdate = true; }
   };
   stage.start();

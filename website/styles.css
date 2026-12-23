@@ -47,7 +47,10 @@ h2 { font-size: clamp(30px, 3.9vw, 48px); line-height: 1.1; letter-spacing: -.03
 .story { position: relative; height: 640vh; background: var(--brand-500); color: #fff; }
 .story-anchor { position: absolute; top: 60vh; }
 .story-stage { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 560px; overflow: hidden; }
-.story-stage > .poster img, .story-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.story-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Without WebGL a picture of the city stands in. */
+.story-stage.flat { background: url("/assets/city-wide.webp") center / cover; }
+@media (max-width: 720px) { .story-stage.flat { background-image: url("/assets/city-tall.webp"); } }
 canvas { display: block; opacity: 0; }
 canvas.ready { opacity: 1; transition: opacity .8s; }
 .labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; visibility: hidden; }
@@ -96,7 +99,12 @@ h1 span { display: block; }
 .fine { margin-top: 14px; font-size: 14.5px; }
 
 /* ---- product tour ---- */
-.tour { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 40px; align-items: start; }
+.tour { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 40px; align-items: start; }
+.tour-side h2 { margin-bottom: 28px; }
+.shot { position: relative; margin: 0; }
+.shot > canvas { display: none; }
+.shot figcaption, .legal { position: relative; z-index: 1; }
+.shot figcaption small { color: var(--text); font-size: 15px; }
 .tabs { display: grid; }
 .tabs button { position: relative; min-height: 56px; padding: 0 16px; border: 0; border-radius: 12px; background: none; color: var(--text); font-family: inherit; font-size: 17.5px; line-height: 1.25; font-weight: 650; text-align: left; cursor: pointer; transition: background .2s, color .2s; }
 .tabs button:hover { color: var(--brand-600); }
@@ -146,6 +154,13 @@ figcaption { margin-top: 18px; max-width: 62ch; min-height: 3.2em; }
 .layers ul li { padding: 8px 14px; border-radius: 10px; background: var(--brand-50); color: var(--ink); font-size: 15.5px; font-weight: 650; }
 
 /* ---- cryptography ---- */
+.cable { display: grid; gap: 8px; margin-bottom: clamp(32px, 4vw, 56px); }
+.cable-view { position: relative; height: clamp(230px, 30vw, 430px); margin-inline: calc((min(1240px, 100vw - 40px) - 100vw) / 2); }
+.cable-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cable-view.flat { display: none; }
+.cable-view .labels span { background: var(--ink); color: #fff; font-size: 16px; padding: 6px 14px; }
+.cable p { max-width: 44em; font-size: 19px; line-height: 1.5; }
+.cable b { color: var(--ink); }
 .crypto { padding: 10px 36px 18px; }
 .crypto table { width: 100%; border-collapse: collapse; text-align: left; }
 .crypto th, .crypto td { padding: 20px 28px 20px 0; vertical-align: top; }
@@ -175,17 +190,23 @@ details p { padding: 0 22px 20px; max-width: 66ch; }
 .end h2 { color: #fff; font-size: clamp(34px, 4.8vw, 62px); margin-bottom: 18px; }
 .end-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 40px; align-items: center; padding-block: clamp(48px, 6vw, 80px) 40px; }
 .end p { font-size: 19px; line-height: 1.5; max-width: 34em; margin-bottom: 26px; }
-.end-grid > img { justify-self: end; }
+.archer { position: relative; justify-self: end; width: min(560px, 100%); }
+.archer img { width: 100%; height: auto; }
+.archer canvas { position: absolute; inset: -14% -12% auto; width: 124%; height: 128%; }
+.archer:has(canvas.ready) img { opacity: 0; }
 .legal { display: flex; flex-wrap: wrap; gap: 8px 28px; padding-block: 22px 30px; border-top: 1px solid rgb(255 255 255 / 25%); font-size: 15px; }
 .legal span { margin-right: auto; }
 .legal a { color: #fff; padding-block: 4px; }
 
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) and (min-width: 721px) {
-    .tour { perspective: 1600px; }
-    .frame { transform-origin: 50% 100%; animation: settle linear both; animation-timeline: view(); animation-range: entry 0% cover 42%; }
-    @keyframes settle { from { transform: rotateX(24deg) rotateY(-8deg) scale(.9); } to { transform: none; } }
-  }
+@media (min-width: 1081px) and (min-height: 680px) {
+  .product { height: 620vh; padding: 0; }
+  .tour-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; display: grid; align-items: center; padding-top: 70px; }
+  .tour { align-items: center; }
+  .tour-side h2 { font-size: clamp(32px, 3vw, 46px); }
+  .tabs button { min-height: min(50px, 5.4vh); }
+  .frame { width: min(100%, 90vh); }
+  .shot > canvas { display: block; position: absolute; left: -3%; top: -13%; width: calc(103% + (100vw - min(1240px, 100vw - 40px)) / 2); height: 124%; }
+  .frame:has(+ canvas.ready) { opacity: 0; }
 }
 
 @media (max-width: 1200px) { .nav-links a:first-child { display: none; } }
@@ -203,7 +224,7 @@ details p { padding: 0 22px 20px; max-width: 66ch; }
   .nav-links { display: none; }
   .opening, .head, .coverage, .questions, .end-grid { grid-template-columns: minmax(0, 1fr); }
   .reasons { grid-template-columns: minmax(0, 1fr); margin-top: 36px; }
-  .end-grid > img { width: 260px; justify-self: start; }
+  .archer { width: 300px; justify-self: center; }
 }
 @media (max-width: 720px) {
   body { font-size: 16.5px; }
@@ -213,7 +234,7 @@ details p { padding: 0 22px 20px; max-width: 66ch; }
   .opening p { font-size: 17px; margin-bottom: 16px; }
   .opening .btn { flex: 1 1 0; justify-content: center; padding-inline: 10px; font-size: 15px; }
   .opening small { margin-top: 10px; font-size: 14px; }
-  .labels span { font-size: 12px; padding: 3px 7px; }
+  .labels span, .cable-view .labels span { font-size: 12px; padding: 3px 7px; }
   .hud { justify-content: flex-end; gap: 44px; padding-bottom: 14px; }
   .verdict { margin-block: 0; padding: 20px; border-radius: 18px; }
   .verdict h2 { font-size: 24px; margin-bottom: 8px; }

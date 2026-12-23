@@ -41,7 +41,6 @@
 <section class="story" id="story" aria-label="An incident, minute by minute">
   <span class="story-anchor" id="replay"></span>
   <div class="story-stage">
-    <picture class="poster"><source media="(max-width: 720px)" srcset="/assets/city-tall.webp"><img src="/assets/city-wide.webp" alt="" width="1600" height="1000" fetchpriority="high"></picture>
     <canvas id="city" role="img" aria-label="A model city where every tower is a service and requests travel along the roads. card-api, payments and checkout turn red one after another. An arrow lands on card-api, where the trouble most likely starts."></canvas>
     <div class="labels" id="city-labels" aria-hidden="true"></div>
 
@@ -70,17 +69,17 @@
   </div>
 </section>
 
-<section class="band" id="product">
-  <div class="wrap">
-    <div class="head">
-      <h2>From the first alert to the fix, in one app</h2>
-      <p>These are screens of the real product, running on the same made-up shop as the live demo.</p>
-    </div>
-    <div class="tour">
-      <div class="tabs" id="tabs" role="tablist" aria-label="Product screens"></div>
+<section class="band product" id="product">
+  <div class="tour-stage">
+    <div class="wrap tour">
+      <div class="tour-side">
+        <h2>From the first alert to the fix, in one app</h2>
+        <div class="tabs" id="tabs" role="tablist" aria-label="Product screens"></div>
+      </div>
       <figure class="shot" id="shot" role="tabpanel" aria-labelledby="tab-home" tabindex="0">
         <div class="frame"><img id="shot-img" src="/assets/screens/home.webp" width="1792" height="1344" loading="lazy" alt="Home page naming card-api as the most likely start of an incident"></div>
-        <figcaption id="shot-text"></figcaption>
+        <canvas id="gallery" aria-hidden="true"></canvas>
+        <figcaption><span id="shot-text"></span> <small>A screen of the real product, on the same made-up shop as the live demo.</small></figcaption>
       </figure>
     </div>
   </div>
@@ -181,6 +180,13 @@
       <h2>How your data is protected</h2>
       <p>Connections from the agent, and connections to the Artemis gateway, offer a post-quantum key exchange first. Certificates are not post-quantum yet. This table shows where each part stands.</p>
     </div>
+    <div class="cable">
+      <div class="cable-view">
+        <canvas id="cable" role="img" aria-label="A connection drawn as a cable. Telemetry runs in the middle, inside a sleeve for X25519 and a woven sleeve for ML-KEM-768."></canvas>
+        <div class="labels" id="cable-labels" aria-hidden="true"></div>
+      </div>
+      <p><b>One connection, two key exchanges.</b> When both ends support it, the keys come from X25519 and ML-KEM-768 together. Recorded traffic stays private as long as one of the two holds.</p>
+    </div>
     <div class="card crypto">
       <table>
         <thead><tr><th scope="col">What is protected</th><th scope="col">How</th><th scope="col">Post-quantum</th></tr></thead>
@@ -227,7 +233,7 @@
         <a class="btn btn-line" href="/demo">Open the live demo</a>
       </div>
     </div>
-    <img src="/assets/archer.svg" alt="" width="520" height="461" loading="lazy">
+    <div class="archer"><img src="/assets/archer.svg" alt="" width="520" height="461" loading="lazy"><canvas id="archer" aria-hidden="true"></canvas></div>
   </div>
   <div class="wrap legal">
     <span>© 2026 Moh. Ferian Fakhrul Zain. All rights reserved.</span>

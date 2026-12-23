@@ -1,4 +1,4 @@
-import { Color, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
+import { Color, NeutralToneMapping, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
 
 export const still = matchMedia("(prefers-reduced-motion: reduce)");
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -9,6 +9,7 @@ export const ramp = (x, a, b) => { const t = clamp((x - a) / (b - a)); return t 
 /** A canvas that draws only while it is on screen, and lowers its resolution when frames are slow. */
 export function createStage(canvas, { fov, background, shadows = false }) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  renderer.toneMapping = NeutralToneMapping;
   renderer.shadowMap.enabled = shadows;
   renderer.shadowMap.autoUpdate = false;
   const scene = new Scene();
