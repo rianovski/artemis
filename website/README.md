@@ -17,7 +17,7 @@ npm run dev:site   # http://localhost:5300
 | `incident.js` | The sample incident: errors per minute, and what Artemis says at each minute |
 | `city.js` | The 3D service city of the opening and the incident |
 | `estate.js` | The 3D hosts, hub and web app in "It runs where your systems run" |
-| `gallery.js` | The product screens as 3D sheets, turned by scrolling (large screens only) |
+| `gallery.js` | The product screens as 3D sheets, turned by scrolling |
 | `cable.js` | The connection and its two key exchanges, above the protection table |
 | `archer.js` | The archer as a relief, at the end of the page |
 | `look.js` | Shared looks: studio light, building windows, the archer made from `archer.svg` |

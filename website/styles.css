@@ -44,7 +44,7 @@ h2 { font-size: clamp(30px, 3.9vw, 48px); line-height: 1.1; letter-spacing: -.03
 .nav:not(.solid) :focus-visible { outline-color: #fff; }
 
 /* ---- the 3D story: the stage stays while the page scrolls past it ---- */
-.story { position: relative; height: 640vh; background: var(--brand-500); color: #fff; }
+.story { position: relative; height: 780vh; background: var(--brand-500); color: #fff; }
 .story-anchor { position: absolute; top: 60vh; }
 .story-stage { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 560px; overflow: hidden; }
 .story-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -198,15 +198,17 @@ details p { padding: 0 22px 20px; max-width: 66ch; }
 .legal span { margin-right: auto; }
 .legal a { color: #fff; padding-block: 4px; }
 
-@media (min-width: 1081px) and (min-height: 680px) {
+@media (min-height: 600px) {
   .product { height: 620vh; padding: 0; }
-  .tour-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; display: grid; align-items: center; padding-top: 70px; }
+  .tour-stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: grid; align-items: center; padding-top: 70px; }
+  .shot > canvas { display: block; position: absolute; left: -3%; top: -13%; width: calc(103% + (100vw - min(1240px, 100vw - 40px)) / 2); height: 124%; }
+  .frame:has(+ canvas.ready) { opacity: 0; }
+}
+@media (min-height: 600px) and (min-width: 1081px) {
   .tour { align-items: center; }
   .tour-side h2 { font-size: clamp(32px, 3vw, 46px); }
   .tabs button { min-height: min(50px, 5.4vh); }
   .frame { width: min(100%, 90vh); }
-  .shot > canvas { display: block; position: absolute; left: -3%; top: -13%; width: calc(103% + (100vw - min(1240px, 100vw - 40px)) / 2); height: 124%; }
-  .frame:has(+ canvas.ready) { opacity: 0; }
 }
 
 @media (max-width: 1200px) { .nav-links a:first-child { display: none; } }
@@ -214,6 +216,8 @@ details p { padding: 0 22px 20px; max-width: 66ch; }
   .estate { grid-template-columns: minmax(0, 1fr); }
   .estate-view { height: min(700px, 96vw); margin-inline: -20px; }
   .tour { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .tour-side { min-width: 0; position: relative; z-index: 2; margin-inline: -20px; padding-inline: 20px; background: #fff; }
+  .frame { max-height: 52vh; }
   .tabs { display: flex; gap: 6px; overflow-x: auto; margin-inline: -20px; padding: 4px 20px; scrollbar-width: none; }
   .tabs button { flex: none; min-height: 46px; font-size: 16px; background: var(--brand-50); }
 }
@@ -228,7 +232,7 @@ details p { padding: 0 22px 20px; max-width: 66ch; }
 }
 @media (max-width: 720px) {
   body { font-size: 16.5px; }
-  .story { height: 560vh; }
+  .story { height: 700vh; }
   .opening { padding-top: 92px; }
   .opening-side { padding-top: 0; }
   .opening p { font-size: 17px; margin-bottom: 16px; }
@@ -247,7 +251,11 @@ details p { padding: 0 22px 20px; max-width: 66ch; }
   .timeline input { height: 76px; }
   .timeline p { font-size: 13px; }
   /* A whole screen would be unreadable here, so phones see its top left at a legible size. */
-  .frame { height: 420px; }
+  .frame { height: min(420px, 47vh); height: min(420px, 47svh); }
+  .tour { gap: 14px; }
+  .tour-side h2 { font-size: 28px; margin-bottom: 12px; }
+  .shot figcaption { margin-top: 14px; font-size: 15.5px; min-height: 6.6em; }
+  .shot > canvas { left: -20px; width: 100vw; top: -9%; height: calc(min(420px, 47svh) * 1.2); }
   .frame img { width: 680px; max-width: none; }
   .coverage dl > div { grid-template-columns: minmax(0, 1fr); }
   .weigh > div { padding: 26px 22px 28px; }

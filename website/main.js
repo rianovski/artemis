@@ -7,10 +7,10 @@ const clamp = (x) => Math.min(1, Math.max(0, x));
 // ---- the incident: scrolling is the clock ----
 
 const FIRST = 14, LAST = 59;
-/** Parts of the scroll: the opening gives way, then the minutes run. */
-const LEAVE = 0.1, RUN = 0.92;
+/** Parts of the scroll: the opening gives way, the minutes run, then the camera flies into the app. */
+const LEAVE = 0.09, RUN = 0.78, DIVE = 0.82;
 const story = $("story");
-const incident = { minute: FIRST, opening: 1 };
+const incident = { minute: FIRST, opening: 1, dive: 0 };
 const totals = ERRORS[0].map((_, i) => ERRORS.reduce((sum, row) => sum + row[i], 0));
 const most = Math.max(...totals);
 $("bars").innerHTML = totals.slice(FIRST).map((n) => `<i class="${n ? "hot" : ""}" style="--h:${(6 + (n / most) * 94).toFixed(1)}"></i>`).join("");
@@ -40,13 +40,14 @@ function onScroll() {
   const progress = clamp(-story.getBoundingClientRect().top / (story.offsetHeight - innerHeight));
   incident.opening = 1 - clamp((progress - 0.015) / (LEAVE - 0.015));
   incident.minute = FIRST + clamp((progress - LEAVE) / (RUN - LEAVE)) * (LAST - FIRST);
+  incident.dive = clamp((progress - DIVE) / (0.97 - DIVE));
   showMinute(Math.round(incident.minute));
   $("opening").style.opacity = clamp(incident.opening * 1.6 - 0.6);
   $("opening").style.transform = `translateY(${(incident.opening - 1) * 60}px)`;
   $("opening").inert = incident.opening < 0.4;
-  $("hud").style.opacity = clamp(1 - incident.opening * 2);
-  $("hud").inert = incident.opening > 0.5;
-  $("nav").classList.toggle("solid", story.getBoundingClientRect().bottom < 60);
+  $("hud").style.opacity = clamp(1 - incident.opening * 2) * clamp(1 - incident.dive * 6);
+  $("hud").inert = incident.opening > 0.5 || incident.dive > 0.1;
+  $("nav").classList.toggle("solid", incident.dive > 0.62 || story.getBoundingClientRect().bottom < 60);
   for (const stage of stages) stage.wake();
 }
 addEventListener("scroll", onScroll, { passive: true });
@@ -118,9 +119,9 @@ async function openScreen(i, focus) {
   void shot.offsetWidth;
   shot.classList.add("swap");
 }
-// On large screens the section holds still while scrolling turns the screens;
-// everywhere else the tabs change one picture.
-const roomy = matchMedia("(min-width: 1081px) and (min-height: 680px)");
+// The section holds still while scrolling turns the screens. On very low windows
+// the tabs change one picture instead.
+const roomy = matchMedia("(min-height: 600px)");
 const product = $("product");
 const turning = () => roomy.matches;
 const place = () => clamp(-product.getBoundingClientRect().top / (product.offsetHeight - innerHeight)) * SCREENS.length;
@@ -149,7 +150,7 @@ near(product, () => {
   const make = () => {
     if (made || !roomy.matches) return;
     made = true;
-    show($("gallery"), async () => (await import("./gallery.js")).createGallery($("gallery"), SCREENS.map(([id]) => id), () => Math.min(place(), SCREENS.length - 1 + 0.2)));
+    show($("gallery"), async () => (await import("./gallery.js")).createGallery($("gallery"), SCREENS.map(([id]) => id), () => Math.min(place(), SCREENS.length - 1 + 0.2), innerWidth <= 720));
   };
   roomy.addEventListener("change", make);
   make();

@@ -1,9 +1,10 @@
 import {
   AmbientLight, BoxGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Fog, Group,
   InstancedMesh, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PlaneGeometry,
-  QuadraticBezierCurve3, RingGeometry, ShadowMaterial, TubeGeometry, Vector3,
+  QuadraticBezierCurve3, RingGeometry, ShadowMaterial, SRGBColorSpace, TextureLoader, TubeGeometry, Vector3,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { sheet } from "./gallery.js";
 import { archerRelief, studio, windows } from "./look.js";
 import { clamp, createStage, lerp, pinLabel, ramp, still } from "./stage.js";
 import { FOUND, LANES, RELEASE } from "./incident.js";
@@ -196,6 +197,22 @@ export async function createCity(canvas, labels, state) {
   archer.position.set(-18.6, 4.9, -5);
   scene.add(archer);
 
+  // At the end the camera flies to card-api, where the app's own screen opens up
+  // and the city gives way to the white of the page.
+  const { mesh: screen } = sheet();
+  Object.assign(screen.material, { fog: false, depthTest: false });
+  screen.renderOrder = 12;
+  const veil = new Mesh(new PlaneGeometry(200, 120), new MeshBasicMaterial({ color: WHITE, transparent: true, opacity: 0, fog: false, toneMapped: false, depthTest: false, depthWrite: false }));
+  veil.renderOrder = 11;
+  veil.visible = screen.visible = false;
+  scene.add(veil, screen);
+  new TextureLoader().load("/assets/screens/home.webp", (map) => {
+    map.colorSpace = SRGBColorSpace;
+    map.anisotropy = 8;
+    screen.material.map = map;
+    screen.material.needsUpdate = true;
+  });
+
   const dummy = new Object3D(), color = new Color(), at = new Vector3(), ahead = new Vector3(), eye = new Vector3(), look = new Vector3(), up = new Vector3(0, 1, 0);
   let shown = null, shadowKey = "", age = still.matches ? 9 : 0;
   /** The city builds itself once: each part comes up after its own delay, in seconds. */
@@ -203,7 +220,7 @@ export async function createCity(canvas, labels, state) {
   const pointer = { x: 0, y: 0 }, wish = { x: 0, y: 0 };
   if (matchMedia("(hover: hover)").matches && !still.matches) addEventListener("pointermove", (e) => { wish.x = (e.clientX / innerWidth) * 2 - 1; wish.y = (e.clientY / innerHeight) * 2 - 1; }, { passive: true });
 
-  const aim = (minute, opening) => {
+  const aim = (minute, opening, dive) => {
     let i = 0;
     while (i < SHOTS.length - 2 && minute > SHOTS[i + 1].minute) i += 1;
     const [a, b] = [SHOTS[i], SHOTS[i + 1]];
@@ -222,8 +239,14 @@ export async function createCity(canvas, labels, state) {
     camera.lookAt(look);
     // Leaves room for the text: beside the scene when wide, below it on phones.
     const { width: w, height: h } = stage;
+    const fly = ramp(dive, 0, 0.8);
+    if (fly > 0) {
+      const away = Math.max(6 * 1.42, (8 * 1.12) / camera.aspect) / 2 / Math.tan((camera.fov * Math.PI) / 360);
+      camera.position.lerp(at.set(target.group.position.x, 7, 6 + away), fly);
+      camera.lookAt(look.lerp(at.set(target.group.position.x, 7, 6), ramp(dive, 0, 0.6)));
+    }
     const x = portrait ? 0 : lerp(-0.15, -0.07, opening), y = portrait ? lerp(0.2, -0.24, opening) : lerp(0.03, -0.2, opening);
-    camera.setViewOffset(w, h, x * w, y * h, w, h);
+    camera.setViewOffset(w, h, x * w * (1 - fly), lerp(y, -0.035, fly) * h, w, h);
     camera.updateMatrixWorld();
   };
 
@@ -233,12 +256,13 @@ export async function createCity(canvas, labels, state) {
     const follow = still.matches ? 1 : 1 - Math.exp(-dt * 7);
     shown.minute = lerp(shown.minute, goal.minute, follow);
     shown.opening = lerp(shown.opening, goal.opening, follow);
-    const { minute, opening } = shown;
+    shown.dive = lerp(shown.dive, goal.dive, follow);
+    const { minute, opening, dive } = shown;
     const moving = still.matches ? 0 : 1;
     age += dt;
     pointer.x = lerp(pointer.x, wish.x, 1 - Math.exp(-dt * 3));
     pointer.y = lerp(pointer.y, wish.y, 1 - Math.exp(-dt * 3));
-    aim(minute, opening);
+    aim(minute, opening, dive);
 
     const found = ramp(minute, FOUND - 0.6, FOUND + 0.4);
     services.forEach((s, i) => { s.group.scale.y = Math.max(0.001, rise(0.35 + i * 0.12)); });
@@ -294,7 +318,14 @@ export async function createCity(canvas, labels, state) {
       flight.getTangent(fly, ahead).negate();
       arrow.quaternion.setFromUnitVectors(up, ahead);
     }
-    labels.style.opacity = 1 - opening;
+    labels.style.opacity = (1 - opening) * (1 - ramp(dive, 0, 0.2));
+    screen.visible = dive > 0.02 && Boolean(screen.material.map);
+    veil.visible = dive > 0.3;
+    const grown = ramp(dive, 0.02, 0.8), { x: tx } = target.group.position;
+    screen.position.set(tx, lerp(2.2, 7, grown), lerp(1.45, 6, grown));
+    screen.scale.setScalar(lerp(0.3, 1, grown));
+    veil.position.set(tx, 7, 5.4);
+    veil.material.opacity = ramp(dive, 0.42, 0.8);
     // The archer turns with the camera, but not all the way, so its thickness shows.
     archer.rotation.y = Math.atan2(camera.position.x - archer.position.x, camera.position.z - archer.position.z) - 0.3 + pointer.x * 0.12;
     const present = Math.max(1 - ramp(minute, RELEASE - 8, RELEASE - 4), ramp(minute, 38, 39.5) * (1 - ramp(minute, FOUND + 1, FOUND + 2.5)));
