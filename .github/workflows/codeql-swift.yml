@@ -24,7 +24,8 @@ concurrency:
 jobs:
   analyze:
     name: Analyze (swift)
-    runs-on: macos-latest
+    # Intel: arm64 runners (macos-latest) were often out of capacity.
+    runs-on: macos-15-intel
     permissions:
       contents: read
       security-events: write
