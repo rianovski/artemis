@@ -89,7 +89,7 @@ func (h *ObservabilityHandler) siemRules(w http.ResponseWriter, r *http.Request,
 			states, err = store.SiemRuleStates(ctx)
 		}
 		if err == nil {
-			counts, err = store.SiemRuleCounts(ctx, ws.Cluster, namespaces, time.Now().Add(-24*time.Hour))
+			counts, err = store.SiemRuleCounts(ctx, ws.Cluster, artemis.SiemNamespaces(ws, namespaces), time.Now().Add(-24*time.Hour))
 		}
 		if err != nil {
 			h.logFailure(r, "siem rules", err)

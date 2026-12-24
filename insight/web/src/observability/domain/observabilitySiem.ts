@@ -19,21 +19,26 @@ export function statusText(s: Pick<ObsSiemSignal, "status" | "resolution">): str
 
 /** Where a signal came from, by its rule's family (the agent's runtime rules are TD-). */
 export const SIGNAL_SOURCES: Record<string, string> = {
-  TD: "Runtime", SE: "Correlation", SP: "Posture change", SH: "Hosts", SW: "Windows hosts", SN: "Network", SD: "Databases", SA: "Application logs", CR: "Custom rule",
+  TD: "Runtime", SE: "Correlation", SP: "Posture change", SH: "Hosts", SW: "Windows hosts", SN: "Network", SD: "Databases", SA: "Application logs", SC: "Azure activity", CR: "Custom rule",
 };
 export const signalSource = (rule: string): string => SIGNAL_SOURCES[rule.slice(0, 2)] ?? "Other";
 
 /**
- * What a signal is about. A signal without a namespace is about a host (a VM
+ * What a signal is about. An Azure signal carries a made-up namespace, which is
+ * never shown. A signal without a namespace is about a host (a VM
  * or node the hub reads logs from) or, for posture changes and correlations
  * across workloads, about the cluster itself.
  */
-export function signalTarget(s: Pick<ObsSiemSignal, "rule" | "namespace" | "workload">): { kind: "workload" | "host" | "cluster"; name: string; label: string } {
+export function signalTarget(s: Pick<ObsSiemSignal, "rule" | "namespace" | "workload">): { kind: "workload" | "host" | "cluster" | "cloud"; name: string; label: string } {
+  if (s.rule.startsWith("SC-")) return { kind: "cloud", name: s.workload, label: "Azure" };
   if (s.namespace) return { kind: "workload", name: s.workload, label: s.namespace };
   if (s.rule.startsWith("SP-")) return { kind: "cluster", name: s.workload, label: "cluster-wide object" };
   if (s.rule.startsWith("SE-")) return { kind: "cluster", name: s.workload, label: "across workloads" };
   return { kind: "host", name: s.workload, label: "host" };
 }
+
+/** The namespace to show: an Azure resource is in none. */
+export const shownNamespace = (s: Pick<ObsSiemSignal, "rule" | "namespace">): string => (s.rule.startsWith("SC-") ? "" : s.namespace);
 
 const names = (list?: Array<{ name: string }>) => (list ?? []).map((x) => x.name).join(" ");
 
@@ -41,8 +46,8 @@ const names = (list?: Array<{ name: string }>) => (list ?? []).map((x) => x.name
 export function signalFields(s: ObsSiemSignal): Record<string, string> {
   return {
     severity: s.severity, status: s.status, rule: s.rule, tactic: s.tactic, technique: s.technique_id, source: signalSource(s.rule),
-    namespace: s.namespace || "none", workload: s.workload, assignee: s.assignee || "none", resolution: s.resolution || "none",
-    text: `${s.title} ${s.workload} ${s.namespace} ${names(s.entities.binaries)} ${names(s.entities.users)} ${names(s.entities.ips)} ${names(s.entities.paths)}`,
+    namespace: shownNamespace(s) || "none", workload: s.workload, assignee: s.assignee || "none", resolution: s.resolution || "none",
+    text: `${s.title} ${s.workload} ${shownNamespace(s)} ${names(s.entities.binaries)} ${names(s.entities.users)} ${names(s.entities.ips)} ${names(s.entities.paths)}`,
   };
 }
 
@@ -66,7 +71,7 @@ export function siemFacets(signals: ObsSiemSignal[]): SiemFacet[] {
     facet("source", "Source", signals.map((s) => signalSource(s.rule))),
     facet("tactic", "Tactic", signals.map((s) => s.tactic)),
     facet("rule", "Rule", signals.map((s) => s.rule), undefined, ruleTitles),
-    facet("namespace", "Namespace", signals.map((s) => s.namespace || "none"), undefined, { none: "Hosts and cluster" }),
+    facet("namespace", "Namespace", signals.map((s) => shownNamespace(s) || "none"), undefined, { none: "Hosts, cluster and cloud" }),
     facet("assignee", "Assignee", signals.map((s) => s.assignee || "none"), undefined, { none: "Unassigned" }),
   ].filter((f) => f.values.length > 0);
 }

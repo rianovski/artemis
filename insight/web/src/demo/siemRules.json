@@ -913,6 +913,141 @@
    "built_in": true
   },
   {
+   "id": "SC-001",
+   "title": "Azure access that can change everything was granted",
+   "severity": "high",
+   "tactic": "Persistence",
+   "technique_id": "T1098.003",
+   "technique": "Account Manipulation: Additional Cloud Roles",
+   "what": "Someone was made Owner, Contributor, User Access Administrator or Role Based Access Control Administrator of a resource you monitor, or of the resource group or subscription around it.",
+   "why": "An intruder with one cloud account gives another one the same power, so that losing the first does not end the visit.",
+   "check": [
+    "Ask the account in the samples whether it made this change, over another channel than its own mail.",
+    "In Azure, open Access control (IAM) of the resource and find who received the role.",
+    "Look at what the receiver did since (Activity log, filtered by its name)."
+   ],
+   "contain": [
+    "Remove the role assignment.",
+    "Revoke the sessions and reset the sign-in of the account that granted it, and require a second factor."
+   ],
+   "benign": "A new colleague or a deployment pipeline being set up.",
+   "kind": "threshold",
+   "source": "azure",
+   "window_minutes": 15,
+   "threshold": 1,
+   "logic": "A role assignment of Owner, Contributor, User Access Administrator or RBAC Administrator that succeeded, or one whose role Azure does not name",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SC-002",
+   "title": "Command run on a virtual machine through Azure",
+   "severity": "high",
+   "tactic": "Execution",
+   "technique_id": "T1651",
+   "technique": "Cloud Administration Command",
+   "what": "Someone used Azure's Run Command on a virtual machine you monitor. The command runs as SYSTEM or root, without a login on the machine.",
+   "why": "It is the shortest way from a stolen cloud account into a server and the network behind it, and the machine's own login log shows nothing.",
+   "check": [
+    "Ask the account in the samples whether it ran a command, and which.",
+    "Read the machine's own signals and new programs for the same minutes.",
+    "See which systems the machine can reach: on-premise databases, ERP, file servers."
+   ],
+   "contain": [
+    "Isolate the machine with its network security group.",
+    "Revoke the account's sessions and take the virtual machine roles away from it.",
+    "Rotate the passwords and keys kept on the machine."
+   ],
+   "benign": "An administrator repairing a machine that no longer accepts logins, or a patching job.",
+   "kind": "threshold",
+   "source": "azure",
+   "window_minutes": 15,
+   "threshold": 1,
+   "logic": "A Run Command on a virtual machine that succeeded",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SC-003",
+   "title": "Azure keys or deployment passwords read by a new account",
+   "severity": "medium",
+   "tactic": "Credential Access",
+   "technique_id": "T1552",
+   "technique": "Unsecured Credentials",
+   "what": "An account that had not done so in the last 7 days read an App Service's settings or publish profile, or the keys of a storage account, cache, Cosmos DB, Service Bus or Event Hubs.",
+   "why": "App settings hold the connection strings of the databases behind a web application, and a publish profile lets its holder upload files to it.",
+   "check": [
+    "Ask the account in the samples what it needed the keys for.",
+    "Look for other accounts and resources touched from the same address.",
+    "Check the databases named in the app's settings for new users and new client addresses."
+   ],
+   "contain": [
+    "Rotate the keys and the connection strings that were read.",
+    "Turn basic publishing credentials off and move secrets to a key vault with managed identities."
+   ],
+   "benign": "A team member opening the app's Configuration page for the first time in a week.",
+   "kind": "new_value",
+   "source": "azure",
+   "window_minutes": 15,
+   "threshold": 1,
+   "logic": "Settings, a publish profile or keys of a resource read by an account that had not in the last 7 days (after 7 days of learning)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SC-004",
+   "title": "Azure database opened to more addresses",
+   "severity": "medium",
+   "tactic": "Defense Evasion",
+   "technique_id": "T1562.007",
+   "technique": "Impair Defenses: Disable or Modify Cloud Firewall",
+   "what": "A firewall rule was added to, or changed on, an Azure SQL, PostgreSQL, MySQL or MariaDB server that you monitor. The samples name the addresses when Azure tells them.",
+   "why": "With a stolen password and an open firewall a database can be copied from anywhere, without touching the application.",
+   "check": [
+    "Read the addresses: one office address is usual, 0.0.0.0 to 255.255.255.255 is everyone.",
+    "Ask the account in the samples why it was needed.",
+    "Look at the server's new users and sessions since."
+   ],
+   "contain": [
+    "Delete the firewall rule and use a private endpoint.",
+    "Rotate the passwords of the accounts that can log in from outside."
+   ],
+   "benign": "A developer opening their own address, or the portal adding it for the query editor.",
+   "kind": "threshold",
+   "source": "azure",
+   "window_minutes": 15,
+   "threshold": 1,
+   "logic": "A firewall rule written on a database server",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SC-005",
+   "title": "Azure logging switched off",
+   "severity": "high",
+   "tactic": "Defense Evasion",
+   "technique_id": "T1562.008",
+   "technique": "Impair Defenses: Disable or Modify Cloud Logs",
+   "what": "A diagnostic setting, activity log alert, Log Analytics workspace or flow log was deleted on or around a resource you monitor.",
+   "why": "Without these logs what follows leaves no trace, which is why an intruder removes them first.",
+   "check": [
+    "Ask the account in the samples whether it removed the logs.",
+    "Look at everything that account did in the hour before and after."
+   ],
+   "contain": [
+    "Put the setting back, and send logs to a subscription this account cannot change.",
+    "Revoke the account's sessions."
+   ],
+   "benign": "Logs moved to another workspace to save cost, or a resource being taken down.",
+   "kind": "threshold",
+   "source": "azure",
+   "window_minutes": 15,
+   "threshold": 1,
+   "logic": "A diagnostic setting, activity log alert, Log Analytics workspace or flow log deleted",
+   "default_on": true,
+   "built_in": true
+  },
+  {
    "id": "SA-001",
    "title": "Burst of failed logins in an application",
    "severity": "medium",

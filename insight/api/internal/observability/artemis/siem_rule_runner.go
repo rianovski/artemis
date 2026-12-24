@@ -28,6 +28,9 @@ type SiemRuleRunner struct {
 	// byNamespace: which projects a namespace belongs to, read every 10 minutes.
 	byNamespace map[string][]string
 	readAt      time.Time
+	// azure and azureChecks: Azure's activity log and who checked what.
+	azure       siemAzureReader
+	azureChecks azureSelectionReader
 }
 
 // siemRuleStore is what the runner needs from Postgres.
@@ -85,7 +88,7 @@ func (r *SiemRuleRunner) Run(ctx context.Context) {
 }
 
 func (r *SiemRuleRunner) engine() *siemEngine {
-	return &siemEngine{logs: r.logs, metrics: r.metrics, exploits: r.exploits, seen: r.store}
+	return &siemEngine{logs: r.logs, metrics: r.metrics, exploits: r.exploits, seen: r.store, azure: r.azure}
 }
 
 // Pass runs every rule that is on somewhere.
@@ -112,8 +115,18 @@ func (r *SiemRuleRunner) Pass(ctx context.Context) error {
 	}
 	vis := r.visibility(ctx, projects, now)
 	e := r.engine()
+	if r.azureChecks != nil {
+		if e.azureTargets, err = azureTargetsOf(ctx, r.azureChecks, projects); err != nil {
+			// Its rules wait for the next pass; their cursors stay.
+			r.log(ctx, "observability siem: the checked Azure resources could not be read", err)
+			e.azureTargets = nil
+		}
+	}
 	for i := range rules {
 		rule := &rules[i]
+		if rule.Source == siemAzureSource && len(e.azureTargets) == 0 {
+			continue
+		}
 		st := states[rule.ID]
 		st.Rule = rule.ID
 		if st.PausedUntil != nil && now.Before(*st.PausedUntil) {
@@ -206,6 +219,9 @@ func (r *SiemRuleRunner) runRule(ctx context.Context, e *siemEngine, rule *SiemD
 	source := siemRuleSource + rule.ID
 	step := time.Duration(rule.Window) * time.Minute
 	end := now.Add(-lokiIngestDelay)
+	if rule.Source == siemAzureSource {
+		end = now.Add(-azureActivityLag)
+	}
 	cursor, err := r.store.SiemCursor(ctx, source)
 	if err != nil {
 		return err

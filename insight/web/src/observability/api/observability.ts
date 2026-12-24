@@ -166,8 +166,8 @@ export interface ObsSiemSignals {
   trend_rules_from?: string;
 }
 /** Signals joined into intrusions: which target followed which, and what shows it. */
-export interface ObsSiemPathTarget { key: string; kind: "workload" | "host" | "database"; namespace: string; name: string; severity: string; from: string; to: string; signals: number[] }
-export interface ObsSiemPathMove { from: string; to: string; evidence: "login" | "node" | "source" | "account" | "flow" | string; detail: string; at: string }
+export interface ObsSiemPathTarget { key: string; kind: "workload" | "host" | "database" | "cloud"; namespace: string; name: string; severity: string; from: string; to: string; signals: number[] }
+export interface ObsSiemPathMove { from: string; to: string; evidence: "login" | "node" | "machine" | "source" | "account" | "flow" | string; detail: string; at: string }
 export interface ObsSiemPath { severity: string; from: string; to: string; sources: string[]; targets: ObsSiemPathTarget[]; moves: ObsSiemPathMove[] }
 export interface ObsSiemPaths { workspace: { cluster: string; project: string }; range: string; generated_at: string; paths: ObsSiemPath[]; signals: ObsSiemSignal[]; alone: number; missing: string[]; cut: boolean }
 export interface ObsSiemSignalDetail { signal: ObsSiemSignal; rule: ObsSiemRule; events: ObsSiemEvent[]; related: ObsSiemSignal[] }
@@ -1404,7 +1404,7 @@ export interface ObsNotebook { id: number; title: string; cells: ObsNotebookCell
 export interface ObsNotebookSummary { id: number; title: string; cells: number; created_by: string; updated_by: string; updated_at: string }
 
 // Home (phase 14.0): what needs attention in a workspace, one issue per entity.
-export interface ObsHealthEntity { kind: "service" | "workload" | "pod" | "node" | "volume" | "check" | "workspace"; namespace?: string; name: string }
+export interface ObsHealthEntity { kind: "service" | "workload" | "pod" | "node" | "volume" | "check" | "azure" | "workspace"; namespace?: string; name: string }
 export interface ObsHealthSignal { source: string; severity: "critical" | "warning" | "info"; title: string; detail: string; reason?: string; since?: string; value?: number; change_pct?: number; view: string; ref?: string }
 export interface ObsHealthChange { time: string; kind: string; title: string; detail: string; reason?: string }
 export interface ObsHealthIssue { id: string; severity: "critical" | "warning" | "info"; entity: ObsHealthEntity; title: string; since?: string; sources: string[]; signals: ObsHealthSignal[]; changes: ObsHealthChange[] }

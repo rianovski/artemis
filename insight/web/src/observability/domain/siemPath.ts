@@ -53,11 +53,13 @@ export const pathSpan = (steps: ReadonlyArray<PathStep>): string => (steps.lengt
 /** "web-frontend to orders-db in 24 min": where it began, and the newest target it reached. */
 export function pathTitle(path: ObsSiemPath, steps: ReadonlyArray<PathStep>): string {
   const first = path.targets[0], last = path.targets[path.targets.length - 1];
-  return `${first.name} to ${last.name} in ${span((at(last.from) - at(first.from)) / 1000)}${steps.length ? "" : " (signals not shown)"}`;
+  // A command sent through Azure lands on the machine of the same name.
+  const from = first.kind === "cloud" && first.name === last.name ? "Azure" : first.name;
+  return `${from} to ${last.name} in ${span((at(last.from) - at(first.from)) / 1000)}${steps.length ? "" : " (signals not shown)"}`;
 }
 
 /** Whether a move is seen happening, or only fits: a shared account or an ordinary connection. */
-export const moveIsStrong = (move: Pick<ObsSiemPathMove, "evidence">): boolean => move.evidence === "login" || move.evidence === "source";
+export const moveIsStrong = (move: Pick<ObsSiemPathMove, "evidence">): boolean => move.evidence === "login" || move.evidence === "source" || move.evidence === "machine";
 
 /** Why one target follows another, as one sentence. */
 export function moveText(move: ObsSiemPathMove, targets: ReadonlyArray<ObsSiemPathTarget>): string {
@@ -65,6 +67,7 @@ export function moveText(move: ObsSiemPathMove, targets: ReadonlyArray<ObsSiemPa
   switch (move.evidence) {
     case "login": return `Came from ${move.detail}, the address of a pod of ${from}.`;
     case "node": return `Came from ${move.detail}, the node ${from} runs on. Other pods on that node share the address.`;
+    case "machine": return `Has the name of the Azure resource ${from}, which was acted on through Azure first.`;
     case "source": return `Reached from ${move.detail}, the internet address that also reached ${from}.`;
     case "account": return `Used the account ${move.detail}, seen on ${from} before.`;
     case "flow": return `${from} opens connections to it. That may be normal traffic: check the signals themselves.`;
@@ -72,4 +75,4 @@ export function moveText(move: ObsSiemPathMove, targets: ReadonlyArray<ObsSiemPa
   }
 }
 
-export const MOVE_LABELS: Record<string, string> = { login: "pod address", node: "node address", source: "same source", account: "same account", flow: "connection" };
+export const MOVE_LABELS: Record<string, string> = { login: "pod address", node: "node address", machine: "same machine", source: "same source", account: "same account", flow: "connection" };

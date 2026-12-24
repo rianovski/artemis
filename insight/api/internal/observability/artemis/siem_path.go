@@ -29,12 +29,13 @@ const (
 const (
 	SiemMoveLogin   = "login"   // the address of one target's pod is in the other's signals
 	SiemMoveNode    = "node"    // the same, for the node the pod ran on
+	SiemMoveMachine = "machine" // an Azure resource and the host or database server of its name
 	SiemMoveSource  = "source"  // both were reached from the same internet address
 	SiemMoveAccount = "account" // the same account shows up on both
 	SiemMoveFlow    = "flow"    // one opens connections to the other
 )
 
-var siemMoveRank = map[string]int{SiemMoveLogin: 0, SiemMoveNode: 1, SiemMoveSource: 2, SiemMoveAccount: 3, SiemMoveFlow: 4}
+var siemMoveRank = map[string]int{SiemMoveLogin: 0, SiemMoveNode: 1, SiemMoveMachine: 2, SiemMoveSource: 3, SiemMoveAccount: 4, SiemMoveFlow: 5}
 
 // sharedAccounts exist on every machine, so seeing one twice says nothing.
 var sharedAccounts = map[string]bool{"": true, "-": true, "root": true, "admin": true, "administrator": true, "postgres": true, "mysql": true, "sa": true, "system": true,
@@ -43,7 +44,7 @@ var sharedAccounts = map[string]bool{"": true, "-": true, "root": true, "admin":
 // SiemPathTarget is one workload, host or database on a path.
 type SiemPathTarget struct {
 	Key       string    `json:"key"`
-	Kind      string    `json:"kind"` // workload, host, database
+	Kind      string    `json:"kind"` // workload, host, database, cloud
 	Namespace string    `json:"namespace"`
 	Name      string    `json:"name"`
 	Severity  string    `json:"severity"`
@@ -122,6 +123,8 @@ func siemPathGroups(signals []SiemSignal) []*siemPathGroup {
 			g = &siemPathGroup{SiemPathTarget: SiemPathTarget{Key: key, Kind: "workload", Namespace: s.Namespace, Name: s.Workload, Severity: s.Severity, From: s.FirstSeen, To: s.LastSeen}}
 			if database {
 				g.Kind = "database"
+			} else if strings.HasPrefix(s.Rule, "SC-") {
+				g.Kind = "cloud"
 			} else if s.Namespace == "" {
 				g.Kind = "host"
 			}
@@ -217,6 +220,9 @@ func siemMove(a, b *siemPathGroup, facts siemPathFacts) (SiemPathMove, bool) {
 				add(SiemMoveAccount, u.Name, s.FirstSeen)
 			}
 		}
+	}
+	if a.Kind == "cloud" && (b.Kind == "host" || b.Kind == "database") && strings.EqualFold(a.Name, b.Name) {
+		add(SiemMoveMachine, b.Name, b.From)
 	}
 	if a.Kind == "workload" && b.Kind == "workload" && facts.flows[[2]string{siemPathKey(a.Namespace, a.Name), siemPathKey(b.Namespace, b.Name)}] {
 		add(SiemMoveFlow, "", b.From)

@@ -229,7 +229,7 @@ func (h *ObservabilityHandler) securityOverview(r *http.Request, caller observab
 			if err != nil {
 				return err
 			}
-			if signals, err = store.SiemSignalList(ctx, want.Cluster, namespaces, time.Now().Add(-rng.Duration)); err != nil {
+			if signals, err = store.SiemSignalList(ctx, want.Cluster, artemis.SiemNamespaces(want, namespaces), time.Now().Add(-rng.Duration)); err != nil {
 				return err
 			}
 			// As on the Signals page: the list stands without its cursor.

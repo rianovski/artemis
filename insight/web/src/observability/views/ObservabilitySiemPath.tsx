@@ -13,8 +13,8 @@ import { useObsNav } from "./observabilityEntity.tsx";
 // Security › Signals › Attack path: the signals that belong to one intrusion,
 // drawn as lanes (what was touched) by order of time, with the moves between.
 
-const ICONS: Record<ObsSiemPathTarget["kind"], IconName> = { workload: "service", host: "host", database: "database" };
-const KINDS: Record<ObsSiemPathTarget["kind"], string> = { workload: "workload", host: "host", database: "database" };
+const ICONS: Record<ObsSiemPathTarget["kind"], IconName> = { workload: "service", host: "host", database: "database", cloud: "cloud" };
+const KINDS: Record<ObsSiemPathTarget["kind"], string> = { workload: "workload", host: "host", database: "database", cloud: "Azure" };
 const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 const day = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const LANE = 88, COLUMN = 64;
@@ -110,7 +110,7 @@ function PathCards({ path, data, onOpen }: { path: ObsSiemPath; data: ObsSiemPat
           </div>
         </div>
       </div>
-      <p className="muted obs-path-key"><span className="obs-path-sample" /> seen: an address leads from one to the other <span className="obs-path-sample is-weak" /> likely: a shared node, account or connection. Columns are in order, not to scale.</p>
+      <p className="muted obs-path-key"><span className="obs-path-sample" /> seen: an address or a machine leads from one to the other <span className="obs-path-sample is-weak" /> likely: a shared node, account or connection. Columns are in order, not to scale.</p>
     </section>
     <section className="card obs-path-steps" aria-label="Step by step">
       <h3>Step by step</h3>

@@ -229,6 +229,10 @@ export function health(params: URLSearchParams) {
       sources: ["workloads"], signals: [{ source: "workloads", severity: "warning", title: "14 restarts", detail: "OOMKilled: memory limit 512 MiB", reason: "OOMKilled", since: iso(now() - 5400), value: 14, view: "kubernetes" }], changes: [],
     },
     {
+      id: "h-erp", severity: "warning", entity: { kind: "azure", name: "vm-erp-1" }, title: "Command run on a virtual machine through Azure", since: iso(now() - 8400),
+      sources: ["security"], signals: [{ source: "security", severity: "warning", title: "Command run on a virtual machine through Azure", detail: "SC-002 · 2 detections", reason: "SC-002", since: iso(now() - 8400), value: 2, view: "siem", ref: "14" }], changes: [],
+    },
+    {
       id: "h-pg", severity: "info", entity: { kind: "service", name: "postgres" }, title: "Lock waits on orders table", since: iso(now() - 86400),
       sources: ["databases"], signals: [{ source: "databases", severity: "info", title: "Lock waits 2.1 s/min", detail: "UPDATE orders SET status", since: iso(now() - 86400), view: "databases" }], changes: [],
     },
@@ -236,8 +240,8 @@ export function health(params: URLSearchParams) {
   const src = (key: string, label: string, checked: number, unit: string, found: number) => ({ key, label, status: "ok", checked, unit, found });
   return {
     workspace: WORKSPACE, range: params.get("range") ?? "1h", generated_at: iso(now()), status: "critical",
-    counts: { critical: 1, warning: 2, info: 1 }, issues,
-    sources: [src("errors", "Errors", 9, "services", 2), src("latency", "Latency", 9, "services", 1), src("workloads", "Workloads", 27, "pods", 1), src("databases", "Databases", 1, "instances", 1), src("synthetics", "Checks", 7, "checks", 0)],
+    counts: { critical: 1, warning: 3, info: 1 }, issues,
+    sources: [src("errors", "Errors", 9, "services", 2), src("latency", "Latency", 9, "services", 1), src("workloads", "Workloads", 27, "pods", 1), src("databases", "Databases", 1, "instances", 1), src("security", "Security", 14, "open signals", 1), src("synthetics", "Checks", 7, "checks", 0)],
     releases: [{ time: iso(now() - 1800), kind: "deploy", title: "payments v2.14.0", detail: "Rolled out to orders/payments" }],
   };
 }

@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObservabilityApi, ObsNameCount, ObsSiemChange, ObsSiemResolution, ObsSiemSignal, ObsSiemSignalDetail, ObsSiemSignals, ObsWorkspace } from "../api/observability.ts";
 import { formatQuery, matchesQuery, parseQuery } from "../domain/observabilityQuery.ts";
-import { RESOLUTION_LABELS, ago, noisiestSignals, severityTone, siemFacets, siemSummary, signalFields, signalSource, signalTarget, sortSignals, statusText, trendGaps } from "../domain/observabilitySiem.ts";
+import { RESOLUTION_LABELS, ago, noisiestSignals, severityTone, siemFacets, siemSummary, signalFields, shownNamespace, signalSource, signalTarget, sortSignals, statusText, trendGaps } from "../domain/observabilitySiem.ts";
 import { FacetPanel, QueryBar, SidePanel } from "./observabilityKit.tsx";
 import { EmptyCard, LoadError, Stat, TimeChart, usePageData } from "./observabilityShared.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
@@ -134,7 +134,7 @@ export function SignalPanel({ api, workspace, id, canTriage, startClosing = fals
   const s = data?.signal;
   // The agents' runtime rules report programs; detection rules report log lines.
   const runtime = Boolean(s?.rule.startsWith("TD-"));
-  const header = <div><small className="muted">Signal #{id}{s ? ` · ${s.rule} · ${s.namespace ? `${s.namespace}/${s.workload}` : s.workload}` : ""}</small>
+  const header = <div><small className="muted">Signal #{id}{s ? ` · ${s.rule} · ${shownNamespace(s) ? `${s.namespace}/${s.workload}` : s.workload}` : ""}</small>
     <h3 className="obs-panel-title">{s ? s.title : "Security signal"}</h3>
     {s && <div className="obs-chip-row"><SeverityChip severity={s.severity} /><StatusChip signal={s} />{s.assignee && <span className="obs-chip">Assigned to {s.assignee}</span>}</div>}</div>;
   return <SidePanel label={`Security signal ${id}`} onClose={onClose} header={header}>
@@ -157,7 +157,7 @@ export function SignalPanel({ api, workspace, id, canTriage, startClosing = fals
         {data.rule.why && <><h5 className="obs-subhead">Why it matters</h5><p className="muted">{data.rule.why}</p></>}
         <dl className="obs-kv">
           <dt>MITRE ATT&amp;CK</dt><dd>{s.tactic || "-"}{s.technique_id && <> · <a href={`https://attack.mitre.org/techniques/${s.technique_id.replace(".", "/")}/`} target="_blank" rel="noreferrer noopener">{s.technique_id} {s.technique}</a></>}</dd>
-          <dt>{{ workload: "Workload", host: "Host", cluster: "Object" }[signalTarget(s).kind]}</dt><dd><Target signal={s} /></dd>
+          <dt>{{ workload: "Workload", host: "Host", cluster: "Object", cloud: "Azure resource" }[signalTarget(s).kind]}</dt><dd><Target signal={s} /></dd>
           <dt>Source</dt><dd>{signalSource(s.rule)}</dd>
           <dt>Detections</dt><dd>{count(s.matches)}{s.suppressed_matches > 0 && <span className="muted"> · {count(s.suppressed_matches)} while suppressed</span>}</dd>
           <dt>First seen</dt><dd>{when(s.first_seen)}</dd>
@@ -179,7 +179,7 @@ export function SignalPanel({ api, workspace, id, canTriage, startClosing = fals
         </dl>
         {s.samples && s.samples.length > 0 && <ul className="obs-siem-samples">{s.samples.map((x, i) => <li key={i}>
           <span className="obs-timeline-time">{when(x.time)}</span>
-          {x.pod && s.namespace ? <EntityLink entity={{ kind: "pod", namespace: s.namespace, name: x.pod }} code /> : x.node ? <small className="muted">{x.node}</small> : runtime ? <span className="muted">pod unknown</span> : null}
+          {x.pod && shownNamespace(s) ? <EntityLink entity={{ kind: "pod", namespace: s.namespace, name: x.pod }} code /> : x.node ? <small className="muted">{x.node}</small> : runtime ? <span className="muted">pod unknown</span> : null}
           {x.binary ? <>
             <code className="obs-break">{x.binary}</code>
             <small className="muted">started by {x.parent ? <code className="obs-break">{x.parent}</code> : "the container runtime"}</small>

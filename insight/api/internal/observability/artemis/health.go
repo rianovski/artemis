@@ -1186,6 +1186,19 @@ func (b *healthBuilder) synthetics() (checked, found int) {
 	return checked, found
 }
 
+// healthSignalEntity is what a security signal is about: a workload, a host
+// (its signals have no namespace) or an Azure resource, whose namespace is
+// made up and never shown.
+func healthSignalEntity(s SiemSignal) HealthEntity {
+	switch {
+	case strings.HasPrefix(s.Rule, "SC-"):
+		return HealthEntity{Kind: "azure", Name: s.Workload}
+	case s.Namespace == "" && (strings.HasPrefix(s.Rule, "SH-") || strings.HasPrefix(s.Rule, "SW-") || strings.HasPrefix(s.Rule, "TD-")):
+		return HealthEntity{Kind: "node", Name: s.Workload}
+	}
+	return HealthEntity{Kind: "workload", Namespace: s.Namespace, Name: s.Workload}
+}
+
 // signals are the open security signals of high or critical severity.
 func (b *healthBuilder) signals() (checked, found int) {
 	for _, s := range b.in.Signals {
@@ -1204,7 +1217,7 @@ func (b *healthBuilder) signals() (checked, found int) {
 		}
 		found++
 		first := s.FirstSeen
-		b.add(HealthEntity{Kind: "workload", Namespace: s.Namespace, Name: s.Workload}, HealthSignal{Source: "security", Severity: severity, Title: s.Title,
+		b.add(healthSignalEntity(s), HealthSignal{Source: "security", Severity: severity, Title: s.Title,
 			Detail: fmt.Sprintf("%s · %d detections", s.Rule, s.Matches), Reason: s.Rule, Since: timePtr(first), Value: valuePtr(float64(s.Matches)), View: "siem", Ref: fmt.Sprint(s.ID)})
 	}
 	return checked, found
