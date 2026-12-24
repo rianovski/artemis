@@ -430,6 +430,9 @@ func (a *SQLAdapter) RecordSiemSeen(ctx context.Context, rule string, values []s
 	latest := map[key]time.Time{}
 	for _, v := range values {
 		scopes[v.Scope] = true
+		if v.Value == "" {
+			continue // only says the scope is watched
+		}
 		k := key{v.Scope, v.Value}
 		if latest[k].Before(v.At) {
 			latest[k] = v.At

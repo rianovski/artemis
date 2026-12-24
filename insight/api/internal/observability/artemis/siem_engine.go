@@ -65,6 +65,8 @@ type siemEngine struct {
 	seen     siemSeenReader
 	// threatReads are the agent detections read in this pass, by window.
 	threatReads map[string][]siemHit
+	// watchedReads are the hosts, servers and workloads heard from, by read.
+	watchedReads map[string][]siemSeenValue
 }
 
 func (e *siemEngine) evaluate(ctx context.Context, r *SiemDetectionRule, scope siemScope, win siemWindow) (siemResult, error) {
@@ -266,6 +268,9 @@ var siemValueSafe = regexp.MustCompile(`^[A-Za-z0-9._@-]{1,64}$`)
 // values reads the rule's values in (start, end]: a logfmt field counted by
 // the log store, or a line pattern read in Go.
 func (e *siemEngine) values(ctx context.Context, r *SiemDetectionRule, scope siemScope, start, end time.Time) ([]siemValue, error) {
+	if r.remote != "" {
+		return e.destinations(ctx, r, scope, start, end)
+	}
 	src, _ := siemSourceOf(r.Source)
 	stream, err := r.streamQuery(scope)
 	if err != nil {
@@ -320,10 +325,129 @@ func (e *siemEngine) values(ctx context.Context, r *SiemDetectionRule, scope sie
 	return out, nil
 }
 
+// flowSelector picks the connections workloads opened; the agent leaves the
+// namespace empty for a host's own processes.
+func flowSelector(scope siemScope, matchers ...string) (string, error) {
+	m := append([]string{`src_namespace!=""`}, matchers...)
+	if !scope.all() {
+		if len(scope.Namespaces) == 0 {
+			return "", errNoScope
+		}
+		quoted := make([]string, len(scope.Namespaces))
+		for i, ns := range scope.Namespaces {
+			quoted[i] = regexp.QuoteMeta(ns)
+		}
+		m = append(m, "cluster="+quote(scope.Cluster), "src_namespace=~"+quote(strings.Join(quoted, "|")))
+	}
+	return metricSelector("unified_pixie_conn_active", m...), nil
+}
+
+// flowTargets are the workloads with matching connections in (start, end].
+func (e *siemEngine) flowTargets(ctx context.Context, scope siemScope, start, end time.Time, matchers ...string) ([]siemTarget, error) {
+	if e.metrics == nil {
+		return nil, nil
+	}
+	sel, err := flowSelector(scope, matchers...)
+	if err != nil {
+		return nil, err
+	}
+	rctx, cancel := readCtx(ctx)
+	defer cancel()
+	samples, err := e.metrics.Query(rctx, fmt.Sprintf("group by (cluster, src_namespace, src_pod) (last_over_time(%s[%s]))", sel, promDuration(end.Sub(start))), end)
+	if err != nil {
+		return nil, err
+	}
+	src, _ := siemSourceOf("network")
+	out, seen := []siemTarget{}, map[siemTarget]bool{}
+	for _, s := range samples {
+		// src_pod is namespace/pod.
+		_, pod, ok := strings.Cut(s.Labels["src_pod"], "/")
+		if !ok {
+			pod = s.Labels["src_pod"]
+		}
+		t, ok := src.targetOf(map[string]string{"cluster": s.Labels["cluster"], "namespace": s.Labels["src_namespace"], "pod": pod})
+		if ok && !seen[t] {
+			seen[t] = true
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
+// destinations: the workloads that opened connections to r.remote.
+func (e *siemEngine) destinations(ctx context.Context, r *SiemDetectionRule, scope siemScope, start, end time.Time) ([]siemValue, error) {
+	targets, err := e.flowTargets(ctx, scope, start, end, `role="client"`, "remote_service="+quote(r.remote))
+	if err != nil {
+		return nil, err
+	}
+	says := map[string]string{"unresolved": "a private address outside the cluster", "external": "an internet address"}[r.remote]
+	out := []siemValue{}
+	for _, t := range targets {
+		out = append(out, siemValue{target: t, scope: t.scopeKey(), value: r.remote, count: 1,
+			line: siemLine{LogEntry: LogEntry{Time: end, Line: t.Namespace + "/" + t.Workload + " opened connections to " + says}}})
+	}
+	return out, nil
+}
+
+// watched are the hosts, servers or workloads the rule's source heard from in
+// (start, end], whatever they said, each with the empty value that marks its
+// scope as known. Without it a host where nobody had ever logged in was
+// unknown at its first login, and only began to learn.
+func (e *siemEngine) watched(ctx context.Context, r *SiemDetectionRule, scope siemScope, start, end time.Time) ([]siemSeenValue, error) {
+	key := strings.Join([]string{r.Source, scope.Cluster, scope.Project, start.Format(time.RFC3339Nano), end.Format(time.RFC3339Nano)}, "|")
+	if known, ok := e.watchedReads[key]; ok {
+		return known, nil
+	}
+	src, _ := siemSourceOf(r.Source)
+	targets := []siemTarget{}
+	if r.remote != "" {
+		var err error
+		if targets, err = e.flowTargets(ctx, scope, start, end); err != nil {
+			return nil, err
+		}
+	} else {
+		// The source's lines, without what the rule looks for in them.
+		all := SiemDetectionRule{Source: r.Source}
+		stream, err := all.streamQuery(scope)
+		if err != nil {
+			return nil, err
+		}
+		rctx, cancel := readCtx(ctx)
+		samples, err := e.logs.LokiVector(rctx, fmt.Sprintf("sum by (%s) (count_over_time(%s [%s]))",
+			strings.Join(src.groupLabels(), ", "), stream, promDuration(end.Sub(start))), end)
+		cancel()
+		if err != nil {
+			return nil, err
+		}
+		for _, s := range samples {
+			if t, ok := src.targetOf(s.Labels); ok {
+				targets = append(targets, t)
+			}
+		}
+	}
+	out := []siemSeenValue{}
+	for _, t := range targets {
+		out = append(out, siemSeenValue{Scope: t.scopeKey(), At: end})
+	}
+	if e.watchedReads == nil {
+		e.watchedReads = map[string][]siemSeenValue{}
+	}
+	e.watchedReads[key] = out
+	return out, nil
+}
+
 func (e *siemEngine) newValue(ctx context.Context, r *SiemDetectionRule, scope siemScope, win siemWindow) (siemResult, error) {
 	values, err := e.values(ctx, r, scope, win.Start, win.End)
-	if err != nil || len(values) == 0 {
+	if err != nil {
 		return siemResult{}, err
+	}
+	watched, err := e.watched(ctx, r, scope, win.Start, win.End)
+	if err != nil {
+		return siemResult{}, err
+	}
+	res := siemResult{Seen: watched}
+	if len(values) == 0 {
+		return res, nil
 	}
 	scopes := []string{}
 	for _, v := range values {
@@ -333,7 +457,6 @@ func (e *siemEngine) newValue(ctx context.Context, r *SiemDetectionRule, scope s
 	if err != nil {
 		return siemResult{}, err
 	}
-	res := siemResult{}
 	for _, v := range values {
 		res.Seen = append(res.Seen, siemSeenValue{Scope: v.scope, Value: v.value, At: v.line.Time})
 		k := known[v.scope]
@@ -345,7 +468,12 @@ func (e *siemEngine) newValue(ctx context.Context, r *SiemDetectionRule, scope s
 		h := v.target.hit(r, win.End)
 		h.withLine(v.line)
 		h.Count = v.count
-		h.Users = append([]string{v.value}, h.Users...)
+		switch r.valueIs {
+		case "":
+			h.Users = append([]string{v.value}, h.Users...)
+		case valueProgram:
+			h.Binary = v.value
+		}
 		res.Hits = append(res.Hits, h)
 	}
 	return res, nil
@@ -354,7 +482,14 @@ func (e *siemEngine) newValue(ctx context.Context, r *SiemDetectionRule, scope s
 // learn reads the 7 days before end a day at a time, so a rule seen for the
 // first time knows what is usual at once instead of learning for a week.
 func (e *siemEngine) learn(ctx context.Context, r *SiemDetectionRule, scope siemScope, end time.Time) ([]siemSeenValue, error) {
-	out := []siemSeenValue{}
+	// What reported a week ago has been watched for a week, even if it never
+	// showed a value.
+	oldest := end.Add(-siemLearning)
+	watched, err := e.watched(ctx, r, scope, oldest, oldest.Add(24*time.Hour))
+	if err != nil {
+		return nil, err
+	}
+	out := append([]siemSeenValue{}, watched...)
 	for day := 0; day < 7; day++ {
 		to := end.Add(-time.Duration(day) * 24 * time.Hour)
 		values, err := e.values(ctx, r, scope, to.Add(-24*time.Hour), to)

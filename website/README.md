@@ -34,7 +34,7 @@ npm run dev:site   # http://localhost:5300
 - After changing the opening shot of the city, take the `city-*.webp` pictures again.
 - The security section names only rules that exist: `SiemRules` and
   `siemBuiltinRules` in `insight/api/internal/observability/artemis`. Update its
-  counts (26 rules, 25 checks, 64 monitor templates) when those change.
+  counts (32 rules, 25 checks, 64 monitor templates) when those change.
 - The buyer contact is the first button in the `#contact` section of `index.html`.
 - Everything the page shows about the sample incident is made up. The third
   party that fails is called `card-api`, so no real company is named.

@@ -100,7 +100,7 @@ func TestWorkspacesSeedKeepAccessAndMirrorGrants(t *testing.T) {
 	}
 	sort.Strings(slugs)
 	// shop-platform is a project label in two clusters: the second gets cluster-project.
-	if want := []string{"demo-shop-dev", "shop-platform", "lab-vm-shop-platform"}; !wsEqual(slugs, want) {
+	if want := []string{"demo-shop-dev", "shop-k3s-shop-platform", "shop-platform"}; !wsEqual(slugs, want) {
 		t.Fatalf("slugs = %v", slugs)
 	}
 	if got := scopeRows(t, store); !wsEqual(got, before) {

@@ -44,6 +44,7 @@ var siemSources = []SiemSource{
 	{ID: "databases", Label: "Database sessions", Scope: "database", Custom: true, project: true, selector: `source="dbo"`},
 	{ID: "threats", Label: "Agent runtime detections", Scope: "workload", selector: `source="artemis-threat"`},
 	{ID: "posture", Label: "Configuration checks", Scope: "workload"},
+	{ID: "network", Label: "Network connections", Scope: "workload"},
 }
 
 func siemSourceOf(id string) (SiemSource, bool) {
@@ -98,6 +99,8 @@ type SiemDetectionRule struct {
 	pipeline     string         // a LogQL pipeline, used as is
 	valueField   string         // new value: a logfmt field of the line
 	valuePattern *regexp.Regexp // new value: group 1 of a line
+	valueIs      string         // new value: what it names, "" (a user), valueProgram or valueDestination
+	remote       string         // new value on "network": the flows' remote_service that counts as reaching the value
 	lookback     time.Duration  // correlation and sequence: how far back a window looks
 	controls     []string       // drift: the posture checks
 	clusterWide  bool           // drift: cluster-wide objects instead of workloads
@@ -116,6 +119,36 @@ var (
 	sshFrom    = regexp.MustCompile(`(?i)\bfrom (\S+?)(?: port \d+)?(?:\s|$)`)
 	sshUser    = regexp.MustCompile(`(?i)(?:invalid user|for(?: invalid user)?) (\S+) from`)
 )
+
+// What a new-value rule's value names, when it is not a user.
+const (
+	valueProgram     = "program"
+	valueDestination = "destination"
+)
+
+// Requests to a web shell, as an access log names them: a script inside a
+// folder for uploads or pictures, a script with the name of a known shell, or
+// a parameter that carries a system command.
+const (
+	webShellScript = `\.(?:php[3-8]?|phtml|phar|jspx?|aspx?|ashx|asmx|cfm)(?:[?/;" ]|$)`
+	webShellPath   = `/(?:uploads?|images?|img|pictures?|photos?|attachments?|avatars?|thumbnails?|userfiles)/[^" ?]*` + webShellScript +
+		`|/(?:c99|r57|b374k|wso\d*|webshell|cmdshell|jspspy|aspxspy|antsword|behinder|godzilla|regeorg|neoregeorg)` + webShellScript
+	webShellCommand = `[?&"](?:cmd|exec|command)=(?:whoami|id|uname|hostname|ipconfig|ifconfig|systeminfo|net(?:%20|\+)|cat(?:%20|\+)|dir\b|ls\b|powershell|cmd\.exe)`
+	// Combined access logs, then the agent's IIS lines. Only answered (2xx)
+	// requests: a scanner guessing names gets 404s and is SA-003's.
+	webShellRequest = `(?i)(?:"(?:GET|POST) [^" ]*(?:` + webShellPath + `|` + webShellCommand + `)[^"]*" 2\d\d\b` +
+		`|\bmethod=(?:GET|POST) path=(?:[^ ]*(?:` + webShellPath + `)|.*` + webShellCommand + `).*\bstatus=2\d\d\b)`
+)
+
+var webShellSteps = struct{ check, contain []string }{
+	check: []string{"Open the file the request names on the server: is it part of the release, and when was it written?",
+		"Read what the server did right after: other signals on it, new programs, new connections.",
+		"List every address that asked for the same file, and what else those addresses asked for."},
+	contain: []string{"Take the server out of traffic and keep a copy of the file, the access log and the disk before cleaning.",
+		"Stop script files from running in upload folders.",
+		"Rotate every password and key the application could read: databases, SAP and other systems it reaches.",
+		"Close the upload or the vulnerability that let the file in before putting the server back."},
+}
 
 // siemBuiltinRules are the rules every cluster runs (application-log rules
 // only where a workspace turns them on). Thresholds were checked against a
@@ -233,6 +266,14 @@ var siemBuiltinRules = []SiemDetectionRule{
 		pipeline:     ` |= "sudo:session): session opened for user root"`,
 		valuePattern: regexp.MustCompile(`session opened for user root(?:\(uid=0\))? by ([A-Za-z0-9._@-]{1,64})`),
 		Logic:        "A sudo to root by an account not seen doing so on the host in the last 7 days (after 7 days of learning)"},
+	{SiemRule: SiemRule{ID: "SH-007", Title: "Request to a possible web shell on a host", Severity: "high", Tactic: "Persistence", TechniqueID: "T1505.003", Technique: "Server Software Component: Web Shell",
+		What:    "A web server on a host answered a request for a script inside an upload or picture folder, for a file named like a known web shell, or with a system command in its parameters.",
+		Why:     "A web shell is a small script an attacker leaves on a web server to run commands through the browser. It is how a break-in on one web application turns into a way into the network behind it.",
+		Check:   webShellSteps.check,
+		Contain: webShellSteps.contain,
+		Benign:  "An application that keeps its own scripts in a folder with one of those names."},
+		Kind: siemThreshold, Source: "hosts", Window: 5, Threshold: 1, DefaultOn: true, pipeline: " |~ " + quote(webShellRequest),
+		Logic: "An answered (2xx) request for a script in an upload or picture folder, for a known web shell's name, or with a system command as a parameter"},
 	{SiemRule: SiemRule{ID: "SD-001", Title: "New database user active", Severity: "medium", Tactic: "Persistence", TechniqueID: "T1078", Technique: "Valid Accounts",
 		What:    "A database user that had no session on this server in the last 7 days is running queries.",
 		Why:     "A user created by an attacker, or credentials used from somewhere new, show up as a new name in the server's sessions.",
@@ -241,6 +282,41 @@ var siemBuiltinRules = []SiemDetectionRule{
 		Benign:  "A new service or a new team member's account."},
 		Kind: siemNewValue, Source: "databases", Window: 10, Threshold: 1, DefaultOn: true, valueField: "user",
 		Logic: "A session of a database user not seen on the server in the last 7 days (after 7 days of learning)"},
+	{SiemRule: SiemRule{ID: "SD-002", Title: "Database used to run system commands or write files", Severity: "critical", Tactic: "Execution", TechniqueID: "T1059", Technique: "Command and Scripting Interpreter",
+		What:    "A statement on this server runs programs or writes files through the database: xp_cmdshell or OLE automation (SQL Server), COPY … PROGRAM or lo_export (PostgreSQL), INTO OUTFILE or a sys_exec function (MySQL).",
+		Why:     "Whoever can do this has left the database and works on the server under it. Applications almost never need it.",
+		Check:   []string{"Read the statement in the samples and find which user ran it (Databases › the server › Activity).", "Check whether SQL Server's xp_cmdshell was switched on recently, and by whom.", "Look at the server's own signals: new programs, new files, new connections."},
+		Contain: []string{"Disable the database user and end its sessions.", "Switch xp_cmdshell and OLE automation off, and take pg_execute_server_program or FILE away from the user.", "Treat the server under the database as compromised until its programs and files are checked."},
+		Benign:  "An old maintenance or export job that works this way. Move it off the database, or close as benign with a suppression."},
+		Kind: siemThreshold, Source: "databases", Window: 5, Threshold: 1, DefaultOn: true,
+		pipeline: ` |= "querytext=" |~ ` + quote(`(?i)(\bxp_cmdshell\b|\bsp_oacreate\b|\bcopy\b.*\b(?:to|from)\s+program\b|\binto\s+(?:out|dump)file\b|\blo_export\s*\(|\bsys_(?:exec|eval)\s*\()`),
+		Logic:    "A statement with xp_cmdshell, sp_OACreate, COPY … PROGRAM, lo_export, INTO OUTFILE or sys_exec"},
+	{SiemRule: SiemRule{ID: "SD-003", Title: "New dump tool reading a database", Severity: "high", Tactic: "Collection", TechniqueID: "T1005", Technique: "Data from Local System",
+		What:    "A tool that copies whole databases out (pg_dump, pg_basebackup, mysqldump, bcp and others) opened a session on a server where it had not in the last 7 days.",
+		Why:     "Taking everything at once is the fastest way to steal a database, and the usual step before ransomware encrypts it.",
+		Check:   []string{"Read the user and the client address of the session.", "Ask whoever runs this server's backups whether they changed something.", "Look at how much the server sent at that time (Databases › the server)."},
+		Contain: []string{"End the session and disable the user it came with.", "Limit which addresses may open sessions with accounts that can read everything."},
+		Benign:  "A new backup job, or a developer copying a test database."},
+		Kind: siemNewValue, Source: "databases", Window: 10, Threshold: 1, DefaultOn: true, valueIs: valueProgram,
+		pipeline:     ` |~ ` + quote(`(?i)\bapp="?(?:pg_dump|pg_dumpall|pg_basebackup|mysqldump|mysqlpump|mydumper|bcp|sqlpackage|expdp)`),
+		valuePattern: regexp.MustCompile(`(?i)\bapp="?(pg_dumpall|pg_dump|pg_basebackup|mysqldump|mysqlpump|mydumper|bcp|sqlpackage|expdp)`),
+		Logic:        "A session of a dump tool not seen on the server in the last 7 days (after 7 days of learning)"},
+	{SiemRule: SiemRule{ID: "SN-001", Title: "Workload reaches the private network for the first time", Severity: "medium", Tactic: "Lateral Movement", TechniqueID: "T1021", Technique: "Remote Services",
+		What:    "A workload opened connections to a private address outside the cluster, and had opened none in the last 7 days.",
+		Why:     "Behind a cluster sit the systems worth stealing from: on-premise databases, ERP, file servers. An intruder in a web application looks for them next, over connections the application never made before.",
+		Check:   []string{"Was the workload released or reconfigured just before (Deployments)?", "Read the workload's other signals: a shell, a tool or a web shell request before this makes it urgent.", "Find the address in the firewall or VPN log for the same minutes: which system was reached, on which port?"},
+		Contain: []string{"Block the workload's egress to private addresses with a network policy.", "Tell the owners of the system it reached, and rotate the credentials the workload holds for it."},
+		Benign:  "A release that added a dependency on a database or service outside the cluster."},
+		Kind: siemNewValue, Source: "network", Window: 10, Threshold: 1, DefaultOn: true, valueIs: valueDestination, remote: "unresolved",
+		Logic: "A connection to a private address outside the cluster from a workload that opened none in the last 7 days (after 7 days of learning)"},
+	{SiemRule: SiemRule{ID: "SN-002", Title: "Workload reaches the internet for the first time", Severity: "low", Tactic: "Command and Control", TechniqueID: "T1071", Technique: "Application Layer Protocol",
+		What:    "A workload opened connections to an internet address, and had opened none in the last 7 days.",
+		Why:     "A payload has to call home for orders and to send data out; a workload that never used the internet and now does is worth a look.",
+		Check:   []string{"Was the workload released or reconfigured just before (Deployments)?", "Read the workload's other signals for the same hour.", "Compare how much it sent and received (Network › Flows)."},
+		Contain: []string{"Block the workload's egress to the internet with a network policy."},
+		Benign:  "A release that calls a new external API, or a library that checks for updates."},
+		Kind: siemNewValue, Source: "network", Window: 10, Threshold: 1, DefaultOn: true, valueIs: valueDestination, remote: "external",
+		Logic: "A connection to an internet address from a workload that opened none in the last 7 days (after 7 days of learning)"},
 	{SiemRule: SiemRule{ID: "SA-001", Title: "Burst of failed logins in an application", Severity: "medium", Tactic: "Credential Access", TechniqueID: "T1110", Technique: "Brute Force",
 		What:    "An application logged 50 or more failed logins within 10 minutes.",
 		Why:     "Password guessing or credential stuffing against the application's own login.",
@@ -268,6 +344,14 @@ var siemBuiltinRules = []SiemDetectionRule{
 		Kind: siemThreshold, Source: "app_logs", Window: 10, Threshold: 20,
 		pipeline: ` |~ "(?i)\"(GET|POST|HEAD) [^\" ]*/(\\.env|\\.git/|wp-admin|wp-login|phpmyadmin|\\.aws/|actuator/env|server-status)"`,
 		Logic:    "20 or more requests for well-known secret or admin paths in one workload's access log in 10 minutes (off until a workspace turns it on)"},
+	{SiemRule: SiemRule{ID: "SA-004", Title: "Request to a possible web shell", Severity: "high", Tactic: "Persistence", TechniqueID: "T1505.003", Technique: "Server Software Component: Web Shell",
+		What:    "A workload answered a request for a script inside an upload or picture folder, for a file named like a known web shell, or with a system command in its parameters.",
+		Why:     "A web shell is a small script an attacker leaves in a web application to run commands through the browser. It is how a break-in on one application turns into a way into the network behind it.",
+		Check:   webShellSteps.check,
+		Contain: webShellSteps.contain,
+		Benign:  "An application that keeps its own scripts in a folder with one of those names."},
+		Kind: siemThreshold, Source: "app_logs", Window: 5, Threshold: 1, pipeline: " |~ " + quote(webShellRequest),
+		Logic: "An answered (2xx) request for a script in an upload or picture folder, for a known web shell's name, or with a system command as a parameter (off until a workspace turns it on)"},
 }
 
 func init() {

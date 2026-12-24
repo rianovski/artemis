@@ -66,7 +66,7 @@ func TestObservabilityEveryHandledPathIsRouted(t *testing.T) {
 // The web client is not in the API image build, so this one runs only from
 // a full checkout.
 func TestObservabilityEveryPathTheWebCallsIsRouted(t *testing.T) {
-	source, err := os.ReadFile("../../../../../apps/web/src/api/observability.ts")
+	source, err := os.ReadFile("../../../../web/src/observability/api/observability.ts")
 	if err != nil {
 		t.Skip("the web client is not in this build")
 	}

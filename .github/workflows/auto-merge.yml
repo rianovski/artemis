@@ -35,9 +35,31 @@ jobs:
       - run: npm test
       - run: VITE_DEMO=1 npm run build
 
+  insight-api:
+    name: insight/api vet, test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: insight/api
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # The runner's own Postgres and Go (which fetches the version go.mod names).
+      - name: Start Postgres
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres psql -c "CREATE ROLE artemis SUPERUSER LOGIN PASSWORD 'artemis'" -c "CREATE DATABASE artemis OWNER artemis"
+      - run: go vet ./...
+      # One package at a time: they share the database.
+      - run: go test -p 1 ./...
+        env:
+          ARTEMIS_TEST_DATABASE_URL: postgres://artemis:artemis@127.0.0.1:5432/artemis?sslmode=disable
+          ARTEMIS_TEST_PG_HOST: 127.0.0.1
+
   merge:
     name: Auto-merge
-    needs: insight-web
+    needs: [insight-web, insight-api]
     if: github.event.pull_request.user.login == github.repository_owner && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     permissions:
