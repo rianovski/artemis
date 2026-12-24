@@ -4,11 +4,12 @@ import "@xyflow/react/dist/style.css";
 import { createPortal } from "react-dom";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObservabilityApi, ObsServiceMap, ObsWorkspace } from "../api/observability.ts";
-import { layoutPacked, smoothPath, type GraphPoint } from "../domain/observabilityGraph.ts";
+import { layoutPacked, layoutStack, smoothPath, type GraphPoint } from "../domain/observabilityGraph.ts";
 import { MANY_NODES, PRIVATE_GROUP, UNTRACED, buildMapView, isPlainGroup, namespacesOf, pairLinks, type MapBox, type MapLink, type MapPair } from "../domain/observabilityMap.ts";
 import { HEALTH_COLORS, HEALTH_LABELS, PEER_KIND_ORDER, PEER_KINDS, peerKind } from "../domain/observabilityPeers.ts";
 import { errorState, ms, pct, rps, usePageData, LoadError } from "./observabilityShared.tsx";
 import { LanguageMark } from "./techBrand.tsx";
+import { useWidth } from "./ObservabilityRootCause.tsx";
 import { useServiceLanguages } from "./useServiceLanguages.ts";
 import { InfoTip, SidePanel } from "./observabilityKit.tsx";
 import { PeerGlyph } from "./observabilityPeerGlyph.tsx";
@@ -28,23 +29,8 @@ const LABEL_UP_TO = 12;
 const MAP_MIN_H = 280, MAP_PAD = 20;
 /** 12px labels stay at least ~10px on screen; a bigger map pans instead of shrinking further. */
 const READABLE_ZOOM = 0.74;
-/** Below this width the map is an overview fitted to the screen; the Calls table is the readable form. */
-const PHONE = 600, OVERVIEW_ZOOM = 0.18;
-
-/** The card's width, so the drawing is sized to the room it has rather than to a guess. */
-function useWidth() {
-  const [element, setElement] = useState<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    if (!element) return;
-    setWidth(element.clientWidth);
-    if (typeof ResizeObserver === "undefined") return;
-    const watcher = new ResizeObserver(() => setWidth(element.clientWidth));
-    watcher.observe(element);
-    return () => watcher.disconnect();
-  }, [element]);
-  return [setElement, width] as const;
-}
+/** Below this width the map runs down the page in rows of small boxes, at life size. */
+const PHONE = 600, PHONE_PAD = 10, PHONE_BOX_H = 54, PHONE_BOX_MIN_W = 104;
 
 function BoxNode({ data }: NodeProps<Node<BoxData>>) {
   const { box, dim, down, selected, language, onOpen } = data;
@@ -57,7 +43,7 @@ function BoxNode({ data }: NodeProps<Node<BoxData>>) {
   const content = <>
     <span className="obs-map-kind"><PeerGlyph kind={box.kind} size={12} />{endpoints ? `Private · ${box.members} unnamed` : box.group ? (isPlainGroup(box.id) ? `${box.members} grouped` : `Namespace · ${box.members} services`) : `${kind.label}${system ? ` · ${system}` : ""}`}</span>
     <strong title={box.name}>{language && !box.group && <LanguageMark language={language} size={13} />}{box.name}</strong>
-    <small>{idle ? "No traffic" : `${rps(box.rps)}/s · ${pct(box.error_pct)}${box.p95_ms !== null ? ` · p95 ${ms(box.p95_ms)}` : ""}`}</small>
+    <small>{idle ? "No traffic" : <>{rps(box.rps)}/s · {pct(box.error_pct)}{box.p95_ms !== null && <span className="obs-map-p95"> · p95 {ms(box.p95_ms)}</span>}</>}</small>
   </>;
   return <div className={`obs-map-node is-${box.kind} health-${box.health ?? "unknown"}${state ? ` has-${state}` : ""}${idle ? " is-idle" : ""}${box.context ? " is-context" : ""}${dim ? " is-dim" : ""}${selected ? " is-selected" : ""}`}
     title={`${HEALTH_LABELS[box.health ?? "unknown"]}`}>
@@ -166,19 +152,24 @@ export function ServiceMapTab({ api, workspace, range, tick, onOpen }: TabProps 
   const graph = useMemo(() => {
     if (!view || !width) return null;
     const phone = width < PHONE;
-    const readable = READABLE_ZOOM;
     // Busier lines weigh more, so dagre keeps them short and straight.
     const busiest = Math.max(1e-9, ...pairs.map(({ link, back }) => (link.rps ?? 0) + (back?.rps ?? 0)));
+    const weigh = pairs.map(({ link, back }) => ({ from: link.source, to: link.target, weight: 1 + Math.round(4 * Math.sqrt(((link.rps ?? 0) + (back?.rps ?? 0)) / busiest)) }));
+    if (phone) {
+      const inner = width - 2 * PHONE_PAD;
+      const s = layoutStack(view.boxes.map((b) => b.id), weigh, { width: inner, columns: Math.max(2, Math.floor((inner + 8) / (PHONE_BOX_MIN_W + 8))), boxHeight: PHONE_BOX_H, gap: 8, rowGap: 12, rankGap: 40 });
+      return { ...s, down: true, phone, height: Math.round(s.height + 2 * PHONE_PAD), overflow: false, viewport: { x: PHONE_PAD, y: PHONE_PAD, zoom: 1 } };
+    }
     const room = Math.max(200, width - 2 * MAP_PAD);
     const g = layoutPacked(view.boxes.map((b) => ({ id: b.id, width: widths.get(b.id) ?? BOX_MIN_W, height: BOX_H })),
-      pairs.map(({ link, back }) => ({ from: link.source, to: link.target, weight: 1 + Math.round(4 * Math.sqrt(((link.rps ?? 0) + (back?.rps ?? 0)) / busiest)) })),
-      { maxWidth: room / (phone ? 0.22 : readable), across: { nodeGap: 12, rankGap: 64 }, down: { nodeGap: 16, rankGap: 48 }, gap: 32 });
+      weigh,
+      { maxWidth: room / READABLE_ZOOM, across: { nodeGap: 12, rankGap: 64 }, down: { nodeGap: 16, rankGap: 48 }, gap: 32 });
     // As large as the width allows up to life size, never smaller than readable. The card
-    // grows with the drawing, so the page scrolls it; only a part wider than a phone pans.
-    const zoom = Math.max(phone ? OVERVIEW_ZOOM : readable, Math.min(1, room / g.width));
+    // grows with the drawing, so the page scrolls it; only a part wider than the card pans.
+    const zoom = Math.max(READABLE_ZOOM, Math.min(1, room / g.width));
     const height = Math.round(Math.max(MAP_MIN_H, g.height * zoom + 2 * MAP_PAD));
     const x = g.width * zoom <= room ? (width - g.width * zoom) / 2 : MAP_PAD;
-    return { ...g, down: false, height, overflow: g.width * zoom > room + 1, small: zoom < readable, viewport: { x, y: (height - g.height * zoom) / 2, zoom } };
+    return { ...g, boxWidth: 0, down: false, phone, height, overflow: g.width * zoom > room + 1, viewport: { x, y: (height - g.height * zoom) / 2, zoom } };
   }, [view, pairs, widths, width]);
   const drawn = useMemo(() => {
     if (!view || !graph) return { nodes: [] as Node<BoxData>[], edges: [] as Edge<RouteData>[] };
@@ -188,9 +179,9 @@ export function ServiceMapTab({ api, workspace, range, tick, onOpen }: TabProps 
       else setChosen(box.id);
     };
     const busiest = Math.max(1, ...view.links.map((l) => l.rps ?? 0));
-    const labelled = pairs.length <= LABEL_UP_TO;
+    const labelled = !graph.phone && pairs.length <= LABEL_UP_TO;
     return {
-      nodes: view.boxes.map((box): Node<BoxData> => ({ id: box.id, type: "box", width: widths.get(box.id) ?? BOX_MIN_W, height: BOX_H, position: graph.at.get(box.id) ?? { x: 0, y: 0 }, data: { box, dim: Boolean(near && !near.has(box.id)), down: graph.down, selected: chosen === box.id, language: box.kind === "service" ? languages.get(box.name) : undefined, onOpen: drill } })),
+      nodes: view.boxes.map((box): Node<BoxData> => ({ id: box.id, type: "box", width: graph.boxWidth || (widths.get(box.id) ?? BOX_MIN_W), height: graph.phone ? PHONE_BOX_H : BOX_H, position: graph.at.get(box.id) ?? { x: 0, y: 0 }, data: { box, dim: Boolean(near && !near.has(box.id)), down: graph.down, selected: chosen === box.id, language: box.kind === "service" ? languages.get(box.name) : undefined, onOpen: drill } })),
       edges: pairs.map((pair): Edge<RouteData> => {
         const { link, back } = pair;
         const lit = hover === link.source || hover === link.target;
@@ -246,6 +237,8 @@ export function ServiceMapTab({ api, workspace, range, tick, onOpen }: TabProps 
     links.some((l) => l.via) ? "A dashed line marked “via public address” is a call that went out to the service's public hostname and came back in through the gateway." : "",
   ].filter(Boolean).join(" ");
   const nodeHover = (event: ReactMouseEvent, node: Node<BoxData>) => {
+    // A tap opens the panel, which says the same and more.
+    if (graph?.phone) return;
     setHover(node.id);
     setHovered({ x: event.clientX, y: event.clientY, box: node.data.box, callers: links.filter((l) => l.target === node.id).length, callees: links.filter((l) => l.source === node.id).length });
   };
@@ -271,18 +264,18 @@ export function ServiceMapTab({ api, workspace, range, tick, onOpen }: TabProps 
       <p className="muted obs-map-hint">{grouped ? "One box per namespace; click one to see its services." : "Caller → callee; thicker lines carry more traffic."} Last 5 minutes.
         <InfoTip label="How to read this map" text={`${grouped ? "One box per namespace; click one to see its services." : "Arrows run from caller to callee; thicker lines carry more traffic, dashed ones none."} Hover a box to trace its calls, click it for details.${folded ? ` ${folded}` : ""}`} /></p>
     </div>
-    {view.boxes.length === 0 ? <p className="muted obs-empty">Nothing on the map matches these filters.</p> : <div ref={card} className="card obs-map" aria-label="Service map" style={{ height: graph?.height ?? MAP_MIN_H }} onMouseLeave={() => { setHover(null); setHovered(null); }}>
+    {view.boxes.length === 0 ? <p className="muted obs-empty">Nothing on the map matches these filters.</p> : <div ref={card} className={`card obs-map${graph?.phone ? " is-phone" : ""}`} aria-label="Service map" style={{ height: graph?.height ?? MAP_MIN_H }} onMouseLeave={() => { setHover(null); setHovered(null); }}>
       {graph && <ReactFlow key={`${grouped}|${state.ns ?? ""}|${state.errors ?? ""}|${state.untraced ?? ""}|${state.endpoints ?? ""}|${state.platform ?? ""}|${view.boxes.length}|${Math.round(width / 40)}`} nodes={nodes} edges={drawn.edges} onNodesChange={measure} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
         defaultViewport={graph.viewport} fitViewOptions={{ padding: 0.06, maxZoom: 1 }}
-        nodesConnectable={false} nodesDraggable={false} minZoom={0.2} maxZoom={1.6} proOptions={{ hideAttribution: false }} zoomOnScroll={false} preventScrolling={false}
+        nodesConnectable={false} nodesDraggable={false} minZoom={0.2} maxZoom={1.6} proOptions={{ hideAttribution: false }} zoomOnScroll={false} preventScrolling={false} panOnDrag={!graph.phone} zoomOnPinch={!graph.phone} zoomOnDoubleClick={!graph.phone}
         onNodeMouseEnter={nodeHover} onNodeMouseMove={nodeHover} onNodeMouseLeave={() => { setHover(null); setHovered(null); }}
         onEdgeMouseEnter={(event, edge) => setHovered({ x: event.clientX, y: event.clientY, pair: (edge.data as RouteData).pair })}
         onEdgeMouseMove={(event, edge) => setHovered({ x: event.clientX, y: event.clientY, pair: (edge.data as RouteData).pair })}
         onEdgeMouseLeave={() => setHovered(null)}>
         <Background variant={BackgroundVariant.Dots} color="color-mix(in srgb, var(--blue-100) 40%, transparent)" gap={28} size={1} />
-        <Controls showInteractive={false} position="top-left" />
+        {!graph.phone && <Controls showInteractive={false} position="top-left" />}
       </ReactFlow>}
-      {graph?.overflow ? <span className="obs-map-more" aria-hidden="true">Drag to see more →</span> : graph?.small ? <span className="obs-map-more" aria-hidden="true">Pinch or + to zoom</span> : null}
+      {graph?.overflow ? <span className="obs-map-more" aria-hidden="true">Drag to see more →</span> : null}
     </div>}
     {hovered && <HoverCard hovered={hovered} />}
     {chosen && (() => {
