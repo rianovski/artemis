@@ -358,6 +358,17 @@ var MonitorTemplates = []MonitorTemplate{
 			labels = append(labels, monitorServiceFilter(m)...)
 			return fmt.Sprintf("sum by (service_name) (count_over_time({%s} |= %s [%s]))", strings.Join(labels, ","), quote(m.Pattern), promDuration(monitorWindow))
 		}},
+	// Web apps (web_monitors.go), judged over 15 minutes of browser events.
+	{Key: "web_error_sessions", Label: "Web sessions with a JavaScript error", Unit: "percent", GroupedBy: "service", Service: true,
+		DefaultWarn: floatPtr(5), DefaultCritical: 20, DefaultFor: 5, groupLabels: []string{"service_name"},
+		eval: webSessionShare(webErrorSession)},
+	{Key: "web_failed_sessions", Label: "Web sessions with a request the server failed (5xx)", Unit: "percent", GroupedBy: "service", Service: true,
+		DefaultWarn: floatPtr(2), DefaultCritical: 10, DefaultFor: 5, groupLabels: []string{"service_name"},
+		eval: webSessionShare(webFailingSession)},
+	{Key: "web_lcp", Label: "Web page load: largest paint (LCP p75)", Unit: "ms", GroupedBy: "service", Service: true,
+		DefaultWarn: floatPtr(2500), DefaultCritical: 4000, DefaultFor: 10, groupLabels: []string{"service_name"}, eval: webVitalP75("lcp")},
+	{Key: "web_inp", Label: "Web page response to input (INP p75)", Unit: "ms", GroupedBy: "service", Service: true,
+		DefaultWarn: floatPtr(200), DefaultCritical: 500, DefaultFor: 10, groupLabels: []string{"service_name"}, eval: webVitalP75("inp")},
 	// Mobile apps (mobile_more.go), judged in Go over the last hour's lines.
 	{Key: "mobile_crash_free", Label: "Mobile sessions that crashed", Unit: "percent", GroupedBy: "service", Service: true,
 		DefaultWarn: floatPtr(1), DefaultCritical: 5, DefaultFor: 0, groupLabels: []string{"service_name"},
