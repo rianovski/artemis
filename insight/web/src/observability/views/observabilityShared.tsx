@@ -301,11 +301,11 @@ export function TimeChart({ title, hint, series, rangeKey, format, unit, bands, 
     }
     setDrag(null);
   };
-  return <article ref={box} className={`card obs-chart${lead ? " is-lead" : ""}`}>
+  return <article ref={box} className={`card obs-chart obs-time-chart${lead ? " is-lead" : ""}`}>
     <div className="obs-chart-heading"><h3>{title}</h3>{hint && <small className="muted">{hint}</small>}</div>
     {rows.length < 2
       ? <EmptyState kind="no-data" />
-      : <ResponsiveContainer width="100%" height={220}>
+      : <ResponsiveContainer width="100%" height="100%" minHeight={220}>
         <ComposedChart data={rows} margin={{ top: 6, right: 12, left: 0, bottom: 0 }} syncId="obs" style={time ? { cursor: "crosshair", userSelect: "none" } : undefined}
           onMouseDown={(state) => { const t = at(state); if (time && t !== null) setDrag({ from: t, to: t }); }}
           onMouseMove={(state) => { const t = at(state); if (drag && t !== null) setDrag({ ...drag, to: t }); }}

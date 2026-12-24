@@ -1137,8 +1137,8 @@ button.obs-map-open:hover strong { text-decoration: underline; }
 /* A short list of events (error traces) as rows. */
 .obs-event-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--obs-line); border-radius: var(--radius-md); background: var(--bg-card); box-shadow: var(--shadow-panel); overflow: hidden; }
 .obs-event-list li + li { border-top: 1px solid var(--obs-line); }
-.obs-event-list button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; width: 100%; padding: 8px 12px 8px 14px; border: 0; border-left: 3px solid var(--red-500); background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
-.obs-event-list button:hover { background: color-mix(in srgb, var(--red-50) 70%, transparent); }
+.observability .obs-event-list button { border-radius: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; width: 100%; padding: 8px 12px 8px 14px; border: 0; border-left: 3px solid var(--red-500); background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.observability .obs-event-list button:hover { background: color-mix(in srgb, var(--red-50) 70%, transparent); }
 .obs-event-list code { overflow: hidden; color: var(--accent-color-strong); font-size: var(--text-xs); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .obs-event-list small { grid-column: 1; color: var(--text-muted); font-size: var(--text-xs); }
 .obs-event-status { margin-right: 6px; padding: 0 6px; font-size: 10px; line-height: 16px; vertical-align: 1px; }
@@ -4428,3 +4428,9 @@ button.obs-act-seek:hover { background: var(--bg-secondary); }
 @keyframes obs-risk-in { from { width: 0; } }
 @media (prefers-reduced-motion: reduce) { .obs-risk-track > i { animation: none; } }
 @media (max-width: 640px) { .observability .obs-risk-table tbody td { grid-column: 1 / -1; } .obs-risk { grid-template-columns: max-content minmax(0, 1fr); } }
+/* The short list beside the error traces: the numbers keep their room, the bars give theirs up. */
+.obs-columns .obs-endpoint-table .obs-bar { display: none; }
+/* Charts side by side are as tall as the tallest: one without a legend draws larger instead of leaving a gap. */
+.obs-time-chart { display: flex; flex-direction: column; }
+.obs-time-chart > .recharts-responsive-container { flex: 1 0 220px; height: auto !important; }
+.obs-dash-cell-body .obs-time-chart { display: block; }
