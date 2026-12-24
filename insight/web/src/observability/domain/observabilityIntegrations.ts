@@ -19,13 +19,14 @@ function waitText(waiting: number | null, inRate: number | null, outRate: number
 
 /** Queues that hold messages without a reader by design, as the server names them (health_queues.go). */
 const PARKED = /(^|[._:/-])(dlq|dlx|dead|dead[._-]?letters?|errors?|failed|poison|parking([._-]?lot)?|parked|retry|retries|delay|delayed|wait)([._:/-]|\d|$)/i;
+export const isParked = (queue: string) => PARKED.test(queue);
 
 /** Queues nobody reads, backlogs growing, redeliveries, Kafka groups falling behind. */
 export function queueFindings(q: Pick<ObsQueues, "rabbitmq" | "kafka">): IntegrationFinding[] {
   const out: IntegrationFinding[] = [];
   for (const r of q.rabbitmq) {
     const name = `${r.queue}${r.vhost && r.vhost !== "/" ? ` (${r.vhost})` : ""}`;
-    if (r.consumers === 0 && PARKED.test(r.queue)) {
+    if (r.consumers === 0 && isParked(r.queue)) {
       if (r.ready) out.push({ severity: "info", title: `${name} holds ${n(r.ready)} parked message${r.ready === 1 ? "" : "s"}`,
         evidence: "A dead-letter, retry or delay queue has no reader by design. In a dead-letter queue each message is one that failed.",
         steps: ["Read one message to see why it failed.", "Fix the cause, then move the messages back to their queue or drop them."] });
@@ -85,10 +86,10 @@ export function databaseFindings(d: Pick<ObsDatabases, "postgres" | "redis" | "p
     evidence: "Many transactions end in an error; the application retries or fails.", steps: ["Look for database errors in the services' logs and traces."] });
   for (const r of d.redis) {
     if (!r.up) { out.push({ severity: "bad", title: `${r.instance} is down`, evidence: "The exporter cannot reach this Redis.", steps: ["Check the Redis pod or managed instance."] }); continue; }
-    if (r.memory_bytes !== null && r.max_memory_bytes && r.memory_bytes / r.max_memory_bytes >= 0.9) out.push({ severity: "warn", title: `${r.instance}: memory ${Math.round((100 * r.memory_bytes) / r.max_memory_bytes)}% of its limit`,
+    if (!((r.evicted_per_sec ?? 0) > 0) && r.memory_bytes !== null && r.max_memory_bytes && r.memory_bytes / r.max_memory_bytes >= 0.9) out.push({ severity: "warn", title: `${r.instance}: memory ${Math.round((100 * r.memory_bytes) / r.max_memory_bytes)}% of its limit`,
       evidence: "At the limit Redis evicts keys or refuses writes, depending on its policy.", steps: ["Set expiries on keys that do not need to live forever.", "Raise maxmemory."] });
-    if ((r.evicted_per_sec ?? 0) > 0) out.push({ severity: "warn", title: `${r.instance} evicts keys`,
-      evidence: `${(r.evicted_per_sec ?? 0).toFixed(2)} keys/s are removed for memory: cached data is lost before it expires.`, steps: ["Raise maxmemory or keep less in Redis."] });
+    if ((r.evicted_per_sec ?? 0) > 0) out.push({ severity: r.hit_pct !== null && r.hit_pct >= 80 ? "info" : "warn", title: `${r.instance} evicts keys`,
+      evidence: `${(r.evicted_per_sec ?? 0).toFixed(2)} keys/s are removed for memory${r.hit_pct !== null && r.hit_pct >= 80 ? `, and ${r.hit_pct.toFixed(0)}% of reads still hit: normal for a cache at its limit.` : ": cached data is lost before it expires."}`, steps: ["Raise maxmemory or keep less in Redis."] });
     if (r.hit_pct !== null && r.hit_pct < 80) out.push({ severity: "info", title: `${r.instance}: hit ratio ${r.hit_pct.toFixed(1)}%`,
       evidence: "Most reads miss, so the cache saves little work.", steps: ["Check key names and expiries: a cache that misses often may cache the wrong thing."] });
   }
@@ -97,6 +98,7 @@ export function databaseFindings(d: Pick<ObsDatabases, "postgres" | "redis" | "p
 
 /** A queue's or consumer group's state: nobody reading is worst, then a big or growing backlog. */
 export function rabbitState(r: ObsQueues["rabbitmq"][number]): "bad" | "warn" | "ok" {
+  if (isParked(r.queue)) return "ok";
   return r.consumers === 0 ? "bad" : (r.ready ?? 0) > 1000 || (r.redeliver_per_sec ?? 0) > 0.1 || (r.oldest_age_seconds ?? 0) > 600 ? "warn" : "ok";
 }
 export function kafkaState(g: ObsQueues["kafka"][number]): "bad" | "warn" | "ok" {

@@ -142,6 +142,26 @@ function explainFaultyDeployment(s: HealthSignalLike, e: HealthEntityLike): Expl
       { text: "Roll back to the version before it if users are affected, then fix it and deploy again." }] };
 }
 
+/** A database or cache that does not answer, or a Redis short of memory. */
+function explainDatabase(s: HealthSignalLike, e: HealthEntityLike): Explanation | null {
+  const reason = s.reason ?? "";
+  const page: Step = { text: "Open its row: memory, clients and load of the last hours.", go: { view: "databases" }, label: "Database" };
+  const base = { severity: s.severity === "critical" ? "bad" as const : "warn" as const, evidence: s.detail || s.title };
+  if (reason.endsWith("_down")) {
+    const x = explainMonitor("database_down", [{ group: e.name, status: s.severity === "critical" ? "critical" : "warn" }]);
+    return x && { ...x, evidence: s.detail || x.evidence };
+  }
+  if (reason === "redis_memory") return { ...base, title: "Redis almost out of memory",
+    meaning: "At its limit Redis either removes keys to make room or refuses every write, depending on maxmemory-policy. With noeviction the applications start to see errors.",
+    causes: ["Keys written without an expiry, so the data only grows.", "A few very large keys (lists, sets or hashes that are never trimmed).", "More traffic or data than the limit was set for."],
+    steps: [page, { text: "Find the largest keys (redis-cli --bigkeys) and those without an expiry." }, { text: "Give keys an expiry, or raise maxmemory. Check maxmemory-policy: noeviction refuses writes when full." }] };
+  if (reason === "redis_evicting") return { ...base, title: "Cache too small for its data",
+    meaning: "Keys are removed before they are read again, so most reads miss and go to the database behind the cache.",
+    causes: ["The data people read no longer fits in maxmemory.", "Many keys are written once and never read.", "Keys that change with every request, so nothing is ever found again."],
+    steps: [page, { text: "Raise maxmemory, or stop caching what is rarely read." }, { text: "Check whether the database behind it got busier at the same time.", go: { view: "db-queries" }, label: "Query Metrics" }] };
+  return null;
+}
+
 /** A queue nobody reads, one whose readers take nothing, or a backlog that keeps growing. */
 function explainQueue(s: HealthSignalLike, e: HealthEntityLike): Explanation | null {
   const kafka = e.name.includes(" on ");
@@ -227,6 +247,8 @@ export function explainSignal(s: HealthSignalLike, e: HealthEntityLike): Explana
     case "queue": return explainQueue(s, e);
     case "database":
     {
+      const own = explainDatabase(s, e);
+      if (own) return own;
       const x = reason === "pg_long_transaction" ? explainMonitor("pg_long_transaction", [{ group: e.name, status }]) : null;
       return x && { ...x, evidence: s.detail || x.evidence };
     }
