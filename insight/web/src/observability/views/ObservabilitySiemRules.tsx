@@ -2,8 +2,8 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
 import { Paged } from "../components/Pager.tsx";
 import type { ObservabilityApi, ObsSiemRuleDraft, ObsSiemRuleRow, ObsSiemRulesPage, ObsSiemRuleTest, ObsWorkspace } from "../api/observability.ts";
-import { formatQuery, matchesQuery, parseQuery } from "../domain/observabilityQuery.ts";
-import { EMPTY_RULE, ago, ruleDraftProblem, ruleFields, ruleHealth, severityTone, sortRules, type SiemFacet } from "../domain/observabilitySiem.ts";
+import { formatQuery, matchesQuery, parseQuery, selected as chosen, toggleTerm } from "../domain/observabilityQuery.ts";
+import { EMPTY_RULE, ago, ruleCell, ruleDraftProblem, ruleFields, ruleHealth, severityTone, sortRules, tacticCoverage, type SiemFacet } from "../domain/observabilitySiem.ts";
 import { FacetPanel, QueryBar, SidePanel } from "./observabilityKit.tsx";
 import { LoadError, Stat, usePageData } from "./observabilityShared.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
@@ -28,6 +28,22 @@ function facet(key: string, label: string, values: string[], labels?: Record<str
   for (const v of values) if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
   const list = [...counts].map(([value, n]) => ({ value, count: n })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
   return { key, label, values: list, labels };
+}
+
+/** Every rule as a square under the attack step it looks for, in the order an attack goes: what fired, and which steps nothing watches. */
+function CoverageMap({ rules, tactics, chosenTactics, onTactic, onRule }: { rules: ObsSiemRuleRow[]; tactics: string[]; chosenTactics: string[]; onTactic: (tactic: string) => void; onRule: (id: string) => void }) {
+  const steps = tacticCoverage(rules, tactics);
+  const bare = steps.filter((s) => s.on === 0).length;
+  return <section className="card obs-coverage" aria-label="Coverage by attack step">
+    <div className="obs-chart-heading"><h3>Coverage by attack step</h3><small className="muted">{bare ? `${steps.length - bare} of ${steps.length} steps have a rule on` : "every step has a rule on"} · the agents' own runtime rules are not counted</small></div>
+    <ol>{steps.map((s) => <li key={s.tactic} className={s.open ? "has-open" : s.on ? undefined : "is-bare"}>
+      <button type="button" className="obs-coverage-step" aria-pressed={chosenTactics.includes(s.tactic)} disabled={!s.rules.length} onClick={() => onTactic(s.tactic)} title={s.rules.length ? `Show only ${s.tactic}` : `No detection rule looks for ${s.tactic}`}>{s.tactic}</button>
+      <div className="obs-coverage-cells">{s.rules.map((r) => <button key={r.id} type="button" className={`is-${ruleCell(r)}`} onClick={() => onRule(r.id)}
+        title={`${r.id} ${r.title}: ${r.open_signals ? `${count(r.open_signals)} open` : ruleHealth(r).text.toLowerCase()}`} aria-label={`${r.id} ${r.title}`} />)}</div>
+      <small>{s.open ? <strong>{count(s.open)} open</strong> : s.rules.length ? `${s.on} on` : "no rule"}</small>
+    </li>)}</ol>
+    <p className="obs-coverage-key" aria-hidden="true"><i className="is-bad" />open, high or critical <i className="is-warn" />open, medium <i className="is-low" />open, low <i className="is-quiet" />watching <i className="is-problem" />not running well <i className="is-off" />off</p>
+  </section>;
 }
 
 export function DetectionRulesTab({ api, workspace, tick }: Props) {
@@ -75,6 +91,7 @@ export function DetectionRulesTab({ api, workspace, tick }: Props) {
       <Stat label="Open signals" value={count(rows.reduce((t, r) => t + r.open_signals, 0))} note="from detection rules, still to triage" state={rows.some((r) => r.open_signals > 0) ? "warn" : undefined} />
       <Stat label="Need attention" value={String(attention.length)} note={attention.length ? attention.map((r) => r.id).join(", ") : "every rule that is on runs"} state={attention.some((r) => ruleHealth(r).tone === "bad") ? "bad" : attention.length ? "warn" : undefined} />
     </div>
+    <CoverageMap rules={rows} tactics={data.tactics} chosenTactics={chosen(query, "tactic")} onTactic={(tactic) => setUi({ ...ui, search: formatQuery(toggleTerm(query, "tactic", tactic)) || undefined })} onRule={openRule} />
     <div className="obs-explorer">
       <FacetPanel facets={facets} query={query} onChange={(next) => setUi({ ...ui, search: formatQuery(next) || undefined })} />
       <div className="obs-explorer-main">

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { ObsSiemRuleRow, ObsSiemSignal } from "../api/observability.ts";
-import { EMPTY_RULE, ago, noisiestSignals, ruleDraftProblem, ruleFields, ruleHealth, siemFacets, siemSummary, signalFields, signalSource, signalTarget, sortRules, sortSignals, statusText, trendGaps } from "./observabilitySiem.ts";
+import { EMPTY_RULE, ago, noisiestSignals, ruleDraftProblem, ruleCell, ruleFields, ruleHealth, siemFacets, siemSummary, signalFields, signalSource, signalTarget, sortRules, sortSignals, statusText, tacticCoverage, trendGaps } from "./observabilitySiem.ts";
 import { matchesQuery, parseQuery } from "./observabilityQuery.ts";
 
 const base: ObsSiemSignal = {
@@ -96,6 +96,14 @@ assert.equal(ago("2026-11-07T05:00:00Z", Date.parse("2026-11-10T05:00:00Z")), "3
   assert.match(paused.detail!, /3 failed runs in a row; tries again in 5 min\. timeout/);
   const custom = row({ id: "CR-2", title: "A custom", built_in: false });
   assert.deepEqual(sortRules([custom, row({ id: "SP-001" }), row({ id: "SE-001" })]).map((r) => r.id), ["SE-001", "SP-001", "CR-2"]);
+  assert.deepEqual(sortRules([row({ id: "SA-001" }), row({ id: "SP-001", signals_24h: 2 }), row({ id: "SE-001", open_signals: 1 })]).map((r) => r.id), ["SE-001", "SP-001", "SA-001"]);
+  assert.equal(ruleCell(row({ severity: "high", open_signals: 2 }), now), "bad");
+  assert.equal(ruleCell(row({ enabled: false, severity: "low", open_signals: 1 }), now), "low"); // turned off, still to triage
+  assert.equal(ruleCell(row({ enabled: false }), now), "off");
+  assert.equal(ruleCell(row({}), now), "quiet");
+  assert.equal(ruleCell(row({ state: { rule: "SH-001", last_ok: "2026-12-15T09:00:00Z", failures: 0, duration_ms: 10, signals: 0 } }), now), "problem");
+  assert.deepEqual(tacticCoverage([row({ open_signals: 3 }), row({ id: "SH-002", enabled: false })], ["Discovery", "Credential Access"]).map((c) => [c.tactic, c.rules.length, c.on, c.open]),
+    [["Discovery", 0, 0, 0], ["Credential Access", 2, 1, 3]]);
   assert.equal(ruleFields(custom).origin, "custom");
   const windows = [5, 10, 15, 30, 60];
   assert.equal(ruleDraftProblem({ ...EMPTY_RULE, title: "Card declined", query: "\"card declined\"" }, windows), "");

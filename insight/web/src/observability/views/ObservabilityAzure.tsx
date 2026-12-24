@@ -146,7 +146,7 @@ export function CloudDatabases({ api, workspace, tick, onOpen, isAdmin }: { api:
         </table>
       </div>
     </>}
-    <p className="muted">From Azure Monitor every minute, read-only. Busy: CPU, memory, storage or RU at 90% or more; watch: 75% or more, or failed connections and deadlocks. A type opens its resources under Azure.{cost ? ` Cost is from other through ${cost.through}, per type: Azure's billing here does not split it per resource.` : ""}</p>
+    <p className="muted">From Azure Monitor every minute, read-only. Busy: CPU, memory, storage or RU at 90% or more; watch: 75% or more, or failed connections and deadlocks. A type opens its resources under Azure.{cost ? ` Cost runs through ${cost.through}, per type: Azure's billing here does not split it per resource.` : ""}</p>
     </div>
   </details>;
 }
@@ -231,7 +231,7 @@ export function AzureTab({ api, workspace, range, tick, initialKind, isAdmin }: 
           </tr>)}</tbody>
         </table>
       </div>}
-    <p className="muted">From Azure Monitor every minute, about two minutes behind. {rows.length.toLocaleString("en-GB")} of {kind.count.toLocaleString("en-GB")} {kind.label.toLowerCase()}.{hasStorage ? " Storage full in follows the last seven days' growth." : ""}{kindCost ? ` Cost is from other through ${cost?.through}.` : ""}{isAdmin ? <> <a className="obs-link" href={setupLink("azure", workspace)}>Change what is monitored</a>.</> : null}</p>
+    <p className="muted">From Azure Monitor every minute, about two minutes behind. {rows.length.toLocaleString("en-GB")} of {kind.count.toLocaleString("en-GB")} {kind.count === 1 ? "resource" : "resources"}.{hasStorage ? " Storage full in follows the last seven days' growth." : ""}{kindCost ? ` Cost runs through ${cost?.through}.` : ""}{isAdmin ? <> <a className="obs-link" href={setupLink("azure", workspace)}>Change what is monitored</a>.</> : null}</p>
     {open && <AzurePanel api={api} workspace={workspace} resource={open} label={kind.label} range={range} tick={tick} onClose={() => setOpen(null)} />}
   </div>;
 }

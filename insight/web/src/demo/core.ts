@@ -107,7 +107,7 @@ export function overview(params: URLSearchParams) {
     },
     services: SERVICES.map(header),
     traffic: SERVICES.map((s) => series(s.name, s.rps, r)),
-    errors: SERVICES.map((s) => incident(s.name, s.rps * s.err / 100, r, spike(s), 0.4)),
+    errors: SERVICES.map((s) => incident(s.name, s.err, r, spike(s), 0.2)),
     latency: SERVICES.map((s) => incident(s.name, s.p95, r, spike(s))),
   };
 }

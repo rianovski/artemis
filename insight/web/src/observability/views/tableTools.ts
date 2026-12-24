@@ -131,7 +131,8 @@ function enhance(table: HTMLTableElement, refresh: () => void) {
   // A table that sorts itself was built as a list with its own search above it.
   const ownList = [...head.cells].some((c) => (c.hasAttribute("aria-sort") && !c.classList.contains("obs-th-auto")) || c.querySelector(".obs-th-sort"));
   // A table its page marks (data-own-filter, on it or around it) has its own search too; on a phone it still gets the sort list.
-  const ownFilter = table.closest("[data-own-filter]") !== null;
+  // Beside an explorer's query bar a second box would only search the page of rows on screen.
+  const ownFilter = table.closest("[data-own-filter]") !== null || table.closest(".obs-explorer-main")?.querySelector(".obs-querybar") != null;
   if (!ownList && !(ownFilter && !window.matchMedia("(max-width: 640px)").matches) && rows.length >= FILTER_FROM_ROWS && !table.querySelector(":scope > caption")) {
     const caption = document.createElement("caption");
     caption.className = "obs-table-tools";
