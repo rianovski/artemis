@@ -2952,12 +2952,13 @@ button.obs-dd-clear { height: 36px; padding: 0 8px; border: 0; background: none;
 .obs-dd-play-dot { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--dd-link); color: #fff; padding-left: 1px; }
 .obs-dd-table-wrap { overflow-x: auto; border: 1px solid var(--obs-line); border-radius: 4px; background: var(--bg-card); }
 .obs-dd-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
-.obs-dd-table th { padding: 10px 10px; border-bottom: 1px solid var(--obs-line); color: var(--text-primary); font-size: var(--text-xs); font-weight: 600; letter-spacing: .02em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+.obs-dd-table th { padding: 10px 8px; border-bottom: 1px solid var(--obs-line); color: var(--text-primary); font-size: var(--text-xs); font-weight: 600; letter-spacing: .02em; text-align: left; text-transform: uppercase; white-space: nowrap; }
 .obs-dd-table td { padding: 14px 10px; border-bottom: 1px solid var(--obs-line); vertical-align: middle; }
 .obs-dd-table tbody tr { cursor: pointer; }
 .obs-dd-table tbody tr:hover, .obs-dd-table tbody tr:focus-within { background: var(--dd-hover); }
 .obs-dd-table tbody tr:last-child td { border-bottom: 0; }
-.obs-dd-table .num { text-align: left; font-variant-numeric: tabular-nums; }
+.obs-dd-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.obs-dd-table th:last-child, .obs-dd-table td:last-child { padding-right: 16px; }
 .obs-dd-table td.num.is-bad { color: var(--dd-red); font-weight: 600; }
 .obs-dd-table td.num.is-warn { color: var(--dd-purple); font-weight: 600; }
 .obs-dd-spent { width: 120px; border-right: 1px solid var(--obs-line); text-align: center; }
@@ -2969,7 +2970,7 @@ button.obs-dd-watch.is-seen .obs-control-mark, button.obs-dd-watch.is-bare .obs-
 button.obs-dd-watch.is-bare { color: var(--text-secondary); }
 button.obs-dd-watch:hover, button.obs-dd-watch:focus-visible { background: color-mix(in srgb, var(--dd-link) 12%, transparent); }
 .obs-dd-clock { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.obs-dd-details { display: grid; justify-items: start; gap: 8px; min-width: 420px; }
+.obs-dd-details { display: grid; justify-items: start; gap: 8px; min-width: 320px; }
 .obs-dd-user { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px 3px 4px; border: 1px solid var(--obs-line); border-radius: 999px; background: var(--bg-card); color: var(--text-primary); font-size: var(--text-md, 15px); }
 .obs-dd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 :is(span, button).obs-dd-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 0 6px; border: 0; border-radius: 3px; background: var(--dd-chip); color: var(--dd-link); font: inherit; font-size: var(--text-sm); white-space: nowrap; }
@@ -3609,7 +3610,7 @@ button.obs-svc-sort.is-on .obs-svc-arrow { opacity: 1; color: var(--accent-color
 .observability .obs-query-metrics { min-width: 760px; }
 /* The query column takes what is left but no more than about half the width, so
    Share stays in view at 1440 px; on a phone it keeps room for a readable start. */
-.observability .obs-query-metrics td:first-child { min-width: 260px; max-width: min(560px, 45vw); }
+.observability .obs-query-metrics td:first-child { min-width: 220px; max-width: min(560px, 45vw); }
 .observability .obs-query-metrics td.obs-clip-wide { max-width: min(560px, 45vw); }
 @media (max-width: 640px) { .observability .obs-query-metrics.obs-phone-cards td:first-child { min-width: 0; max-width: none; } .observability .obs-query-metrics.obs-phone-cards td:first-child code { display: -webkit-box; max-width: none; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } }
 .observability .obs-query-metrics th.num, .observability .obs-query-metrics td.num { white-space: nowrap; }

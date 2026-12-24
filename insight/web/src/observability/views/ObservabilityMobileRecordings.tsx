@@ -41,7 +41,8 @@ export function SessionChips({ s, pick }: { s: ObsMobileSession; pick?: Pick }) 
   return <span className="obs-dd-chips">
     {s.version && <Chip k="version" v={s.version} pick={pick}><span className="obs-dd-chip-key">version:</span>{s.version}</Chip>}
     {s.os && <Chip k="os" v={osName(s.os)} pick={pick} title={s.os}><OsLogo os={s.os} /> {osName(s.os) || s.os}</Chip>}
-    <Chip title={s.framework === "react-native" ? "Built with React Native" : "Native app"}><FrameworkLogo framework={s.framework} os={s.os} /> {frameworkLabel(s.framework, s.os)}</Chip>
+    {/* A native app is what its OS already says. */}
+    {s.framework === "react-native" && <Chip title="Built with React Native"><FrameworkLogo framework={s.framework} os={s.os} /> {frameworkLabel(s.framework, s.os)}</Chip>}
     {s.device && <Chip k="model" v={s.device} pick={pick}><PhoneMark /> {s.device}</Chip>}
     {s.country && s.country !== "Unknown" && <Chip k="country" v={s.country} pick={pick}><Flag code={s.country} /> {countryNameOf(s.country)}</Chip>}
   </span>;
@@ -99,7 +100,7 @@ export function Recordings({ sessions, onWatch, pick, rangeLabel }: { sessions: 
       {shown.length > 0 && <span className="muted"> · {shown.filter((s) => s.replay).length} with replay</span>}</p>
 
     {shown.length > 0 && <Paged rows={shown} reset={JSON.stringify(f)}>{(page, pager) => <><div className="obs-dd-table-wrap"><table className="obs-dd-table">
-      <thead><tr><th>Time spent</th><th>Session details</th><th className="num">View count</th><th className="num">Action count</th><th className="num">Error count</th><th className="num">Frustration</th></tr></thead>
+      <thead><tr><th>Time spent</th><th>Session details</th><th className="num">Screens</th><th className="num">Actions</th><th className="num">Errors</th><th className="num">Frustration</th></tr></thead>
       <tbody>{page.map((s) => {
         const seen = watched.has(s.id);
         const errors = s.errors + s.crashes + s.anrs;
@@ -111,7 +112,7 @@ export function Recordings({ sessions, onWatch, pick, rangeLabel }: { sessions: 
             </button>
             <span className="obs-dd-clock"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>{spent(s.duration_ms)}</span>
           </td>
-          <td className="obs-dd-details">
+          <td><div className="obs-dd-details">
             <UserChip s={s} />
             <SessionChips s={s} pick={pick} />
             <span className="obs-dd-visits">
@@ -121,7 +122,7 @@ export function Recordings({ sessions, onWatch, pick, rangeLabel }: { sessions: 
                 <span aria-hidden="true">→</span>
                 <span>Last screen <span className="obs-dd-screen">{s.last_screen || "-"}</span></span></>}
             </span>
-          </td>
+          </div></td>
           <td className="num">{s.screens}</td>
           <td className="num">{s.actions}</td>
           <td className={`num${errors ? " is-bad" : ""}`}>{errors}</td>
