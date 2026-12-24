@@ -1187,7 +1187,9 @@ export interface ObsDashboardVariable { name: string; label: string; default: st
 export interface ObsDashboard { id: number; name: string; widgets: ObsWidget[]; variables?: ObsDashboardVariable[]; created_by: string; updated_by: string; updated_at: string; can_edit?: boolean }
 
 export interface ObsLogPattern { pattern: string; count: number; level: string; services: string[]; sample: string; last_seen: string; first_seen?: string; samples?: ObsLogLine[]; timeline?: number[]; pods?: number; with_trace?: number }
-export interface ObsLogPatterns { range: string; lines: number; truncated: boolean; patterns: ObsLogPattern[] }
+export interface ObsLogPatterns { range: string; generated_at?: string; lines: number; truncated: boolean; patterns: ObsLogPattern[];
+  /** How many lines the counts are estimated from, when there were too many to read. */ sampled?: number;
+  /** Where the timelines start: the range's start, or the oldest line read when truncated. */ covered_from?: string }
 export interface ObsLogAnalytics { range: string; group_by: string; series: ObsSeries[]; totals: Array<{ name: string; count: number }> }
 export interface ObsTraceAnalytics { range: string; capped: boolean; covered_from?: string; group_by: string; measure: string; unit: string; series: ObsSeries[]; totals: Array<{ name: string; value: number | null }> }
 

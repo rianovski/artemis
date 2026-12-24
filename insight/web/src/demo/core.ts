@@ -375,11 +375,17 @@ export function facets(kind: "logs" | "traces") {
 }
 
 export function logPatterns() {
+  // Errors began with the incident; confirmation e-mails stopped soon after.
+  const hotFrom = 24 - Math.round(INCIDENT_S / 150);
+  const shape = (service: string, level: string, i: number, k: number) => (level === "error" ? (k < hotFrom ? 0 : 1) : service === "notifications" ? (k < hotFrom + 2 ? 1 : 0) : service === "checkout" && level === "warn" ? (k < hotFrom ? 0.15 : 1) : 1) * (0.85 + ((k * 7 + i * 3) % 5) * 0.07);
+  const spread = (count: number, service: string, level: string, i: number) => { const parts = Array.from({ length: 24 }, (_, k) => shape(service, level, i, k)), sum = parts.reduce((a, b) => a + b, 0); return parts.map((v) => Math.round((v / sum) * count)); };
   const patterns = LOG_TEMPLATES.map(([service, level, text], i) => ({
+    timeline: spread(Math.round((level === "error" ? 900 : level === "warn" ? 400 : 6000) / (i % 4 + 1)), service, level, i),
     pattern: text.replace("%", "<*>"), count: Math.round((level === "error" ? 900 : level === "warn" ? 400 : 6000) / (i % 4 + 1)), level, services: [service],
     sample: text.replace("%", "40123"), last_seen: iso(now() - i * 9), first_seen: iso(now() - 3600), pods: 3, with_trace: level === "error" ? 120 : 0,
   }));
-  return { range: "1h", lines: patterns.reduce((a, p) => a + p.count, 0), truncated: false, patterns };
+  patterns.sort((a, b) => b.count - a.count);
+  return { range: "1h", generated_at: iso(now()), covered_from: iso(now() - 3600), lines: patterns.reduce((a, p) => a + p.count, 0), truncated: false, patterns };
 }
 
 export function spans(params: URLSearchParams) {

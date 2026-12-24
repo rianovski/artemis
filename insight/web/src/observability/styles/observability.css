@@ -4604,3 +4604,21 @@ button.obs-metric-tile:hover, button.obs-metric-tile:focus-visible { filter: sat
 @keyframes obs-event-pop { from { transform: scale(0); } }
 @media (max-width: 640px) { .obs-event-lanes .obs-chart-heading, .obs-chart-heading:has(.obs-event-tools) { flex-wrap: wrap; } .obs-event-lane { grid-template-columns: 1fr; gap: 0; } .obs-event-lane > div { margin: 0 12px; height: 30px; } .obs-event-lane.is-axis > span { display: none; } .obs-event-lane.is-axis small:nth-child(even) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .observability .obs-event-lane-mark, .obs-event-lane:not(.is-axis) > div::before { animation: none; transition: none; } }
+
+/* Log patterns that began, grew or stopped. */
+.obs-pattern-changes { padding: 14px 16px; }
+.obs-pattern-changes ol { list-style: none; margin: 0; padding: 0; }
+.obs-pattern-changes li { display: grid; grid-template-columns: 74px minmax(0, 1fr) 150px; align-items: center; gap: 14px; padding: 10px 0; }
+.obs-pattern-changes li + li { border-top: 1px solid color-mix(in srgb, var(--text-secondary) 16%, transparent); }
+.obs-pattern-changes li > div small { display: block; margin-top: 3px; }
+.obs-pattern-changes .obs-link { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.obs-pattern-changes .obs-pattern-bars { width: 150px; height: 30px; }
+.obs-pattern-change { justify-content: center; font-weight: 600; color: var(--purple-600, var(--purple-500)); background: color-mix(in srgb, var(--purple-500) 13%, transparent); }
+.obs-pattern-change.is-more { color: var(--amber-700, var(--amber-500)); background: color-mix(in srgb, var(--amber-500) 16%, transparent); }
+.obs-pattern-change.is-stopped { color: var(--text-secondary); background: color-mix(in srgb, var(--text-secondary) 13%, transparent); }
+td > .obs-pattern-change { margin-right: 8px; }
+@media (max-width: 640px) { .obs-pattern-changes li { grid-template-columns: 1fr; gap: 6px; } .obs-pattern-changes li > .obs-pattern-change { justify-self: start; } }
+.obs-spark.obs-pattern-bars > span { background: var(--blue-500); }
+.obs-log-row.is-warn .obs-spark.obs-pattern-bars > span { background: var(--amber-500); }
+.obs-log-row.is-error .obs-spark.obs-pattern-bars > span, .obs-sidepanel .obs-spark.obs-pattern-bars.is-error > span { background: var(--red-500); }
+.observability .obs-pattern-changes li.obs-log-row { background: none; }

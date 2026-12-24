@@ -432,8 +432,12 @@ func (l *AzureLogs) LogPatterns(ctx context.Context, w Workspace, items []AzureC
 	for _, row := range rows {
 		lines = append(lines, azureLine(row))
 	}
-	return &LogPatterns{Workspace: w, Range: r.Key, GeneratedAt: to, Lines: len(lines), Truncated: len(rows) >= azurePatternLines,
-		Patterns: patternsOf(lines, from, r.Duration)}, nil
+	truncated := len(rows) >= azurePatternLines
+	if truncated {
+		from = oldestLine(lines, to)
+	}
+	return &LogPatterns{Workspace: w, Range: r.Key, GeneratedAt: to, Lines: len(lines), Truncated: truncated, CoveredFrom: from.UTC(),
+		Patterns: patternsOf(lines, from, to.Sub(from), nil)}, nil
 }
 
 // azureLogGroups maps log analytics groupings to the shared columns.
