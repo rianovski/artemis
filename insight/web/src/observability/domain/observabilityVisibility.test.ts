@@ -81,9 +81,9 @@ console.log("Observability visibility: PASS");
 
 { // a host project shows only what its agent sends
   const win = { kind: "agent", platform: "windows", cluster: "iis" }, vm = { kind: "agent", platform: "linux", cluster: "erp" };
-  for (const view of ["rum", "mobile", "siem", "security", "network", "kubernetes", "processes", "workloads", "databases", "azure"]) assert.equal(isViewShown(view, undefined, win), false, `windows ${view}`);
-  for (const view of ["home", "hosts", "logs", "monitors", "traces", "explorer", "synthetics"]) assert.equal(isViewShown(view, undefined, win), true, `windows ${view}`);
+  for (const view of ["rum", "mobile", "security", "network", "kubernetes", "processes", "workloads", "databases", "azure"]) assert.equal(isViewShown(view, undefined, win), false, `windows ${view}`);
+  for (const view of ["home", "hosts", "logs", "monitors", "traces", "explorer", "synthetics", "siem", "siem-path", "siem-rules"]) assert.equal(isViewShown(view, undefined, win), true, `windows ${view}`);
   for (const view of ["rum", "mobile", "network", "kubernetes", "azure"]) assert.equal(isViewShown(view, undefined, vm), false, `linux ${view}`);
   for (const view of ["processes", "workloads", "security", "siem", "databases", "queues", "profiling", "logs"]) assert.equal(isViewShown(view, undefined, vm), true, `linux ${view}`);
-  assert.deepEqual(groupsForWorkspace(TAB_GROUPS, undefined, win).map((g) => g.label), ["Home", "APM", "Infrastructure", "Monitors", "Events", "Logs", "Metrics", "User Experience"]);
+  assert.deepEqual(groupsForWorkspace(TAB_GROUPS, undefined, win).map((g) => g.label), ["Home", "APM", "Infrastructure", "Monitors", "Events", "Logs", "Metrics", "User Experience", "Security"]);
 }

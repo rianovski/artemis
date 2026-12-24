@@ -165,6 +165,11 @@ export interface ObsSiemSignals {
   /** When that counting began; unset before the first one. */
   trend_rules_from?: string;
 }
+/** Signals joined into intrusions: which target followed which, and what shows it. */
+export interface ObsSiemPathTarget { key: string; kind: "workload" | "host" | "database"; namespace: string; name: string; severity: string; from: string; to: string; signals: number[] }
+export interface ObsSiemPathMove { from: string; to: string; evidence: "login" | "node" | "source" | "account" | "flow" | string; detail: string; at: string }
+export interface ObsSiemPath { severity: string; from: string; to: string; sources: string[]; targets: ObsSiemPathTarget[]; moves: ObsSiemPathMove[] }
+export interface ObsSiemPaths { workspace: { cluster: string; project: string }; range: string; generated_at: string; paths: ObsSiemPath[]; signals: ObsSiemSignal[]; alone: number; missing: string[]; cut: boolean }
 export interface ObsSiemSignalDetail { signal: ObsSiemSignal; rule: ObsSiemRule; events: ObsSiemEvent[]; related: ObsSiemSignal[] }
 // SIEM phase S1: detection rules over the hub's logs and metrics.
 export interface ObsSiemSource { id: string; label: string; scope: "workload" | "host" | "database" | string; heavy: boolean; custom: boolean }
@@ -1495,6 +1500,7 @@ export interface ObservabilityApi {
   kubernetes(cluster: string, project: string, range: string): Promise<ObsKubernetes>;
   events(cluster: string, project: string, range: string): Promise<ObsEvents>;
   siemSignals(cluster: string, project: string, range: string): Promise<ObsSiemSignals>;
+  siemPaths(cluster: string, project: string, range: string): Promise<ObsSiemPaths>;
   siemSignal(cluster: string, project: string, id: number): Promise<ObsSiemSignalDetail>;
   changeSiemSignal(cluster: string, project: string, change: ObsSiemChange): Promise<ObsSiemSignalDetail>;
   siemRules(cluster: string, project: string): Promise<ObsSiemRulesPage>;
@@ -1685,6 +1691,7 @@ export const observabilityApi: ObservabilityApi = {
   kubernetes: (cluster, project, range) => apiRequest<ObsKubernetes>(`${BASE}/kubernetes?${query({ cluster, project, range })}`),
   events: (cluster, project, range) => apiRequest<ObsEvents>(`${BASE}/events?${query({ cluster, project, range })}`),
   siemSignals: (cluster, project, range) => apiRequest<ObsSiemSignals>(`${BASE}/siem-signals?${query({ cluster, project, range })}`),
+  siemPaths: (cluster, project, range) => apiRequest<ObsSiemPaths>(`${BASE}/siem-paths?${query({ cluster, project, range })}`),
   siemSignal: (cluster, project, id) => apiRequest<ObsSiemSignalDetail>(`${BASE}/siem-signal?${query({ cluster, project, id: String(id) })}`),
   changeSiemSignal: (cluster, project, change) => apiRequest<ObsSiemSignalDetail>(`${BASE}/siem-signal?${query({ cluster, project })}`, { method: "PUT", body: JSON.stringify(change) }),
   siemRules: (cluster, project) => apiRequest<ObsSiemRulesPage>(`${BASE}/siem-rules?${query({ cluster, project })}`),

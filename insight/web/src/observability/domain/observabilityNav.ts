@@ -1,6 +1,6 @@
 import type { ObsHealthIssue } from "../api/observability.ts";
 
-export type Tab = "home" | "overview" | "map" | "traces" | "errors" | "profiling" | "deployments" | "slos" | "hosts" | "processes" | "workloads" | "logs" | "rum" | "synthetics" | "databases" | "queues" | "security" | "network" | "kubernetes" | "events" | "watchdog" | "catalog" | "explorer" | "dashboards" | "rum-explorer" | "mobile" | "scorecards" | "usm" | "notebooks" | "hostmap" | "containermap" | "metrics-summary" | "db-queries" | "azure" | "monitors" | "siem" | "siem-rules" | "instrument" | "incidents";
+export type Tab = "home" | "overview" | "map" | "traces" | "errors" | "profiling" | "deployments" | "slos" | "hosts" | "processes" | "workloads" | "logs" | "rum" | "synthetics" | "databases" | "queues" | "security" | "network" | "kubernetes" | "events" | "watchdog" | "catalog" | "explorer" | "dashboards" | "rum-explorer" | "mobile" | "scorecards" | "usm" | "notebooks" | "hostmap" | "containermap" | "metrics-summary" | "db-queries" | "azure" | "monitors" | "siem" | "siem-path" | "siem-rules" | "instrument" | "incidents";
 
 export type NavGroup = { label: string; tabs: ReadonlyArray<readonly [Tab, string]> };
 
@@ -24,6 +24,7 @@ export const SUB_TABS: Partial<Record<Tab, ReadonlyArray<readonly [Tab, string]>
   workloads: [["workloads", "List"], ["containermap", "Grid"]],
   events: [["events", "Stream"], ["watchdog", "Anomaly Radar"]],
   rum: [["rum", "Summary"], ["rum-explorer", "Explorer"]],
+  siem: [["siem", "List"], ["siem-path", "Attack path"]],
   databases: [["databases", "Instances"], ["db-queries", "Query Metrics"]],
 };
 
