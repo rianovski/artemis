@@ -542,19 +542,16 @@ impl Head {
         let mut out = vec![];
         for chunk in &series.closed {
             if chunk.max_time >= start && chunk.min_time <= end {
-                out.extend(chunk.iter().filter(|(t, _)| (start..=end).contains(t)));
+                let span = (chunk.min_time, chunk.max_time);
+                chunk.iter().read_into(span, (start, end), &mut out);
             }
         }
         if !series.open.is_empty()
             && series.open.max_time() >= start
             && series.open.min_time() <= end
         {
-            out.extend(
-                series
-                    .open
-                    .iter()
-                    .filter(|(t, _)| (start..=end).contains(t)),
-            );
+            let span = (series.open.min_time(), series.open.max_time());
+            series.open.iter().read_into(span, (start, end), &mut out);
         }
         out
     }
@@ -575,38 +572,42 @@ impl Head {
         let Some(series) = self.series(id) else {
             return vec![];
         };
-        let within = |(t, _): &(i64, f64)| (start..=end).contains(t);
+        // Newest first; most series need one chunk or two.
         let mut parts: Vec<Vec<(i64, f64)>> = Vec::new();
         let mut real = 0;
-        let mut take = |samples: Vec<(i64, f64)>| {
+        let mut take = |chunk: Iter<'_>, span: (i64, i64)| {
+            let mut samples = Vec::new();
+            chunk.read_into(span, (start, end), &mut samples);
             real += samples
                 .iter()
+                .rev()
                 .filter(|(t, v)| *t <= split && v.to_bits() != crate::engine::STALE_NAN_BITS)
+                .take(keep)
                 .count();
             parts.push(samples);
             real >= keep
         };
         let mut done = false;
-        if !series.open.is_empty()
-            && series.open.max_time() >= start
-            && series.open.min_time() <= end
-        {
-            done = take(series.open.iter().filter(within).collect());
+        let open = &series.open;
+        if !open.is_empty() && open.max_time() >= start && open.min_time() <= end {
+            done = take(open.iter(), (open.min_time(), open.max_time()));
         }
         if !done {
             for chunk in series.closed.iter().rev() {
                 if chunk.min_time > end {
                     continue;
                 }
-                if chunk.max_time < start {
-                    break;
-                }
-                if take(chunk.iter().filter(within).collect()) {
+                if chunk.max_time < start || take(chunk.iter(), (chunk.min_time, chunk.max_time)) {
                     break;
                 }
             }
         }
-        parts.into_iter().rev().flatten().collect()
+        let mut samples = parts.pop().unwrap_or_default();
+        samples.reserve_exact(parts.iter().map(Vec::len).sum());
+        for part in parts.iter().rev() {
+            samples.extend_from_slice(part);
+        }
+        samples
     }
 
     /// Live series with their sample counts, for `drop_flushed`.

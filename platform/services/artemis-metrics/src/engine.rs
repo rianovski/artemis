@@ -383,6 +383,21 @@ impl Selection {
             Self::Stored(selection) => selection.run(),
         }
     }
+
+    /// [`Self::run`], with the samples as a query evaluates them.
+    pub fn run_rows(self) -> Result<Vec<crate::query::Row>, EngineError> {
+        match self {
+            Self::Ready(series) => Ok(series.into_iter().map(Into::into).collect()),
+            Self::Stored(selection) => Ok(selection
+                .run_samples()?
+                .into_iter()
+                .map(|(labels, samples)| crate::query::Row {
+                    labels,
+                    samples: samples.into(),
+                })
+                .collect()),
+        }
+    }
 }
 
 #[derive(Clone)]

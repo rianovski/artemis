@@ -44,3 +44,22 @@ housekeeping, so they do not establish maximum receiver throughput. Runtime
 allocation counters, recovery observer overhead and maintenance scopes remain
 explicitly different as described in the ADR. Neither virtual disk write counters
 nor warm-cache query results establish physical device or cold-start performance.
+
+## Query latency without Docker
+
+`metrics_query_native.py` compares queries only, on any Linux host with at least
+three CPUs. It starts each server itself, pinned to two CPUs, in a fresh
+directory. Repeat `--artemis` to compare builds; their answers must have equal
+checksums in the report.
+
+```sh
+cargo build --release --locked -p artemis-metrics
+python3 benchmarks/metrics_query_native.py \
+  --artemis after=target/release/artemis-metrics \
+  --victoria /path/to/victoria-metrics-prod \
+  --output artifacts/queries.json
+```
+
+It asks in the deployed mode (`tsdb`, `victoriametrics`) and in the default
+journal store. The journal skips the 8,000-series data set, which is past its
+limit of samples.

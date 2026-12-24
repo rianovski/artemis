@@ -1043,7 +1043,7 @@ impl Block {
             if m.max_time < start || m.min_time > end {
                 continue;
             }
-            let keep = |(t, _): &(i64, f64)| (start..=end).contains(t);
+            let span = (m.min_time, m.max_time);
             match m.frame {
                 Some(at) => {
                     let frame = self.frame(at)?;
@@ -1052,12 +1052,12 @@ impl Block {
                         .checked_add(m.len as usize)
                         .and_then(|to| frame.get(from..to))
                         .ok_or(BlockError::Corrupt("chunk outside its frame"))?;
-                    out.extend(Iter::new(bytes, m.count).filter(keep));
+                    Iter::new(bytes, m.count).read_into(span, (start, end), &mut out);
                 }
                 None => {
                     let mut buf = vec![0u8; m.len as usize];
                     self.chunks.read_exact_at(&mut buf, m.offset)?;
-                    out.extend(Iter::new(&buf, m.count).filter(keep));
+                    Iter::new(&buf, m.count).read_into(span, (start, end), &mut out);
                 }
             }
         }

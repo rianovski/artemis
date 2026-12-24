@@ -1823,3 +1823,165 @@ fn subqueries_answer_alike_from_kept_answers_and_select_less() {
         earliest / 60_000_000_000
     );
 }
+
+/// A range query walks each series once for all its steps, on several threads
+/// when there are many series; every step must still get what evaluating the
+/// query at that instant gives.
+#[test]
+fn each_step_of_a_range_query_answers_as_an_instant_query_does() {
+    const SERIES: i64 = 600;
+    const SAMPLES: i64 = 120;
+    let dir = tempfile::tempdir().unwrap();
+    for (storage, dialect) in [
+        (
+            artemis_metrics::engine::StorageKind::Tsdb,
+            query::Dialect::VictoriaMetrics,
+        ),
+        (
+            artemis_metrics::engine::StorageKind::Tsdb,
+            query::Dialect::Prometheus,
+        ),
+        (
+            artemis_metrics::engine::StorageKind::Journal,
+            query::Dialect::Prometheus,
+        ),
+    ] {
+        let mut engine = Engine::open(
+            dir.path().join(format!("{storage:?}-{dialect:?}")),
+            ["alpha".into()].as_slice(),
+            artemis_metrics::engine::Limits {
+                storage,
+                max_batch_bytes: 16 << 20,
+                max_wal_bytes: 64 << 20,
+                max_batch_points: 100_000,
+                max_tenant_points: 1_000_000,
+                max_tenant_state_bytes: 128 << 20,
+                max_total_state_bytes: 256 << 20,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        engine.set_dialect(dialect);
+        engine.set_query_limits(query::QueryLimits {
+            max_input_points: 1_000_000,
+            max_input_bytes: 1 << 30,
+            max_work: 100_000_000,
+            ..Default::default()
+        });
+        // MetricsQL estimates each series' scrape interval from the first
+        // samples selected, which are not the same for a range and an
+        // instant: there the scrapes are regular.
+        let regular = dialect == query::Dialect::VictoriaMetrics;
+        let series = (0..SERIES)
+            .map(|id| {
+                let mut total = 0.0;
+                Series {
+                    labels: [
+                        ("__name__", "work_total".to_owned()),
+                        ("group", format!("{}", id % 7)),
+                        ("id", format!("{id}")),
+                    ]
+                    .map(|(name, value)| Label {
+                        name: name.into(),
+                        value,
+                    })
+                    .to_vec(),
+                    points: (0..SAMPLES)
+                        // Some series pause, some start again from zero, some
+                        // say that they stopped.
+                        .filter(|index| regular || id % 5 != 0 || !(40..60).contains(index))
+                        .map(|index| {
+                            total += ((id * 31 + index * 17) % 23) as f64 / 3.0;
+                            if id % 11 == 0 && index % 50 == 49 {
+                                total = 1.0;
+                            }
+                            let value = if !regular && id % 13 == 0 && index % 30 == 29 {
+                                Value::FloatBits(STALE_NAN_BITS)
+                            } else {
+                                Value::float(total)
+                            };
+                            Point::new(Timestamp::milliseconds(index * 15_000 + id % 3), value)
+                        })
+                        .collect(),
+                }
+            })
+            .collect();
+        engine
+            .ingest(Batch {
+                tenant: "alpha".into(),
+                metadata: vec![],
+                series,
+            })
+            .unwrap();
+        let read = |row: &serde_json::Value| {
+            let number: f64 = row[1].as_str().unwrap().parse().unwrap();
+            (row[0].to_string(), number)
+        };
+        let (start, step, steps) = (-300_000i64, 300_000i64, 9);
+        for expression in [
+            "work_total",
+            "rate(work_total[5m])",
+            "increase(work_total[2m] offset 1m)",
+            "resets(work_total[10m])",
+            "irate(work_total[5m])",
+            "max_over_time(work_total[5m])",
+            "quantile_over_time(0.4, work_total[4m])",
+            "predict_linear(work_total[5m], 60)",
+            "last_over_time(work_total[1m])",
+            "sum(work_total)",
+            "sum by (group) (rate(work_total[5m]))",
+            "avg without (id) (increase(work_total[5m] @ 900))",
+            "min by (group) (avg_over_time(work_total[3m]))",
+            "sum by (group) (rate(work_total[5m])) / on (group) count by (group) (work_total)",
+            "topk(3, rate(work_total[5m]))",
+            "max_over_time(sum by (group) (rate(work_total[2m]))[6m:1m])",
+        ] {
+            let mut expected = std::collections::BTreeMap::<String, Vec<_>>::new();
+            for index in 0..steps {
+                let at = Timestamp::milliseconds(start + index * step);
+                let data = query::instant(&engine, "alpha", expression, at).unwrap();
+                for row in data["result"].as_array().unwrap() {
+                    expected
+                        .entry(row["metric"].to_string())
+                        .or_default()
+                        .push(read(&row["value"]));
+                }
+            }
+            let data = query::range(
+                &engine,
+                "alpha",
+                expression,
+                Timestamp::milliseconds(start),
+                Timestamp::milliseconds(start + (steps - 1) * step),
+                i128::from(step) * 1_000_000,
+            )
+            .unwrap();
+            let answered: std::collections::BTreeMap<String, Vec<_>> = data["result"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|row| {
+                    let values = row["values"].as_array().unwrap();
+                    (row["metric"].to_string(), values.iter().map(read).collect())
+                })
+                .collect();
+            assert!(!expected.is_empty(), "{expression}");
+            assert!(
+                answered.keys().eq(expected.keys()),
+                "{expression} {storage:?} {dialect:?}"
+            );
+            for (metric, expected) in &expected {
+                let answered = &answered[metric];
+                assert_eq!(answered.len(), expected.len(), "{expression} {metric}");
+                for ((at, a), (time, b)) in answered.iter().zip(expected) {
+                    // Resets before the window, which only the range selects,
+                    // may move a sum's last digit.
+                    assert!(
+                        at == time && (a - b).abs() <= 1e-9 * b.abs().max(1e-3),
+                        "{expression} {metric} {storage:?} {dialect:?}: {a} is {b} at {time}"
+                    );
+                }
+            }
+        }
+    }
+}

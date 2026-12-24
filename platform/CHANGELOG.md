@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.214
+
+- Metrics: range queries over many series answer 6 to 16 times faster. Each
+  series is read once for all steps, on up to four cores, and answers are
+  written without an intermediate tree.
+- Metrics: with the TSDB store and the VictoriaMetrics dialect, `irate` and
+  `resets` over windows of a series with staleness markers or NaN could answer
+  wrongly, because a needed sample was cut. They now answer as uncut data does.
+
 ## 0.2.213
 
 **Before upgrading a traces store, take a backup (OPERATIONS.md). This version
@@ -65,7 +74,7 @@ profiles keep their format.
   Format 1 blocks are still read and are converted on their next compaction.
 - Logs accept lines up to 256 KiB (Loki's default) and pushes up to 4 MiB.
 
-## Unreleased
+## 0.2.214
 
 - Add classic histogram/summary scraping and typed OTLP explicit-bound histogram
   processing, durable replay and backend projection. SDK latency distributions
