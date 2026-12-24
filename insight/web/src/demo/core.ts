@@ -253,7 +253,7 @@ export function health(params: URLSearchParams) {
         { source: "monitor", severity: "warning", title: "Checkout p95 latency", detail: "POST /checkout/:id/confirm at 1,200 ms, warns from 800 ms", reason: "latency_p95", since, value: 1200, view: "monitors", ref: "2" }], changes: [],
     },
     {
-      id: "h-pod", severity: "warning", entity: { kind: "pod", namespace: "orders", name: "orders-api-6c8d9-x2kfp" }, title: "Pod restarting (CrashLoopBackOff)", since: iso(now() - 5400),
+      id: "h-pod", severity: "warning", entity: { kind: "pod", namespace: "orders", name: "orders-api-6c8d97b5f4-x2kfp" }, title: "Pod restarting (CrashLoopBackOff)", since: iso(now() - 5400),
       sources: ["workloads"], signals: [{ source: "workloads", severity: "warning", title: "14 restarts", detail: "OOMKilled: memory limit 512 MiB", reason: "OOMKilled", since: iso(now() - 5400), value: 14, view: "kubernetes" }], changes: [],
     },
     {
@@ -291,7 +291,7 @@ export function workloads(params: URLSearchParams) {
   const pods = SERVICES.flatMap((s, i) => [0, 1, 2].map((n) => {
     const crash = s.name === "orders-api" && n === 2;
     return {
-      namespace: s.namespace, pod: crash ? "orders-api-6c8d9-x2kfp" : `${s.name}-${hexId(i * 3 + n + 1, 9).slice(0, 5)}-${hexId(i + n * 11 + 3, 5)}`,
+      namespace: s.namespace, pod: crash ? "orders-api-6c8d97b5f4-x2kfp" : `${s.name}-${hexId(i * 3 + n + 1, 9).slice(0, 5)}-${hexId(i + n * 11 + 3, 5)}`,
       phase: crash ? "Running" : "Running", cpu_cores: round(0.05 + (s.rps / 600) * (1 + 0.2 * n), 3), cpu_limit_cores: 1,
       memory_bytes: (crash ? 498 : 180 + i * 20) * 1048576, memory_limit_bytes: 512 * 1048576, restarts: crash ? 14 : 0,
       node: `node-${(i + n) % 4 + 1}`, owner: s.name, owner_kind: "Deployment", images: [`registry.example.com/${s.name}:${s.name === "payments" ? "v2.14.0" : "v1.8.3"}`],
@@ -355,9 +355,9 @@ export function events(params: URLSearchParams) {
     // (api/internal/observability/artemis/events.go).
     events: [
       ev(300, "synthetic_down", "bad", "checkout-api failed", "synthetic check failing", ""),
-      ev(600, "terminated", "bad", "orders-api-6c8d9-x2kfp OOMKilled", "container orders-api · orders", "", "OOMKilled", "orders-api-6c8d9-x2kfp"),
-      ev(600, "restart", "warn", "orders-api-6c8d9-x2kfp restart 3×", "container orders-api · orders", "", "", "orders-api-6c8d9-x2kfp"),
-      ev(900, "k8s", "warn", "Pod orders-api-6c8d9-x2kfp BackOff", "Back-off restarting failed container (4×)", "", "BackOff", "orders-api-6c8d9-x2kfp"),
+      ev(600, "terminated", "bad", "orders-api-6c8d97b5f4-x2kfp OOMKilled", "container orders-api · orders", "", "OOMKilled", "orders-api-6c8d97b5f4-x2kfp"),
+      ev(600, "restart", "warn", "orders-api-6c8d97b5f4-x2kfp restart 3×", "container orders-api · orders", "", "", "orders-api-6c8d97b5f4-x2kfp"),
+      ev(900, "k8s", "warn", "Pod orders-api-6c8d97b5f4-x2kfp BackOff", "Back-off restarting failed container (4×)", "", "BackOff", "orders-api-6c8d97b5f4-x2kfp"),
       ev(1450, "anomaly", "warn", "checkout: unusual errors", "+200% against the 24-hour average", "checkout", "errors"),
       ev(1500, "anomaly", "warn", "payments: unusual errors", "+656% against the 24-hour average", "payments", "errors"),
       ev(1795, "k8s", "info", "Deployment payments ScalingReplicaSet", "Scaled up replica set payments-5f7c9 to 3", "", "ScalingReplicaSet"),

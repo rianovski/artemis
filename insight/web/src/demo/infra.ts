@@ -44,7 +44,7 @@ export function kubernetes(params: URLSearchParams) {
       { namespace: "orders", name: "payments", target_kind: "Deployment", target_name: "payments", min: 3, max: 3, current: 3, desired: 5, able_to_scale: true, scaling_active: true, scaling_limited: true },
     ],
     issues: [
-      { namespace: "orders", pod: "orders-api-6c8d9-x2kfp", container: "orders-api", state: "waiting", reason: "CrashLoopBackOff", at: iso(now() - 900), exit_code: 137 },
+      { namespace: "orders", pod: "orders-api-6c8d97b5f4-x2kfp", container: "orders-api", state: "waiting", reason: "CrashLoopBackOff", at: iso(now() - 900), exit_code: 137 },
       { namespace: "catalog", pod: "reindex-search-29012-q8x2c", container: "reindex", state: "terminated", reason: "Error", at: iso(now() - 6900), exit_code: 1 },
     ],
     rightsizing: w.pods.map((p) => ({
@@ -52,7 +52,7 @@ export function kubernetes(params: URLSearchParams) {
       memory_request_bytes: 384 * 1048576, memory_limit_bytes: p.memory_limit_bytes, memory_peak_bytes: p.memory_bytes,
       cpu_advice: advice(0.5, 1, p.cpu_cores), memory_advice: advice(384 * 1048576, p.memory_limit_bytes, p.memory_bytes),
     })),
-    oom_killed: 1, crash_looping: 1, oom_events: [{ namespace: "orders", pod: "orders-api-6c8d9-x2kfp", container: "orders-api", kills: 14 }],
+    oom_killed: 1, crash_looping: 1, oom_events: [{ namespace: "orders", pod: "orders-api-6c8d97b5f4-x2kfp", container: "orders-api", kills: 14 }],
   };
 }
 
