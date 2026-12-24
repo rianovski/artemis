@@ -4346,3 +4346,18 @@ button.obs-act-seek:hover { background: var(--bg-secondary); }
   .observability .obs-coverage-cells > button { width: 22px; height: 22px; }
 }
 @media (prefers-reduced-motion: reduce) { .observability .obs-coverage-cells > button { animation: none; transition: none; } }
+
+/* Tabs with a tool at their right end; the tool wraps under them when there is no room. */
+.obs-tabs-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.obs-tabs-row > :first-child { flex: 1 1 420px; min-width: 0; }
+.obs-flow-table th, .obs-flow-table td { padding-inline: 6px; }
+.obs-flow-table th:first-child, .obs-flow-table td:first-child { padding-left: 14px; }
+.obs-flow-table td.num { white-space: nowrap; }
+
+/* A log line on a phone is one block: no stripe or marker per cell, no line for a trace it does not have. */
+@media (max-width: 599px) {
+  .observability .obs-log-table.obs-log-table tbody tr.obs-log-row.obs-log-row:nth-child(n) > td:nth-child(n) { background: none; box-shadow: none; }
+  .observability .obs-log-table.obs-log-table tr.obs-log-row > td.obs-log-trace:not(:has(button, a)) { display: none; }
+}
+/* The room kept for the star is beside the preview; the name below it uses the whole card. */
+.obs-dash-open > .obs-dash-preview ~ * { margin-right: -28px; }

@@ -130,11 +130,13 @@ export function TraceExplorer({ api, workspace, range, tick, onTrace }: TabProps
         <Segmented label="Search for" value={mode} onChange={(m) => setState({ ...state, mode: m })} options={[["spans", "Spans"], ["traces", "Traces"]]} />
         <QueryBar value={search} onSubmit={setSearch} facets={suggestionsFrom(list, ["duration", "operation", "pod", "namespace", "trace_id"])} placeholder="service:orders status:error duration:>200ms" />
       </div>
-      <div className="obs-trace-searchfor"><SavedViewsBar api={api} workspace={workspace} page="traces" state={state} onApply={setState} /></div>
       {facets.error && <p className="notice error">{facets.error === "invalid search" ? "The search could not be read. Example: service:orders -status:error duration:>100ms" : facets.error}</p>}
       {(facets.data?.capped || facets.data?.covered_from) && <p className="muted">{cappedNote(facets.data.capped, "Facet counts") ?? "Facet counts"} <CoverageChip coveredFrom={facets.data.covered_from} /></p>}
       {facetsPending && <p className="muted">Still counting {facetsPending.join(", ")}…</p>}
-      <Tabs value={viz} onChange={(v) => setState({ ...state, viz: v })} label="Visualization" tabs={[["list", "List"], ...(mode === "traces" ? [["map", "Flow Map"] as [TraceViz, string]] : []), ["timeseries", "Timeseries"], ["toplist", "Top List"], ["table", "Table"]]} />
+      <div className="obs-tabs-row">
+        <Tabs value={viz} onChange={(v) => setState({ ...state, viz: v })} label="Visualization" tabs={[["list", "List"], ...(mode === "traces" ? [["map", "Flow Map"] as [TraceViz, string]] : []), ["timeseries", "Timeseries"], ["toplist", "Top List"], ["table", "Table"]]} />
+        <SavedViewsBar api={api} workspace={workspace} page="traces" state={state} onApply={setState} />
+      </div>
       {viz === "map" && mode === "traces" ? <TraceFlowTab api={api} workspace={workspace} range={range} tick={tick} search={search} onService={addService} />
         : viz !== "list" && viz !== "map" ? <TraceSeries api={api} workspace={workspace} range={range} tick={tick} search={search} viz={viz} groupBy={state.group_by ?? "resource.service.name"} measure={state.measure ?? "count"}
           onGroup={(g) => setState({ ...state, group_by: g })} onMeasure={(m) => setState({ ...state, measure: m })} />
@@ -238,7 +240,7 @@ function TraceList({ api, workspace, range, tick, search, onTrace }: TabProps & 
       </header>
       <div className="table-wrap obs-phone-cards-wrap"><table className="obs-trace-table obs-phone-cards">
         <colgroup><col className="is-status" /><col className="is-date" /><col className="is-service" /><col /><col className="is-num" /><col className="is-spans" /><col className="is-break" /></colgroup>
-        <thead><tr><th aria-label="Status"></th><SortHeader id="start" label="Date" sort={sort} dir={dir} onSort={onSort} /><ServiceHeader label="Root service" prefix={prefix} /><th>Resource</th><SortHeader id="duration_ms" label="Duration" className="num" sort={sort} dir={dir} onSort={onSort} /><SortHeader id="spans" label="Spans" className="num" sort={sort} dir={dir} onSort={onSort} /><th>Latency breakdown</th></tr></thead>
+        <thead><tr><th aria-label="Status"></th><SortHeader id="start" label="Date" sort={sort} dir={dir} onSort={onSort} /><ServiceHeader label="Root service" prefix={prefix} /><th>Resource</th><SortHeader id="duration_ms" label="Duration" className="num" sort={sort} dir={dir} onSort={onSort} /><SortHeader id="spans" label="Spans" className="num" sort={sort} dir={dir} onSort={onSort} /><th title="Which services the time went to">Breakdown</th></tr></thead>
         <tbody>{shownRows.map((t) => <tr key={t.trace_id} data-row-id={t.trace_id} tabIndex={0} onClick={() => onTrace(t.trace_id)} onKeyDown={(e) => { if (e.key === "Enter") onTrace(t.trace_id); }}>
           <td><StatusChip errors={t.errors} /></td><td data-label="Date" className="is-time" title={new Date(t.start).toISOString()}>{stamp(t.start)}</td><td data-label="Root service" title={t.root_service}>{t.root_service ? <ServiceName name={t.root_service} prefix={prefix} language={languages.get(t.root_service) ?? ""} colorOf={colorOf} /> : <span className="muted">-</span>}</td>
           <td data-label="Resource" className="obs-phone-cards-wide" title={t.root_name}><code>{t.root_name || "-"}</code>{t.root_missing && <span className="obs-chip obs-upstream-chip" title="The span that started this trace was not received: the request carried a trace id from a caller outside this workspace (a mobile app, a browser, a service traced elsewhere). The first span received is shown.">from upstream</span>}</td><td data-label="Duration" className="num">{ms(t.duration_ms)}</td><td data-label="Spans" className="num">{t.spans}</td><td data-label="Latency breakdown" className="obs-phone-cards-wide"><LatencyBreakdown services={t.services} colorOf={colorOf} /></td>
@@ -359,11 +361,13 @@ export function LogExplorer({ api, workspace, range, tick, onTrace }: TabProps &
   return <div className="obs-explorer">
     <FacetPanel facets={list} query={parsed} onChange={(next) => setSearch(formatQuery(next))} />
     <div className="obs-explorer-main">
-      <SavedViewsBar api={api} workspace={workspace} page="logs" state={state} onApply={setState} />
       <QueryBar value={search} onSubmit={setSearch} facets={suggestionsFrom(list, ["trace_id", "host"])} placeholder="e.g. service:demo-orders level:error -namespace:kube-system timeout @order_id:42" />
       {facets.error && <p className="notice error">{facets.error === "invalid search" ? "The search could not be read. Example: service:orders level:error timeout" : facets.error}</p>}
       {facetsPending && <p className="muted">Still counting {facetsPending.join(", ")}…</p>}
-      <Tabs value={viz} onChange={(v) => setState({ ...state, viz: v })} label="Visualization" tabs={[["list", "List"], ["patterns", "Patterns"], ["transactions", "Transactions"], ["timeseries", "Timeseries"], ["toplist", "Top List"]]} />
+      <div className="obs-tabs-row">
+        <Tabs value={viz} onChange={(v) => setState({ ...state, viz: v })} label="Visualization" tabs={[["list", "List"], ["patterns", "Patterns"], ["transactions", "Transactions"], ["timeseries", "Timeseries"], ["toplist", "Top List"]]} />
+        <SavedViewsBar api={api} workspace={workspace} page="logs" state={state} onApply={setState} />
+      </div>
       {viz === "list" && <LogList api={api} workspace={workspace} range={range} tick={tick} search={search} onOpen={setOpen} onTrace={onTrace} />}
       {viz === "patterns" && <LogPatternsView api={api} workspace={workspace} range={range} tick={tick} search={search} onTrace={onTrace} onPattern={(p) => setSearch(formatQuery({ ...parsed, text: [parsed.text, p].filter(Boolean).join(" ") }))} />}
       {viz === "transactions" && <LogTransactions api={api} workspace={workspace} range={range} tick={tick} search={search} onTrace={onTrace} />}
