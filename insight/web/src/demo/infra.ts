@@ -5,6 +5,9 @@ import { CLUSTER, SERVICES, WORKSPACE, EDGES, events, hexId, iso, now, rangeOf, 
 const NODES = [1, 2, 3, 4].map((n) => `node-${n}`);
 const GiB = 1073741824;
 
+/** As the API weighs a request (advice in kubernetes.go). */
+const advice = (request: number, limit: number, peak: number) => peak > request || peak > 0.9 * limit ? "under" : peak < 0.3 * request ? "over" : "";
+
 export function kubernetes(params: URLSearchParams) {
   const r = rangeOf(params);
   const w = workloads(params);
@@ -44,10 +47,10 @@ export function kubernetes(params: URLSearchParams) {
       { namespace: "orders", pod: "orders-api-6c8d9-x2kfp", container: "orders-api", state: "waiting", reason: "CrashLoopBackOff", at: iso(now() - 900), exit_code: 137 },
       { namespace: "catalog", pod: "reindex-search-29012-q8x2c", container: "reindex", state: "terminated", reason: "Error", at: iso(now() - 6900), exit_code: 1 },
     ],
-    rightsizing: w.pods.slice(0, 12).map((p, i) => ({
+    rightsizing: w.pods.map((p) => ({
       namespace: p.namespace, pod: p.pod, container: p.owner, cpu_request: 0.5, cpu_limit: 1, cpu_avg: round((p.cpu_cores ?? 0.1) * 0.7, 3), cpu_peak: p.cpu_cores,
-      memory_request_bytes: 256 * 1048576, memory_limit_bytes: p.memory_limit_bytes, memory_peak_bytes: p.memory_bytes,
-      cpu_advice: i % 4 === 0 ? "over" : "", memory_advice: p.reason ? "under" : i % 5 === 1 ? "over" : "",
+      memory_request_bytes: 384 * 1048576, memory_limit_bytes: p.memory_limit_bytes, memory_peak_bytes: p.memory_bytes,
+      cpu_advice: advice(0.5, 1, p.cpu_cores), memory_advice: advice(384 * 1048576, p.memory_limit_bytes, p.memory_bytes),
     })),
     oom_killed: 1, crash_looping: 1, oom_events: [{ namespace: "orders", pod: "orders-api-6c8d9-x2kfp", container: "orders-api", kills: 14 }],
   };

@@ -13,19 +13,21 @@ import type {
   ObsEvents,
   ObsSeries,
   ObsKubernetes,
+  ObsPod,
   ObsRightsize,
   ObsAnomaly,
   ObsWatchdog,
   ObsWorkspace,
 } from "../api/observability.ts";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { EmptyState, NodeRequested, NodeRole, Stat, bytes, millicores, ms, pct, rps, usePageData, LoadError } from "./observabilityShared.tsx";
+import { EmptyState, LimitBar, Stat, bytes, millicores, ms, pct, rps, usePageData, LoadError } from "./observabilityShared.tsx";
 import { formatQuery, matchesQuery, parseQuery, rangeBounds, rangeText, spansDays } from "../domain/observabilityQuery.ts";
 import { FacetPanel, QueryBar, SidePanel, type Facet } from "./observabilityKit.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
 import { EntityLink } from "./observabilityEntity.tsx";
+import { NodeMap } from "./NodeMap.tsx";
 import { containerProblems } from "../domain/containerIssues.ts";
-import { failureSuperseded, jobFailures } from "../domain/k8sPods.ts";
+import { PVC_WARN, failureSuperseded, jobFailures, pvcShare } from "../domain/k8sPods.ts";
 import { Paged } from "../components/Pager.tsx";
 
 // Observability phase 6: Kubernetes explorer, event stream, Watchdog and the
@@ -61,13 +63,14 @@ function useClipped<T>(rows: T[], limit = 10): { shown: T[]; toggle: JSX.Element
   };
 }
 
-export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
+export function KubernetesTab({ api, workspace, range, tick, pods }: TabProps & { pods: ObsPod[] }) {
   const { data, error } = usePageData<ObsKubernetes>(() => api.kubernetes(workspace.cluster, workspace.project, range), [api, workspace.cluster, workspace.project, range, tick]);
   const [onlyAdvice, setOnlyAdvice] = useState(true);
   // Degraded first: the rows worth reading lead a long list.
   const controllers = useMemo(() => [...(data?.controllers ?? [])].sort((a, b) => Number(a.ready >= a.desired) - Number(b.ready >= b.desired)), [data]);
   const clippedControllers = useClipped(controllers);
-  const clippedPvcs = useClipped(data?.pvcs ?? []);
+  const pvcs = useMemo(() => [...(data?.pvcs ?? [])].sort((a, b) => (pvcShare(b) ?? -1) - (pvcShare(a) ?? -1)), [data]);
+  const clippedPvcs = useClipped(pvcs);
   const sizingRows = onlyAdvice ? (data?.rightsizing ?? []).filter((r) => r.cpu_advice || r.memory_advice) : data?.rightsizing ?? [];
   const clippedSizing = useClipped(sizingRows, 15);
   if (error) return <LoadError message={error} />;
@@ -78,7 +81,7 @@ export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
   return <div className="obs-page">
     <div className="card-grid obs-stats">
       <Stat label="Containers with problems" value={String(problems.length)} note={`${data.crash_looping} CrashLoop · ${data.oom_killed} OOMKilled`} state={data.crash_looping || data.oom_killed ? "bad" : problems.length ? "warn" : undefined} />
-      <Stat label="StatefulSets/DaemonSets short" value={String(degraded)} note={`of ${data.controllers.length}`} state={degraded ? "warn" : undefined} />
+      <Stat label="Workloads short of pods" value={String(degraded)} note={`of ${data.controllers.length}`} state={degraded ? "warn" : undefined} />
       <Stat label="Failed jobs" value={String(failedJobs.open)} note={`of ${data.jobs.length} jobs${failedJobs.superseded ? ` · ${failedJobs.superseded} since run fine` : ""}`} state={failedJobs.open ? "warn" : undefined} />
       <Stat label="Needs rightsizing" value={String(data.rightsizing.filter((r) => r.cpu_advice || r.memory_advice).length)} note={rightsizingNote(data.rightsizing)} />
     </div>
@@ -101,23 +104,8 @@ export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
     </div>}
 
     <div className="obs-section">
-      <div className="ui-analytics-section-heading"><div><h3>Nodes</h3><p className="muted">Nodes this workspace's pods run on; "requested" = the CPU/memory requests of the workspace's pods on that node.</p></div></div>
-      <div className="table-wrap ui-analytics-table-shell">
-        <table className="ui-analytics-table obs-table">
-          <thead><tr><th>Node</th><th>Status</th><th>Role</th><th>Version</th><th className="num">CPU requested</th><th className="num">Memory requested</th><th className="num">Pods</th></tr></thead>
-          <tbody>{data.nodes.map((n) => <tr key={n.node}>
-            <td><EntityLink entity={{ kind: "node", name: n.node }} /><small className="muted obs-block">{n.os}</small></td>
-            <td><span className={`obs-chip${n.ready ? "" : " is-bad"}`}>{n.ready ? "Ready" : "NotReady"}</span>
-              {n.pressure.map((p) => <span key={p} className="obs-chip is-warn obs-gap">{p}</span>)}
-              {n.unschedulable && <span className="obs-chip is-warn obs-gap">cordoned</span>}</td>
-            <td><NodeRole roles={n.roles} node={n.node} /></td>
-            <td>{n.kubelet || "-"}</td>
-            <td className="num"><NodeRequested used={n.cpu_requested} total={n.cpu_allocatable} format={(v) => (v === null ? "-" : v.toFixed(2))} /></td>
-            <td className="num"><NodeRequested used={n.memory_requested_bytes} total={n.memory_allocatable_bytes} format={bytes} /></td>
-            <td className="num">{n.pods}</td>
-          </tr>)}</tbody>
-        </table>
-      </div>
+      <div className="ui-analytics-section-heading"><div><h3>Nodes and their pods</h3><p className="muted">Each tile is a pod of this workspace; trouble comes first. The bars are the CPU and memory its pods request of what the node can give.</p></div></div>
+      {!data.nodes.length && !pods.length ? <p className="muted obs-empty">No node has reported yet.</p> : <NodeMap nodes={data.nodes} pods={pods} />}
     </div>
 
       <div className="obs-section">
@@ -133,14 +121,15 @@ export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
         </div>{clippedControllers.toggle}</>}
       </div>
       <div className="obs-section">
-        <div className="ui-analytics-section-heading"><div><h3>PersistentVolumeClaims</h3><p className="muted">Requested size; the agent does not send disk usage yet.</p></div></div>
+        <div className="ui-analytics-section-heading"><div><h3>PersistentVolumeClaims</h3><p className="muted">Fullest first. A volume without a used size is not mounted, or its driver does not report it.</p></div></div>
         {!data.pvcs.length ? <p className="muted obs-empty">None.</p> : <><div className="table-wrap ui-analytics-table-shell">
           <table className="ui-analytics-table obs-table">
-            <thead><tr><th>Namespace</th><th>Name</th><th>Storage class</th><th>Phase</th><th className="num">Size</th></tr></thead>
+            <thead><tr><th>Namespace</th><th>Name</th><th>Storage class</th><th>Phase</th><th className="num">Size</th><th className="num">Used</th></tr></thead>
             <tbody>{clippedPvcs.shown.map((p) => <tr key={`${p.namespace}/${p.name}`}>
               <td><EntityLink entity={{ kind: "namespace", name: p.namespace }} /></td><td className="obs-break">{p.name}</td><td>{p.storage_class || "-"}</td>
               <td><span className={`obs-chip${p.phase && p.phase !== "Bound" ? " is-warn" : ""}`}>{p.phase || "-"}</span></td>
               <td className="num">{bytes(p.requested_bytes)}</td>
+              <td className={`num${(pvcShare(p) ?? 0) >= PVC_WARN ? " is-warn" : ""}`}>{pvcShare(p) === null ? "-" : `${Math.round(pvcShare(p)! * 100)}%`}<LimitBar share={pvcShare(p)} none="Not reported" /></td>
             </tr>)}</tbody>
           </table>
         </div>{clippedPvcs.toggle}</>}
@@ -184,17 +173,15 @@ export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
       </div>
       <div className="table-wrap ui-analytics-table-shell">
         <table className="ui-analytics-table obs-table">
-          <thead><tr><th>Container</th><th className="num">CPU request / limit</th><th className="num">Peak CPU</th><th>CPU</th><th className="num">Suggestion</th><th className="num">Memory request / limit</th><th className="num">Peak memory</th><th>Memory</th><th className="num">Suggestion</th></tr></thead>
+          <thead><tr><th>Container</th><th className="num">CPU request / limit</th><th className="num">Peak CPU</th><th>CPU advice</th><th className="num">Memory request / limit</th><th className="num">Peak memory</th><th>Memory advice</th></tr></thead>
           <tbody>{clippedSizing.shown.map((r) => <tr key={`${r.namespace}/${r.pod}/${r.container}`}>
             <td><code>{r.container}</code><small className="muted obs-block"><EntityLink entity={{ kind: "namespace", name: r.namespace }} /> / <EntityLink entity={{ kind: "pod", namespace: r.namespace, name: r.pod }} code /></small></td>
             <td className="num">{millicores(r.cpu_request)} / {millicores(r.cpu_limit)}</td>
             <td className="num">{millicores(r.cpu_peak)}</td>
-            <td><Advice value={r.cpu_advice} /></td>
-            <td className="num">{r.cpu_advice ? suggested(r, "cpu") : "-"}</td>
+            <td><Advice value={r.cpu_advice} />{r.cpu_advice && <small className="obs-block">request {suggested(r, "cpu")}</small>}</td>
             <td className="num">{bytes(r.memory_request_bytes)} / {bytes(r.memory_limit_bytes)}</td>
             <td className="num">{bytes(r.memory_peak_bytes)}</td>
-            <td><Advice value={r.memory_advice} /></td>
-            <td className="num">{r.memory_advice ? suggested(r, "memory") : "-"}</td>
+            <td><Advice value={r.memory_advice} />{r.memory_advice && <small className="obs-block">request {suggested(r, "memory")}</small>}</td>
           </tr>)}</tbody>
         </table>
       </div>

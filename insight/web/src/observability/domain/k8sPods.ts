@@ -1,6 +1,6 @@
 // The Kubernetes explorer's Pods list: each pod's share of its limits, the
 // status pills (phase, restarted, near a limit) with their counts, and sorting.
-import type { ObsJob, ObsPod, ObsSeries } from "../api/observability.ts";
+import type { ObsJob, ObsPod, ObsPvc, ObsSeries } from "../api/observability.ts";
 
 export const NEAR_LIMIT = 0.9;
 
@@ -75,4 +75,11 @@ export function jobFailures(jobs: readonly ObsJob[]): { open: number; superseded
   const failed = jobs.filter((j) => j.failed > 0);
   const superseded = failed.filter((j) => failureSuperseded(j, jobs)).length;
   return { open: failed.length - superseded, superseded };
+}
+
+// Used against the volume's own capacity, which on a local-path claim is the
+// node's disk. Warn where the monitor's default does.
+export const PVC_WARN = 0.8;
+export function pvcShare(p: ObsPvc): number | null {
+  return p.used_bytes != null && p.capacity_bytes ? p.used_bytes / p.capacity_bytes : null;
 }

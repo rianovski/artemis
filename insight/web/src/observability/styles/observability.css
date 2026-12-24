@@ -4434,3 +4434,26 @@ button.obs-act-seek:hover { background: var(--bg-secondary); }
 .obs-time-chart { display: flex; flex-direction: column; }
 .obs-time-chart > .recharts-responsive-container { flex: 1 0 220px; height: auto !important; }
 .obs-dash-cell-body .obs-time-chart { display: block; }
+
+/* Nodes drawn with their pods as tiles. */
+.obs-nodemap { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--obs-gap); }
+.observability .card.obs-nodecard { display: grid; gap: 8px; align-content: start; padding: 14px; border: 1px solid var(--obs-line); border-radius: var(--radius-md); background: var(--bg-card); box-shadow: var(--shadow-panel); }
+.observability .card.obs-nodecard.is-bad { border-color: color-mix(in srgb, var(--red-500) 55%, var(--obs-line)); }
+.observability .card.obs-nodecard.is-warn { border-color: color-mix(in srgb, var(--amber-500) 55%, var(--obs-line)); }
+.obs-nodecard > header { display: flex; align-items: center; gap: 6px; }
+.obs-nodecard > header strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obs-nodecard > header > .muted { margin-left: auto; white-space: nowrap; font-size: var(--text-xs); }
+.obs-nodecard-share { display: grid; grid-template-columns: 56px minmax(0, 1fr) 36px; align-items: center; gap: 8px; font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.obs-nodecard-share > span:last-child { text-align: right; }
+.obs-nodecard-share .obs-k8s-bar { display: block; width: 100%; margin: 0; }
+.obs-podtiles { display: flex; flex-wrap: wrap; gap: 5px; padding-top: 4px; }
+.observability .obs-podtiles > button { width: 22px; height: 22px; min-height: 0; padding: 0; border: 0; border-radius: 5px; background: var(--neutral-300); cursor: pointer; transition: scale var(--motion-fast); animation: obs-coverage-in 260ms ease-out backwards; }
+.observability .obs-podtiles > button:hover { scale: 1.18; }
+.observability .obs-podtiles > .is-ok, .obs-nodemap-key .is-ok { background: color-mix(in srgb, var(--green-500) 72%, var(--bg-card)); }
+.observability .obs-podtiles > .is-warn, .obs-nodemap-key .is-warn { background: var(--amber-500); }
+.observability .obs-podtiles > .is-bad, .obs-nodemap-key .is-bad { background: var(--red-500); }
+.obs-nodemap-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--text-xs); color: var(--text-secondary); }
+.obs-nodemap-key span { display: inline-flex; align-items: center; gap: 6px; }
+.obs-nodemap-key i { width: 11px; height: 11px; border-radius: 3px; background: var(--neutral-300); }
+@media (max-width: 640px) { .observability .obs-podtiles > button { width: 30px; height: 30px; } }
+@media (prefers-reduced-motion: reduce) { .observability .obs-podtiles > button { animation: none; transition: none; } }
