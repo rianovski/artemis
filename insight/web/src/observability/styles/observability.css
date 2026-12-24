@@ -4531,3 +4531,21 @@ button.obs-metric-tile:hover, button.obs-metric-tile:focus-visible { filter: sat
 @keyframes obs-tile-in { from { opacity: 0; transform: scale(.94); } }
 @keyframes obs-tag-in { from { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .obs-metric-tile, .obs-tag-share-rows i { animation: none; transition: none; } }
+
+/* Processes: who uses each host. */
+.obs-host-shares { padding: 14px 16px; }
+.obs-host-shares-says { margin: 8px 0 12px; font-size: var(--text-sm); }
+.obs-host-shares-rows { display: grid; gap: 8px; }
+.obs-host-shares-rows > div { display: grid; grid-template-columns: minmax(80px, 180px) 1fr 84px; align-items: center; gap: 12px; }
+.obs-host-shares-rows .obs-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.obs-host-shares-rows b { text-align: right; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.obs-host-shares-track { border-radius: 7px; background: color-mix(in srgb, var(--text-secondary) 8%, transparent); }
+.obs-host-shares-bar { display: flex; gap: 2px; height: 28px; transition: width .5s cubic-bezier(.2, .8, .3, 1); transform-origin: left; animation: obs-tag-in .5s cubic-bezier(.2, .8, .3, 1) both; }
+.observability .obs-host-shares-bar > button, .obs-host-shares-bar > i { flex: 1 1 0; min-width: 3px; min-height: 0; padding: 0; border: 0; border-radius: 5px; overflow: hidden; container-type: inline-size; font: 600 var(--text-xs)/28px var(--font-sans, inherit); color: var(--text-primary); background: color-mix(in srgb, var(--tone) 34%, white); transition: flex-grow .5s cubic-bezier(.2, .8, .3, 1), background .16s ease; }
+.observability .obs-host-shares-bar > button { cursor: pointer; box-shadow: inset 0 -3px 0 var(--tone); }
+.observability .obs-host-shares-bar > button:hover, .observability .obs-host-shares-bar > button:focus-visible { background: color-mix(in srgb, var(--tone) 55%, white); }
+.obs-host-shares-bar > i { background: color-mix(in srgb, var(--tone) 16%, white); font-weight: 400; }
+.obs-host-shares-bar span { display: block; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+@container (max-width: 54px) { .obs-host-shares-bar span { display: none; } }
+@media (max-width: 640px) { .obs-host-shares-rows > div { grid-template-columns: 1fr auto; gap: 4px 12px; } .obs-host-shares-track { grid-column: 1 / -1; grid-row: 2; } }
+@media (prefers-reduced-motion: reduce) { .obs-host-shares-bar { animation: none; transition: none; } }

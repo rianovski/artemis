@@ -1,3 +1,4 @@
+import { HostShares } from "./ObservabilityHostShares.tsx";
 import { useMemo, useState } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type {
@@ -200,6 +201,7 @@ export function ProcessesTab({ api, workspace, tick }: TabProps) {
       <Stat label="Most memory" value={bytes(topMemory?.rss_bytes ?? null)} note={topMemory ? `${topMemory.name} on ${topMemory.pod || topMemory.node}` : undefined} />
       <Stat label="Busiest host" value={busiest ? `${(busiest[1] / 100).toFixed(busiest[1] >= 1000 ? 0 : 1)} cores` : "-"} note={busiest ? `${busiest[0]} · used by its listed processes (100% = 1 core)` : undefined} />
     </div>}
+    <HostShares processes={data.processes} onHost={(node) => setState({ ...state, node })} onProgram={(node, q) => setState({ ...state, node, q })} />
     <div className="obs-filter-bar obs-profile-controls">
       <label><span>Host</span>
         <select aria-label="Host" value={state.node ?? ""} onChange={(e) => setState({ ...state, node: e.target.value || undefined })}>

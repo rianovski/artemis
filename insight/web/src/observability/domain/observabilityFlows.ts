@@ -15,9 +15,10 @@ export interface FlowLike {
 /** latency is the request-weighted mean of the pairs; null when none had requests. retransmits and connectFailed sum the pairs that report them, null when none does. */
 export interface GroupedFlow { source: FlowEnd; destination: FlowEnd; sent: number; recv: number; connections: number; pairs: number; requests: number; latency: number | null; retransmits: number | null; connectFailed: number | null }
 
-/** "ns/orders-5c797bb798-zzzth" → "ns/orders"; "ns/kafka-0" → "ns/kafka"; "ns/agent-p4ggz" → "ns/agent". */
+/** "ns/orders-5c797bb798-zzzth" → "ns/orders"; "ns/kafka-0" → "ns/kafka"; "ns/agent-p4ggz" → "ns/agent".
+ * Kubernetes writes its random parts without vowels, 0, 1 and 3, which tells "-gateway-" and "-proxy" in a name from a hash. */
 export function workloadOf(pod: string): string {
-  return pod.replace(/-[a-z0-9]{6,10}-[a-z0-9]{5}$/, "").replace(/-[a-z0-9]{5}$/, "").replace(/-\d+$/, "");
+  return pod.replace(/-(?:[b-df-hj-np-tv-xz2456789]{6,10}|\d{6,10})-[a-z0-9]{5}$/, "").replace(/-(?:[b-df-hj-np-tv-xz2456789]{5}|(?=[a-z]*\d)[a-z0-9]{5})$/, "").replace(/-\d+$/, "");
 }
 
 export function endOf(name: string, kind: string, namespace: string, group: FlowGroup): FlowEnd {
