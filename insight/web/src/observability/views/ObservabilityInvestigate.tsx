@@ -248,8 +248,8 @@ function UsmSortHead({ id, label, f, onFilter, num = true }: { id: UsmSort; labe
 // --- Scorecards ---
 
 const RULE_LABELS: Record<string, string> = {
-  owner: "Owner", runbook: "Runbook", repository: "Repository", tier: "Tier", slo: "1h SLO",
-  logs: "Log", log_traces: "Log ↔ trace", version: "Version", profiling: "Profiling", no_critical_cve: "0 CVE critical",
+  owner: "Owner", runbook: "Runbook", repository: "Repository", tier: "Tier", slo: "SLO, past hour",
+  logs: "Logs", log_traces: "Logs with trace", version: "Version", profiling: "Profiling", no_critical_cve: "No critical CVE",
 };
 const GROUP_LABELS: Record<string, string> = { production: "Production ready", observability: "Observability", security: "Security" };
 

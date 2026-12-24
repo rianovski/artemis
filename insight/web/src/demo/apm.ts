@@ -17,18 +17,32 @@ export function catalog() {
   };
 }
 
-const RULES: Array<[string, string]> = [["owner", "ownership"], ["runbook", "ownership"], ["repository", "ownership"], ["slo", "reliability"], ["traces", "observability"], ["logs", "observability"], ["profiles", "observability"], ["limits", "production"], ["replicas", "production"], ["probes", "production"]];
+// The server's own checks and wording (api/internal/observability/artemis/scorecard.go).
+const RULES: Array<[string, string]> = [
+  ["owner", "production"], ["runbook", "production"], ["repository", "production"], ["tier", "production"], ["slo", "production"],
+  ["logs", "observability"], ["log_traces", "observability"], ["version", "observability"], ["profiling", "observability"],
+  ["no_critical_cve", "security"],
+];
 export function scorecards() {
-  return {
-    generated_at: iso(now()), rules: RULES.map(([id, group]) => ({ id, group })),
-    services: SERVICES.map((s, i) => {
-      const checks = RULES.map(([id, group], j) => {
-        const pass = (i + j * 3) % 7 !== 0 && !(s.name === "notifications" && id === "slo");
-        return { id, group, pass: id === "profiles" && i % 3 === 2 ? null : pass, detail: pass ? "Passes" : id === "slo" ? "No custom SLO target" : id === "limits" ? "1 container has no memory limit" : "Missing" };
-      });
-      return { service: s.name, passed: checks.filter((c) => c.pass).length, known: checks.filter((c) => c.pass !== null).length, checks };
-    }),
-  };
+  const services = SERVICES.map((s, i) => {
+    const errors = s.err / 100;
+    const answer: Record<string, [boolean | null, string]> = {
+      owner: [true, TEAMS[s.namespace] ?? "platform"],
+      runbook: [i % 4 !== 1, ""],
+      repository: [true, ""],
+      tier: [true, TIERS[s.name] ?? "tier-2"],
+      slo: [errors <= 0.005, `${s.err.toFixed(2)}% errors in 1 hour`],
+      logs: [true, `${(180000 - i * 13000).toLocaleString("en-US")} lines in 24 hours`],
+      log_traces: s.name === "notifications" ? [false, "0 lines with a trace id"] : [true, `${(24000 - i * 1700).toLocaleString("en-US")} lines with a trace id`],
+      version: i % 6 === 5 ? [false, ""] : [true, s.name === "payments" ? "v2.14.0" : "v1.8.3"],
+      profiling: [i % 3 !== 2, ""],
+      no_critical_cve: s.name === "web-frontend" ? [null, "workload not found"] : [i % 4 !== 3, i % 4 === 3 ? "1 critical" : "0 critical"],
+    };
+    const checks = RULES.map(([id, group]) => ({ id, group, pass: answer[id][0], detail: answer[id][1] }));
+    return { service: s.name, passed: checks.filter((c) => c.pass).length, known: checks.filter((c) => c.pass !== null).length, checks };
+  });
+  services.sort((a, b) => a.passed / a.known - b.passed / b.known || a.service.localeCompare(b.service));
+  return { workspace: WORKSPACE, generated_at: iso(now()), rules: RULES.map(([id, group]) => ({ id, group })), services };
 }
 
 export function usm(params: URLSearchParams) {
