@@ -17,11 +17,20 @@ function waitText(waiting: number | null, inRate: number | null, outRate: number
   return o?.wait && o.trend === "growing" ? ` A message sent now waits about ${age(o.wait)}, and ${n(o.perMinute)} more pile up every minute.` : "";
 }
 
+/** Queues that hold messages without a reader by design, as the server names them (health_queues.go). */
+const PARKED = /(^|[._:/-])(dlq|dlx|dead|dead[._-]?letters?|errors?|failed|poison|parking([._-]?lot)?|parked|retry|retries|delay|delayed|wait)([._:/-]|\d|$)/i;
+
 /** Queues nobody reads, backlogs growing, redeliveries, Kafka groups falling behind. */
 export function queueFindings(q: Pick<ObsQueues, "rabbitmq" | "kafka">): IntegrationFinding[] {
   const out: IntegrationFinding[] = [];
   for (const r of q.rabbitmq) {
     const name = `${r.queue}${r.vhost && r.vhost !== "/" ? ` (${r.vhost})` : ""}`;
+    if (r.consumers === 0 && PARKED.test(r.queue)) {
+      if (r.ready) out.push({ severity: "info", title: `${name} holds ${n(r.ready)} parked message${r.ready === 1 ? "" : "s"}`,
+        evidence: "A dead-letter, retry or delay queue has no reader by design. In a dead-letter queue each message is one that failed.",
+        steps: ["Read one message to see why it failed.", "Fix the cause, then move the messages back to their queue or drop them."] });
+      continue;
+    }
     if (r.consumers === 0 && ((r.ready ?? 0) > 0 || (r.publish_per_sec ?? 0) > 0)) out.push({ severity: "bad", title: `${name} has no consumer`,
       evidence: `${n(r.ready ?? 0)} messages wait${r.oldest_age_seconds ? `, the oldest for ${age(r.oldest_age_seconds)}` : ""}, and nothing reads them${r.publish_per_sec ? ` while ${r.publish_per_sec.toFixed(1)}/s keep arriving` : ""}.`,
       steps: ["Check that the consuming service is running: its pods, restarts and logs.", "Look for connection or authentication errors to RabbitMQ in its logs.", "If the queue is obsolete, stop publishing to it or delete it."] });

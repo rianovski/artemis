@@ -152,6 +152,10 @@ func (h *ObservabilityHandler) readHealth(base context.Context, ws artemis.Works
 		page, err := h.metrics.Databases(ctx, ws, rng)
 		return func() { in.Databases = page }, err
 	})
+	part("queues", []string{"queue"}, func() (func(), error) {
+		page, err := h.metrics.Queues(ctx, ws, rng)
+		return func() { in.Queues = page }, err
+	})
 	part("dns", []string{"dns"}, func() (func(), error) {
 		page, err := h.metrics.DNSOf(ctx, ws, rng)
 		return func() { in.DNS = page }, err

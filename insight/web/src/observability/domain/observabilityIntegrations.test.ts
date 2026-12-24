@@ -46,3 +46,9 @@ console.log("Observability integrations test: PASS");
 // Busy time is calls x mean, not the slowest or the most called; a statement without both numbers is left out.
 const statement = (query_id: string, calls_per_sec: number | null, mean_ms: number | null) => ({ instance: "db", database: "app", query_id, text: query_id, calls_per_sec, mean_ms, time_share_pct: null, rows_per_call: null });
 assert.deepEqual(busiestStatements([statement("slow", 0.1, 900), statement("often", 400, 1), statement("both", 60, 20), statement("unknown", 5, null)], 2).map((s) => [s.statement.query_id, s.work]), [["both", 1200], ["often", 400]]);
+
+{ // a dead-letter queue has no reader by design
+  const parked = queueFindings({ rabbitmq: [{ ...queue, queue: "orders.dlq", consumers: 0, ready: 12, publish_per_sec: 1 }], kafka: [] });
+  assert.deepEqual(parked.map((f) => [f.severity, f.title]), [["info", "orders.dlq holds 12 parked messages"]]);
+  assert.equal(queueFindings({ rabbitmq: [{ ...queue, queue: "deadline-mails", consumers: 0, ready: 12 }], kafka: [] })[0].severity, "bad");
+}
