@@ -5,8 +5,8 @@
 //! A signal is counted in `artemis_threat_signals_total{namespace, workload,
 //! rule, severity}` and, once per workload, rule and binary in ten minutes,
 //! written as a log line (`source="artemis-threat"`) for the Security page's
-//! signal list. Only binaries' paths leave the agent, never arguments: a
-//! command line can hold a password.
+//! signal list. Only binaries' paths leave the agent (for TD-013 the new
+//! script's), never arguments: a command line can hold a password.
 //!
 //! The baseline stays bounded (0.20.5): a CronJob's runs are one workload,
 //! the CronJob (`cronjob_of`); a workload that ran nothing for two weeks is
@@ -103,6 +103,12 @@ pub const RULES: &[Rule] = &[
         severity: "high",
         baselined: true,
     },
+    Rule {
+        id: "TD-013",
+        title: "New script in a web folder",
+        severity: "high",
+        baselined: false,
+    },
 ];
 
 pub fn rule(id: &str) -> Option<&'static Rule> {
@@ -166,6 +172,19 @@ const WEB_SERVERS: &[&str] = &[
 /// Runtimes that serve the web in a container. On a host they mostly run
 /// scripts (Ansible, cron jobs), so there they do not count.
 const WEB_RUNTIMES: &[&str] = &["node", "nodejs", "php", "ruby", "puma", "perl", "dotnet"];
+/// What serves PHP, JSP and ASP files; `jstart` runs SAP's Java applications.
+const SCRIPT_SERVERS: &[&str] = &[
+    "nginx",
+    "apache2",
+    "httpd",
+    "lighttpd",
+    "caddy",
+    "frankenphp",
+    "php",
+    "php-cgi",
+    "java",
+    "jstart",
+];
 /// What an intruder types first: who am I, where am I, what else is here.
 const INTRUDER_TOOLS: &[&str] = &[
     "id", "whoami", "who", "w", "last", "uname", "hostname", "ifconfig", "ip", "netstat", "ss",
@@ -224,6 +243,22 @@ pub fn origin_of(before: &str, before_origin: &str) -> String {
     } else {
         String::new()
     }
+}
+
+/// A running web server process, for `webfiles`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WebServer {
+    pub pid: u32,
+    pub binary: String,
+    pub namespace: String,
+    pub workload: String,
+    pub pod: String,
+}
+
+/// Whether the program may serve a script someone drops in its folders.
+pub fn serves_scripts(binary: &str) -> bool {
+    let name = base(binary);
+    SCRIPT_SERVERS.contains(&name) || name.starts_with("php-fpm")
 }
 
 /// The file with secrets an argument names.
@@ -419,6 +454,8 @@ pub struct Detector {
     lines_pruned_at: f64,
     pending: VecDeque<Signal>,
     pub dropped: u64,
+    /// Web folders `webfiles` watches, and sites it left out as too large.
+    pub web_folders: (usize, usize),
     evicted_idle: u64,
     evicted_full: u64,
     path: Option<PathBuf>,
@@ -439,6 +476,7 @@ impl Detector {
             lines_pruned_at: 0.0,
             pending: VecDeque::new(),
             dropped: 0,
+            web_folders: (0, 0),
             evicted_idle: 0,
             evicted_full: 0,
             path: None,
@@ -659,44 +697,65 @@ impl Detector {
             })
             .collect();
         for id in fired {
-            let Some(r) = rule(id) else { continue };
-            *self
-                .counts
-                .entry((key.0.clone(), key.1.clone(), r.id))
-                .or_default() += 1;
-            let line_key = (key.0.clone(), key.1.clone(), r.id, e.binary.to_string());
-            match self.last_line.get(&line_key) {
-                Some(at) if now - at < REPEAT_S => continue,
-                None if self.last_line.len() >= MAX_LINE_KEYS => {
-                    // Full: forget keys older than ten minutes, at most once
-                    // a minute; while it stays full, the line is dropped (the
-                    // signal is still counted).
-                    if now - self.lines_pruned_at >= 60.0 {
-                        self.last_line.retain(|_, at| now - *at < REPEAT_S);
-                        self.lines_pruned_at = now;
-                    }
-                    if self.last_line.len() >= MAX_LINE_KEYS {
-                        self.dropped += 1;
-                        continue;
-                    }
-                }
-                _ => {}
-            }
-            self.last_line.insert(line_key, now);
-            if self.pending.len() >= MAX_PENDING {
-                self.dropped += 1;
-                continue;
-            }
-            self.pending.push_back(Signal {
-                rule: r.id,
-                severity: r.severity,
-                namespace: key.0.clone(),
-                workload: key.1.clone(),
-                pod: e.pod.to_string(),
-                binary: e.binary.to_string(),
-                parent: e.parent.to_string(),
-            });
+            self.report(&key, id, e.pod, e.binary, e.parent, now);
         }
+    }
+
+    /// A script that appeared in a web folder (`webfiles`): the line names it
+    /// where other rules name the program, and its web server as the parent.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub fn web_file(&mut self, server: &WebServer, file: &str, now: f64) {
+        let key = (server.namespace.clone(), server.workload.clone());
+        self.report(&key, "TD-013", &server.pod, file, &server.binary, now);
+    }
+
+    /// Counts a signal and queues its line, once in ten minutes per binary.
+    fn report(
+        &mut self,
+        key: &(String, String),
+        id: &'static str,
+        pod: &str,
+        binary: &str,
+        parent: &str,
+        now: f64,
+    ) {
+        let Some(r) = rule(id) else { return };
+        *self
+            .counts
+            .entry((key.0.clone(), key.1.clone(), r.id))
+            .or_default() += 1;
+        let line_key = (key.0.clone(), key.1.clone(), r.id, binary.to_string());
+        match self.last_line.get(&line_key) {
+            Some(at) if now - at < REPEAT_S => return,
+            None if self.last_line.len() >= MAX_LINE_KEYS => {
+                // Full: forget keys older than ten minutes, at most once a
+                // minute; while it stays full, the line is dropped (the
+                // signal is still counted).
+                if now - self.lines_pruned_at >= 60.0 {
+                    self.last_line.retain(|_, at| now - *at < REPEAT_S);
+                    self.lines_pruned_at = now;
+                }
+                if self.last_line.len() >= MAX_LINE_KEYS {
+                    self.dropped += 1;
+                    return;
+                }
+            }
+            _ => {}
+        }
+        self.last_line.insert(line_key, now);
+        if self.pending.len() >= MAX_PENDING {
+            self.dropped += 1;
+            return;
+        }
+        self.pending.push_back(Signal {
+            rule: r.id,
+            severity: r.severity,
+            namespace: key.0.clone(),
+            workload: key.1.clone(),
+            pod: pod.to_string(),
+            binary: binary.to_string(),
+            parent: parent.to_string(),
+        });
     }
 
     pub fn drain(&mut self) -> Vec<Signal> {
@@ -731,6 +790,16 @@ impl Detector {
             "artemis_threat_lines_dropped_total",
             labels!(),
             self.dropped as f64,
+        );
+        out.gauge(
+            "artemis_threat_web_folders",
+            labels!(),
+            self.web_folders.0 as f64,
+        );
+        out.gauge(
+            "artemis_threat_web_sites_too_large",
+            labels!(),
+            self.web_folders.1 as f64,
         );
         // "idle": ran nothing for `forget_s`; "full": the node's cap.
         for (reason, n) in [("idle", self.evicted_idle), ("full", self.evicted_full)] {
@@ -1212,6 +1281,30 @@ mod tests {
         assert_eq!(
             counter(&out, "artemis_threat_signals_total", ("rule", "TD-003")),
             (MAX_LINE_KEYS + 2) as f64
+        );
+    }
+
+    #[test]
+    fn a_new_script_names_the_file_and_its_web_server() {
+        assert!(serves_scripts("/usr/sbin/php-fpm8.2") && serves_scripts("/usr/sbin/nginx"));
+        assert!(!serves_scripts("/usr/bin/node") && !serves_scripts(""));
+        let mut d = Detector::new(100.0);
+        let server = WebServer {
+            pid: 7,
+            binary: "/usr/sbin/php-fpm8.2".into(),
+            namespace: "shop".into(),
+            workload: "web".into(),
+            pod: "web-1".into(),
+        };
+        d.web_file(&server, "/var/www/html/uploads/x.php", 0.0);
+        d.web_file(&server, "/var/www/html/uploads/x.php", 60.0);
+        d.web_file(&server, "/var/www/html/uploads/y.php", 60.0);
+        let lines: Vec<String> = d.drain().iter().map(Signal::line).collect();
+        assert_eq!(lines.len(), 2, "one line per file in ten minutes");
+        assert_eq!(
+            lines[0],
+            "event=threat rule=TD-013 severity=high binary=/var/www/html/uploads/x.php \
+             parent=/usr/sbin/php-fpm8.2 namespace=shop workload=web pod=web-1"
         );
     }
 

@@ -60,6 +60,8 @@ mod threat;
 mod volumes;
 mod vulns;
 mod wakeup;
+#[cfg(target_os = "linux")]
+mod webfiles;
 #[cfg(windows)]
 mod win;
 mod wintext;
@@ -301,6 +303,10 @@ fn run(cfg: Config, once: bool) -> Result<(), String> {
                     if let Ok(mut table) = t.lock() {
                         table.threat = Some(d);
                         table.host = cfg.node.clone();
+                    }
+                    let folders = env_or("ARTEMIS_WEB_FOLDERS", "");
+                    if folders != "off" {
+                        webfiles::start(&host.proc, cfg.vm, &folders, Arc::clone(&t));
                     }
                 }
                 runtime = Some(t)

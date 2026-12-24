@@ -133,7 +133,7 @@ export function SignalPanel({ api, workspace, id, canTriage, startClosing = fals
   };
   const s = data?.signal;
   // The agents' runtime rules report programs; detection rules report log lines.
-  const runtime = Boolean(s?.rule.startsWith("TD-"));
+  const newScript = s?.rule === "TD-013", runtime = Boolean(s?.rule.startsWith("TD-")) && !newScript;
   const header = <div><small className="muted">Signal #{id}{s ? ` · ${s.rule} · ${shownNamespace(s) ? `${s.namespace}/${s.workload}` : s.workload}` : ""}</small>
     <h3 className="obs-panel-title">{s ? s.title : "Security signal"}</h3>
     {s && <div className="obs-chip-row"><SeverityChip severity={s.severity} /><StatusChip signal={s} />{s.assignee && <span className="obs-chip">Assigned to {s.assignee}</span>}</div>}</div>;
@@ -173,7 +173,7 @@ export function SignalPanel({ api, workspace, id, canTriage, startClosing = fals
           </>}
           {named("Users", s.entities.users)}
           {named("Addresses", s.entities.ips)}
-          {named("Requested paths", s.entities.paths)}
+          {named(newScript ? "New files" : "Requested paths", s.entities.paths)}
           {(runtime || s.entities.pods.length > 0) && <><dt>Pods</dt><dd>{s.entities.pods.length ? s.entities.pods.map((p) => <div key={p.name}><EntityLink entity={{ kind: "pod", namespace: s.namespace, name: p.name }} code /> <small className="muted">×{count(p.count)}</small></div>) : "-"}</dd></>}
           {(runtime || s.entities.nodes.length > 0) && <><dt>Nodes</dt><dd>{s.entities.nodes.length ? s.entities.nodes.map((n) => <div key={n.name}><EntityLink entity={{ kind: "node", name: n.name }} /> <small className="muted">×{count(n.count)}</small></div>) : "-"}</dd></>}
         </dl>
@@ -186,7 +186,7 @@ export function SignalPanel({ api, workspace, id, canTriage, startClosing = fals
             {x.line && <small className="muted obs-break">{x.line}</small>}
           </> : x.line && <code className="obs-break">{x.line}</code>}
         </li>)}</ul>}
-        <p className="muted">{(s.samples?.length ?? 0) === 1 ? "The newest detection." : `The newest ${s.samples?.length ?? 0} detections.`} {runtime ? "The agent sends program paths only, never command-line arguments." : "Log lines are cut at 500 characters."}</p>
+        <p className="muted">{(s.samples?.length ?? 0) === 1 ? "The newest detection." : `The newest ${s.samples?.length ?? 0} detections.`} {runtime ? "The agent sends program paths only, never command-line arguments." : newScript ? "The agent sends the file's path only, never its content." : "Log lines are cut at 500 characters."}</p>
       </section>
       {data.rule.check.length > 0 && <section className="obs-section"><h4>What to check</h4><ol className="obs-steps">{data.rule.check.map((x) => <li key={x}>{x}</li>)}</ol></section>}
       {data.rule.contain.length > 0 && <section className="obs-section"><h4>How to contain it</h4><ol className="obs-steps">{data.rule.contain.map((x) => <li key={x}>{x}</li>)}</ol></section>}

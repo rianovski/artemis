@@ -148,3 +148,14 @@ func TestEveryAgentRuleIsExplained(t *testing.T) {
 		t.Errorf("an unknown rule: %+v", r)
 	}
 }
+
+func TestANewScriptIsAFileNotAProgram(t *testing.T) {
+	hit, ok := parseThreatLine(map[string]string{"cluster": "c1", "node": "vm-1", "project": "shop"}, LogEntry{
+		Line: "event=threat rule=TD-013 severity=high binary=/var/www/html/uploads/x.php parent=/usr/sbin/php-fpm8.2 namespace= workload=vm-1 pod="})
+	if !ok || hit.Binary != "" || hit.Parent != "" || len(hit.Paths) != 1 || hit.Paths[0] != "/var/www/html/uploads/x.php" {
+		t.Fatalf("hit %+v %v", hit, ok)
+	}
+	if hit.Line != "file=/var/www/html/uploads/x.php server=/usr/sbin/php-fpm8.2" || siemRuleOf(hit.Rule, "").Why == "" {
+		t.Fatalf("line %q", hit.Line)
+	}
+}

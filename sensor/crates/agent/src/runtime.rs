@@ -441,6 +441,36 @@ impl Table {
         }
     }
 
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    /// The web servers running now whose workload's data is sent.
+    pub fn web_servers(&self) -> Vec<crate::threat::WebServer> {
+        self.processes
+            .iter()
+            .filter(|(_, p)| crate::threat::serves_scripts(&p.binary))
+            .filter_map(|(pid, p)| {
+                let pod = p.pod.clone().unwrap_or_default();
+                let sent = self.vm
+                    || !DENIED_NAMESPACES.contains(&pod.namespace.as_str())
+                        && crate::system::sent(&pod.namespace);
+                sent.then(|| crate::threat::WebServer {
+                    pid: *pid,
+                    binary: p.binary.clone(),
+                    namespace: if self.vm {
+                        String::new()
+                    } else {
+                        pod.namespace
+                    },
+                    workload: if self.vm {
+                        self.host.clone()
+                    } else {
+                        pod.workload
+                    },
+                    pod: if self.vm { String::new() } else { pod.name },
+                })
+            })
+            .collect()
+    }
+
     /// The exported events since the last call, oldest first.
     pub fn drain_lines(&mut self) -> Vec<Line> {
         self.lines.drain(..).collect()

@@ -114,6 +114,12 @@ var SiemRules = []SiemRule{
 		Check:   []string{"Which program was it (the binary)? Is it part of the application?", "Read the other signals of the same workload or host just before.", "Look in the firewall log for connections of this machine that did succeed."},
 		Contain: []string{"Restrict where the workload may connect to with a network policy or a firewall rule.", "Isolate it if the program is not the application's own."},
 		Benign:  "A monitoring or discovery tool, or a service whose many peers were down at once. Close as benign with a suppression."},
+	{ID: "TD-013", Title: "New script in a web folder", Severity: "high", Tactic: "Persistence", TechniqueID: "T1505.003", Technique: "Server Software Component: Web Shell",
+		What:    "A PHP, JSP or ASP file appeared in a folder a web server serves, written by the user the web server itself runs as. Linux only. Changes to files that were already there are not seen, nor are folders for caches and compiled templates, and more than 20 new scripts within a minute count as an update.",
+		Why:     "Releases are normally copied by another user. A script the web server wrote itself is what an upload form or a hole in the application leaves behind: a web shell, open to whoever knows its address.",
+		Check:   []string{"Open the file on the machine, without requesting it through the web server. Does it pass request parameters on to a command or eval?", "Search the web server's access log for the file's name: who requested it, and what did the same address request just before?", "Read the other signals of the same workload or host: commands run by the web server, files read, new connections."},
+		Contain: []string{"Move the file out of the web folder and keep it, with its times, as evidence.", "Stop the web server from running scripts in its upload folders.", "Close the hole it came through and rotate every password and key the application could read."},
+		Benign:  "A content management system that installs a small plugin or updates itself, or a site whose developer uploads as the web server's user."},
 }
 
 // siemRuleOf returns the rule's explanation, or a bare one for an unknown id.
@@ -360,6 +366,13 @@ func parseThreatLine(labels map[string]string, entry LogEntry) (siemHit, bool) {
 	}
 	if hit.Parent == "-" {
 		hit.Parent = ""
+	}
+	// The agent names the new script where other rules name the program, and
+	// the web server as its parent.
+	if hit.Rule == "TD-013" {
+		hit.Paths = []string{hit.Binary}
+		hit.Line = clip("file="+hit.Binary+" server="+hit.Parent, siemLineN)
+		hit.Binary, hit.Parent = "", ""
 	}
 	// A host's own detection names no namespace; its workload is the host.
 	host := hit.Namespace == "" && hit.Workload != "" && hit.Workload == hit.Node
