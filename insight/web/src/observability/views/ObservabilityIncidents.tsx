@@ -4,6 +4,7 @@ import { Icon } from "../components/Icon.tsx";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObsIncident, ObsIncidentChange, ObsIncidentDraft, ObsIncidentEvent, ObsIncidentSeverity, ObsIncidentStatus, ObservabilityApi, ObsWorkspace } from "../api/observability.ts";
 import { SEVERITY_LABEL, SEVERITY_ORDER, STATUS_LABEL, duration, filterIncidents, incidentStats, lasted, sortIncidents, type IncidentFilter } from "../domain/incidents.ts";
+import { IncidentStory } from "./IncidentStory.tsx";
 import { useObsNav } from "./observabilityEntity.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
 import { EmptyCard, LoadError, Stat, usePageData } from "./observabilityShared.tsx";
@@ -139,6 +140,7 @@ function IncidentDetail({ api, workspace, incident, canEdit, now, onChanged }: {
     </div>}
     {error && <div className="notice error" role="alert">{error}</div>}
     {incident.summary && <section className="obs-inc-section"><h5>What is known</h5><p className="obs-inc-summary">{incident.summary}</p></section>}
+    <IncidentStory key={incident.id} api={api} workspace={workspace} incident={incident} now={now} />
     <section className="obs-inc-section">
       <h5>Owner</h5>
       {canEdit ? <form className="obs-inc-assign" onSubmit={(e) => { e.preventDefault(); if (assignee.trim() !== incident.assignee) void change("assign", { assignee: assignee.trim() }); }}>
