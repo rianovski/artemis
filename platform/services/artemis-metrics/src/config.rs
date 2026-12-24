@@ -32,6 +32,10 @@ pub struct Config {
     pub data_dir: PathBuf,
     pub max_inflight_requests: usize,
     pub max_tenant_requests: usize,
+    /// Queries this store evaluates at once; admitted ones past it wait their
+    /// turn. 0, the default, takes one per CPU (3 to 32). A querier has no
+    /// such queue: its queries mostly wait on the ingesters.
+    pub max_running_queries: usize,
     /// Largest remote-write body after decompression; the engine writes it
     /// as several batches. Defaults to `limits.max_batch_bytes`.
     pub max_write_bytes: Option<usize>,
@@ -61,6 +65,16 @@ pub struct Config {
 }
 
 impl Config {
+    /// `max_running_queries`, or what the machine is good for.
+    pub fn running_queries(&self) -> usize {
+        match self.max_running_queries {
+            // More at once answer fewer a second and hold more memory; a third
+            // on a small machine uses the time others wait for the disk.
+            0 => std::thread::available_parallelism().map_or(3, |cpus| cpus.get().clamp(3, 32)),
+            set => set,
+        }
+    }
+
     /// The decoded remote-write body limit.
     pub fn write_bytes(&self) -> usize {
         self.max_write_bytes.unwrap_or(self.limits.max_batch_bytes)
@@ -78,6 +92,7 @@ impl Default for Config {
             data_dir: "data/metrics".into(),
             max_inflight_requests: 8,
             max_tenant_requests: 2,
+            max_running_queries: 0,
             max_write_bytes: None,
             body_timeout_ms: 2_000,
             shutdown_timeout_secs: 15,
@@ -156,6 +171,7 @@ impl Config {
             || self.tenants().len() > 32
             || !(1..=1024).contains(&self.max_inflight_requests)
             || !(1..=self.max_inflight_requests).contains(&self.max_tenant_requests)
+            || self.max_running_queries > 1024
             || self
                 .max_write_bytes
                 .is_some_and(|bytes| !(self.limits.max_batch_bytes..=268_435_456).contains(&bytes))

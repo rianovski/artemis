@@ -108,6 +108,8 @@ admin_bind = "127.0.0.1:9010"
 data_dir = "{directory}/data"
 retention_secs = 86400
 maintenance_interval_secs = 3600
+max_inflight_requests = 256
+max_tenant_requests = 256
 dialect = "{dialect}"
 [cache]
 enabled = false
