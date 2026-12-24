@@ -4,7 +4,9 @@ import { CloudDatabases } from "./ObservabilityAzure.tsx";
 import type {
   ObservabilityApi,
   ObsDatabases,
+  ObsKafkaGroup,
   ObsQueues,
+  ObsRabbitQueue,
   ObsStatement,
   ObsProbe,
   ObsSynthetics,
@@ -17,6 +19,7 @@ import { EmptyState, Sparkline, Stat, TimeChart, bytes, errorState, fixed, ms, p
 import { coverageText, rangeText } from "../domain/observabilityQuery.ts";
 import { DetectedCard } from "./ObservabilityDetected.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
+import { queueOutlook, type QueueOutlook } from "../domain/queueOutlook.ts";
 import { busiestStatements, databaseFindings, kafkaState, queueFindings, rabbitState, sortKafka, sortRabbit, type IntegrationFinding } from "../domain/observabilityIntegrations.ts";
 import { CheckTypeIcon, EngineLogo } from "./dataBrand.tsx";
 import { blankCheck, checkOutages, durationStats, failureLines, probePoints, recentOutages, uptimeSegments, uptimeSummary, probeRowKey, siteSummary, sourceLabel } from "../domain/observabilitySynthetics.ts";
@@ -435,6 +438,24 @@ function PostgresPanel({ api, workspace, range, tick, data, pg, onClose }: { api
 
 // --- Queues ---
 
+/** What arrives over what is read, drawn to one scale, so a gap between them shows. */
+function FlowBars({ inRate, outRate, most, words }: { inRate: number | null; outRate: number | null; most: number; words: [string, string] }) {
+  const short = inRate !== null && outRate !== null && outRate < inRate * .95;
+  const bar = (value: number | null, kind: string, word: string) => <span className={`obs-rates-line is-${kind}`}>
+    <span className="obs-rates-track" aria-hidden="true">{value ? <i style={{ width: `${Math.max(3, value / most * 100)}%` }} /> : null}</span>
+    <b>{rate(value)}</b><small>/s {word}</small></span>;
+  return <span className="obs-rates">{bar(inRate, "in", words[0])}{bar(outRate, short ? "short" : "out", words[1])}</span>;
+}
+
+/** How long a message sent now waits, and where the backlog is heading. */
+function OutlookCell({ o }: { o: QueueOutlook | null }) {
+  if (!o) return <span className="muted">-</span>;
+  if (o.trend === "stopped") return <><strong className="obs-outlook is-bad">Not read</strong>{o.perMinute > 0 && <small className="muted obs-block">+{count(Math.round(o.perMinute))} a minute</small>}</>;
+  if (o.trend === "clear") return <><strong className="obs-outlook is-ok">Right away</strong><small className="muted obs-block">keeping up</small></>;
+  return <><strong className={`obs-outlook${o.trend === "growing" ? " is-warn" : ""}`}>{duration(o.wait)}</strong>
+    <small className="muted obs-block">{o.trend === "growing" ? `▲ ${count(Math.round(o.perMinute))} more a minute` : o.trend === "draining" ? `▼ gone in ${duration(o.clearIn)}` : "not getting shorter"}</small></>;
+}
+
 export function QueuesTab({ api, workspace, range, tick }: TabProps) {
   const { data, error } = usePageData<ObsQueues>(() => api.queues(workspace.cluster, workspace.project, range), [api, workspace.cluster, workspace.project, range, tick]);
   if (error) return <PageError error={error} />;
@@ -443,13 +464,20 @@ export function QueuesTab({ api, workspace, range, tick }: TabProps) {
     <DetectedCard api={api} workspace={workspace} range={range} tick={tick} kind="queue" /></div>;
   const backlog = data.rabbitmq.reduce((sum, q) => sum + (q.ready ?? 0), 0);
   const lag = data.kafka.reduce((sum, g) => sum + (g.lag ?? 0), 0);
+  const rabbitOutlook = (q: ObsRabbitQueue) => queueOutlook(q.ready, q.publish_per_sec, q.deliver_per_sec);
+  const kafkaOutlook = (g: ObsKafkaGroup) => queueOutlook(g.lag, g.produce_per_sec, g.consume_per_sec);
+  const longest = [...data.rabbitmq.map((q) => ({ name: q.queue, wait: rabbitOutlook(q)?.wait ?? 0 })), ...data.kafka.map((g) => ({ name: `${g.group} on ${g.topic}`, wait: kafkaOutlook(g)?.wait ?? 0 }))]
+    .sort((a, b) => b.wait - a.wait)[0];
+  const most = (rates: Array<number | null>) => Math.max(...rates.map((x) => x ?? 0), .001);
+  const rabbitMost = most(data.rabbitmq.flatMap((q) => [q.publish_per_sec, q.deliver_per_sec]));
+  const kafkaMost = most(data.kafka.flatMap((g) => [g.produce_per_sec, g.consume_per_sec]));
   const noConsumer = data.rabbitmq.filter((q) => q.consumers === 0).length + data.kafka.filter((g) => g.members === 0).length;
   return <div className="obs-page">
     <div className="card-grid obs-stats">
       <Stat label="RabbitMQ backlog" value={count(backlog)} note="messages waiting" state={backlog > 1000 ? "warn" : undefined} />
       <Stat label="Kafka lag" value={count(lag)} note="unread messages" state={lag > 1000 ? "warn" : undefined} />
       <Stat label="Without consumers" value={String(noConsumer)} state={noConsumer > 0 ? "bad" : undefined} />
-      <Stat label="Queues & topics" value={String(data.rabbitmq.length + data.kafka.length)} />
+      <Stat label="Longest wait" value={longest && longest.wait >= 5 ? duration(longest.wait) : "None"} note={longest && longest.wait >= 5 ? `${longest.name}, for a message sent now` : "consumers keep up"} state={longest && longest.wait >= 60 ? "warn" : undefined} />
     </div>
     <Attention findings={queueFindings(data)} />
     <div className="obs-chart-grid">
@@ -460,15 +488,14 @@ export function QueuesTab({ api, workspace, range, tick }: TabProps) {
       <div className="ui-analytics-section-heading"><div><h3 className="obs-web-agent-row"><EngineLogo engine="rabbitmq" size={18} />RabbitMQ</h3><p className="muted">Rates from the last 5 minutes.</p></div></div>
       <div className="table-wrap ui-analytics-table-shell">
         <table className="ui-analytics-table obs-table">
-          <thead><tr><th>Instance</th><th>Queue</th><th className="num">Ready</th><th className="num">Unacked</th><th className="num">Consumers</th><th className="num">In/s</th><th className="num">Out/s</th><th className="num">Redeliver/s</th><th className="num">Oldest message</th></tr></thead>
+          <thead><tr><th>Queue</th><th className="num">Ready</th><th className="num">Unacked</th><th className="num">Consumers</th><th>Arriving and delivered</th><th className="num" title="How long a message sent now waits at the present rate">New message waits</th><th className="num">Redeliver/s</th><th className="num">Oldest message</th></tr></thead>
           <tbody>{sortRabbit(data.rabbitmq).map((q) => <tr key={`${q.instance}/${q.vhost}/${q.queue}`} className={`obs-event-row is-${rabbitState(q)}`}>
-            <td>{q.instance}</td>
-            <td><strong>{q.queue}</strong>{q.vhost && q.vhost !== "/" ? <small className="muted"> · {q.vhost}</small> : null}</td>
+            <td><strong>{q.queue}</strong><small className="muted obs-block">{q.instance}{q.vhost && q.vhost !== "/" ? ` · ${q.vhost}` : ""}</small></td>
             <td className={`num${q.ready !== null && q.ready > 1000 ? " is-warn" : ""}`}>{count(q.ready)}</td>
             <td className="num">{count(q.unacked)}</td>
             <td className={`num${q.consumers === 0 ? " is-bad" : ""}`}>{q.consumers === 0 ? <span className="obs-chip is-bad">none</span> : count(q.consumers)}</td>
-            <td className="num">{rate(q.publish_per_sec)}</td>
-            <td className="num">{rate(q.deliver_per_sec)}</td>
+            <td><FlowBars inRate={q.publish_per_sec} outRate={q.deliver_per_sec} most={rabbitMost} words={["in", "out"]} /></td>
+            <td className="num"><OutlookCell o={rabbitOutlook(q)} /></td>
             <td className={`num${q.redeliver_per_sec ? " is-warn" : ""}`}>{rate(q.redeliver_per_sec)}</td>
             <td className="num">{duration(q.oldest_age_seconds)}</td>
           </tr>)}</tbody>
@@ -479,15 +506,14 @@ export function QueuesTab({ api, workspace, range, tick }: TabProps) {
       <div className="ui-analytics-section-heading"><div><h3 className="obs-web-agent-row"><EngineLogo engine="kafka" size={18} />Kafka</h3><p className="muted">Lag per consumer group and topic; rates from the last 5 minutes.</p></div></div>
       <div className="table-wrap ui-analytics-table-shell">
         <table className="ui-analytics-table obs-table">
-          <thead><tr><th>Instance</th><th>Consumer group</th><th>Topic</th><th className="num">Lag</th><th className="num">Members</th><th className="num">Produced/s</th><th className="num">Consumed/s</th></tr></thead>
+          <thead><tr><th>Consumer group</th><th>Topic</th><th className="num">Lag</th><th className="num">Members</th><th>Produced and consumed</th><th className="num" title="How long a message sent now waits at the present rate">New message waits</th></tr></thead>
           <tbody>{sortKafka(data.kafka).map((g) => <tr key={`${g.instance}/${g.group}/${g.topic}`} className={`obs-event-row is-${kafkaState(g)}`}>
-            <td>{g.instance}</td>
-            <td><strong>{g.group}</strong></td>
+            <td><strong>{g.group}</strong><small className="muted obs-block">{g.instance}</small></td>
             <td>{g.topic}</td>
             <td className={`num${g.lag !== null && g.lag > 1000 ? " is-warn" : ""}`}>{count(g.lag)}</td>
             <td className={`num${g.members === 0 ? " is-bad" : ""}`}>{g.members === 0 ? <span className="obs-chip is-bad">none</span> : count(g.members)}</td>
-            <td className="num">{rate(g.produce_per_sec)}</td>
-            <td className="num">{rate(g.consume_per_sec)}</td>
+            <td><FlowBars inRate={g.produce_per_sec} outRate={g.consume_per_sec} most={kafkaMost} words={["in", "out"]} /></td>
+            <td className="num"><OutlookCell o={kafkaOutlook(g)} /></td>
           </tr>)}</tbody>
         </table>
       </div>

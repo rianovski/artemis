@@ -4458,3 +4458,19 @@ button.obs-act-seek:hover { background: var(--bg-secondary); }
 .obs-nodemap-key i { width: 11px; height: 11px; border-radius: 3px; background: var(--neutral-300); }
 @media (max-width: 640px) { .observability .obs-podtiles > button { width: 30px; height: 30px; } }
 @media (prefers-reduced-motion: reduce) { .observability .obs-podtiles > button { animation: none; transition: none; } }
+
+/* Queues: what arrives over what is read, on one scale. */
+.obs-rates { display: grid; gap: 4px; min-width: 190px; }
+.obs-rates-line { display: grid; grid-template-columns: minmax(70px, 1fr) 34px 44px; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.obs-rates-line b { font-weight: 600; text-align: right; }
+.obs-rates-line small { color: var(--text-secondary); white-space: nowrap; }
+.obs-rates-track { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text-secondary) 12%, transparent); overflow: hidden; }
+.obs-rates-track i { display: block; height: 100%; border-radius: 3px; color: var(--accent-color); background: repeating-linear-gradient(90deg, currentColor 0 10px, color-mix(in srgb, currentColor 62%, white) 10px 16px); background-size: 16px 100%; transition: width .5s ease; animation: obs-rates-run 1.6s linear infinite; }
+.obs-rates-line.is-out i { color: var(--green-600, #16a34a); }
+.obs-rates-line.is-short i { color: var(--orange-500, #d97706); animation-duration: 3.2s; }
+@media (max-width: 640px) { .obs-rates { min-width: 0; } .obs-rates-line { grid-template-columns: minmax(40px, 1fr) auto 38px; } }
+@keyframes obs-rates-run { to { background-position: 16px 0; } }
+@media (prefers-reduced-motion: reduce) { .obs-rates-track i { animation: none; } }
+.obs-outlook.is-ok { color: var(--green-700, #15803d); }
+.obs-outlook.is-warn { color: var(--orange-800, #9a3412); }
+.obs-outlook.is-bad { color: var(--red-700, #b91c1c); }

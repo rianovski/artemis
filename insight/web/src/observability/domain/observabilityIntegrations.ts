@@ -2,6 +2,7 @@
 // naming its evidence, worst first, like the host and workload findings.
 
 import type { ObsDatabases, ObsQueues, ObsStatement } from "../api/observability.ts";
+import { queueOutlook } from "./queueOutlook.ts";
 
 export interface IntegrationFinding { severity: "bad" | "warn" | "info"; title: string; evidence: string; steps: string[] }
 
@@ -9,6 +10,12 @@ const rank = { bad: 0, warn: 1, info: 2 };
 const sorted = (out: IntegrationFinding[]) => out.sort((a, b) => rank[a.severity] - rank[b.severity]);
 const n = (v: number) => Math.round(v).toLocaleString("en-GB");
 const age = (s: number) => (s < 120 ? `${Math.round(s)} s` : s < 7200 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`);
+
+/** " A message sent now waits about 2 min, and 960 more pile up every minute." */
+function waitText(waiting: number | null, inRate: number | null, outRate: number | null): string {
+  const o = queueOutlook(waiting, inRate, outRate);
+  return o?.wait && o.trend === "growing" ? ` A message sent now waits about ${age(o.wait)}, and ${n(o.perMinute)} more pile up every minute.` : "";
+}
 
 /** Queues nobody reads, backlogs growing, redeliveries, Kafka groups falling behind. */
 export function queueFindings(q: Pick<ObsQueues, "rabbitmq" | "kafka">): IntegrationFinding[] {
@@ -19,7 +26,7 @@ export function queueFindings(q: Pick<ObsQueues, "rabbitmq" | "kafka">): Integra
       evidence: `${n(r.ready ?? 0)} messages wait${r.oldest_age_seconds ? `, the oldest for ${age(r.oldest_age_seconds)}` : ""}, and nothing reads them${r.publish_per_sec ? ` while ${r.publish_per_sec.toFixed(1)}/s keep arriving` : ""}.`,
       steps: ["Check that the consuming service is running: its pods, restarts and logs.", "Look for connection or authentication errors to RabbitMQ in its logs.", "If the queue is obsolete, stop publishing to it or delete it."] });
     else if ((r.publish_per_sec ?? 0) > (r.deliver_per_sec ?? 0) * 1.2 && (r.ready ?? 0) > 1000) out.push({ severity: "warn", title: `${name} is falling behind`,
-      evidence: `${(r.publish_per_sec ?? 0).toFixed(1)}/s arrive and ${(r.deliver_per_sec ?? 0).toFixed(1)}/s are delivered: ${n(r.ready ?? 0)} wait and the backlog grows.`,
+      evidence: `${(r.publish_per_sec ?? 0).toFixed(1)}/s arrive and ${(r.deliver_per_sec ?? 0).toFixed(1)}/s are delivered: ${n(r.ready ?? 0)} wait and the backlog grows.${waitText(r.ready, r.publish_per_sec, r.deliver_per_sec)}`,
       steps: ["Add consumers or raise their prefetch.", "Check whether each message got slower to process: the consumer's traces and its database."] });
     else if (r.oldest_age_seconds !== null && r.oldest_age_seconds > 600) out.push({ severity: "warn", title: `${name}: oldest message ${age(r.oldest_age_seconds)} old`,
       evidence: "Messages wait longer than ten minutes before anyone takes them.", steps: ["Check the consumer's throughput and errors."] });
@@ -33,7 +40,7 @@ export function queueFindings(q: Pick<ObsQueues, "rabbitmq" | "kafka">): Integra
       evidence: `The consumer group has no running member and ${n(g.lag ?? 0)} messages are unread.`,
       steps: ["Check that the consuming service runs and can reach Kafka.", "Look for rebalancing or authentication errors in its logs."] });
     else if ((g.lag ?? 0) > 1000 && (g.produce_per_sec ?? 0) > (g.consume_per_sec ?? 0) * 1.1) out.push({ severity: "warn", title: `${name} is falling behind`,
-      evidence: `${n(g.lag ?? 0)} messages behind; ${(g.produce_per_sec ?? 0).toFixed(1)}/s produced against ${(g.consume_per_sec ?? 0).toFixed(1)}/s consumed, so the lag grows.`,
+      evidence: `${n(g.lag ?? 0)} messages behind; ${(g.produce_per_sec ?? 0).toFixed(1)}/s produced against ${(g.consume_per_sec ?? 0).toFixed(1)}/s consumed, so the lag grows.${waitText(g.lag, g.produce_per_sec, g.consume_per_sec)}`,
       steps: ["Add members, up to the topic's partition count.", "Check how long each message takes in the consumer's traces."] });
   }
   return sorted(out);
