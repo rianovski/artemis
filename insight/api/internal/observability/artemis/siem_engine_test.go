@@ -110,7 +110,7 @@ func TestSiemBuiltinRulesAreComplete(t *testing.T) {
 		if src.Heavy && r.DefaultOn {
 			t.Fatalf("rule %s reads application logs and is on by default", r.ID)
 		}
-		if r.Kind == siemNewValue && r.valueField == "" && r.valuePattern == nil && r.remote == "" && r.Source != siemAzureSource {
+		if r.Kind == siemNewValue && r.valueField == "" && r.valuePattern == nil && r.remote == "" && !siemReadsAzure(r.Source) {
 			t.Fatalf("new-value rule %s names no value", r.ID)
 		}
 		if got := siemRuleOf(r.ID, "low"); got.Title != r.Title {

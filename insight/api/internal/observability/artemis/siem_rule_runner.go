@@ -31,6 +31,7 @@ type SiemRuleRunner struct {
 	// azure and azureChecks: Azure's activity log and who checked what.
 	azure       siemAzureReader
 	azureChecks azureSelectionReader
+	signIns     siemSignInReader
 }
 
 // siemRuleStore is what the runner needs from Postgres.
@@ -88,7 +89,7 @@ func (r *SiemRuleRunner) Run(ctx context.Context) {
 }
 
 func (r *SiemRuleRunner) engine() *siemEngine {
-	return &siemEngine{logs: r.logs, metrics: r.metrics, exploits: r.exploits, seen: r.store, azure: r.azure}
+	return &siemEngine{logs: r.logs, metrics: r.metrics, exploits: r.exploits, seen: r.store, azure: r.azure, signIns: r.signIns}
 }
 
 // Pass runs every rule that is on somewhere.
@@ -122,9 +123,17 @@ func (r *SiemRuleRunner) Pass(ctx context.Context) error {
 			e.azureTargets = nil
 		}
 	}
+	signIns := false
+	if r.signIns != nil && len(e.azureTargets) > 0 {
+		// Most organisations keep the sign-in log where nobody can read it:
+		// its rules then do not run, rather than fail.
+		if signIns, err = r.signIns.SignInsReady(ctx); err != nil {
+			r.log(ctx, "observability siem: the workspaces with Azure's sign-in log could not be found", err)
+		}
+	}
 	for i := range rules {
 		rule := &rules[i]
-		if rule.Source == siemAzureSource && len(e.azureTargets) == 0 {
+		if rule.Source == siemAzureSource && len(e.azureTargets) == 0 || rule.Source == siemSignInSource && !signIns {
 			continue
 		}
 		st := states[rule.ID]
@@ -219,7 +228,7 @@ func (r *SiemRuleRunner) runRule(ctx context.Context, e *siemEngine, rule *SiemD
 	source := siemRuleSource + rule.ID
 	step := time.Duration(rule.Window) * time.Minute
 	end := now.Add(-lokiIngestDelay)
-	if rule.Source == siemAzureSource {
+	if siemReadsAzure(rule.Source) {
 		end = now.Add(-azureActivityLag)
 	}
 	cursor, err := r.store.SiemCursor(ctx, source)

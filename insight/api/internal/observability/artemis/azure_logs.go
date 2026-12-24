@@ -45,6 +45,8 @@ type AzureLogs struct {
 	links   azureLinks
 	diag    map[string]azureDiag
 	answers map[string]azureAnswer
+	// signIns are the workspaces with Entra's sign-in log (azure_signins.go).
+	signIns azureDiag
 }
 
 // azureLinks are where every App Service's telemetry may be, read from
