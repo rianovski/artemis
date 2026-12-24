@@ -19,7 +19,7 @@ export function statusText(s: Pick<ObsSiemSignal, "status" | "resolution">): str
 
 /** Where a signal came from, by its rule's family (the agent's runtime rules are TD-). */
 export const SIGNAL_SOURCES: Record<string, string> = {
-  TD: "Runtime", SE: "Correlation", SP: "Posture change", SH: "Hosts", SW: "Windows hosts", SN: "Network", SD: "Databases", SA: "Application logs", SC: "Azure activity", CR: "Custom rule",
+  TD: "Runtime", SE: "Correlation", SP: "Posture change", SH: "Hosts", SW: "Windows hosts", SN: "Network", SD: "Databases", SA: "Application logs", SC: "Azure", ER: "SAP", CR: "Custom rule",
 };
 export const signalSource = (rule: string): string => SIGNAL_SOURCES[rule.slice(0, 2)] ?? "Other";
 
@@ -163,9 +163,33 @@ export function ruleHealth(r: Pick<ObsSiemRuleRow, "enabled" | "state" | "window
   return { tone: "ok", text: "Running", detail: `Last ran ${ago(st.last_ok, now)} ago.` };
 }
 
-/** Built-in rules first in id order, then the workspace's own by title. */
-export function sortRules<T extends Pick<ObsSiemRuleRow, "id" | "title" | "built_in">>(rules: T[]): T[] {
-  return [...rules].sort((a, b) => Number(b.built_in) - Number(a.built_in) || (a.built_in ? a.id.localeCompare(b.id) : a.title.localeCompare(b.title)));
+/** The line colour of a severity: the same red and amber its chip has. */
+export const SEVERITY_LINE: Record<string, string> = { critical: "var(--red-900)", high: "var(--red-500)", medium: "var(--amber-500)", low: "var(--neutral-400)" };
+
+/** Rules with something to triage first, then the ones that fired today; the rest built-in first in id order, then the workspace's own by title. */
+export function sortRules<T extends Pick<ObsSiemRuleRow, "id" | "title" | "built_in" | "open_signals" | "signals_24h">>(rules: T[]): T[] {
+  return [...rules].sort((a, b) => b.open_signals - a.open_signals || b.signals_24h - a.signals_24h || Number(b.built_in) - Number(a.built_in) || (a.built_in ? a.id.localeCompare(b.id) : a.title.localeCompare(b.title)));
+}
+
+/** How one rule's square on the coverage map is drawn. */
+export type RuleCell = "bad" | "warn" | "low" | "problem" | "quiet" | "off";
+
+/** Open signals show in the rule's severity; a rule that is on but not running shows that before "quiet". */
+export function ruleCell(r: Pick<ObsSiemRuleRow, "enabled" | "state" | "window_minutes" | "open_signals" | "severity">, now = Date.now()): RuleCell {
+  if (r.open_signals > 0) { const tone = severityTone(r.severity); return tone === "info" ? "low" : tone; }
+  if (!r.enabled) return "off";
+  const tone = ruleHealth(r, now).tone;
+  return tone === "bad" || tone === "warn" ? "problem" : "quiet";
+}
+
+export interface TacticCoverage<T> { tactic: string; rules: T[]; on: number; open: number }
+
+/** The rules by the attack step they look for, in the order an attack goes; a step no rule looks for is listed empty. */
+export function tacticCoverage<T extends Pick<ObsSiemRuleRow, "tactic" | "enabled" | "open_signals">>(rules: T[], tactics: string[]): Array<TacticCoverage<T>> {
+  return tactics.map((tactic) => {
+    const own = rules.filter((r) => r.tactic === tactic);
+    return { tactic, rules: own, on: own.filter((r) => r.enabled).length, open: own.reduce((sum, r) => sum + r.open_signals, 0) };
+  });
 }
 
 /** The fields the rule list's search matches. */
