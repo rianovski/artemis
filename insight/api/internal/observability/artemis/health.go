@@ -140,6 +140,8 @@ type HealthInputs struct {
 	Databases   *Databases
 	Queues      *Queues
 	DNS         *DNS
+	// Connects are the connections the pods could not open (health_connects.go).
+	Connects *ConnectFailures
 	// Apps are the web and mobile apps people use (health_apps.go).
 	Apps []AppCheck
 	// Deploys is the latest deployments, judged (phase 15.5).
@@ -393,6 +395,14 @@ func (b *healthBuilder) agentSources(out *Health, source func(key, label, unit s
 	if len(in.Apps) > 0 || in.Pending["app"] {
 		apps, found := b.apps()
 		source("app", "Web and mobile apps", "apps", true, apps, found)
+	}
+	// Connections appear once the agent's network capture reports them.
+	if (in.Connects != nil && in.Connects.Pods > 0) || in.Pending["connects"] {
+		pods, found := 0, 0
+		if in.Connects != nil {
+			pods, found = b.connects()
+		}
+		source("connects", "Connections", "pods", true, pods, found)
 	}
 	// DNS appears only once the agent sends it; before that it is not a source.
 	if (in.DNS != nil && in.DNS.Available) || in.Pending["dns"] {
@@ -1236,6 +1246,11 @@ func (b *healthBuilder) hosts() (checked, found int) {
 			found++
 			b.add(e, HealthSignal{Source: "host", Severity: severity, Title: "Disk " + pctText(*h.DiskBusyPct) + " busy",
 				Detail: "its busiest block device has requests queued behind it", Reason: "host_disk_busy", Value: h.DiskBusyPct, View: "hosts"})
+		}
+		if h.RetransPct != nil && *h.RetransPct >= healthRetransPct && h.NetTxBps != nil && *h.NetTxBps >= healthRetransMinBps {
+			found++
+			b.add(e, HealthSignal{Source: "host", Severity: HealthWarning, Title: "Network drops packets: " + pctText(*h.RetransPct) + " sent again",
+				Detail: "every lost packet makes the request behind it wait at least 200 ms", Reason: "host_retrans", Value: h.RetransPct, View: "network"})
 		}
 		if h.CPUPct != nil && *h.CPUPct >= healthCPUWarn {
 			found++

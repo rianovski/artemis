@@ -247,6 +247,10 @@ export function explainSignal(s: HealthSignalLike, e: HealthEntityLike): Explana
       return explainEvent({ kind: "k8s", severity: "warn", title: `${e.name} ${reason}`, detail: s.detail, namespace: e.namespace, reason, object_kind: "Deployment" });
     }
     case "network":
+      if (reason === "connect_failing") {
+        const x = explainMonitor("connect_failures", [{ group: e.name, status }]);
+        return x && { ...x, evidence: `${s.title}: ${s.detail}` };
+      }
       return reason === "dns_failing" ? explainDnsFailing(s, e) : null;
     case "queue": return explainQueue(s, e);
     case "database":
