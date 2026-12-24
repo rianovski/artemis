@@ -143,7 +143,7 @@ export function serviceDetail(params: URLSearchParams) {
     downstream: EDGES.filter(([src]) => src === s.name).map(([, t, k]) => dep(t, k)),
     probes: null, health_checks: null, outgoing_operations: [],
     deployments: [
-      { service: s.name, version: s.name === "payments" ? "v2.14.0" : "v1.8.3", source: "image", at: iso(now() - (s.name === "payments" ? 1800 : 86400 * 2)), first_seen: iso(now() - 1800), last_seen: iso(now()), deployed: true, pods: 3, requests: 120000, error_pct: s.err, p95_ms: s.p95, checked: true, faulty: s.name === "payments", evidence: null },
+      { service: s.name, version: s.name === "payments" ? "v2.14.0" : "v1.8.3", source: "image", at: iso(now() - (s.name === "payments" ? 1800 : 86400 * 2)), first_seen: iso(now() - 1800), last_seen: iso(now()), deployed: s.name === "payments", pods: 3, requests: 120000, error_pct: s.err, p95_ms: s.p95, checked: true, faulty: s.name === "payments", evidence: null },
     ],
     compare: null, heatmap: null,
   };
@@ -367,9 +367,9 @@ export function slos(params: URLSearchParams) {
 export function deployments(params: URLSearchParams) {
   const r = rangeOf(params);
   const versions = SERVICES.flatMap((s) => {
-    const current = { service: s.name, version: s.name === "payments" ? "v2.14.0" : "v1.8.3", first_seen: iso(now() - (s.name === "payments" ? 1800 : 172800)), last_seen: iso(now()), deployed: true, requests: Math.round(s.rps * 3600), error_pct: s.err, p95_ms: s.p95, source: "image", pods: 3 };
+    const current = { service: s.name, version: s.name === "payments" ? "v2.14.0" : "v1.8.3", first_seen: iso(now() - (s.name === "payments" ? 1800 : 172800)), last_seen: iso(now()), deployed: s.name === "payments", requests: Math.round(s.rps * 3600), error_pct: s.err, p95_ms: s.p95, source: "image", pods: 3 };
     return s.name === "payments"
-      ? [current, { ...current, version: "v2.13.2", first_seen: iso(now() - 604800), last_seen: iso(now() - 1790), requests: Math.round(s.rps * 1800), error_pct: 0.9, p95_ms: 410 }]
+      ? [current, { ...current, version: "v2.13.2", deployed: false, first_seen: iso(now() - 604800), last_seen: iso(now() - 1790), requests: Math.round(s.rps * 1800), error_pct: 0.9, p95_ms: 410 }]
       : [current];
   });
   return { workspace: WORKSPACE, range: r.key, generated_at: iso(now()), versions, traffic: [series("v2.14.0", 31, r), series("v2.13.2", 0.01, r)] };

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObsNameCount, ObsRuntimePrograms, ObsRuntimeRow, ObsSecurityOverview, ObsRiskyWorkload, ObsCatalog, ObsClusterFinding, ObsDns, ObsExposure, ObsFindingDecision, ObservabilityApi, ObsFindingState, ObsFindingStatus, ObsImagePlacement, ObsImageRisk, ObsNetwork, ObsPriorityVuln, ObsScanners, ObsSecurity, ObsSecurityCheckDetail, ObsSecurityChecks, ObsSecurityPriorities, ObsSecurityTrend, ObsSecurityWorkload, ObsSeverity, ObsWorkloadFindings, ObsWorkspace } from "../api/observability.ts";
+import { rate as perSecond } from "../domain/rate.ts";
 import { CopyBlock, EmptyCard, EmptyState, Stat, TimeChart, fixed, ms, pct, usePageData, LoadError } from "./observabilityShared.tsx";
 import { Paged } from "../components/Pager.tsx";
 import { rangeText } from "../domain/observabilityQuery.ts";
@@ -724,8 +725,8 @@ function DnsView({ api, workspace, range, tick }: TabProps) {
   const failing = data.pods.filter((p) => (p.error_pct ?? 0) > 0 || (p.timeouts_per_sec ?? 0) > 0).length;
   return <div className="obs-page">
     <div className="card-grid obs-stats">
-      <Stat label="DNS queries" value={`${requests.toFixed(2)}/s`} note={`${data.pods.length} pods`} />
-      <Stat label="No answer" value={`${timeouts.toFixed(2)}/s`} note="no reply within 5 seconds" state={timeouts > 0 ? "warn" : undefined} />
+      <Stat label="DNS queries" value={`${perSecond(requests)}/s`} note={`${data.pods.length} pods`} />
+      <Stat label="No answer" value={`${perSecond(timeouts)}/s`} note="no reply within 5 seconds" state={timeouts > 0 ? "warn" : undefined} />
       <Stat label="Pods with failures" value={String(failing)} state={failing ? "warn" : undefined} />
     </div>
     <div className="table-wrap ui-analytics-table-shell">
@@ -734,10 +735,10 @@ function DnsView({ api, workspace, range, tick }: TabProps) {
         <tbody>{data.pods.map((p) => <tr key={`${p.namespace}/${p.pod}`}>
           <td><EntityLink entity={{ kind: "namespace", name: p.namespace }} /></td>
           <td><EntityLink entity={{ kind: "pod", namespace: p.namespace, name: p.pod }} code /></td>
-          <td className="num">{fixed(p.requests_per_sec, 2)}</td>
+          <td className="num">{perSecond(p.requests_per_sec)}</td>
           <td className={`num${(p.error_pct ?? 0) >= 5 ? " is-bad" : p.error_pct ? " is-warn" : ""}`}>{pct(p.error_pct)}</td>
           <td className="num">{pct(p.nxdomain_pct)}</td>
-          <td className={`num${p.timeouts_per_sec ? " is-warn" : ""}`}>{fixed(p.timeouts_per_sec, 2)}</td>
+          <td className={`num${p.timeouts_per_sec ? " is-warn" : ""}`}>{perSecond(p.timeouts_per_sec)}</td>
           <td className="num">{dnsLatency(p.mean_latency_ms)}</td>
         </tr>)}</tbody>
       </table>
@@ -755,10 +756,10 @@ function PodTraffic({ api, workspace, range, tick }: TabProps) {
   const http5xx = data.http_status.filter((s) => s.name.startsWith("5")).reduce((sum, s) => sum + s.count, 0);
   return <div className="obs-page">
     <div className="card-grid obs-stats">
-      <Stat label="Inbound" value={rate(data.rx_bytes_per_sec)} />
-      <Stat label="Outbound" value={rate(data.tx_bytes_per_sec)} />
-      <Stat label="Interface errors" value={fixed(data.errors_per_sec, 2)} note="per second" state={data.errors_per_sec ? "warn" : undefined} />
-      <Stat label="HTTP captured" value={`${http.toFixed(2)}/s`} note={http ? `${pct((100 * http5xx) / http)} 5xx` : "no SDK, from eBPF"} state={http5xx ? "warn" : undefined} />
+      <Stat label="Inbound" value={perSecond(data.rx_bytes_per_sec)} />
+      <Stat label="Outbound" value={perSecond(data.tx_bytes_per_sec)} />
+      <Stat label="Interface errors" value={perSecond(data.errors_per_sec)} note="per second" state={data.errors_per_sec ? "warn" : undefined} />
+      <Stat label="HTTP captured" value={`${perSecond(http)}/s`} note={http ? `${pct((100 * http5xx) / http)} 5xx` : "no SDK, from eBPF"} state={http5xx ? "warn" : undefined} />
     </div>
     <div className="obs-chart-grid">
       {data.pending?.includes("traffic") ? <><Skeleton lines={5} label="Loading inbound traffic" /><Skeleton lines={5} label="Loading outbound traffic" /></> : <>
@@ -772,9 +773,9 @@ function PodTraffic({ api, workspace, range, tick }: TabProps) {
         <tbody>{data.pods.map((p) => <tr key={`${p.namespace}/${p.pod}`}>
           <td><EntityLink entity={{ kind: "namespace", name: p.namespace }} /></td>
           <td><EntityLink entity={{ kind: "pod", namespace: p.namespace, name: p.pod }} code /></td>
-          <td className="num">{rate(p.rx_bytes_per_sec)}</td>
-          <td className="num">{rate(p.tx_bytes_per_sec)}</td>
-          <td className={`num${p.errors_per_sec ? " is-warn" : ""}`}>{fixed(p.errors_per_sec, 2)}</td>
+          <td className="num">{perSecond(p.rx_bytes_per_sec)}</td>
+          <td className="num">{perSecond(p.tx_bytes_per_sec)}</td>
+          <td className={`num${p.errors_per_sec ? " is-warn" : ""}`}>{perSecond(p.errors_per_sec)}</td>
           <td className="num">{fixed(p.http_rps, 2)}</td>
           <td className={`num${p.http_error_pct ? " is-bad" : ""}`}>{pct(p.http_error_pct)}</td>
           <td className="num">{ms(p.http_mean_ms)}</td>

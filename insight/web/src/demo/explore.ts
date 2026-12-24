@@ -198,13 +198,13 @@ export function mobileFacets() {
 }
 
 const VITALS = [
-  { key: "crash_free", label: "Crash-free sessions", unit: "percent", about: "Sessions that did not crash", good: 99.5, poor: 99, value: 99.57, previous: 99.81 },
+  { key: "anr_rate", label: "ANR rate", unit: "percent", about: "Sessions with an app that stopped answering", good: 0.24, poor: 0.47, value: 0.12, previous: 0.1 },
   { key: "cold_start", label: "Cold start", unit: "ms", about: "Launch to first frame", good: 1000, poor: 2500, value: 1300, previous: 1250 },
   { key: "ttid", label: "Time to initial display", unit: "ms", about: "Screen shown", good: 500, poor: 1000, value: 610, previous: 540 },
   { key: "slow_frames", label: "Slow frames", unit: "percent", about: "Frames over 16 ms", good: 5, poor: 15, value: 7.2, previous: 6.9 },
   { key: "memory", label: "Memory", unit: "mb", about: "Peak memory per session", good: 300, poor: 600, value: 280, previous: 275 },
 ];
-const rate = (v: { value: number; good: number; poor: number; unit: string }) => (v.unit === "percent" && v.good > 50 ? (v.value >= v.good ? "good" : v.value >= v.poor ? "needs_work" : "poor") : v.value <= v.good ? "good" : v.value <= v.poor ? "needs_work" : "poor");
+const rate = (v: { value: number; good: number; poor: number; unit: string }) => (v.value <= v.good ? "good" : v.value <= v.poor ? "needs_work" : "poor");
 
 export function mobileSummary(params: URLSearchParams) {
   const r = rangeOf(params);

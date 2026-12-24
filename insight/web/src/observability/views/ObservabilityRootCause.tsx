@@ -5,7 +5,7 @@ import { Skeleton } from "../components/Skeleton.tsx";
 import { layoutGraph, smoothPath } from "../domain/observabilityGraph.ts";
 import { PEER_KINDS } from "../domain/observabilityPeers.ts";
 import { absoluteRange, rangeBounds } from "../domain/observabilityQuery.ts";
-import { correlate, rootCauseGraph, rootCauseVerdict, spreadChain, type CauseGraph, type CauseNode, type Correlation, type NodeRole, type SpreadStep } from "../domain/observabilityRootCause.ts";
+import { correlate, rootCauseGraph, rootCauseVerdict, spreadChain, storyOf, type CauseGraph, type CauseNode, type Correlation, type NodeRole, type SpreadStep } from "../domain/observabilityRootCause.ts";
 import { useObsNav } from "./observabilityEntity.tsx";
 import { useObsTime } from "./observabilityKit.tsx";
 import { reducedMotion } from "./observabilityLive.tsx";
@@ -98,8 +98,7 @@ function Figure({ icon, label, value, format, note, tone = "neutral", spark, i }
 }
 
 function Figures({ c, graph }: { c: Correlation; graph: CauseGraph | null }) {
-  const begin = [c.firstAlert?.t, c.errorOnset].filter((t): t is number => t != null);
-  const start = begin.length ? Math.min(...begin) : null;
+  const start = c.began;
   const since = start === null ? c.buckets : c.buckets.filter((b) => b.t + c.step > start);
   const errors = since.reduce((s, b) => s + b.errors, 0);
   const blast = graph ? graph.nodes.filter((n) => n.role !== "neighbor").length : null;
@@ -109,7 +108,7 @@ function Figures({ c, graph }: { c: Correlation; graph: CauseGraph | null }) {
   return <div className="obs-rc-figs">
     <Figure i={0} icon="alert" tone="bad" label={start === null ? "Errors in range" : "Errors since it began"} value={errors} format={whole} spark={c.buckets.map((b) => b.errors)} />
     <Figure i={1} icon="topology" tone="warn" label="Blast radius" value={blast} format={(n) => `${Math.round(n)} ${Math.round(n) === 1 ? "node" : "nodes"}`} note={graph?.root ? `from ${short(graph.root.name, 22)}` : undefined} />
-    <Figure i={2} icon="clock" tone="accent" label="Started" value={minutes} format={(n) => (n >= 90 ? `${(n / 60).toFixed(1)} h ago` : `${Math.round(n)} min ago`)} note={start ? new Date(start * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : undefined} />
+    <Figure i={2} icon="clock" tone="accent" label="Started" value={minutes} format={(n) => (c.before ? "Before this range" : n >= 90 ? `${(n / 60).toFixed(1)} h ago` : `${Math.round(n)} min ago`)} note={c.before ? "a longer range shows when" : start ? new Date(start * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : undefined} />
     <Figure i={3} icon="rocket" tone={after === null ? "neutral" : "bad"} label="After release" value={after} format={(n) => (n < 1 ? "<1 min" : `${Math.round(n)} min`)} note={c.suspect ? short(c.suspect.deploy.title, 26) : "no release just before"} />
   </div>;
 }
@@ -383,8 +382,8 @@ export function RootCausePanel({ api, workspace, range, tick, health }: { api: O
     const b = rangeBounds(range, to);
     return b ?? { from: to - 3600, to };
   }, [range, health.generated_at]);
-  const overall = useMemo(() => correlate({ from: bounds.from, to: bounds.to, releases: health.releases, issues: health.issues, errors: errors.data?.issues, logVolume: logs.data?.volume }),
-    [bounds, health.releases, health.issues, errors.data, logs.data]);
+  const overall = useMemo(() => correlate({ from: bounds.from, to: bounds.to, releases: health.releases, issues: health.issues, errors: errors.data?.issues, logVolume: logs.data?.volume, story: storyOf(graph) }),
+    [bounds, health.releases, health.issues, errors.data, logs.data, graph]);
   const timeline = useMemo(() => (focusNode ? correlate({
     from: bounds.from, to: bounds.to, releases: health.releases, issues: health.issues,
     errors: errors.data?.issues, logVolume: logs.data?.volume, focus: { name: focusNode.name, namespace: focusNode.namespace },

@@ -23,6 +23,7 @@ import { blankCheck, checkOutages, durationStats, failureLines, probePoints, rec
 import { CheckDialog, ManageChecks } from "./ObservabilitySyntheticsManage.tsx";
 import { DatabaseDialog, ManageDatabases } from "./ObservabilityDatabasesManage.tsx";
 import type { ObsSyntheticCheck } from "../api/observability.ts";
+import { rate } from "../domain/rate.ts";
 import { Paged } from "../components/Pager.tsx";
 
 
@@ -31,9 +32,6 @@ import { Paged } from "../components/Pager.tsx";
 interface TabProps { api: ObservabilityApi; workspace: ObsWorkspace; range: string; tick: number }
 
 const count = (value: number | null | undefined) => (value === null || value === undefined ? "-" : Math.round(value).toLocaleString("en-GB"));
-
-/** Rates read as whole numbers once they are large: 300/s, not 300.00/s. */
-const rate = (value: number | null | undefined) => (value !== null && value !== undefined && Math.abs(value) >= 100 ? count(value) : fixed(value, 2));
 
 /** What the numbers mean, worst first; nothing when all is well. */
 function Attention({ findings }: { findings: IntegrationFinding[] }) {
@@ -333,7 +331,7 @@ export function DatabasesTab({ api, workspace, range, tick, onOpenAzure, isAdmin
           <td><span className="obs-web-agent-row"><EngineLogo engine={row.engine} />{row.engine}</span></td>
           <td><span className={`obs-chip${row.up ? " is-ok" : " is-bad"}`}>{row.up ? "up" : "down"}</span></td>
           <td className="num">{row.connections}</td>
-          <td className="num">{fixed(row.load, 2)}</td>
+          <td className="num">{rate(row.load)}</td>
           <td className={`num${row.latency !== null && row.latency > 200 ? " is-warn" : ""}`}>{latencyText(row.latency)}</td>
           <td className={`num${row.hit !== null && row.hit < (row.engine === "Redis" ? 80 : 90) ? " is-warn" : ""}`}>{pct(row.hit)}</td>
           <td className="num"><Sparkline points={seriesOf(row.engine === "Redis" ? data.redis_ops : row.engine === "MySQL" ? data.mysql_qps ?? [] : row.engine === "SQL Server" ? data.mssql_batches ?? [] : data.pg_tps, row.instance)} /></td>
@@ -347,12 +345,12 @@ export function DatabasesTab({ api, workspace, range, tick, onOpenAzure, isAdmin
     {rd && <SidePanel label={`Redis ${rd.instance}`} wide={false} onClose={() => setOpen(null)} header={<div><small className="muted obs-web-agent-row"><EngineLogo engine="redis" size={13} />Redis · {rd.namespace || "-"}</small><h3 className="obs-panel-title">{rd.instance}</h3></div>}>
       <div className="obs-page">
         <div className="card-grid obs-stats">
-          <Stat label="Ops/s" value={fixed(rd.ops_per_sec, 2)} />
+          <Stat label="Ops/s" value={rate(rd.ops_per_sec)} />
           <Stat label="Hit ratio" value={pct(rd.hit_pct)} state={rd.hit_pct !== null && rd.hit_pct < 80 ? "warn" : undefined} />
           <Stat label="Memory" value={used(rd.memory_bytes, rd.max_memory_bytes, bytes)} />
-          <Stat label="Clients" value={count(rd.clients)} note={`${fixed(rd.evicted_per_sec, 2)} evicted/s`} />
+          <Stat label="Clients" value={count(rd.clients)} note={`${rate(rd.evicted_per_sec)} evicted/s`} />
         </div>
-        <TimeChart title="Ops/s" series={data.redis_ops.filter((l) => l.name === rd.instance)} rangeKey={data.range} format={(v) => v.toFixed(2)} />
+        <TimeChart title="Ops/s" series={data.redis_ops.filter((l) => l.name === rd.instance)} rangeKey={data.range} format={rate} />
       </div>
     </SidePanel>}
   </div>;
@@ -369,7 +367,7 @@ function PostgresPanel({ api, workspace, range, tick, data, pg, onClose }: { api
     <div className="obs-page">
       <div className="card-grid obs-stats">
         <Stat label="Connections" value={used(pg.connections, pg.max_connections, count)} state={pg.connections !== null && pg.max_connections && pg.connections / pg.max_connections > 0.8 ? "warn" : undefined} />
-        <Stat label="Queries/s" value={fixed(pg.queries_per_sec, 2)} note={mysql ? "statement digests" : `${fixed(pg.tps, 2)} TPS`} />
+        <Stat label="Queries/s" value={rate(pg.queries_per_sec)} note={mysql ? "statement digests" : `${rate(pg.tps)} TPS`} />
         <Stat label="Average latency" value={latencyText(pg.avg_latency_ms)} />
         <Stat label="Cache hit" value={pct(pg.cache_hit_pct)} state={pg.cache_hit_pct !== null && pg.cache_hit_pct < 90 ? "warn" : undefined} />
         {mssql ? <Stat label="Blocked processes" value={count(pg.blocked)} note={`${count(pg.deadlocks)} deadlocks in ${rangeText(data.range)}`} state={pg.deadlocks ? "bad" : pg.blocked ? "warn" : undefined} />
@@ -377,14 +375,14 @@ function PostgresPanel({ api, workspace, range, tick, data, pg, onClose }: { api
           : <Stat label="Locks" value={count(pg.locks)} note={`${count(pg.deadlocks)} deadlocks in ${rangeText(data.range)}`} state={pg.deadlocks ? "bad" : undefined} />}
         <Stat label="Longest transaction" value={duration(pg.longest_tx_seconds)} state={pg.longest_tx_seconds !== null && pg.longest_tx_seconds > 300 ? "warn" : undefined} />
       </div>
-      {mssql ? <TimeChart title="Batch requests/s" hint="batches the server received per second" series={(data.mssql_batches ?? []).filter((l) => l.name === pg.instance)} rangeKey={data.range} format={(v) => v.toFixed(2)} />
-        : mysql ? <TimeChart title="Queries/s" hint="statements the server ran per second" series={(data.mysql_qps ?? []).filter((l) => l.name === pg.instance)} rangeKey={data.range} format={(v) => v.toFixed(2)} />
-        : <TimeChart title="TPS" hint="commits + rollbacks per second" series={data.pg_tps.filter((l) => l.name === pg.instance)} rangeKey={data.range} format={(v) => v.toFixed(2)} />}
+      {mssql ? <TimeChart title="Batch requests/s" hint="batches the server received per second" series={(data.mssql_batches ?? []).filter((l) => l.name === pg.instance)} rangeKey={data.range} format={rate} />
+        : mysql ? <TimeChart title="Queries/s" hint="statements the server ran per second" series={(data.mysql_qps ?? []).filter((l) => l.name === pg.instance)} rangeKey={data.range} format={rate} />
+        : <TimeChart title="TPS" hint="commits + rollbacks per second" series={data.pg_tps.filter((l) => l.name === pg.instance)} rangeKey={data.range} format={rate} />}
       <DatabaseInstanceView api={api} workspace={workspace} range={range} tick={tick} instance={pg.instance} onQuery={setQuery} />
       <section className="obs-section"><h3>{mysql ? "Schemas" : "Databases"} ({databases.length})</h3>
         {!databases.length ? <p className="muted">None.</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
           <thead><tr><th>Database</th><th className="num">Size</th><th className="num">TPS</th><th className="num">Rollback</th></tr></thead>
-          <tbody>{databases.map((db) => <tr key={db.name}><td>{db.name}</td><td className="num">{bytes(db.size_bytes)}</td><td className="num">{fixed(db.tps, 2)}</td>
+          <tbody>{databases.map((db) => <tr key={db.name}><td>{db.name}</td><td className="num">{bytes(db.size_bytes)}</td><td className="num">{rate(db.tps)}</td>
             <td className={`num${db.rollback_pct !== null && db.rollback_pct > 5 ? " is-warn" : ""}`}>{pct(db.rollback_pct)}</td></tr>)}</tbody>
         </table></div>}
       </section>
@@ -393,7 +391,7 @@ function PostgresPanel({ api, workspace, range, tick, data, pg, onClose }: { api
           <thead><tr><th>Query</th><th className="num">Time share</th><th className="num">Average</th><th className="num">Calls/s</th></tr></thead>
           <tbody>{statements.map((st) => <tr key={`${st.database}/${st.query_id}`} className="obs-row-open" onClick={() => setQuery(st)}>
             <td className="obs-clip obs-clip-wide" title={st.text || st.query_id}><code>{st.text || `#${st.query_id}`}</code><small className="muted obs-block">{st.database}</small></td>
-            <td className="num">{pct(st.time_share_pct)}</td><td className="num">{latencyText(st.mean_ms)}</td><td className="num">{fixed(st.calls_per_sec, 3)}</td>
+            <td className="num">{pct(st.time_share_pct)}</td><td className="num">{latencyText(st.mean_ms)}</td><td className="num">{rate(st.calls_per_sec)}</td>
           </tr>)}</tbody>
         </table></div>}
         <p className="muted">Click a query for its samples, waits and explain plan.</p>
@@ -439,7 +437,7 @@ export function QueuesTab({ api, workspace, range, tick }: TabProps) {
             <td className={`num${q.consumers === 0 ? " is-bad" : ""}`}>{q.consumers === 0 ? <span className="obs-chip is-bad">none</span> : count(q.consumers)}</td>
             <td className="num">{rate(q.publish_per_sec)}</td>
             <td className="num">{rate(q.deliver_per_sec)}</td>
-            <td className={`num${q.redeliver_per_sec ? " is-warn" : ""}`}>{fixed(q.redeliver_per_sec, 2)}</td>
+            <td className={`num${q.redeliver_per_sec ? " is-warn" : ""}`}>{rate(q.redeliver_per_sec)}</td>
             <td className="num">{duration(q.oldest_age_seconds)}</td>
           </tr>)}</tbody>
         </table>

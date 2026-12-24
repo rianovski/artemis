@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
+import { rate as perSecond } from "../domain/rate.ts";
 import type { ObservabilityApi, ObsEndpointDetail, ObsPodMetrics, ObsProfile, ObsServiceDetail, ObsSpan, ObsTraceDetail, ObsWorkspace } from "../api/observability.ts";
 import { observationLink } from "../api/observabilityConnections.ts";
 import { absoluteRange, assignColors, clampBounds } from "../domain/observabilityQuery.ts";
@@ -452,7 +453,7 @@ function Metrics({ api, workspace, trace, span }: { api: ObservabilityApi; works
   return <div className="obs-page">
     <p className="muted">{entry ? `Endpoint ${span.name}` : `Service ${span.service}`}, 30 minutes before and after the span.</p>
     <div className="obs-chart-grid is-three">
-      <TimeChart title="Requests/s" series={data.requests} rangeKey={data.range} format={(v) => v.toFixed(2)} />
+      <TimeChart title="Requests/s" series={data.requests} rangeKey={data.range} format={perSecond} />
       <TimeChart title="Error rate" series={errorSeries} rangeKey={data.range} format={(v) => `${v.toFixed(1)}%`} />
       <TimeChart title="Latency" hint="p50 · p95 · p99" series={data.latency} rangeKey={data.range} format={(v) => ms(v)} />
     </div>

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { bucketStep, correlate, onset, rootCauseGraph, rootCauseVerdict, spreadChain, type IssueLike, type MapEdgeLike, type MapNodeLike } from "./observabilityRootCause.ts";
+import { bucketStep, correlate, onset, rootCauseGraph, rootCauseVerdict, spreadChain, storyOf, type IssueLike, type MapEdgeLike, type MapNodeLike } from "./observabilityRootCause.ts";
 
 const T0 = Date.parse("2026-12-16T10:00:00Z") / 1000;
 const iso = (min: number) => new Date((T0 + min * 60) * 1000).toISOString();
@@ -101,4 +101,38 @@ assert.equal(rootCauseGraph(null, []), null);
   assert.deepEqual(steps[2].names, ["api", "web"], "earliest symptom first");
   assert.equal(steps[3].t, T0 + 34 * 60);
   assert.deepEqual(spreadChain(null, null), []);
+}
+
+// correlate: trouble elsewhere, or older than the window, does not start the story
+{
+  const map = { nodes: [node("web", "warn"), node("api", "critical"), node("jobs", "warn")], edges: [edge("web", "api", 8)] };
+  const issues = [
+    issue("jobs-6c8d9-x2kfp", "warning", -300, { entity: { kind: "pod", name: "jobs-6c8d9-x2kfp" } }), issue("mailer", "critical", 5),
+    issue("api-7d9c5b8f6d-abcde", "warning", -2000, { entity: { kind: "pod", name: "api-7d9c5b8f6d-abcde" } }), issue("api", "critical", 34),
+  ];
+  const errors = [{ service: "api", message: "x", http_status: "500", count: 60, points: [{ t: T0 + 2 * 60, v: 1 }, { t: T0 + 32 * 60, v: 30 }] }];
+  const releases = [{ time: iso(28), kind: "deploy", title: "api v2" }, { time: iso(31), kind: "deploy", title: "mailer v9" }];
+  const story = storyOf(rootCauseGraph(map, issues));
+  assert.deepEqual([...story].sort(), ["api", "web"]);
+  const input = { from: T0, to: T0 + 3600, releases, issues, errors };
+  const c = correlate({ ...input, story });
+  assert.equal(c.firstAlert?.t, T0 + 34 * 60, "not the pod that has restarted since yesterday, nor the mailer");
+  assert.equal(c.began, T0 + 32 * 60);
+  assert.equal(c.suspect?.deploy.title, "api v2", "the story's own release, though another shipped later");
+  assert.equal(correlate(input).firstAlert?.who, "mailer", "without a story, the first alert of the window");
+  assert.equal(correlate({ ...input, story, releases: releases.slice(1) }).suspect?.deploy.title, "mailer v9", "another service's release when the story has none");
+
+  // Nothing began in the window: it says so instead of naming the window's start.
+  const old = correlate({ ...input, story, issues: issues.slice(2, 3), errors: [] });
+  assert.deepEqual([old.before, old.began, old.suspect], [true, T0, null]);
+  assert.equal(c.before, false);
+}
+
+// rootCauseGraph: a dependency that is judged failing itself still shows what its caller logs about it
+{
+  const map = { nodes: [node("api", "critical"), node("pay.example.com", "warn", { kind: "external" })], edges: [edge("api", "pay.example.com", 6)] };
+  const g = rootCauseGraph(map, [issue("api", "critical", 34)], [{ service: "api", message: "context deadline exceeded", http_status: "504", count: 9, points: [] }]);
+  assert.equal(g?.root?.name, "pay.example.com");
+  assert.equal(g?.root?.blamedBy?.name, "api");
+  assert.equal(g?.root?.blamedBy?.diagnosis?.title, "Timeout");
 }

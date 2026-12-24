@@ -1,6 +1,7 @@
 import { useContext, useMemo, useState } from "react";
 import { ObsCanManage } from "./ObservabilitySetupGuide.tsx";
 import { setupLink } from "../domain/observabilitySetupCatalog.ts";
+import { rate as perSecond } from "../domain/rate.ts";
 import { traceLabel } from "../domain/traceLabel.ts";
 import { Icon } from "../components/Icon.tsx";
 import { issueTitle } from "../domain/observabilityIssue.ts";
@@ -245,7 +246,7 @@ function RedCharts({ data }: { data: ObsServiceDetail }) {
   const showHeatmap = view === "heatmap" && heatmap !== null;
   const reading = data.pending?.includes("charts");
   return <div className="obs-chart-grid is-three">
-    <TimeChart title="Requests/s" series={data.requests} rangeKey={data.range} format={(v) => v.toFixed(2)} markers={markers} compare={chartCompare(data.compare, "requests")} />
+    <TimeChart title="Requests/s" series={data.requests} rangeKey={data.range} format={perSecond} markers={markers} compare={chartCompare(data.compare, "requests")} />
     {reading ? <Skeleton lines={5} label="Loading the error rate" /> : <TimeChart title="Error rate" series={data.error_pct} rangeKey={data.range} format={(v) => `${v.toFixed(1)}%`} markers={markers} compare={chartCompare(data.compare, "error_pct")} />}
     <div className={`obs-latency-switch${showHeatmap ? " is-wide" : ""}`}>
       {heatmap && <div className="obs-subtabs" role="group" aria-label="Latency view">

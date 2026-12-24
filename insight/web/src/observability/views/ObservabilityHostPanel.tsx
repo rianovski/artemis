@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
+import { rate as perSecond } from "../domain/rate.ts";
 import type { ObservabilityApi, ObsHostDetail, ObsHosts, ObsProcesses, ObsSeries, ObsWorkloads, ObsWorkspace } from "../api/observability.ts";
 import { hostFindings, poolApmLine, type HostFinding, type HostTab } from "../domain/observabilityHost.ts";
 import { workloadOfPod } from "../domain/observabilityEntity.ts";
@@ -14,7 +15,7 @@ type Tab = HostTab;
 type Props = { api: ObservabilityApi; workspace: ObsWorkspace; range: string; tick?: number; host: string; hosts: ObsHosts | null; onClose: () => void };
 
 const rate = (b: number | null) => (b === null ? "-" : b < 1024 ? `${b.toFixed(0)} B/s` : b < 1048576 ? `${(b / 1024).toFixed(1)} KiB/s` : `${(b / 1048576).toFixed(1)} MiB/s`);
-const perSec = (v: number | null) => (v === null ? "-" : v === 0 ? "0" : v < 0.01 ? "<0.01/s" : `${v.toFixed(2)}/s`);
+const perSec = (v: number | null) => (v === null ? "-" : v === 0 ? "0" : `${perSecond(v)}/s`);
 const uptime = (s: number | null) => (s === null ? "-" : s >= 86400 ? `${Math.floor(s / 86400)} d ${Math.floor((s % 86400) / 3600)} h` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`);
 const days = (d: number | null) => (d === null ? "not filling" : d < 1 ? `${Math.max(1, Math.round(d * 24))} h` : `${Math.round(d)} days`);
 const MODE_LABEL: Record<string, string> = { user: "user", system: "system (kernel)", iowait: "I/O wait", steal: "steal (hypervisor)", irq: "interrupts", softirq: "soft interrupts", nice: "low priority" };
