@@ -1,0 +1,671 @@
+{
+ "agent": [
+  {
+   "id": "TD-001",
+   "title": "Interactive shell in a container",
+   "severity": "high",
+   "tactic": "Execution",
+   "technique_id": "T1609",
+   "technique": "Container Administration Command",
+   "what": "A shell started directly by the container runtime with no script to run: someone opened an interactive session, usually with kubectl exec.",
+   "why": "An interactive shell in a running container is how people debug, and also how an attacker with cluster credentials works inside a workload.",
+   "check": [
+    "Find who ran kubectl exec into this pod at that time (Kubernetes audit log, or ask the team).",
+    "Look at what ran after the shell in the same pod: other signals on this workload, its logs.",
+    "Confirm the person had a reason to be inside a production container."
+   ],
+   "contain": [
+    "If nobody owns it, revoke the credentials that can exec into this namespace.",
+    "Delete the pod so it restarts from its image, and keep a copy of its logs first."
+   ],
+   "benign": "An engineer debugging a pod. Close as benign and name the person in a note."
+  },
+  {
+   "id": "TD-002",
+   "title": "Shell started by an application",
+   "severity": "medium",
+   "tactic": "Execution",
+   "technique_id": "T1059.004",
+   "technique": "Command and Scripting Interpreter: Unix Shell",
+   "what": "The application process itself started a shell.",
+   "why": "Applications rarely need a shell; when one appears, the usual causes are command injection or a deserialisation exploit in the application.",
+   "check": [
+    "Read the parent binary: is it the application server?",
+    "Look at the application's logs and traces around that time for unusual requests.",
+    "Check the workload's image for critical vulnerabilities (Security › Vulnerabilities)."
+   ],
+   "contain": [
+    "If unexplained, isolate the workload with a network policy and redeploy from a patched image.",
+    "Rotate any secrets the pod could read."
+   ],
+   "benign": "Some frameworks and entrypoints run helper scripts through sh. Close as benign with a suppression when the parent is a known launcher."
+  },
+  {
+   "id": "TD-003",
+   "title": "Program run from a temporary directory",
+   "severity": "high",
+   "tactic": "Command and Control",
+   "technique_id": "T1105",
+   "technique": "Ingress Tool Transfer",
+   "what": "A program ran from /tmp, /var/tmp, /dev/shm or /run/user.",
+   "why": "Downloaded payloads are dropped and run from writable temporary directories, because images are usually read-only elsewhere.",
+   "check": [
+    "Read the binary path: a random name or a known tool's name?",
+    "Check whether the image's own tooling does this (build tools, package managers, language runtimes unpacking themselves).",
+    "Look for a network tool or shell signal on the same workload just before."
+   ],
+   "contain": [
+    "If it is not the image's own tooling, delete the pod and look for how the file arrived.",
+    "Mount temporary directories noexec where the application allows it."
+   ],
+   "benign": "Tooling such as yarn, npm or JIT runtimes writes and runs helpers under /tmp. Close as benign with a suppression once the binary is recognised."
+  },
+  {
+   "id": "TD-004",
+   "title": "Network tool run in a container",
+   "severity": "medium",
+   "tactic": "Discovery",
+   "technique_id": "T1046",
+   "technique": "Network Service Discovery",
+   "what": "curl, wget, nc, socat, nmap, telnet, tcpdump, ssh or scp ran in a workload that had not run it before.",
+   "why": "Network tools are used to download payloads, scan the cluster's network and move data out.",
+   "check": [
+    "Is this tool part of the application's normal work (health checks, scripts)?",
+    "Look at the pod's network flows at that time for new destinations.",
+    "Look for a shell signal on the same workload just before."
+   ],
+   "contain": [
+    "Restrict egress with a network policy.",
+    "Build the image without these tools when the application does not need them."
+   ],
+   "benign": "Health checks or startup scripts that call curl. Close as benign with a suppression."
+  },
+  {
+   "id": "TD-005",
+   "title": "Package manager run in a container",
+   "severity": "medium",
+   "tactic": "Command and Control",
+   "technique_id": "T1105",
+   "technique": "Ingress Tool Transfer",
+   "what": "apt, yum, dnf, apk, rpm, dpkg, zypper or microdnf ran in a running workload that had not run it before.",
+   "why": "Installing software into a running container drifts it from its image; attackers use package managers to add tools.",
+   "check": [
+    "Did someone install a package while debugging (look for TD-001 on the same workload)?",
+    "Compare the running image with the one in the registry."
+   ],
+   "contain": [
+    "Delete the pod so it restarts from its image.",
+    "Install what the application needs at build time, and use images without a package manager."
+   ],
+   "benign": "An engineer installing a debugging tool. Close as benign and note who."
+  },
+  {
+   "id": "TD-006",
+   "title": "New program in a workload",
+   "severity": "low",
+   "tactic": "Execution",
+   "technique_id": "T1204",
+   "technique": "User Execution",
+   "what": "A program this workload had not run during its learning period ran for the first time.",
+   "why": "A workload usually runs a fixed set of programs; a new one can be a release, or something that should not be there.",
+   "check": [
+    "Was there a deployment of this workload around that time (Deployments)?",
+    "Read the binary path and the parent that started it."
+   ],
+   "contain": [
+    "If it is not explained by a release, treat it like TD-003."
+   ],
+   "benign": "A new version that runs a new helper. Close as benign; the baseline learns it."
+  },
+  {
+   "id": "TD-007",
+   "title": "Program run from memory",
+   "severity": "high",
+   "tactic": "Defense Evasion",
+   "technique_id": "T1620",
+   "technique": "Reflective Code Loading",
+   "what": "A program ran from a memory file or a deleted file, so it exists nowhere on disk.",
+   "why": "Running from memory leaves no file to scan; it is a common way to hide a payload.",
+   "check": [
+    "Read the parent binary that started it.",
+    "Look for network tool or temporary directory signals on the same workload before it."
+   ],
+   "contain": [
+    "Delete the pod, keep its logs, and look for how the code arrived.",
+    "Rotate secrets the pod could read."
+   ],
+   "benign": "Some runtimes re-execute themselves from memory. Close as benign with a suppression once the parent is recognised."
+  },
+  {
+   "id": "TD-008",
+   "title": "Known crypto-miner",
+   "severity": "critical",
+   "tactic": "Impact",
+   "technique_id": "T1496",
+   "technique": "Resource Hijacking",
+   "what": "A program named like a known crypto-miner (xmrig, cpuminer, t-rex and others) ran.",
+   "why": "Miners are the most common payload after a container is compromised; they burn CPU you pay for and show the attacker has code execution.",
+   "check": [
+    "Look at the workload's CPU over the last day.",
+    "Find how it arrived: TD-003, TD-004 or TD-002 on the same workload before it.",
+    "Check the image's critical vulnerabilities."
+   ],
+   "contain": [
+    "Delete the pods now and block egress to mining pools.",
+    "Rotate the workload's secrets and patch what let it in before redeploying."
+   ],
+   "benign": "Almost never benign. Close as a false positive only when the name collides with a legitimate program."
+  },
+  {
+   "id": "TD-009",
+   "title": "Cluster tool run in a container",
+   "severity": "medium",
+   "tactic": "Discovery",
+   "technique_id": "T1613",
+   "technique": "Container and Resource Discovery",
+   "what": "kubectl, helm, crictl, ctr, docker or nerdctl ran inside a workload.",
+   "why": "Cluster tools in an application pod let whoever runs them read and change the cluster with the pod's service account.",
+   "check": [
+    "Is this workload a CI runner, operator or deploy job that needs the tool?",
+    "Check what the pod's service account may do."
+   ],
+   "contain": [
+    "Remove the tool from the image and narrow the service account's RBAC.",
+    "If unexplained, delete the pod and rotate the service account token."
+   ],
+   "benign": "CI runners and deploy jobs. Close as benign with a suppression."
+  }
+ ],
+ "built_in": [
+  {
+   "id": "SE-001",
+   "title": "Several attack techniques on one workload",
+   "severity": "high",
+   "tactic": "Execution",
+   "technique_id": "",
+   "technique": "",
+   "what": "The agent detected two or more different techniques on the same workload within an hour, for example a shell followed by a program run from /tmp.",
+   "why": "One detection can be an odd maintenance task; different techniques in a row look like someone working through an intrusion step by step.",
+   "check": [
+    "Read the samples in order: which program came first and what started it.",
+    "Ask the workload's owners whether anyone was working in its containers at that time.",
+    "Open the workload's other signals for the same hour."
+   ],
+   "contain": [
+    "If nobody can explain it, restart the workload from its image so changes made inside the containers are gone.",
+    "Rotate the secrets the workload can read."
+   ],
+   "benign": "A debugging session where an engineer opened a shell and ran tools by hand.",
+   "kind": "correlation",
+   "source": "threats",
+   "window_minutes": 5,
+   "threshold": 2,
+   "logic": "Two or more different agent detections (not counting new programs) on one workload within 1 hour",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SE-002",
+   "title": "Same detection on many workloads",
+   "severity": "high",
+   "tactic": "Lateral Movement",
+   "technique_id": "T1570",
+   "technique": "Lateral Tool Transfer",
+   "what": "The agent made the same detection on this workload and on two or more other workloads of the cluster within an hour. Each workload gets this signal; the samples say how many others there are.",
+   "why": "Something spreading between workloads, or a compromised image or base image rolled out to several services, looks like this.",
+   "check": [
+    "Filter Signals by this rule to see the workloads in your applications that have it; others on the cluster belong to other teams.",
+    "Check whether the workloads were deployed or restarted together at that time.",
+    "Look for a shared image or base image among the workloads."
+   ],
+   "contain": [
+    "If it is not a known rollout, stop the rollout and roll the workloads back to their previous images."
+   ],
+   "benign": "A new image version that runs a package manager or a shell at start, deployed to several services at once.",
+   "kind": "correlation",
+   "source": "threats",
+   "window_minutes": 5,
+   "threshold": 3,
+   "logic": "One agent detection on 3 or more workloads of a cluster within 1 hour",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SE-003",
+   "title": "Detection on a workload with a known-exploited vulnerability",
+   "severity": "critical",
+   "tactic": "Initial Access",
+   "technique_id": "T1190",
+   "technique": "Exploit Public-Facing Application",
+   "what": "The agent made a detection on a workload whose image carries a vulnerability on the CISA list of known-exploited vulnerabilities.",
+   "why": "Attackers use those vulnerabilities in the wild; a runtime detection on such a workload may be the exploit's first step.",
+   "check": [
+    "Open the workload's vulnerabilities and read the known-exploited ones.",
+    "Match the detection's program and time to the vulnerable component's traffic."
+   ],
+   "contain": [
+    "Update the vulnerable package or image first.",
+    "Restart the workload from a fixed image and rotate its secrets."
+   ],
+   "benign": "A detection unrelated to the vulnerability, for example a scheduled maintenance script.",
+   "kind": "correlation",
+   "source": "threats",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "An agent detection (high or critical) on a workload whose image has a known-exploited vulnerability",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SE-004",
+   "title": "Detection on a workload reachable from outside",
+   "severity": "high",
+   "tactic": "Initial Access",
+   "technique_id": "T1190",
+   "technique": "Exploit Public-Facing Application",
+   "what": "The agent made a detection on a workload that receives connections from the internet or through an ingress.",
+   "why": "A workload others can reach is where an intrusion from outside starts.",
+   "check": [
+    "Look at the requests the workload served just before the detection (its traces and logs).",
+    "Check whether the program in the samples belongs to the application."
+   ],
+   "contain": [
+    "Restart the workload from its image.",
+    "Block the client addresses that sent the requests before the detection."
+   ],
+   "benign": "An application that runs helper programs as part of answering requests.",
+   "kind": "correlation",
+   "source": "threats",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "An agent detection (high or critical) on a workload that receives connections from the internet or through an ingress",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SP-001",
+   "title": "Privileged workload appeared",
+   "severity": "high",
+   "tactic": "Privilege Escalation",
+   "technique_id": "T1611",
+   "technique": "Escape to Host",
+   "what": "A workload now runs privileged, mounts the container runtime socket or a writable host path, shares the host's process namespace or network, or adds a dangerous capability, and did not in the 24 hours before.",
+   "why": "Each of these lets a container reach its node; a new one is either a deliberate change or someone preparing an escape.",
+   "check": [
+    "Find the deployment that changed the workload and who approved it.",
+    "Read the workload's manifest for the setting the check names."
+   ],
+   "contain": [
+    "Roll the workload back to its previous manifest if nobody owns the change."
+   ],
+   "benign": "A new monitoring or storage agent installed on purpose.",
+   "kind": "drift",
+   "source": "posture",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "A workload newly fails AE-001, AE-002, AE-004, AE-005, AE-006 or AE-009 (none of them in the 24 hours before)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SP-002",
+   "title": "Cluster-wide admin access granted",
+   "severity": "high",
+   "tactic": "Persistence",
+   "technique_id": "T1098.006",
+   "technique": "Additional Container Cluster Roles",
+   "what": "A user or service account was bound to cluster-admin, or a cluster role that grants every verb or reads every secret appeared.",
+   "why": "Whoever holds such a role controls the whole cluster; attackers add one to keep their access.",
+   "check": [
+    "Find who created the binding or role and when (the cluster's audit log).",
+    "Check whether a tool install asked for it."
+   ],
+   "contain": [
+    "Delete the binding if nobody owns it, then rotate the subject's credentials."
+   ],
+   "benign": "An operator or CI tool installed with cluster-wide rights on purpose.",
+   "kind": "drift",
+   "source": "posture",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "A cluster-wide object newly fails AE-201, AE-203 or AE-204",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SP-003",
+   "title": "Anonymous access granted",
+   "severity": "critical",
+   "tactic": "Initial Access",
+   "technique_id": "T1078.001",
+   "technique": "Default Accounts",
+   "what": "A role was bound to anonymous or unauthenticated users, beyond the bindings Kubernetes makes itself.",
+   "why": "Anyone who can reach the API server gets the role's rights without signing in.",
+   "check": [
+    "Read the binding's role: what can an anonymous caller do now?",
+    "Find who created the binding."
+   ],
+   "contain": [
+    "Delete the binding."
+   ],
+   "benign": "Rarely; a public health endpoint opened on purpose.",
+   "kind": "drift",
+   "source": "posture",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "A binding newly fails AE-202",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SH-001",
+   "title": "SSH password guessing on a host",
+   "severity": "medium",
+   "tactic": "Credential Access",
+   "technique_id": "T1110",
+   "technique": "Brute Force",
+   "what": "Twenty or more failed SSH logins on one host within 10 minutes.",
+   "why": "Someone is trying passwords; on a host reachable from outside this is common, inside a private network it is not.",
+   "check": [
+    "Read the addresses and user names in the samples.",
+    "Check whether the host accepts passwords at all (it should not)."
+   ],
+   "contain": [
+    "Block the addresses.",
+    "Turn off password logins in sshd_config."
+   ],
+   "benign": "A script or monitoring tool with an expired password retrying.",
+   "kind": "threshold",
+   "source": "hosts",
+   "window_minutes": 10,
+   "threshold": 20,
+   "logic": "20 or more failed SSH logins on one host in 10 minutes",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SH-002",
+   "title": "SSH login after repeated failures",
+   "severity": "high",
+   "tactic": "Credential Access",
+   "technique_id": "T1110.001",
+   "technique": "Password Guessing",
+   "what": "An address that failed to log in over SSH five or more times then logged in within 30 minutes.",
+   "why": "A guessed password looks exactly like this.",
+   "check": [
+    "Ask the account's owner whether they logged in from that address.",
+    "Read what the session did (shell history, sudo, new files)."
+   ],
+   "contain": [
+    "Lock the account and change its password.",
+    "Block the address."
+   ],
+   "benign": "A person who mistyped their password several times.",
+   "kind": "sequence",
+   "source": "hosts",
+   "window_minutes": 5,
+   "threshold": 5,
+   "logic": "5 or more failed SSH logins from one address, then a successful login from it, within 30 minutes",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SH-003",
+   "title": "Root logged in over SSH",
+   "severity": "medium",
+   "tactic": "Initial Access",
+   "technique_id": "T1078.003",
+   "technique": "Local Accounts",
+   "what": "Someone logged in to a host as root over SSH.",
+   "why": "Root logins hide who did what; hosts usually allow only personal accounts and sudo.",
+   "check": [
+    "Find who used the root password or key at that time."
+   ],
+   "contain": [
+    "Set PermitRootLogin no in sshd_config."
+   ],
+   "benign": "An automation that still logs in as root.",
+   "kind": "threshold",
+   "source": "hosts",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "A successful SSH login as root",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SH-004",
+   "title": "Local account created or added to an admin group",
+   "severity": "medium",
+   "tactic": "Persistence",
+   "technique_id": "T1136.001",
+   "technique": "Create Account: Local Account",
+   "what": "A user or group for a person was created on a host (ID 0, or 1000 and up: packages' system accounts are left out), or a user was added to sudo, wheel, admin or docker (as good as root).",
+   "why": "A new local account is a way back in that survives password changes of the real accounts.",
+   "check": [
+    "Find who ran the command (sudo lines just before).",
+    "Check whether a configuration tool manages the host's accounts."
+   ],
+   "contain": [
+    "Remove the account or group membership if nobody owns it."
+   ],
+   "benign": "An administrator adding a colleague.",
+   "kind": "threshold",
+   "source": "hosts",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "A new user or group with ID 0 or 1000 and up, or a user added to sudo, wheel, admin or docker",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SH-005",
+   "title": "New account logging in over SSH",
+   "severity": "low",
+   "tactic": "Initial Access",
+   "technique_id": "T1078",
+   "technique": "Valid Accounts",
+   "what": "An account opened an SSH session on a host where it had not in the last 7 days.",
+   "why": "Stolen credentials are often used on hosts their owner never touches.",
+   "check": [
+    "Ask the account's owner whether they logged in to this host."
+   ],
+   "contain": [
+    "Lock the account if its owner did not log in."
+   ],
+   "benign": "A new team member, or someone covering for a colleague.",
+   "kind": "new_value",
+   "source": "hosts",
+   "window_minutes": 10,
+   "threshold": 1,
+   "logic": "An SSH session for an account not seen on the host in the last 7 days (after 7 days of learning)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SH-006",
+   "title": "New account using sudo",
+   "severity": "medium",
+   "tactic": "Privilege Escalation",
+   "technique_id": "T1548.003",
+   "technique": "Sudo and Sudo Caching",
+   "what": "An account became root with sudo on a host where it had not in the last 7 days.",
+   "why": "Using sudo for the first time on a host is how stolen accounts gain control of it.",
+   "check": [
+    "Ask the account's owner what they ran.",
+    "Read the commands sudo logged just before the session."
+   ],
+   "contain": [
+    "Remove the account from the sudoers if it should not have them."
+   ],
+   "benign": "A new administrator on the host.",
+   "kind": "new_value",
+   "source": "hosts",
+   "window_minutes": 10,
+   "threshold": 1,
+   "logic": "A sudo to root by an account not seen doing so on the host in the last 7 days (after 7 days of learning)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SD-001",
+   "title": "New database user active",
+   "severity": "medium",
+   "tactic": "Persistence",
+   "technique_id": "T1078",
+   "technique": "Valid Accounts",
+   "what": "A database user that had no session on this server in the last 7 days is running queries.",
+   "why": "A user created by an attacker, or credentials used from somewhere new, show up as a new name in the server's sessions.",
+   "check": [
+    "Find who created the user (the server's role list and audit log).",
+    "Read the queries in the samples."
+   ],
+   "contain": [
+    "Disable the user and rotate the passwords of the accounts it could reach."
+   ],
+   "benign": "A new service or a new team member's account.",
+   "kind": "new_value",
+   "source": "databases",
+   "window_minutes": 10,
+   "threshold": 1,
+   "logic": "A session of a database user not seen on the server in the last 7 days (after 7 days of learning)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SA-001",
+   "title": "Burst of failed logins in an application",
+   "severity": "medium",
+   "tactic": "Credential Access",
+   "technique_id": "T1110",
+   "technique": "Brute Force",
+   "what": "An application logged 50 or more failed logins within 10 minutes.",
+   "why": "Password guessing or credential stuffing against the application's own login.",
+   "check": [
+    "Read the user names and addresses in the samples.",
+    "Check whether the failures come from one address or many."
+   ],
+   "contain": [
+    "Rate-limit or block the addresses at the gateway.",
+    "Lock the accounts under attack."
+   ],
+   "benign": "A client with a wrong password retrying in a loop.",
+   "kind": "threshold",
+   "source": "app_logs",
+   "window_minutes": 10,
+   "threshold": 50,
+   "logic": "50 or more failed-login lines from one workload in 10 minutes (off until a workspace turns it on)",
+   "default_on": false,
+   "built_in": true
+  },
+  {
+   "id": "SA-002",
+   "title": "Attack payloads in web requests",
+   "severity": "medium",
+   "tactic": "Initial Access",
+   "technique_id": "T1190",
+   "technique": "Exploit Public-Facing Application",
+   "what": "A workload's access log shows ten or more requests carrying path traversal, SQL injection, script injection or Log4Shell payloads within 10 minutes.",
+   "why": "Someone is trying exploits against the application; a successful one is often followed by a runtime detection.",
+   "check": [
+    "Read the requests and their response codes: did any succeed (2xx)?",
+    "Check the workload's runtime signals for the same hour."
+   ],
+   "contain": [
+    "Block the addresses at the gateway.",
+    "Patch the endpoint if a request succeeded."
+   ],
+   "benign": "A security scan the team runs on purpose.",
+   "kind": "threshold",
+   "source": "app_logs",
+   "window_minutes": 10,
+   "threshold": 10,
+   "logic": "10 or more requests with attack payloads in one workload's access log in 10 minutes (off until a workspace turns it on)",
+   "default_on": false,
+   "built_in": true
+  },
+  {
+   "id": "SA-003",
+   "title": "Web scanner probing",
+   "severity": "low",
+   "tactic": "Reconnaissance",
+   "technique_id": "T1595.003",
+   "technique": "Wordlist Scanning",
+   "what": "A workload's access log shows 20 or more requests for well-known secret or admin paths (/.env, /.git/, /wp-admin, /phpmyadmin …) within 10 minutes.",
+   "why": "Scanners look for files left on web servers; most of it is internet noise, but it shows what is reachable.",
+   "check": [
+    "Check that none of the requests got a 200."
+   ],
+   "contain": [
+    "Block the addresses if they keep coming back."
+   ],
+   "benign": "Internet background noise against any public address.",
+   "kind": "threshold",
+   "source": "app_logs",
+   "window_minutes": 10,
+   "threshold": 20,
+   "logic": "20 or more requests for well-known secret or admin paths in one workload's access log in 10 minutes (off until a workspace turns it on)",
+   "default_on": false,
+   "built_in": true
+  }
+ ],
+ "sources": [
+  {
+   "id": "app_logs",
+   "label": "Application logs",
+   "scope": "workload",
+   "heavy": true,
+   "custom": true
+  },
+  {
+   "id": "processes",
+   "label": "Programs started in containers",
+   "scope": "workload",
+   "heavy": false,
+   "custom": true
+  },
+  {
+   "id": "hosts",
+   "label": "Host logs (journal and log files)",
+   "scope": "host",
+   "heavy": false,
+   "custom": true
+  },
+  {
+   "id": "host_containers",
+   "label": "Docker containers on hosts",
+   "scope": "host",
+   "heavy": false,
+   "custom": true
+  },
+  {
+   "id": "windows",
+   "label": "Windows event log",
+   "scope": "host",
+   "heavy": false,
+   "custom": true
+  },
+  {
+   "id": "databases",
+   "label": "Database sessions",
+   "scope": "database",
+   "heavy": false,
+   "custom": true
+  }
+ ],
+ "tactics": [
+  "Reconnaissance",
+  "Initial Access",
+  "Execution",
+  "Persistence",
+  "Privilege Escalation",
+  "Defense Evasion",
+  "Credential Access",
+  "Discovery",
+  "Lateral Movement",
+  "Collection",
+  "Command and Control",
+  "Exfiltration",
+  "Impact"
+ ]
+}

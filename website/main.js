@@ -91,6 +91,20 @@ near($("weight"), () => show($("weight"), async () => (await import("./weight.js
 near($("cable"), () => show($("cable"), async () => (await import("./cable.js")).createCable($("cable"), $("cable-labels"), () => entered($("cable"), 0.45))));
 near($("archer"), () => show($("archer"), async () => (await import("./archer.js")).createArcher($("archer"), () => entered($("archer"), 0.6))));
 
+// ---- the example break-in: scrolling walks through the steps ----
+
+const trail = $("trail"), steps = [...$("steps").children];
+const pinned = matchMedia("(min-height: 600px)");
+/** 0 at the first step, and the number of steps at the end. Without the pinned stage the whole path is shown. */
+const walked = () => (pinned.matches ? clamp(-trail.getBoundingClientRect().top / (trail.offsetHeight - innerHeight)) * steps.length : steps.length);
+function showStep() {
+  const now = Math.min(steps.length - 1, Math.floor(walked() + 0.06));
+  steps.forEach((step, i) => step.classList.toggle("now", i === now));
+}
+addEventListener("scroll", showStep, { passive: true });
+showStep();
+near($("trail-view"), () => show($("trail-view"), async () => (await import("./trail.js")).createTrail($("trail-view"), $("trail-labels"), walked)));
+
 // ---- product tour ----
 
 const SCREENS = [
@@ -103,6 +117,7 @@ const SCREENS = [
   ["databases", "Know your databases", "Connections, latency and slow queries, with findings that say what to do next.", "Database page with a deadlock finding and suggested steps"],
   ["mobile", "Watch your mobile apps", "Crashes, ANRs, slow starts, failed calls and session replay for Android, iOS and React Native.", "Mobile apps page with crash-free sessions and failed calls"],
   ["security", "Put risk in order", "Vulnerabilities, misconfigurations and threats, ranked by what to do first.", "Security page ranking findings by priority"],
+  ["signals", "Triage attack signals", "Each signal names the rule, the workload or host, and what to check. Assign it, add notes and close it with a reason.", "Signals page listing detections from a web app, a Linux host and a database"],
 ];
 $("tabs").innerHTML = SCREENS.map(([id, name], i) => `<button type="button" role="tab" id="tab-${id}" aria-controls="shot" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${name}</button>`).join("");
 $("shot-text").textContent = SCREENS[0][2];
