@@ -124,6 +124,9 @@ export function NetworkFlowsView({ api, workspace, range, tick }: TabProps) {
     facetOf("destination_kind", "Destination type", (f) => f.destination.kind, KIND_LABELS)];
   const total = rows.reduce((t, f) => ({ sent: t.sent + f.sent, recv: t.recv + f.recv, conns: t.conns + f.connections }), { sent: 0, recv: 0, conns: 0 });
   const external = rows.filter((f) => f.destination.kind === "external").reduce((t, f) => t + f.sent + f.recv, 0);
+  // An agent that does not count them leaves the column out rather than a row of dashes.
+  const hasRetransmits = grouped.some((f) => f.retransmits !== null);
+  const hasFailed = grouped.some((f) => f.connectFailed !== null);
   return <div className="obs-explorer">
     <FacetPanel facets={facets} query={query} onChange={(next) => setState({ ...state, search: formatQuery(next) || undefined })} />
     <div className="obs-explorer-main">
@@ -139,18 +142,17 @@ export function NetworkFlowsView({ api, workspace, range, tick }: TabProps) {
       </div>
       <FlowMap flows={rows} />
       {!rows.length ? <p className="muted obs-empty">No flows match.</p> : <div className="table-wrap ui-analytics-table-shell">
-        <table className="ui-analytics-table obs-table">
-          <thead><tr><th>Source</th><th>Destination</th><th className="num">Sent</th><th className="num">Received</th><th className="num">Connections</th><th className="num">Requests/s</th><th className="num">Latency</th><th className="num">Retransmits/s</th><th className="num">Failed connects/s</th></tr></thead>
+        <table className="ui-analytics-table obs-table obs-flow-table">
+          <thead><tr><th>Source</th><th>Destination</th><th className="num" title="To the destination, and back from it below">Sent / received</th><th className="num" title="Open connections">Conns</th><th className="num" title="Requests per second">Req/s</th><th className="num">Latency</th>{hasRetransmits && <th className="num" title="TCP segments sent again, per second">Resent/s</th>}{hasFailed && <th className="num" title="Connection attempts refused or timed out, per second">Failed/s</th>}</tr></thead>
           <tbody>{rows.map((f) => <tr key={`${f.source.kind}:${f.source.name}→${f.destination.kind}:${f.destination.name}`}>
             <FlowEndCell end={f.source} />
             <FlowEndCell end={f.destination} />
-            <td className="num">{rate(f.sent)}</td>
-            <td className="num">{rate(f.recv)}</td>
+            <td className="num">{rate(f.sent)}<small className="muted obs-block">{rate(f.recv)}</small></td>
             <td className="num">{Math.round(f.connections)}</td>
-            <td className="num">{f.requests ? f.requests.toFixed(2) : "-"}</td>
+            <td className="num">{f.requests ? f.requests.toFixed(f.requests < 10 ? 2 : 0) : "-"}</td>
             <td className={`num${f.latency !== null && f.latency > 500 ? " is-warn" : ""}`}>{f.latency === null ? "-" : f.latency < 1 ? `${f.latency.toFixed(2)} ms` : ms(f.latency)}</td>
-            <td className={`num${f.retransmits ? " is-warn" : ""}`}>{f.retransmits === null ? "-" : f.retransmits < 0.1 && f.retransmits > 0 ? "< 0.1" : f.retransmits.toFixed(1)}</td>
-            <td className={`num${f.connectFailed ? " is-warn" : ""}`}>{f.connectFailed === null ? "-" : f.connectFailed < 0.1 && f.connectFailed > 0 ? "< 0.1" : f.connectFailed.toFixed(1)}</td>
+            {hasRetransmits && <td className={`num${f.retransmits ? " is-warn" : ""}`}>{f.retransmits === null ? "-" : f.retransmits < 0.1 && f.retransmits > 0 ? "< 0.1" : f.retransmits.toFixed(1)}</td>}
+            {hasFailed && <td className={`num${f.connectFailed ? " is-warn" : ""}`}>{f.connectFailed === null ? "-" : f.connectFailed < 0.1 && f.connectFailed > 0 ? "< 0.1" : f.connectFailed.toFixed(1)}</td>}
           </tr>)}</tbody>
         </table>
       </div>}
