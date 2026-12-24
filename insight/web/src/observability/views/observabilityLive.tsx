@@ -310,7 +310,9 @@ export function useChangeHighlight(root: RefObject<HTMLElement | null>) {
         if (record.type !== "characterData") continue;
         const target = record.target.parentElement;
         if (!target || target.closest(".obs-live, .obs-num, input, textarea, select, [data-no-flash]")) continue;
-        const cell = target.closest("td, th, .obs-stat .obs-stat-value, strong, li") ?? target;
+        const holder = target.closest("td, th, .obs-stat .obs-stat-value, strong, li") ?? target;
+        // A cell that holds a whole description lights up only where it changed.
+        const cell = (holder.textContent ?? "").length > 48 ? target : holder;
         if (seen.has(cell)) continue;
         seen.add(cell);
         flash(cell, record.oldValue, record.target.textContent ?? "");

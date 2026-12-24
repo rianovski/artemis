@@ -221,18 +221,17 @@ export function QueryMetricsTab({ api, workspace, range, tick }: { api: Observab
       <p className="muted">{rows.length} of {data.queries.length} queries{data.truncated ? " (top 200 by time)" : ""}. Total time = milliseconds per second the database spent on the query.</p>
       <Paged rows={rows} reset={JSON.stringify(state)}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell">
         <table className="ui-analytics-table obs-table obs-query-metrics">
-          <thead><tr><th>Query</th>{header("time", "Total time")}{header("mean", "Average")}{header("calls", "Calls/s")}{header("rows", "Rows/call")}{header("change", "Change")}<th className="num">Share</th></tr></thead>
+          <thead><tr><th>Query</th>{header("time", "Total time")}{header("mean", "Average")}{header("calls", "Calls/s")}{header("rows", "Rows/call")}{header("change", "Change")}</tr></thead>
           <tbody>{page.map((q) => {
             const shown = splitSqlComment(q.text || "");
             return <tr key={`${q.instance}/${q.database}/${q.query_id}`} className="obs-row-open" tabIndex={0} aria-label={`Open query ${shown.sql.slice(0, 80) || q.query_id}`}
               onClick={() => setOpen(q)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(q); } }}>
             <td className="obs-clip obs-clip-wide" title={q.text || q.query_id}><code>{shown.sql || `query #${q.query_id}`}</code><small className="muted obs-block">{shown.service ? `${shown.service} · ` : ""}{q.database} · {q.instance}</small></td>
-            <td className="num"><span className="obs-trend-cell"><Sparkline points={q.trend} color="var(--purple-500)" />{q.time_ms_per_sec === null ? "-" : `${rate(q.time_ms_per_sec)} ms/s`}</span></td>
+            <td className="num"><span className="obs-trend-cell"><Sparkline points={q.trend} color="var(--purple-500)" />{q.time_ms_per_sec === null ? "-" : `${rate(q.time_ms_per_sec)} ms/s`}</span>{q.time_share_pct !== null && <small className="muted obs-block">{pct(q.time_share_pct)} of all</small>}</td>
             <td className="num">{q.mean_ms !== null && q.mean_ms < 1 ? `${q.mean_ms.toFixed(3)} ms` : ms(q.mean_ms)}</td>
             <td className="num">{rate(q.calls_per_sec)}</td>
             <td className="num">{fixed(q.rows_per_call, 1)}</td>
             <ChangeCell points={q.trend} />
-            <td className="num"><span className="obs-share obs-query-share"><span className="obs-preview-share" aria-hidden="true"><span style={{ width: `${Math.min(100, Math.max(0, q.time_share_pct ?? 0))}%` }} /></span><small>{pct(q.time_share_pct)}</small></span></td>
           </tr>;
           })}</tbody>
         </table>

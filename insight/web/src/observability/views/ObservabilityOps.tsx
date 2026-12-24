@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useState, type FormEvent, type JSX } from "react";
 import { isPending } from "../domain/staleAge.ts";
+import { byService, withChange } from "../domain/anomalyChange.ts";
 import { explainAnomaly, explainEvent } from "../domain/observabilityExplain.ts";
 import { ExplainCard } from "./observabilityErrorParts.tsx";
 import { Icon } from "../components/Icon.tsx";
@@ -9,6 +10,7 @@ import type {
   ObservabilityApi,
   ObsCatalog,
   ObsCatalogEntry,
+  ObsDeployments,
   ObsEvent,
   ObsEvents,
   ObsSeries,
@@ -334,6 +336,8 @@ const anomalySeed = (a: ObsWatchdog["anomalies"][number]): AnomalySeed => ({serv
 
 export function WatchdogTab({ api, workspace, tick, onInvestigate }: TabProps & { onInvestigate?: (seed: AnomalySeed) => void }) {
   const { data, error } = usePageData<ObsWatchdog>(() => api.watchdog(workspace.cluster, workspace.project), [api, workspace.cluster, workspace.project, tick]);
+  // The releases of the last hours, to name the one before the change; the page works without them.
+  const releases = usePageData<ObsDeployments>(() => api.deployments(workspace.cluster, workspace.project, "6h"), [api, workspace.cluster, workspace.project, tick]);
   if (error) return <LoadError message={error} />;
   if (!data) return <Skeleton lines={4} />;
   const watch = data.watch ?? [];
@@ -351,7 +355,7 @@ export function WatchdogTab({ api, workspace, tick, onInvestigate }: TabProps & 
       <div><strong>Nothing unusual right now</strong><small className="muted obs-block">{data.checked} signals sit within their usual 24-hour pattern.</small></div></div> : <div className="table-wrap ui-analytics-table-shell">
       <table className="ui-analytics-table obs-table">
         <thead><tr><th>Service</th><th>Signal</th><th className="num">Now</th><th className="num">Usual (24h)</th><th className="num">Last week</th><th className="num">Change</th><th className="num">Score</th>{onInvestigate && <th>Actions</th>}</tr></thead>
-        <tbody>{data.anomalies.map((a) => <Fragment key={`${a.service}/${a.signal}`}><tr className={`obs-event-row is-${a.z >= 5 ? "bad" : "warn"}`}>
+        <tbody>{byService(data.anomalies).map((list) => <Fragment key={list[0]!.service}>{list.map((a) => <tr key={a.signal} className={`obs-event-row is-${a.z >= 5 ? "bad" : "warn"}`}>
           <td><EntityLink entity={{ kind: "service", name: a.service }} className="obs-service-tag" /></td>
           <td>{SIGNAL_LABELS[a.signal] ?? a.signal}</td>
           <td className="num">{signalValue(a.signal, a.current)}</td>
@@ -362,8 +366,8 @@ export function WatchdogTab({ api, workspace, tick, onInvestigate }: TabProps & 
           {onInvestigate && <td><div className="obs-row-actions">
             {onInvestigate && <button type="button" className="btn btn-secondary" onClick={() => onInvestigate(anomalySeed(a))}>Investigate</button>}
           </div></td>}
-        </tr>
-        <tr className="obs-explain-row"><td colSpan={onInvestigate ? 8 : 7}><ExplainCard x={explainAnomaly(a)} compact /></td></tr></Fragment>)}</tbody>
+        </tr>)}
+        <tr className="obs-explain-row"><td colSpan={onInvestigate ? 8 : 7}><ExplainCard x={withChange(explainAnomaly(list[0]!), list[0]!.service, releases.data?.versions ?? [], data.anomalies, Date.parse(data.generated_at) || Date.now())} compact /></td></tr></Fragment>)}</tbody>
       </table>
     </div>}
     {watch.length > 0 && <section className="obs-section">

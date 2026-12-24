@@ -161,9 +161,9 @@ export function mobile() {
     session_list: Array.from({ length: 20 }, (_, i) => mobileSession(i)), events: Array.from({ length: 50 }, (_, i) => mobileEvent(i)),
     anrs: 6, anr_free: 0.9994, freezes: 31, graphql_errors: 0,
     startup: { cold_count: 3100, cold_p50_ms: 820, cold_p95_ms: 2400, warm_count: 8800, warm_p50_ms: 240, warm_p95_ms: 610, process_ms: 180, application_ms: 420, first_frame_ms: 220 },
-    screen_perf: SCREENS.map((name, i) => ({ name, app: APP, views: Math.round(20000 / (i + 1)), ttid_p75_ms: 280 + i * 90, ttfd_p75_ms: 600 + i * 150, time_spent_p50_ms: 12000 + i * 3000, slow_frames: 2 + i, frozen_frames: i === 3 ? 4 : 0, errors: name === "CheckoutScreen" ? 320 : 20, crashes: name === "PaymentSheet" ? 28 : 1, rage_taps: name === "CheckoutScreen" ? 44 : 2 })),
-    operations: [["POST /api/checkout", 502], ["GET /api/products", 0], ["GET /api/cart", 0], ["POST /api/login", 0]].map(([name, err], i) => ({ name, type: "http", app: APP, requests: 9000 / (i + 1) | 0, failed: err ? 380 : 12, graphql_errors: 0, error_rate: err ? 4.2 : 0.1, p75_ms: err ? 1500 : 210, p95_ms: err ? 1700 : 420, top_error: err ? "HTTP 502" : undefined, sample_trace: hexId(i + 50, 32) })),
-    networks: [{ type: "wifi", requests: 60000, failed: 500, error_rate: 0.8, p75_ms: 220 }, { type: "cellular", requests: 30000, failed: 710, error_rate: 2.4, p75_ms: 480 }],
+    screen_perf: SCREENS.map((name, i) => ({ name, app: APP, views: Math.round(20000 / (i + 1)), ttid_p75_ms: 280 + i * 90, ttfd_p75_ms: 600 + i * 150, time_spent_p50_ms: 12000 + i * 3000, slow_frames: 0.02 + i * 0.01, frozen_frames: i === 3 ? 0.012 : 0, errors: name === "CheckoutScreen" ? 320 : 20, crashes: name === "PaymentSheet" ? 28 : 0, rage_taps: name === "CheckoutScreen" ? 44 : 2 })),
+    operations: [["POST /api/checkout", 502], ["GET /api/products", 0], ["GET /api/cart", 0], ["POST /api/login", 0]].map(([name, err], i) => ({ name, type: "http", app: APP, requests: 9000 / (i + 1) | 0, failed: err ? 380 : Math.round(24 / (i + 1)), graphql_errors: 0, error_rate: err ? 0.042 : 0.0027, p75_ms: err ? 1500 : 210, p95_ms: err ? 1700 : 420, top_error: err ? "HTTP 502" : undefined, sample_trace: hexId(i + 50, 32) })),
+    networks: [{ type: "wifi", requests: 60000, failed: 500, error_rate: 0.0083, p75_ms: 220 }, { type: "cellular", requests: 30000, failed: 710, error_rate: 0.0237, p75_ms: 480 }],
     attributes: [{ key: "plan", values: [{ value: "free", sessions: 7000, users: 5200, crashes: 30, crash_free: 0.995, anrs: 4, errors: 600, failed_requests: 900 }, { value: "plus", sessions: 2400, users: 1900, crashes: 11, crash_free: 0.996, anrs: 2, errors: 280, failed_requests: 310 }] }],
     custom_events: [{ name: "add_to_cart", count: 12000, failed: 0, sessions: 5100, p95_ms: null, failing_with: null }, { name: "pay_now", count: 2400, failed: 380, sessions: 2200, p95_ms: 1700, top_error: "HTTP 502", failing_with: [{ name: "HTTP 502", count: 360 }] }],
     frustrations: [{ kind: "rage_tap", screen: "CheckoutScreen", target: "Pay now", count: 44, sessions: 31 }, { kind: "dead_tap", screen: "ProductScreen", target: "Size chart", count: 12, sessions: 10 }],
@@ -208,11 +208,11 @@ const rate = (v: { value: number; good: number; poor: number; unit: string }) =>
 
 export function mobileSummary(params: URLSearchParams) {
   const r = rangeOf(params);
-  const res = (name: string, i: number, bad = false) => ({ name, type: "http", calls: 9000 / (i + 1) | 0, failed: bad ? 380 : 10, error_rate: bad ? 4.2 : 0.1, prev_error_rate: bad ? 0.9 : 0.1, sessions: 2000, avg_ms: bad ? 1400 : 200 + i * 60, prev_avg_ms: bad ? 600 : 200, avg_bytes: 12000 });
+  const res = (name: string, i: number, bad = false) => ({ name, type: "http", calls: 9000 / (i + 1) | 0, failed: bad ? 380 : 10, error_rate: bad ? 0.042 : 0.004, prev_error_rate: bad ? 0.009 : 0.004, sessions: 2000, avg_ms: bad ? 1400 : 200 + i * 60, prev_avg_ms: bad ? 600 : 200, avg_bytes: 12000 });
   return {
     range: r.key, generated_at: iso(now()), step_seconds: r.step, distinct_capped: false,
     vitals: VITALS.map((v) => ({ ...v, rating: rate(v), points: series(v.key, v.value, r, { spread: 0.03 }).points })),
-    screen_views: Object.fromEntries(SCREENS.slice(0, 4).map((s, i) => [s, series(s, 400 / (i + 1), r).points])),
+    screen_views: Object.fromEntries(VERSIONS.map((v, i) => [v, series(v, 400 / (i + 1), r).points])),
     versions: VERSIONS.map((version, i) => ({ version, screen_views: 30000 / (i + 1) | 0, ttid_cold: [610, 540, 550][i], ttid_warm: 240, ttfd: [900, 820, 830][i] })),
     failing: [res("POST /api/checkout", 0, true), res("GET /api/recommendations", 3)], slowest: [res("POST /api/checkout", 0, true), res("GET /api/products", 1), res("GET /api/cart", 2)],
   };

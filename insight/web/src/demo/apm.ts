@@ -203,12 +203,12 @@ export function databases(params: URLSearchParams) {
 }
 
 const STATEMENTS = [
-  { instance: "postgres-orders", database: "orders", query_id: "q-8812", text: "UPDATE orders SET status = $1, updated_at = now() WHERE id = $2", calls_per_sec: 64, mean_ms: 18.4, time_share_pct: 38, rows_per_call: 1, time_ms_per_sec: 1178 },
-  { instance: "postgres-orders", database: "orders", query_id: "q-1204", text: "SELECT * FROM order_items WHERE order_id = $1", calls_per_sec: 410, mean_ms: 1.1, time_share_pct: 15, rows_per_call: 4.2, time_ms_per_sec: 451 },
-  { instance: "postgres-orders", database: "payments", query_id: "q-5531", text: "INSERT INTO payments (order_id, amount, currency, provider_ref) VALUES ($1, $2, $3, $4)", calls_per_sec: 31, mean_ms: 6.2, time_share_pct: 7, rows_per_call: 1, time_ms_per_sec: 192 },
-  { instance: "postgres-orders", database: "orders", query_id: "q-7720", text: "SELECT id, status, total FROM orders WHERE customer_id = $1 ORDER BY created_at DESC LIMIT $2", calls_per_sec: 88, mean_ms: 9.7, time_share_pct: 14, rows_per_call: 20, time_ms_per_sec: 854 },
-  { instance: "postgres-users", database: "users", query_id: "q-3390", text: "SELECT * FROM users WHERE id = $1", calls_per_sec: 290, mean_ms: 0.6, time_share_pct: 9, rows_per_call: 1, time_ms_per_sec: 174 },
-  { instance: "postgres-orders", database: "payments", query_id: "q-6045", text: "SELECT * FROM payments WHERE order_id = $1 FOR UPDATE", calls_per_sec: 31, mean_ms: 22.8, time_share_pct: 12, rows_per_call: 1, time_ms_per_sec: 707 },
+  { instance: "postgres-orders", database: "orders", query_id: "q-8812", text: "UPDATE orders SET status = $1, updated_at = now() WHERE id = $2", calls_per_sec: 64, mean_ms: 18.4, time_share_pct: 33, rows_per_call: 1, time_ms_per_sec: 1178 },
+  { instance: "postgres-orders", database: "orders", query_id: "q-1204", text: "SELECT * FROM order_items WHERE order_id = $1", calls_per_sec: 410, mean_ms: 1.1, time_share_pct: 13, rows_per_call: 4.2, time_ms_per_sec: 451 },
+  { instance: "postgres-orders", database: "payments", query_id: "q-5531", text: "INSERT INTO payments (order_id, amount, currency, provider_ref) VALUES ($1, $2, $3, $4)", calls_per_sec: 31, mean_ms: 6.2, time_share_pct: 5, rows_per_call: 1, time_ms_per_sec: 192 },
+  { instance: "postgres-orders", database: "orders", query_id: "q-7720", text: "SELECT id, status, total FROM orders WHERE customer_id = $1 ORDER BY created_at DESC LIMIT $2", calls_per_sec: 88, mean_ms: 9.7, time_share_pct: 24, rows_per_call: 20, time_ms_per_sec: 854 },
+  { instance: "postgres-users", database: "users", query_id: "q-3390", text: "SELECT * FROM users WHERE id = $1", calls_per_sec: 290, mean_ms: 0.6, time_share_pct: 5, rows_per_call: 1, time_ms_per_sec: 174 },
+  { instance: "postgres-orders", database: "payments", query_id: "q-6045", text: "SELECT * FROM payments WHERE order_id = $1 FOR UPDATE", calls_per_sec: 31, mean_ms: 22.8, time_share_pct: 20, rows_per_call: 1, time_ms_per_sec: 707 },
 ];
 
 export function dbQueries(params: URLSearchParams) {
@@ -288,9 +288,9 @@ export function watchdog() {
   return {
     workspace: WORKSPACE, generated_at: iso(now()), checked: SERVICES.length * 3,
     anomalies: [
-      { service: "payments", signal: "errors", current: 2.1, baseline: 0.3, z: 7.4, change_pct: 600, last_week: 0.28 },
+      { service: "payments", signal: "errors", current: 6.8, baseline: 0.9, z: 7.4, change_pct: 656, last_week: 0.84 },
       { service: "payments", signal: "latency", current: 1480, baseline: 420, z: 5.2, change_pct: 252, last_week: 400 },
-      { service: "checkout", signal: "errors", current: 0.9, baseline: 0.3, z: 4.1, change_pct: 200, last_week: 0.31 },
+      { service: "checkout", signal: "errors", current: 2.4, baseline: 0.8, z: 4.1, change_pct: 200, last_week: 0.76 },
     ],
     watch: [{ service: "orders-api", signal: "latency", current: 450, baseline: 380, z: 2.2, change_pct: 18, last_week: 370 }],
   };

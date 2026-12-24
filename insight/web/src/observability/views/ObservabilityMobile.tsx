@@ -535,11 +535,11 @@ export function MobileTab(props: Props) {
           <Stat label="To first frame" value={duration(data.startup.first_frame_ms)} note={`average; process ${duration(data.startup.process_ms)}`} />
         </div>
       </Section>
-      <Section title="Screens" note="Shown in (TTID): open to first frame. Fully drawn (TTFD): until its data arrived. Slow frames miss 16 ms; frozen ones take over 700 ms.">
-        {!data.screen_perf.length ? <p className="muted obs-empty">No screens yet.</p> : <Table head={<><th>Screen</th><th className="num">Views</th><th className="num">Shown in p75</th><th className="num">Fully drawn p75</th><th className="num">Time on screen</th><th className="num">Slow frames</th><th className="num">Frozen</th><th className="num">Rage taps</th><th className="num">Errors</th></>}>
+      <Section title="Screens" note="Shown (TTID): open to first frame. Fully drawn (TTFD): until its data arrived. Both at the 75th percentile. Slow frames miss 16 ms; frozen ones take over 700 ms.">
+        {!data.screen_perf.length ? <p className="muted obs-empty">No screens yet.</p> : <Table head={<><th>Screen</th><th className="num">Views</th><th className="num" title="75th percentile: to the first frame, then until its data arrived">Shown / fully drawn</th><th className="num">Time on screen</th><th className="num" title="Slow frames miss 16 ms; frozen ones take over 700 ms">Slow / frozen</th><th className="num">Rage taps</th><th className="num">Errors</th></>}>
           {data.screen_perf.map((s) => <tr key={`${s.app}/${s.name}`} className={`obs-event-row is-${s.crashes ? "bad" : (s.frozen_frames ?? 0) >= .01 || (s.ttid_p75_ms ?? 0) >= 2000 ? "warn" : "ok"}`}>
-            <td className="obs-break"><Pickable k="screen" v={s.name} pick={pick} search={search} /></td><td className="num">{count(s.views)}</td><td className="num">{duration(s.ttid_p75_ms)}</td><td className="num">{duration(s.ttfd_p75_ms)}</td><td className="num">{duration(s.time_spent_p50_ms)}</td>
-            <td className="num">{percent(s.slow_frames)}</td><td className="num">{percent(s.frozen_frames)}</td><td className="num">{count(s.rage_taps)}</td><td className="num">{count(s.errors + s.crashes)}</td>
+            <td className="obs-break"><Pickable k="screen" v={s.name} pick={pick} search={search} /></td><td className="num">{count(s.views)}</td><td className="num">{duration(s.ttid_p75_ms)}<span className="muted"> / {duration(s.ttfd_p75_ms)}</span></td><td className="num">{duration(s.time_spent_p50_ms)}</td>
+            <td className="num">{percent(s.slow_frames)}<span className="muted"> / {percent(s.frozen_frames)}</span></td><td className="num">{count(s.rage_taps)}</td><td className="num">{count(s.errors + s.crashes)}</td>
           </tr>)}
         </Table>}
       </Section>
@@ -552,10 +552,10 @@ export function MobileTab(props: Props) {
 
     {tab === "network" && <>
       <Section title="Calls" note="Each GraphQL operation (or REST route) as the app saw it. A GraphQL error answered with HTTP 200 counts as failed.">
-        {!data.operations.length ? <p className="muted obs-empty">No calls in this range.</p> : <Table head={<><th>Operation</th><th>Type</th><th className="num">Calls</th><th className="num">Failed</th><th className="num">GraphQL errors</th><th className="num">p75</th><th className="num">p95</th><th>Most common error</th><th>Trace</th></>}>
-          {data.operations.map((o) => <tr key={`${o.app}/${o.name}`} className={`obs-event-row is-${o.error_rate >= .05 && o.requests >= 20 ? "warn" : "ok"}`}>
-            <td className="obs-break"><code>{o.name || "-"}</code></td><td>{o.type}</td><td className="num">{count(o.requests)}</td><td className="num">{count(o.failed)} ({percent(o.error_rate)})</td><td className="num">{count(o.graphql_errors)}</td>
-            <td className="num">{duration(o.p75_ms)}</td><td className="num">{duration(o.p95_ms)}</td><td className="obs-break">{o.top_error || "-"}</td><td>{o.sample_trace ? <TraceLink id={o.sample_trace} onTrace={onTrace} /> : "-"}</td>
+        {!data.operations.length ? <p className="muted obs-empty">No calls in this range.</p> : <Table head={<><th>Operation</th><th className="num">Calls</th><th className="num">Failed</th><th className="num">p75 / p95</th><th>Most common error</th><th>Trace</th></>}>
+          {data.operations.map((o) => <tr key={`${o.app}/${o.name}`} className={`obs-event-row is-${o.error_rate >= .02 && o.requests >= 20 ? "warn" : "ok"}`}>
+            <td className="obs-break"><code>{o.name || "-"}</code><small className="muted obs-block">{o.type}</small></td><td className="num">{count(o.requests)}</td><td className="num">{count(o.failed)} ({percent(o.error_rate)}){o.graphql_errors > 0 && <small className="muted obs-block">{count(o.graphql_errors)} GraphQL behind HTTP 200</small>}</td>
+            <td className="num">{duration(o.p75_ms)}<span className="muted"> / {duration(o.p95_ms)}</span></td><td className="obs-break">{o.top_error || "-"}</td><td>{o.sample_trace ? <TraceLink id={o.sample_trace} onTrace={onTrace} /> : "-"}</td>
           </tr>)}
         </Table>}
       </Section>

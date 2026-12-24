@@ -136,12 +136,12 @@ export function MobileSummary({ summary, counts, issues, range, attention, onVit
       {!s ? <Skeleton lines={3} /> : <TrafficChart series={s.screen_views} range={range} />}
     </Section>
     <Section id="mobile-summary-deployments" title="Deployments" note="Newest version first. New issues were first seen in that version (not only since events were kept); people are those the sessions name.">
-      {!s ? <Skeleton lines={3} /> : !deployments.length ? <p className="muted obs-empty">No versions in this range.</p> : <Table head={<><th>Version</th><th className="num">Screen views</th><th className="num">Sessions</th><th className="num">Crash-free</th><th className="num">Cold start p75</th><th className="num">Fully drawn p75</th><th className="num">New issues</th><th className="num">People hit</th></>}>
+      {!s ? <Skeleton lines={3} /> : !deployments.length ? <p className="muted obs-empty">No versions in this range.</p> : <Table head={<><th>Version</th><th className="num">Views</th><th className="num">Sessions</th><th className="num">Crash-free</th><th className="num" title="75th percentile">Cold start / drawn</th><th className="num">New issues</th></>}>
         {deployments.map((d) => <tr key={d.version} className={`obs-event-row is-${d.crashFree !== null && d.crashFree < .95 ? "bad" : d.newIssues ? "warn" : "ok"}`}>
           <td><button type="button" className="obs-link" onClick={() => onVersion(d.version)}><strong>{d.version || "unknown"}</strong></button></td>
           <td className="num">{count(d.screenViews)}</td><td className="num">{d.sessions === null ? "-" : count(d.sessions)}</td><td className="num">{percent(d.crashFree)}</td>
-          <td className="num">{ms(d.coldStart)}</td><td className="num">{ms(d.ttfd)}</td>
-          <td className="num">{d.newIssues ? <button type="button" className="obs-link" onClick={onIssues}>{count(d.newIssues)}</button> : "0"}</td><td className="num">{d.peopleHit === null ? "-" : count(d.peopleHit)}</td>
+          <td className="num">{ms(d.coldStart)}<span className="muted"> / {ms(d.ttfd)}</span></td>
+          <td className="num">{d.newIssues ? <button type="button" className="obs-link" onClick={onIssues}>{count(d.newIssues)}</button> : "0"}{d.peopleHit ? <small className="muted obs-block">{count(d.peopleHit)} {d.peopleHit === 1 ? "person" : "people"} hit</small> : null}</td>
         </tr>)}
       </Table>}
     </Section>
