@@ -26,6 +26,12 @@ type observabilityDeploymentChecks interface {
 	DeploymentChecks(ctx context.Context, w artemis.Workspace, r artemis.Range) (*artemis.DeploymentChecks, error)
 }
 
+// observabilityAppChecks is the optional reader of what people meet in the
+// web and mobile apps.
+type observabilityAppChecks interface {
+	AppChecks(ctx context.Context, w artemis.Workspace) ([]artemis.AppCheck, error)
+}
+
 // healthReadTimeout bounds the whole page: a slow source is reported as not
 // read instead of holding the others back.
 const healthReadTimeout = 25 * time.Second
@@ -160,6 +166,12 @@ func (h *ObservabilityHandler) readHealth(base context.Context, ws artemis.Works
 		page, err := h.metrics.DNSOf(ctx, ws, rng)
 		return func() { in.DNS = page }, err
 	})
+	if apps, ok := h.metrics.(observabilityAppChecks); ok {
+		part("apps", []string{"app"}, func() (func(), error) {
+			list, err := apps.AppChecks(ctx, ws)
+			return func() { in.Apps = list }, err
+		})
+	}
 	part("events", nil, func() (func(), error) {
 		page, err := h.metrics.Events(ctx, ws, rng)
 		return func() { in.Events = page }, err

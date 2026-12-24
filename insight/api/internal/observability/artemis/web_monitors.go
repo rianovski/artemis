@@ -104,19 +104,31 @@ func webSessionShare(filter string) monitorEval {
 	}
 }
 
+func webVitals(w Workspace) string {
+	return webBase(w) + ` | kind="measurement" | logfmt | type="web-vitals"`
+}
+
+// webVitalSeen counts the page loads per application that measured a vital;
+// webVitalQuery is its 75th percentile.
+func webVitalSeen(w Workspace, field string) string {
+	return fmt.Sprintf(`sum by (service_name, app_component) (count_over_time(%s | %s!="" [%s]))`, webVitals(w), field, promDuration(webMonitorWindow))
+}
+
+func webVitalQuery(w Workspace, field string) string {
+	return fmt.Sprintf(`quantile_over_time(0.75, %s | unwrap %s | __error__="" [%s]) by (service_name, app_component)`, webVitals(w), field, promDuration(webMonitorWindow))
+}
+
 // webVitalP75 is a Core Web Vital at the 75th percentile, as the page rates it.
 func webVitalP75(field string) monitorEval {
 	return func(ctx context.Context, s *Service, w Workspace, m Monitor) ([]Sample, error) {
 		if s.lt == nil {
 			return nil, errors.New("artemis: logs cannot be read")
 		}
-		measured := fmt.Sprintf(`%s | kind="measurement" | logfmt | type="web-vitals"`, webBase(w))
-		window := promDuration(webMonitorWindow)
-		seen, err := webRead(ctx, s, fmt.Sprintf(`sum by (service_name, app_component) (count_over_time(%s | %s!="" [%s]))`, measured, field, window), added)
+		seen, err := webRead(ctx, s, webVitalSeen(w, field), added)
 		if err != nil || len(seen) == 0 {
 			return []Sample{}, err
 		}
-		p75, err := webRead(ctx, s, fmt.Sprintf(`quantile_over_time(0.75, %s | unwrap %s | __error__="" [%s]) by (service_name, app_component)`, measured, field, window), func(a, b float64) float64 { return max(a, b) })
+		p75, err := webRead(ctx, s, webVitalQuery(w, field), func(a, b float64) float64 { return max(a, b) })
 		if err != nil {
 			return nil, err
 		}

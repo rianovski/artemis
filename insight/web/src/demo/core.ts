@@ -264,6 +264,10 @@ export function health(params: URLSearchParams) {
       sources: ["queue"], signals: [{ source: "queue", severity: "warning", title: "Falling behind: a new message waits 7 minutes", detail: "1240 messages wait on rabbitmq; 3.2/s arrive and 2.6/s are read, so the backlog keeps growing", reason: "queue_behind", since, value: 477, view: "queues" }], changes: [],
     },
     {
+      id: "h-web", severity: "warning", entity: { kind: "service", name: "shop-web" }, title: "9% of visitors get a failed request", since,
+      sources: ["app"], signals: [{ source: "app", severity: "warning", title: "9% of visitors get a failed request", detail: "52 of 580 sessions in the last 15 minutes", reason: "web_failed_sessions", since, value: 9, view: "rum" }], changes: [],
+    },
+    {
       id: "h-volume", severity: "warning", entity: { kind: "volume", namespace: "data", name: "data-kafka-0" }, title: "Volume filling fast", since: iso(now() - 5 * 3600),
       sources: ["volume"], signals: [{ source: "volume", severity: "warning", title: "Volume filling fast", detail: "62% full now, and full in about 1.6 days at the last 6 hours' rate", reason: "pvc_full", since: iso(now() - 5 * 3600), value: 1.6, view: "kubernetes" }], changes: [],
     },
@@ -275,8 +279,8 @@ export function health(params: URLSearchParams) {
   const src = (key: string, label: string, checked: number, unit: string, found: number) => ({ key, label, status: "ok", checked, unit, found });
   return {
     workspace: WORKSPACE, range: params.get("range") ?? "1h", generated_at: iso(now()), status: "critical",
-    counts: { critical: 1, warning: 5, info: 1 }, issues,
-    sources: [src("errors", "Errors", 9, "services", 2), src("latency", "Latency", 9, "services", 1), src("workloads", "Workloads", 27, "pods", 1), src("databases", "Databases", 4, "instances", 1), src("queue", "Queues", 7, "queues", 1), src("monitor", "Monitors", 6, "monitors", 2), src("volume", "Volumes", 3, "volumes", 1), src("security", "Security", 14, "open signals", 1), src("synthetics", "Checks", 7, "checks", 0)],
+    counts: { critical: 1, warning: 6, info: 1 }, issues,
+    sources: [src("errors", "Errors", 9, "services", 2), src("latency", "Latency", 9, "services", 1), src("workloads", "Workloads", 27, "pods", 1), src("databases", "Databases", 4, "instances", 1), src("queue", "Queues", 7, "queues", 1), src("monitor", "Monitors", 6, "monitors", 2), src("app", "Web and mobile apps", 4, "apps", 1), src("volume", "Volumes", 3, "volumes", 1), src("security", "Security", 14, "open signals", 1), src("synthetics", "Checks", 7, "checks", 0)],
     releases: [{ time: iso(now() - 1800), kind: "deploy", title: "payments v2.14.0", detail: "Rolled out to orders/payments" }],
   };
 }
