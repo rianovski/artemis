@@ -223,6 +223,12 @@ var MonitorTemplates = []MonitorTemplate{
 			by, sel := "cluster, namespace, horizontalpodautoscaler", "{cluster="+quote(w.Cluster)+"}"
 			return inNamespaces(w, fmt.Sprintf("count by (%s) (max by (%s) (kube_horizontalpodautoscaler_status_current_replicas%s) >= on (%s) (max by (%s) (kube_horizontalpodautoscaler_spec_max_replicas%s) > on (%s) max by (%s) (kube_horizontalpodautoscaler_spec_min_replicas%s)))", by, by, sel, by, by, sel, by, by, sel))
 		}},
+	{Key: "queue_wait", Label: "Queue: how long a new message waits", Unit: "seconds", GroupedBy: "queue",
+		DefaultWarn: floatPtr(300), DefaultCritical: 1800, DefaultFor: 5, groupLabels: []string{"mq_instance", "queue"},
+		expr: func(w Workspace, _ Monitor) string { return queueWait(w) }},
+	{Key: "queue_unread", Label: "Queue: messages arriving that nobody reads", Unit: "messages", GroupedBy: "queue",
+		DefaultWarn: floatPtr(1), DefaultCritical: 1000, DefaultFor: 5, groupLabels: []string{"mq_instance", "queue"},
+		expr: func(w Workspace, _ Monitor) string { return queueUnread(w) }},
 	{Key: "pg_long_transaction", Label: "Longest open PostgreSQL transaction", Unit: "seconds", GroupedBy: "instance",
 		DefaultWarn: floatPtr(300), DefaultCritical: 1800, DefaultFor: 5, groupLabels: []string{"db_instance", "namespace"},
 		expr: func(w Workspace, _ Monitor) string {

@@ -809,19 +809,14 @@ func (s *Service) Queues(ctx context.Context, w Workspace, r Range) (*Queues, er
 func (s *Service) queuesRead(ctx context.Context, w Workspace, r Range) (*Queues, error) {
 	current := 5 * time.Minute
 	sel := integrationSelector(w)
-	rq := "mq_instance, vhost, queue"
-	// Counters per queue carry queue_vhost instead of vhost; relabelled so both join.
-	rqRate := func(metric string) string {
-		return fmt.Sprintf(`sum by (%s) (label_replace(%s, "vhost", "$1", "queue_vhost", "(.+)"))`, rq, rateExpr(metric, sel, current))
-	}
-	kg := "mq_instance, consumergroup, topic"
+	rq, kg := rabbitBy, kafkaBy
+	rqRate := func(metric string) string { return rabbitRate(w, metric, current) }
 	b := s.newBatch(ctx, r)
 	b.instant("ready", fmt.Sprintf("sum by (%s) (rabbitmq_queue_messages_ready%s)", rq, sel))
 	b.instant("unacked", fmt.Sprintf("sum by (%s) (rabbitmq_queue_messages_unacked%s)", rq, sel))
 	b.instant("consumers", fmt.Sprintf("sum by (%s) (rabbitmq_queue_consumers%s)", rq, sel))
 	b.instant("publish", rqRate("rabbitmq_queue_messages_published_total"))
-	// Deliveries a consumer acknowledges are counted apart from auto-ack ones.
-	b.instant("deliver", fmt.Sprintf("(%s) + (%s)", rqRate("rabbitmq_queue_messages_delivered_total"), rqRate("rabbitmq_queue_messages_delivered_ack_total")))
+	b.instant("deliver", rabbitDelivered(w, current))
 	b.instant("redeliver", rqRate("rabbitmq_queue_messages_redelivered_total"))
 	b.instant("oldest", fmt.Sprintf("max by (%s) (time() - (rabbitmq_queue_head_message_timestamp%s > 0))", rq, sel))
 	b.instant("lag", fmt.Sprintf("sum by (%s) (kafka_consumergroup_lag%s)", kg, sel))

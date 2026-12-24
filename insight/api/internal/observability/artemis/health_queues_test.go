@@ -63,3 +63,23 @@ func TestParkedQueueNames(t *testing.T) {
 		}
 	}
 }
+
+func TestQueueMonitors(t *testing.T) {
+	w := Workspace{Cluster: "c", Project: "p"}
+	wait := queueWait(w)
+	for _, part := range []string{"rabbitmq_queue_messages_ready", "rabbitmq_queue_messages_delivered_ack_total", "kafka_consumergroup_lag", "kafka_consumergroup_current_offset", `"queue", " on ", "consumergroup", "topic"`} {
+		if !strings.Contains(wait, part) {
+			t.Errorf("queue_wait without %s: %s", part, wait)
+		}
+	}
+	if unread := queueUnread(w); !strings.Contains(unread, `queue!~"(?i)(^|.*[._:/-])(dlq|`) || !strings.Contains(unread, "kafka_consumergroup_members") {
+		t.Errorf("queue_unread = %s", unread)
+	}
+	// A firing monitor and Home's own row about a queue are one issue.
+	b := &healthBuilder{}
+	for group, name := range map[string]string{"mq/email.send": "email.send", "mq/shop/mail": "shop/mail", "k/stock on orders": "stock on orders"} {
+		if e := b.monitorEntity(MonitorTemplate{GroupedBy: "queue"}, group); e.Kind != "queue" || e.Name != name {
+			t.Errorf("%s = %+v", group, e)
+		}
+	}
+}

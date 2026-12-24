@@ -602,6 +602,11 @@ func (b *healthBuilder) monitorEntity(t MonitorTemplate, group string) HealthEnt
 	case "app pool", "windows service":
 		// "node/name": the entity is the Windows Server.
 		return HealthEntity{Kind: "node", Name: parts[0]}
+	case "queue":
+		// "instance/queue", named as the queues source names it.
+		if _, queue, ok := strings.Cut(group, "/"); ok {
+			return HealthEntity{Kind: "queue", Name: queue}
+		}
 	case "pod":
 		if len(parts) == 2 {
 			return b.podEntity(parts[0], parts[1])
