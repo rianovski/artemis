@@ -82,6 +82,8 @@ export function networkFlows() {
     };
   });
   flows.push({ source: "ingress/ingress-nginx", source_kind: "service", source_namespace: "ingress", destination: "storefront/web-frontend", destination_kind: "service", destination_namespace: "storefront", sent_bytes_per_sec: 900000, recv_bytes_per_sec: 4.2e6, connections: 120, observed_at: "source", requests_per_sec: 182, latency_ms: 95, retransmits_per_sec: 0.2, connect_failed_per_sec: 0 });
+  // An older system on the company network, which only its address tells.
+  flows.push({ source: "orders/orders-api", source_kind: "service", source_namespace: "orders", destination: "unresolved", destination_kind: "unresolved", destination_namespace: "", sent_bytes_per_sec: 21000, recv_bytes_per_sec: 64000, connections: 3, observed_at: "source", requests_per_sec: 0, latency_ms: 0, retransmits_per_sec: 0, connect_failed_per_sec: 0 });
   return { workspace: WORKSPACE, range: "1h", generated_at: iso(now()), available: true, flows };
 }
 
