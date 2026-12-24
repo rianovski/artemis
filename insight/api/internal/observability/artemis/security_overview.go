@@ -62,12 +62,14 @@ type OverviewAction struct {
 
 // RiskyWorkload is one workload by how much of what matters it carries.
 type RiskyWorkload struct {
-	Namespace string   `json:"namespace"`
-	Workload  string   `json:"workload"`
-	Kind      string   `json:"kind"`
-	Score     float64  `json:"score"`
-	Reasons   []string `json:"reasons"`
-	Exposed   string   `json:"exposed"`
+	Namespace string  `json:"namespace"`
+	Workload  string  `json:"workload"`
+	Kind      string  `json:"kind"`
+	Score     float64 `json:"score"`
+	// Parts is what the score is made of, exposure included.
+	Parts   RiskParts `json:"parts"`
+	Reasons []string  `json:"reasons"`
+	Exposed string    `json:"exposed"`
 	// KnownExploited counts distinct known exploited vulnerabilities (CISA
 	// KEV) in its images; Fixable its critical ones with a published fix.
 	KnownExploited int            `json:"known_exploited"`
@@ -75,6 +77,15 @@ type RiskyWorkload struct {
 	Misconfigs     SeverityCounts `json:"misconfigurations"`
 	Signals        int            `json:"signals"`
 	Overdue        int            `json:"overdue"`
+}
+
+// RiskParts splits a workload's score by what it comes from.
+type RiskParts struct {
+	KnownExploited float64 `json:"known_exploited"`
+	Fixable        float64 `json:"fixable"`
+	Checks         float64 `json:"checks"`
+	Signals        float64 `json:"signals"`
+	Overdue        float64 `json:"overdue"`
 }
 
 // OverviewTotals are the Overview's headline counts; each leaves out what
@@ -700,15 +711,22 @@ func riskyWorkloads(in OverviewInput, totals *OverviewTotals) []RiskyWorkload {
 	for k, a := range by {
 		w := a.RiskyWorkload
 		w.KnownExploited, w.Fixable, w.Exposed = len(a.kev), len(a.fixable), in.Exposure[k]
-		score := 30*math.Min(float64(w.KnownExploited), 3) + 4*math.Min(float64(w.Fixable), 10) +
-			8*math.Min(float64(w.Misconfigs.Critical), 5) + 2*math.Min(float64(w.Misconfigs.High), 10) +
-			25*math.Min(float64(a.signalsHigh), 3) + 5*math.Min(float64(a.signalsN), 3) + 3*math.Min(float64(w.Overdue), 10)
+		weight := 1.0
 		switch w.Exposed {
 		case ExposedInternet:
-			score *= 1.5
+			weight = 1.5
 		case ExposedIngress:
-			score *= 1.25
+			weight = 1.25
 		}
+		upTo := func(n, most int) float64 { return weight * math.Min(float64(n), float64(most)) }
+		w.Parts = RiskParts{
+			KnownExploited: 30 * upTo(w.KnownExploited, 3),
+			Fixable:        4 * upTo(w.Fixable, 10),
+			Checks:         8*upTo(w.Misconfigs.Critical, 5) + 2*upTo(w.Misconfigs.High, 10),
+			Signals:        25*upTo(a.signalsHigh, 3) + 5*upTo(a.signalsN, 3),
+			Overdue:        3 * upTo(w.Overdue, 10),
+		}
+		score := w.Parts.KnownExploited + w.Parts.Fixable + w.Parts.Checks + w.Parts.Signals + w.Parts.Overdue
 		if score <= 0 {
 			continue
 		}
