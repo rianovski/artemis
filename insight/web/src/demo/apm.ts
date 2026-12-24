@@ -195,7 +195,7 @@ export function databases(params: URLSearchParams) {
       { instance: "postgres-users", name: "users", size_bytes: 6e9, tps: 120, rollback_pct: 0.2 },
     ],
     statements: STATEMENTS.map(({ time_ms_per_sec: _t, ...s }) => s),
-    redis: [{ instance: "redis-cache", namespace: "data", up: true, ops_per_sec: 4200, hit_pct: 94.2, memory_bytes: 1.6e9, max_memory_bytes: 2e9, clients: 180, evicted_per_sec: 3.5 }],
+    redis: [{ instance: "redis-cache", namespace: "data", up: true, ops_per_sec: 4200, hit_pct: 94.2, memory_bytes: 1.99e9, max_memory_bytes: 2e9, clients: 180, evicted_per_sec: 3.5 }],
     pg_tps: [incident("postgres-orders", 610, r, 1.2), series("postgres-users", 120, r)], redis_ops: [series("redis-cache", 4200, r)],
     mysql: [{ instance: "mysql-legacy", namespace: "data", system: "mysql", up: true, connections: 22, max_connections: 151, tps: null, cache_hit_pct: 97.1, locks: 0, deadlocks: null, longest_tx_seconds: 1, blocked: 0, queries_per_sec: 96, avg_latency_ms: 2.4 }],
     mysql_qps: [series("mysql-legacy", 96, r)],
@@ -273,6 +273,7 @@ export function queues(params: URLSearchParams) {
       { instance: "rabbitmq", vhost: "/", queue: "email.send", ready: 1240, unacked: 40, consumers: 2, publish_per_sec: 3.2, deliver_per_sec: 2.6, redeliver_per_sec: 0.4, oldest_age_seconds: 380 },
       { instance: "rabbitmq", vhost: "/", queue: "invoice.render", ready: 3, unacked: 1, consumers: 4, publish_per_sec: 2.1, deliver_per_sec: 2.1, redeliver_per_sec: 0, oldest_age_seconds: 4 },
       { instance: "rabbitmq", vhost: "/", queue: "refund.process", ready: 0, unacked: 0, consumers: 1, publish_per_sec: 0.3, deliver_per_sec: 0.3, redeliver_per_sec: 0, oldest_age_seconds: 0 },
+      { instance: "rabbitmq", vhost: "/", queue: "email.send.dlq", ready: 18, unacked: 0, consumers: 0, publish_per_sec: 0.01, deliver_per_sec: 0, redeliver_per_sec: 0, oldest_age_seconds: 1500 },
     ],
     kafka: [
       { instance: "kafka", group: "notifications", topic: "order.created", lag: 4800, members: 2, produce_per_sec: 64, consume_per_sec: 51 },

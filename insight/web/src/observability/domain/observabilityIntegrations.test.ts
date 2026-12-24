@@ -16,8 +16,8 @@ const pg = { instance: "pg", namespace: "", up: true, connections: 10, max_conne
 const redis = { instance: "rd", namespace: "", up: true, ops_per_sec: 1, hit_pct: 95, memory_bytes: 1, max_memory_bytes: 10, clients: 1, evicted_per_sec: 0 };
 assert.deepEqual(databaseFindings({ postgres: [pg], redis: [redis], pg_databases: [] }), []);
 const d = databaseFindings({ postgres: [{ ...pg, connections: 96, cache_hit_pct: 80, deadlocks: 2, longest_tx_seconds: 1800 }, { ...pg, instance: "pg2", up: false }],
-  redis: [{ ...redis, memory_bytes: 9.5, evicted_per_sec: 3, hit_pct: 50 }], pg_databases: [{ instance: "pg", name: "shop", size_bytes: 1, tps: 1, rollback_pct: 9 }] });
-for (const t of ["pg2 is down", "pg: connections almost full", "pg: cache hit 80.0%", "pg: 2 deadlocks", "pg: a transaction open for 30 min", "shop: 9.0% of transactions roll back", "rd: memory 95% of its limit", "rd evicts keys", "rd: hit ratio 50.0%"]) {
+  redis: [{ ...redis, memory_bytes: 9.5, evicted_per_sec: 3, hit_pct: 50 }, { ...redis, instance: "store", memory_bytes: 9.5 }], pg_databases: [{ instance: "pg", name: "shop", size_bytes: 1, tps: 1, rollback_pct: 9 }] });
+for (const t of ["pg2 is down", "pg: connections almost full", "pg: cache hit 80.0%", "pg: 2 deadlocks", "pg: a transaction open for 30 min", "shop: 9.0% of transactions roll back", "store: memory 95% of its limit", "rd evicts keys", "rd: hit ratio 50.0%"]) {
   assert.ok(d.some((f) => f.title === t), `finds: ${t}`);
 }
 assert.equal(d[d.length - 1].severity, "info", "worst first");
@@ -51,4 +51,10 @@ assert.deepEqual(busiestStatements([statement("slow", 0.1, 900), statement("ofte
   const parked = queueFindings({ rabbitmq: [{ ...queue, queue: "orders.dlq", consumers: 0, ready: 12, publish_per_sec: 1 }], kafka: [] });
   assert.deepEqual(parked.map((f) => [f.severity, f.title]), [["info", "orders.dlq holds 12 parked messages"]]);
   assert.equal(queueFindings({ rabbitmq: [{ ...queue, queue: "deadline-mails", consumers: 0, ready: 12 }], kafka: [] })[0].severity, "bad");
+}
+
+{ // a cache that evicts at its limit and still answers most reads is doing its job
+  const [f, ...rest] = databaseFindings({ postgres: [], redis: [{ ...redis, memory_bytes: 10, evicted_per_sec: 3, hit_pct: 94 }], pg_databases: [] });
+  assert.deepEqual([f.severity, f.title, rest.length], ["info", "rd evicts keys", 0]);
+  assert.equal(rabbitState({ ...queue, queue: "orders.dlq", consumers: 0 }), "ok");
 }

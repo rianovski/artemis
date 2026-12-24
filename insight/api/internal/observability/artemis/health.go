@@ -171,9 +171,10 @@ const (
 	healthDiskBusyWarn, healthDiskBusyCritical       = 80.0, 95.0
 	healthVolumeWarn, healthVolumeCritical           = 80.0, 90.0
 	// A transaction left open this many seconds holds locks and stops vacuum.
-	healthLongTxWarn, healthLongTxCritical   = 300.0, 1800.0
-	healthBlockedWarn, healthBlockedCritical = 1.0, 5.0
-	healthConnWarn, healthConnCritical       = 80.0, 95.0
+	healthLongTxWarn, healthLongTxCritical    = 300.0, 1800.0
+	healthBlockedWarn, healthBlockedCritical  = 1.0, 5.0
+	healthConnWarn, healthConnCritical        = 80.0, 95.0
+	healthRedisMemoryWarn, healthRedisHitWarn = 90.0, 50.0
 	// DNS: a pod is failing when at least this share of its queries got a
 	// resolver failure or no answer, at a rate worth judging.
 	healthDNSFailurePct, healthDNSMinRPS   = 5.0, 0.2
@@ -602,6 +603,16 @@ func (b *healthBuilder) monitorEntity(t MonitorTemplate, group string) HealthEnt
 	case "app pool", "windows service":
 		// "node/name": the entity is the Windows Server.
 		return HealthEntity{Kind: "node", Name: parts[0]}
+	case "instance":
+		// "instance/namespace": a database or cache, the row Home's own
+		// database source has.
+		if len(parts) == 2 {
+			return HealthEntity{Kind: "database", Namespace: parts[1], Name: parts[0]}
+		}
+		return b.databaseEntity(group)
+	case "table":
+		// "instance/database/schema/table".
+		return b.databaseEntity(parts[0])
 	case "queue":
 		// "instance/queue", named as the queues source names it.
 		if _, queue, ok := strings.Cut(group, "/"); ok {
@@ -630,6 +641,24 @@ func (b *healthBuilder) monitorEntity(t MonitorTemplate, group string) HealthEnt
 		return HealthEntity{Kind: "service", Name: group}
 	}
 	return HealthEntity{Kind: "workspace", Name: group}
+}
+
+// databaseEntity is a database known by its instance only, with the namespace
+// the databases page has for it.
+func (b *healthBuilder) databaseEntity(instance string) HealthEntity {
+	e := HealthEntity{Kind: "database", Name: instance}
+	if b.in.Databases == nil {
+		return e
+	}
+	for _, list := range [][]PostgresInstance{b.in.Databases.Postgres, b.in.Databases.MySQL, b.in.Databases.MSSQL} {
+		for _, row := range list {
+			if row.Instance == instance {
+				e.Namespace = row.Namespace
+				return e
+			}
+		}
+	}
+	return e
 }
 
 func (b *healthBuilder) monitors() (checked, found int) {
@@ -1103,7 +1132,38 @@ func (b *healthBuilder) databases() (checked, found int) {
 			found++
 		}
 	}
+	for _, rd := range b.in.Databases.Redis {
+		checked++
+		if signal, ok := redisSignal(rd); ok {
+			found++
+			b.add(HealthEntity{Kind: "database", Namespace: rd.Namespace, Name: rd.Instance}, signal)
+		}
+	}
 	return checked, found
+}
+
+// redisSignal is what is wrong with one Redis. A cache that sits at its limit
+// and evicts what it needs least works as intended, so a full memory counts
+// only while nothing is evicted (writes are refused next), and evictions only
+// when most reads miss.
+func redisSignal(rd RedisInstance) (HealthSignal, bool) {
+	s := HealthSignal{Source: "database", Severity: HealthWarning, View: "databases"}
+	evicting := rd.EvictedPS != nil && *rd.EvictedPS > 0
+	switch {
+	case !rd.Up:
+		s.Severity, s.Title, s.Reason = HealthCritical, "Redis not answering", "redis_down"
+		s.Detail = fmt.Sprintf("the agent cannot reach %s", rd.Instance)
+	case evicting && rd.HitPct != nil && *rd.HitPct < healthRedisHitWarn:
+		s.Title, s.Reason, s.Value = "Cache too small: it evicts keys and most reads miss", "redis_evicting", rd.HitPct
+		s.Detail = fmt.Sprintf("%s removes %s keys/s for memory and answers only %.0f%% of its reads", rd.Instance, trimFloat(*rd.EvictedPS), *rd.HitPct)
+	case !evicting && rd.MemoryBytes != nil && rd.MaxMemory != nil && *rd.MaxMemory > 0 && 100**rd.MemoryBytes / *rd.MaxMemory >= healthRedisMemoryWarn:
+		used := 100 * *rd.MemoryBytes / *rd.MaxMemory
+		s.Title, s.Reason, s.Value = fmt.Sprintf("Redis memory at %.0f%% of its limit", used), "redis_memory", &used
+		s.Detail = fmt.Sprintf("%s evicts nothing yet; at the limit it starts to, or refuses writes, depending on its policy", rd.Instance)
+	default:
+		return s, false
+	}
+	return s, true
 }
 
 func (b *healthBuilder) hosts() (checked, found int) {

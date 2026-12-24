@@ -206,3 +206,9 @@ const signal = (over: object) => ({ source: "monitor", severity: "critical", tit
   }
   assert.match(explainSignal(signal({ source: "queue", reason: "queue_behind" }), { kind: "queue", name: "stock on orders" })!.steps.at(-1)!.text, /partition/);
 }
+
+{ // databases and caches
+  const redis = { kind: "database", namespace: "data", name: "cache" };
+  for (const [reason, title] of [["redis_down", "Database or cache not answering"], ["pg_down", "Database or cache not answering"], ["redis_memory", "Redis almost out of memory"], ["redis_evicting", "Cache too small for its data"]])
+    assert.equal(explainSignal(signal({ source: "database", reason, detail: "d" }), redis)?.title, title);
+}

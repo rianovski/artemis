@@ -20,7 +20,7 @@ import { coverageText, rangeText } from "../domain/observabilityQuery.ts";
 import { DetectedCard } from "./ObservabilityDetected.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
 import { queueOutlook, type QueueOutlook } from "../domain/queueOutlook.ts";
-import { busiestStatements, databaseFindings, kafkaState, queueFindings, rabbitState, sortKafka, sortRabbit, type IntegrationFinding } from "../domain/observabilityIntegrations.ts";
+import { busiestStatements, databaseFindings, isParked, kafkaState, queueFindings, rabbitState, sortKafka, sortRabbit, type IntegrationFinding } from "../domain/observabilityIntegrations.ts";
 import { CheckTypeIcon, EngineLogo } from "./dataBrand.tsx";
 import { blankCheck, checkOutages, durationStats, failureLines, probePoints, recentOutages, uptimeSegments, uptimeSummary, probeRowKey, siteSummary, sourceLabel } from "../domain/observabilitySynthetics.ts";
 import { CheckDialog, ManageChecks } from "./ObservabilitySyntheticsManage.tsx";
@@ -448,8 +448,8 @@ function FlowBars({ inRate, outRate, most, words }: { inRate: number | null; out
 }
 
 /** How long a message sent now waits, and where the backlog is heading. */
-function OutlookCell({ o }: { o: QueueOutlook | null }) {
-  if (!o) return <span className="muted">-</span>;
+function OutlookCell({ o, parked = false }: { o: QueueOutlook | null; parked?: boolean }) {
+  if (!o || parked) return <span className="muted">-</span>;
   if (o.trend === "stopped") return <><strong className="obs-outlook is-bad">Not read</strong>{o.perMinute > 0 && <small className="muted obs-block">+{count(Math.round(o.perMinute))} a minute</small>}</>;
   if (o.trend === "clear") return <><strong className="obs-outlook is-ok">Right away</strong><small className="muted obs-block">keeping up</small></>;
   return <><strong className={`obs-outlook${o.trend === "growing" ? " is-warn" : ""}`}>{duration(o.wait)}</strong>
@@ -471,7 +471,7 @@ export function QueuesTab({ api, workspace, range, tick }: TabProps) {
   const most = (rates: Array<number | null>) => Math.max(...rates.map((x) => x ?? 0), .001);
   const rabbitMost = most(data.rabbitmq.flatMap((q) => [q.publish_per_sec, q.deliver_per_sec]));
   const kafkaMost = most(data.kafka.flatMap((g) => [g.produce_per_sec, g.consume_per_sec]));
-  const noConsumer = data.rabbitmq.filter((q) => q.consumers === 0).length + data.kafka.filter((g) => g.members === 0).length;
+  const noConsumer = data.rabbitmq.filter((q) => q.consumers === 0 && !isParked(q.queue)).length + data.kafka.filter((g) => g.members === 0).length;
   return <div className="obs-page">
     <div className="card-grid obs-stats">
       <Stat label="RabbitMQ backlog" value={count(backlog)} note="messages waiting" state={backlog > 1000 ? "warn" : undefined} />
@@ -493,9 +493,9 @@ export function QueuesTab({ api, workspace, range, tick }: TabProps) {
             <td><strong>{q.queue}</strong><small className="muted obs-block">{q.instance}{q.vhost && q.vhost !== "/" ? ` · ${q.vhost}` : ""}</small></td>
             <td className={`num${q.ready !== null && q.ready > 1000 ? " is-warn" : ""}`}>{count(q.ready)}</td>
             <td className="num">{count(q.unacked)}</td>
-            <td className={`num${q.consumers === 0 ? " is-bad" : ""}`}>{q.consumers === 0 ? <span className="obs-chip is-bad">none</span> : count(q.consumers)}</td>
+            <td className={`num${q.consumers === 0 && !isParked(q.queue) ? " is-bad" : ""}`}>{q.consumers === 0 && isParked(q.queue) ? <span className="obs-chip" title="A dead-letter, retry or delay queue has no reader by design">parked</span> : q.consumers === 0 ? <span className="obs-chip is-bad">none</span> : count(q.consumers)}</td>
             <td><FlowBars inRate={q.publish_per_sec} outRate={q.deliver_per_sec} most={rabbitMost} words={["in", "out"]} /></td>
-            <td className="num"><OutlookCell o={rabbitOutlook(q)} /></td>
+            <td className="num"><OutlookCell o={rabbitOutlook(q)} parked={q.consumers === 0 && isParked(q.queue)} /></td>
             <td className={`num${q.redeliver_per_sec ? " is-warn" : ""}`}>{rate(q.redeliver_per_sec)}</td>
             <td className="num">{duration(q.oldest_age_seconds)}</td>
           </tr>)}</tbody>

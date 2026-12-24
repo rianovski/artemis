@@ -143,6 +143,8 @@ const SUGGESTED: Array<{ template: string; name: string; why: string }> = [
   { template: "host_memory", name: "Host memory", why: "Nodes about to evict pods." },
   { template: "host_disk", name: "Host disk", why: "Nodes running out of disk." },
   { template: "pvc_full", name: "Persistent volume filling up", why: "Databases and queues that will stop writing." },
+  { template: "database_down", name: "Database or cache not answering", why: "PostgreSQL, MySQL, SQL Server or Redis out of reach." },
+  { template: "redis_memory_used", name: "Redis almost out of memory", why: "Before it starts to refuse writes or drop keys." },
   { template: "queue_unread", name: "Queue nobody reads", why: "Messages arriving with no consumer connected." },
   { template: "queue_wait", name: "Messages wait too long", why: "RabbitMQ queues and Kafka groups falling behind, in time instead of messages." },
   { template: "host_cpu", name: "Host CPU", why: "Nodes saturated for minutes at a time." },

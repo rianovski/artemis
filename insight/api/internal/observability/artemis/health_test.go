@@ -431,3 +431,42 @@ func TestHealthDistinctStatementsStayApart(t *testing.T) {
 		t.Fatalf("two different new errors are two lines: %+v", orders.Signals)
 	}
 }
+
+func TestHealthRedis(t *testing.T) {
+	in := healthInputs()
+	gb := 1e9
+	in.Databases = &Databases{Redis: []RedisInstance{
+		{Instance: "down", Namespace: "data"},
+		{Instance: "cache", Namespace: "data", Up: true, MemoryBytes: f64(2 * gb), MaxMemory: f64(2 * gb), EvictedPS: f64(3.5), HitPct: f64(94)},
+		{Instance: "small", Namespace: "data", Up: true, MemoryBytes: f64(2 * gb), MaxMemory: f64(2 * gb), EvictedPS: f64(80), HitPct: f64(31)},
+		{Instance: "store", Namespace: "data", Up: true, MemoryBytes: f64(1.9 * gb), MaxMemory: f64(2 * gb), EvictedPS: f64(0)},
+		{Instance: "free", Namespace: "data", Up: true, MemoryBytes: f64(9 * gb)},
+	}}
+	h := BuildHealth(in)
+	if len(h.Issues) != 3 {
+		t.Fatalf("issues = %+v", h.Issues)
+	}
+	for name, want := range map[string][2]string{"down": {HealthCritical, "redis_down"}, "small": {HealthWarning, "redis_evicting"}, "store": {HealthWarning, "redis_memory"}} {
+		if s := issueFor(t, h, "database", name).Signals[0]; s.Severity != want[0] || s.Reason != want[1] {
+			t.Errorf("%s = %+v", name, s)
+		}
+	}
+	if src := sourceFor(t, h, "database"); src.Checked != 5 || src.Found != 3 {
+		t.Errorf("source = %+v", src)
+	}
+}
+
+// A firing database monitor and Home's own row about that database are one issue.
+func TestHealthDatabaseMonitorJoinsItsDatabase(t *testing.T) {
+	in := healthInputs()
+	in.Databases = &Databases{Postgres: []PostgresInstance{{Up: true, Instance: "pg-a", Namespace: "data", LongestTxSec: f64(5400)}}}
+	in.MonitorsRead = true
+	in.Monitors = []Monitor{
+		{ID: 1, Name: "Long transaction", Template: "pg_long_transaction", Enabled: true, Critical: 1800, Groups: []MonitorState{{Group: "pg-a/data", Status: MonitorCritical, Value: f64(5400)}}},
+		{ID: 2, Name: "Dead rows", Template: "pg_dead_rows", Enabled: true, Critical: 40, Groups: []MonitorState{{Group: "pg-a/shop/public/orders", Status: MonitorCritical, Value: f64(55)}}},
+	}
+	h := BuildHealth(in)
+	if len(h.Issues) != 1 || len(issueFor(t, h, "database", "pg-a").Sources) != 2 {
+		t.Fatalf("issues = %+v", h.Issues)
+	}
+}

@@ -229,6 +229,24 @@ var MonitorTemplates = []MonitorTemplate{
 	{Key: "queue_unread", Label: "Queue: messages arriving that nobody reads", Unit: "messages", GroupedBy: "queue",
 		DefaultWarn: floatPtr(1), DefaultCritical: 1000, DefaultFor: 5, groupLabels: []string{"mq_instance", "queue"},
 		expr: func(w Workspace, _ Monitor) string { return queueUnread(w) }},
+	{Key: "database_down", Label: "Database or cache not answering", Unit: "count", GroupedBy: "instance",
+		DefaultCritical: 1, DefaultFor: 2, groupLabels: []string{"db_instance", "namespace"},
+		expr: func(w Workspace, _ Monitor) string {
+			by, sel := "db_instance, namespace", integrationSelector(w)
+			ups := make([]string, 0, 4)
+			for _, metric := range []string{"pg_up", "mysql_up", "mssql_up", "redis_up"} {
+				ups = append(ups, fmt.Sprintf("(max by (%s) (%s%s) == bool 0)", by, metric, sel))
+			}
+			return strings.Join(ups, " or ")
+		}},
+	{Key: "redis_memory_used", Label: "Redis memory against maxmemory, while it evicts nothing", Unit: "percent", GroupedBy: "instance",
+		DefaultWarn: floatPtr(90), DefaultCritical: 98, DefaultFor: 5, groupLabels: []string{"db_instance", "namespace"},
+		expr: func(w Workspace, _ Monitor) string {
+			by, sel := "db_instance, namespace", integrationSelector(w)
+			// A cache that evicts at its limit works as intended.
+			return fmt.Sprintf("100 * max by (%s) (redis_memory_used_bytes%s) / (max by (%s) (redis_memory_max_bytes%s) > 0) unless on (%s) (%s > 0)",
+				by, sel, by, sel, by, "sum by ("+by+") ("+rateExpr("redis_evicted_keys_total", sel, monitorWindow)+")")
+		}},
 	{Key: "pg_long_transaction", Label: "Longest open PostgreSQL transaction", Unit: "seconds", GroupedBy: "instance",
 		DefaultWarn: floatPtr(300), DefaultCritical: 1800, DefaultFor: 5, groupLabels: []string{"db_instance", "namespace"},
 		expr: func(w Workspace, _ Monitor) string {
