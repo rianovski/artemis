@@ -21,6 +21,7 @@ function withUnit(unit: string, value: number): string {
   const text = value.toLocaleString("en-GB", { maximumFractionDigits: unit === "count" || unit === "failing" ? 0 : 1 });
   if (unit === "percent") return `${text}%`;
   if (unit === "ms") return `${text} ms`;
+  if (unit === "seconds") return value < 120 ? `${text} s` : value < 7200 ? `${Math.round(value / 60)} min` : `${(value / 3600).toFixed(1)} h`;
   if (unit === "minutes") return `${text} min`;
   if (unit === "MB") return `${text} MB`;
   if (unit === "times") return `${text}×`;
@@ -142,6 +143,8 @@ const SUGGESTED: Array<{ template: string; name: string; why: string }> = [
   { template: "host_memory", name: "Host memory", why: "Nodes about to evict pods." },
   { template: "host_disk", name: "Host disk", why: "Nodes running out of disk." },
   { template: "pvc_full", name: "Persistent volume filling up", why: "Databases and queues that will stop writing." },
+  { template: "queue_unread", name: "Queue nobody reads", why: "Messages arriving with no consumer connected." },
+  { template: "queue_wait", name: "Messages wait too long", why: "RabbitMQ queues and Kafka groups falling behind, in time instead of messages." },
   { template: "host_cpu", name: "Host CPU", why: "Nodes saturated for minutes at a time." },
   { template: "agent_silent", name: "Agent stopped reporting", why: "A gap in monitoring itself." },
   { template: "threat_signal", name: "Threat signal", why: "A shell, miner or program from a temporary directory in a pod." },
