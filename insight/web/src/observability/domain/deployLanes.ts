@@ -52,3 +52,22 @@ export function deployLanes(versions: ObsVersion[], fromMs: number, toMs: number
   // Lanes that got worse first, then the most recently deployed, then the busiest.
   return lanes.sort((a, b) => Number(b.regressed) - Number(a.regressed) || latestDeploy(b) - latestDeploy(a) || traffic(b) - traffic(a) || a.service.localeCompare(b.service));
 }
+
+/** One version that ran before the range and nothing new: there is no change to compare. */
+export const isSteady = (lane: ServiceLane): boolean => lane.versions.length === 1 && !lane.versions[0]!.deployed;
+
+export interface DeployVerdict { version: string; before: string; worse: boolean; errors: [number, number] | null; p95: [number, number] | null }
+
+/**
+ * What the deploy of a lane did: the one that made it worse, else the latest,
+ * against the version it replaced. Null without a deploy that replaced one.
+ */
+export function deployVerdict(lane: ServiceLane): DeployVerdict | null {
+  const worse = lane.versions.findIndex((v) => v.regressed);
+  const i = worse >= 0 ? worse : lane.versions.findIndex((v) => v.deployed);
+  const v = lane.versions[i], prev = lane.versions[i + 1];
+  if (!v || !prev) return null;
+  const pair = (a: number | null, b: number | null): [number, number] | null => a === null || b === null ? null : [a, b];
+  const errors = pair(prev.error_pct, v.error_pct), p95 = pair(prev.p95_ms, v.p95_ms);
+  return errors || p95 ? { version: v.version, before: prev.version, worse: v.regressed, errors, p95 } : null;
+}

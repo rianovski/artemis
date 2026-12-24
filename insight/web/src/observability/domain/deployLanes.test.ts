@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { ObsVersion } from "../api/observability.ts";
-import { deployLanes } from "./deployLanes.ts";
+import { deployLanes, deployVerdict, isSteady } from "./deployLanes.ts";
 
 const from = Date.parse("2026-11-13T00:00:00Z"), to = Date.parse("2026-11-13T10:00:00Z");
 const v = (service: string, version: string, first: string, last: string, error: number | null, p95: number | null, deployed = true): ObsVersion =>
@@ -20,6 +20,11 @@ assert.equal(lanes[0].versions[1].from, 0, "a version from before the range star
 assert.equal(lanes[0].versions[0].from, 50);
 assert.equal(lanes[0].versions[0].to, 100);
 assert.equal(lanes[1].versions[0].regressed, false, "p95 up 20% is within bounds");
+
+assert.deepEqual(deployVerdict(lanes[0]), { version: "1.1", before: "1.0", worse: true, errors: [0.5, 2], p95: [200, 210] });
+assert.equal(deployVerdict(lanes[1])?.worse, false);
+const one = deployLanes([v("old", "1", "00:00", "10:00", 1, 10, false), v("new", "1", "03:00", "10:00", 1, 10)], from, to);
+assert.deepEqual(one.map((l) => [l.service, isSteady(l), deployVerdict(l)]), [["new", false, null], ["old", true, null]], "a first deploy is a change with nothing to compare");
 
 // Versions running before the range: first seen is the range start for all, give or take a scrape.
 const quiet = (service: string, version: string, sec: string, extra: Partial<ObsVersion> = {}): ObsVersion =>

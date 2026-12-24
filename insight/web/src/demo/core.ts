@@ -387,7 +387,10 @@ export function deployments(params: URLSearchParams) {
       ? [current, { ...current, version: "v2.13.2", deployed: false, first_seen: iso(now() - 604800), last_seen: iso(now() - 1790), requests: Math.round(s.rps * 1800), error_pct: 0.9, p95_ms: 410 }]
       : [current];
   });
-  return { workspace: WORKSPACE, range: r.key, generated_at: iso(now()), versions, traffic: [series("v2.14.0", 31, r), series("v2.13.2", 0.01, r)] };
+  // The new version takes over where it was rolled out.
+  const rolled = now() - 1800;
+  const live = (name: string, on: (t: number) => boolean) => { const all = series(name, 31, r); return { ...all, points: all.points.map((p) => ({ ...p, v: on(p.t) ? p.v : 0 })) }; };
+  return { workspace: WORKSPACE, range: r.key, generated_at: iso(now()), versions, traffic: [live("v2.14.0", (t) => t >= rolled), live("v2.13.2", (t) => t < rolled)] };
 }
 
 export function hosts(params: URLSearchParams) {
