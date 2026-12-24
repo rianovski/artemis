@@ -157,13 +157,20 @@ export const ISSUES = [
   { service: "notifications", operation: "consume order.created", message: "KeyError: 'email' in template render", http_status: "", count: 21, age: 86400 * 5, spike: 1 },
 ];
 
+/** The points as whole numbers that add up to total. */
+function whole(points: Array<{ t: number; v: number }>, total: number) {
+  const sum = points.reduce((a, p) => a + p.v, 0) || 1;
+  let before = 0;
+  return points.map((p) => { const from = Math.round((before / sum) * total); before += p.v; return { t: p.t, v: Math.round((before / sum) * total) - from }; });
+}
+
 export function errors(params: URLSearchParams) {
   const r = rangeOf(params);
   const issues = ISSUES.map((i, n) => ({
     id: `iss-${n + 1}`, service: i.service, operation: i.operation, message: i.message, http_status: i.http_status, count: i.count,
     first_seen: iso(now() - i.age), last_seen: iso(now() - 20), status: "open",
     // A spiking issue barely shows before the incident began.
-    points: series(i.message, i.count / 60, r, { spread: 0.5, spike: i.spike }).points.map((p) => ({ t: p.t, v: Math.round(i.spike > 1 && !hot(p.t) ? p.v * 0.03 : p.v) })),
+    points: whole(series(i.message, 1, r, { spread: 0.5, spike: i.spike }).points.map((p) => ({ t: p.t, v: i.spike > 1 && !hot(p.t) ? p.v * 0.03 : p.v })), i.count),
   }));
   return { workspace: WORKSPACE, range: r.key, generated_at: iso(now()), capped: false, total: issues.reduce((a, i) => a + i.count, 0), services: 5, issues, can_triage: false };
 }

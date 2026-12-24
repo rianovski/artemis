@@ -278,7 +278,7 @@ export function queues(params: URLSearchParams) {
       { instance: "kafka", group: "analytics", topic: "order.created", lag: 120, members: 3, produce_per_sec: 64, consume_per_sec: 63 },
       { instance: "kafka", group: "inventory-sync", topic: "stock.changed", lag: 0, members: 2, produce_per_sec: 18, consume_per_sec: 18 },
     ],
-    backlog: [series("email.send", 1240, r, { spread: 0.4 }), series("invoice.render", 3, r)],
+    backlog: [incident("email.send", 1240, r, 2.6, 0.1), series("invoice.render", 3, r)],
     lag: [series("notifications/order.created", 4800, r, { spread: 0.3 }), series("analytics/order.created", 120, r)],
   };
 }

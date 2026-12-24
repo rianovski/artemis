@@ -20,7 +20,8 @@ import type { FlowEnd } from "../domain/observabilityFlows.ts";
 interface TabProps { api: ObservabilityApi; workspace: ObsWorkspace; range: string; tick: number }
 
 /** Bytes per second in the unit that keeps a small flow readable. */
-const rate = (v: number) => (v >= 1048576 ? `${(v / 1048576).toFixed(1)} MiB/s` : v >= 1024 ? `${(v / 1024).toFixed(1)} KiB/s` : `${Math.round(v)} B/s`);
+/** From 1000 KiB up a rate reads in MiB: "1.0 MiB/s", not "1000.0 KiB/s". */
+const rate = (v: number) => (v >= 1024 * 999.95 ? `${(v / 1048576).toFixed(1)} MiB/s` : v >= 1024 ? `${(v / 1024).toFixed(1)} KiB/s` : `${Math.round(v)} B/s`);
 const GROUPS: Array<[FlowGroup, string]> = [["workload", "Workload"], ["pod", "Pod"], ["namespace", "Namespace"]];
 /** A flow end as something to open: pod and workload names may carry "namespace/". */
 function flowEntity(end: FlowEnd): ObsEntity | null {

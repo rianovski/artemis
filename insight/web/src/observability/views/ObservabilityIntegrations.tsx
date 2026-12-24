@@ -61,7 +61,7 @@ function PageError({ error }: { error: string }) {
 }
 
 /** Message counts on an axis: whole numbers, one decimal between them. */
-const messages = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(1));
+const messages = (value: number) => (Number.isInteger(value) || value >= 100 ? Math.round(value).toLocaleString("en-GB") : value.toFixed(1));
 
 // --- Synthetics ---
 

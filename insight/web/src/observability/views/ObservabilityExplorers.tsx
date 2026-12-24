@@ -553,6 +553,8 @@ export function ErrorTracking({ api, workspace, range, tick, onTrace, onInvestig
   const now = Date.parse(data.generated_at) || Date.now();
   const sortHead = (key: IssueSort, label: string, num = false) => { const on = (state.sort ?? "count") === key;
     return <th className={num ? "num" : undefined} aria-sort={on ? "descending" : "none"}><button type="button" className={`obs-th-sort obs-svc-sort${on ? " is-on" : ""}`} onClick={() => setState({ ...state, sort: key === "count" ? undefined : key })}>{label}<span className="obs-svc-arrow" aria-hidden="true">▼</span></button></th>; };
+  // The services with the most errors among the rows below, each a line.
+  const byService = issueServices(shown).slice(0, 8).map(([name]) => ({ name, points: sumSeries(shown.filter((i) => i.service === name).map((i) => ({ name: i.id, points: i.points }))) }));
   const opened = data.issues.find((i) => i.id === state.issue);
   const at = opened ? shown.findIndex((i) => i.id === opened.id) : -1;
   const openAt = (n: number) => { const next = shown[n]; if (next) setState({ ...state, issue: next.id }); };
@@ -566,6 +568,7 @@ export function ErrorTracking({ api, workspace, range, tick, onTrace, onInvestig
       <Stat label="Affected services" value={String(data.services)} />
       <Stat label="New issues" value={String(data.issues.filter((i) => isNewIssue(i, data.range, data.generated_at, data.covered_from)).length)} note="first seen in this range" />
     </div>
+    {byService.some((line) => line.points.length > 1) && <TimeChart title="Errors over time" hint="per service, issues shown below" series={byService} rangeKey={data.range} format={(v) => Math.round(v).toLocaleString("en-GB")} integer totals />}
     <div className="card obs-loc-setup">
       <SetupPointer item="line-of-code" workspace={workspace} label="Set up line of code"><strong>Line of code</strong> <span className="muted">Open each error's frames at their file and line in git, at the commit that ran.</span></SetupPointer>
     </div>
