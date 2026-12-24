@@ -51,6 +51,7 @@ mod redis;
 mod remote_write;
 mod rpmdb;
 mod runtime;
+mod sap;
 mod sbom;
 mod scrape;
 mod selfmon;
@@ -408,6 +409,15 @@ fn run(cfg: Config, once: bool) -> Result<(), String> {
             docker: cfg.vm && env_or("ARTEMIS_DOCKER_LOGS", "on") != "off",
             iis: None,
             events: None,
+            sap: cfg
+                .vm
+                .then(|| {
+                    sap::places(
+                        &env_or("ARTEMIS_SAP_AUDIT", "on"),
+                        vec![cfg.host_root.join("usr/sap")],
+                    )
+                })
+                .flatten(),
         };
         let log_exporter = export::Exporter::new(&cfg.logs_endpoint, "/v1/logs", tls())?;
         let (p, st) = (Arc::clone(&shared_pods), Arc::clone(&log_stats));

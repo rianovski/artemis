@@ -47,6 +47,8 @@ pub struct Config {
     pub iis: Option<Arc<Mutex<Vec<IisSite>>>>,
     /// Windows Event Log entries.
     pub events: Option<std::sync::mpsc::Receiver<EventEntry>>,
+    /// Where SAP application servers write their Security Audit Log.
+    pub sap: Option<crate::sap::Places>,
 }
 
 /// An IIS site and where it writes its request logs.
@@ -697,6 +699,19 @@ impl Collector {
     /// The whole lines added to a file since the last read, at most
     /// `READ_PER_TICK` bytes; `None` when there is nothing new.
     fn read_new(&mut self, path: &Path) -> Option<String> {
+        let mut text = None;
+        self.read_with(path, |buf| {
+            let end = buf.iter().rposition(|b| *b == b'\n')?;
+            text = Some(String::from_utf8_lossy(&buf[..end]).into_owned());
+            Some(end + 1)
+        });
+        text
+    }
+
+    /// Hands `take` the bytes added to a file since the last read, at most
+    /// `READ_PER_TICK`. It answers how many it used, or None to wait for
+    /// more; the rest is offered again next tick.
+    fn read_with(&mut self, path: &Path, take: impl FnOnce(&[u8]) -> Option<usize>) -> Option<()> {
         let meta = std::fs::metadata(path).ok()?;
         let (inode, size) = (inode(&meta), meta.len());
         let started = self.started;
@@ -733,17 +748,16 @@ impl Collector {
         let mut buf = vec![0u8; want];
         let n = f.read(&mut buf).ok()?;
         buf.truncate(n);
-        // Only whole lines; the rest is read next tick.
-        let Some(end) = buf.iter().rposition(|b| *b == b'\n') else {
+        let Some(used) = take(&buf) else {
             if n == READ_PER_TICK {
                 tail.pos.offset += n as u64; // one line longer than a tick's read: skip it
             }
             return None;
         };
-        tail.pos.offset += end as u64 + 1;
-        tail.last_read = end + 1;
+        tail.pos.offset += used as u64;
+        tail.last_read = used;
         self.dirty = true;
-        Some(String::from_utf8_lossy(&buf[..end]).into_owned())
+        Some(())
     }
 
     /// Reads what is new in one container log file into `lines`.
@@ -1182,6 +1196,50 @@ impl Collector {
             .collect()
     }
 
+    /// New records of SAP's Security Audit Log, one stream per system and
+    /// instance (`sap.rs`).
+    fn vm_sap(
+        &mut self,
+        live: &mut std::collections::HashSet<PathBuf>,
+        stats: &mut Stats,
+    ) -> Vec<Stream> {
+        let Some(places) = &self.cfg.sap else {
+            return Vec::new();
+        };
+        let mut streams = Vec::new();
+        for file in crate::sap::files(&places.roots, &places.extra) {
+            live.insert(file.path.clone());
+            let mut lines = Vec::new();
+            self.read_with(&file.path, |buf| {
+                let (read, used) = crate::sap::read(buf, &file.system, &file.instance);
+                lines = read;
+                (used > 0).then_some(used)
+            });
+            if lines.is_empty() {
+                continue;
+            }
+            stats.lines += lines.len() as u64;
+            let now = now_ns();
+            let mut labels = self.vm_labels("sap");
+            let service = if file.system.is_empty() {
+                "sap".to_string()
+            } else {
+                format!("sap-{}", file.system.to_lowercase())
+            };
+            labels.push(("service_name", service));
+            streams.push(Stream {
+                labels,
+                attrs: file_attrs(&file.path.display().to_string()),
+                lines: lines
+                    .iter()
+                    .zip(now..)
+                    .map(|(line, at)| (at, redact(&self.rules, line)))
+                    .collect(),
+            });
+        }
+        streams
+    }
+
     /// Event Log entries received since the last tick, one stream per
     /// channel, level, source and event id.
     fn vm_events(&mut self, stats: &mut Stats) -> Vec<Stream> {
@@ -1313,6 +1371,8 @@ impl Collector {
             streams.extend(iis);
             let events = self.vm_events(stats);
             streams.extend(events);
+            let sap = self.vm_sap(&mut live, stats);
+            streams.extend(sap);
         }
         if let Some(sbom) = &self.cfg.sbom {
             let lines: Vec<String> = sbom
@@ -1739,6 +1799,7 @@ mod tests {
             docker: false,
             iis: None,
             events: None,
+            sap: None,
         });
         let pod = |ns: &str| Pod {
             namespace: ns.into(),
@@ -1784,6 +1845,7 @@ mod tests {
             docker: false,
             iis: None,
             events: None,
+            sap: None,
         });
         std::fs::create_dir_all(root.join("state")).unwrap();
         // Created after the collector started: read from the beginning.
@@ -1875,6 +1937,7 @@ mod tests {
             docker,
             iis: (!iis.is_empty()).then(|| Arc::new(Mutex::new(iis))),
             events: None,
+            sap: None,
         });
         // Files the agent finds at its start are read from their start here.
         c.started = SystemTime::UNIX_EPOCH;
@@ -2008,6 +2071,36 @@ mod tests {
             .attrs
             .contains(&("log.file.name", "u_ex261124.log".into())));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn sap_audit_records_become_lines_once() {
+        let root = std::env::temp_dir().join(format!("artemis-sapaudit-{}", std::process::id()));
+        let log = root.join("usr/sap/PRD/D00/log");
+        std::fs::create_dir_all(&log).unwrap();
+        let mut c = host_collector(&root, false, Vec::new());
+        c.cfg.sap = crate::sap::places("on", vec![root.join("usr/sap")]);
+        let record =
+            |id, user| crate::sap::tests::record(id, user, "192.0.2.10", "SAPMSYST", "A&1");
+        let file = log.join("audit_20261224");
+        let bytes = |s: &str| -> Vec<u8> { s.encode_utf16().flat_map(u16::to_le_bytes).collect() };
+        let first = bytes(&(record("AU2", "ANA") + &record("AUK", "ANA")));
+        let second = bytes(&record("AU1", "ANA"));
+        // The third record arrives in two parts.
+        std::fs::write(&file, [&first[..], &second[..100]].concat()).unwrap();
+        let mut s = stats0();
+        let streams = c.tick(&[], &mut s);
+        assert_eq!(streams.len(), 1);
+        assert_eq!(label(&streams[0], "source"), "sap");
+        assert_eq!(label(&streams[0], "service_name"), "sap-prd");
+        assert_eq!(streams[0].lines.len(), 1);
+        assert!(streams[0].lines[0].1.starts_with("event=sap_logon_failed "));
+        assert!(c.tick(&[], &mut s).is_empty());
+        std::fs::write(&file, [&first[..], &second[..]].concat()).unwrap();
+        let streams = c.tick(&[], &mut s);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(streams[0].lines.len(), 1);
+        assert!(streams[0].lines[0].1.starts_with("event=sap_logon "));
     }
 
     fn stats0() -> Stats {

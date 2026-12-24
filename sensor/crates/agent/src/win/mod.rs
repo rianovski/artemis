@@ -191,6 +191,13 @@ pub fn run() -> Result<(), String> {
         docker: false,
         iis: (env_or("ARTEMIS_IIS_LOGS", "on") != "off").then(|| Arc::clone(&sites)),
         events,
+        // SAP installs into \usr\sap of any drive.
+        sap: crate::sap::places(
+            &env_or("ARTEMIS_SAP_AUDIT", "on"),
+            ('C'..='Z')
+                .map(|d| PathBuf::from(format!(r"{d}:\usr\sap")))
+                .collect(),
+        ),
     };
     let log_exporter = export::Exporter::new(&cfg.logs_endpoint, "/v1/logs", tls())?;
     let st = Arc::clone(&log_stats);
