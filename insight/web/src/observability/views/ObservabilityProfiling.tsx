@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObservabilityApi, ObsProfile, ObsProfiling, ObsWorkspace } from "../api/observability.ts";
 import { formatQuery, parseQuery } from "../domain/observabilityQuery.ts";
-import { APPLICATION, collapseGroups, compareProfiles, functionShares, groupByName, groupColor, groupsOf, hideGroups, profileInsights, sandwich, type FlameBox, type FlameData, type ProfileInsight } from "../domain/observabilityProfile.ts";
+import { APPLICATION, collapseGroups, compareProfiles, mainChange, functionShares, groupByName, groupColor, groupsOf, hideGroups, profileInsights, sandwich, type FlameBox, type FlameData, type ProfileInsight } from "../domain/observabilityProfile.ts";
 import { averageOf, groupedSeries, profiledRows, type ProfiledRow } from "../domain/profilingGroups.ts";
-import { EmptyState, Stat, TimeChart, usePageData, LoadError } from "./observabilityShared.tsx";
+import { cpuShift, shiftTimes, type CpuShift } from "../domain/cpuShift.ts";
+import { EmptyState, Sparkline, Stat, TimeChart, usePageData, LoadError } from "./observabilityShared.tsx";
 import { QueryBar, Tabs } from "./observabilityKit.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
 import { FlameGraph, profileValue, shadeToken } from "./observabilityFlame.tsx";
@@ -16,7 +17,7 @@ import { CallGraph } from "./ObservabilityCallGraph.tsx";
 // profile list are not here: profiles are merged by the store, not kept one by one.
 
 interface TabProps { api: ObservabilityApi; workspace: ObsWorkspace; range: string; tick: number }
-interface ProfileState { color?: string; tab?: string; view?: string; q?: string; type?: string; find?: string; a?: string; aq?: string; bq?: string; hidden?: string; expand?: boolean }
+interface ProfileState { color?: string; tab?: string; view?: string; q?: string; type?: string; find?: string; a?: string; aq?: string; bq?: string; hidden?: string; expand?: boolean; /** A change of level in the CPU line, "from-at-to": compares what ran before and after it. */ cut?: string }
 
 const PERIODS: Record<string, { label: string; shift: (seconds: number) => number }> = {
   previous: { label: "Previous period", shift: (seconds) => seconds },
@@ -183,8 +184,11 @@ function Explorer({ api, workspace, range, service, filter, types, state, set, i
   </>;
 }
 
-/** The two windows: B is the page's range, A is that range moved back. */
-function windowsOf(range: string, generatedAt: string, seconds: number, period: string) {
+const cutOf = (text: string | undefined) => { const m = /^(\d+)-(\d+)-(\d+)$/.exec(text ?? ""); return m ? { from: m[1], at: m[2], to: m[3] } : null; };
+
+/** The two windows: B is the page's range, A is that range moved back; or what lies before and after a change of level. */
+function windowsOf(range: string, generatedAt: string, seconds: number, period: string, cut: ReturnType<typeof cutOf>) {
+  if (period === "cut" && cut) return { a: `abs:${cut.from}-${cut.at}`, b: `abs:${cut.at}-${cut.to}` };
   const end = Math.floor(new Date(generatedAt).getTime() / 1000);
   const shift = PERIODS[period]?.shift(seconds) ?? seconds;
   return { a: `abs:${end - seconds - shift}-${end - shift}`, b: range };
@@ -204,8 +208,11 @@ function CompareSide({ side, title, query, onQuery, facets, profile, error, data
 function Comparison({ api, workspace, range, base, facets, types, state, set, generatedAt, seconds }: { api: ObservabilityApi; workspace: ObsWorkspace; range: string; base: string; facets: Record<string, string[]>; types: NonNullable<ObsProfiling["types"]>; state: ProfileState; set: (next: ProfileState) => void; generatedAt: string; seconds: number }) {
   const type = types.some((t) => t.key === state.type) ? state.type! : types[0].key;
   const unit = types.find((t) => t.key === type)!.unit;
-  const period = state.a && PERIODS[state.a] ? state.a : "previous";
-  const windows = windowsOf(range, generatedAt, seconds, period);
+  const cut = cutOf(state.cut);
+  const period = state.a === "cut" && cut ? "cut" : state.a && PERIODS[state.a] ? state.a : "previous";
+  const windows = windowsOf(range, generatedAt, seconds, period, cut);
+  const cutAt = cut ? shiftClock(Number(cut.at), Number(cut.to) - Number(cut.from)) : "";
+  const periods: Array<[string, string]> = [...(cut ? [["cut", `Before ${cutAt}`] as [string, string]] : []), ...Object.entries(PERIODS).map(([key, p]) => [key, p.label] as [string, string])];
   const aq = state.aq ?? base, bq = state.bq ?? base;
   const left = queryParts(aq), right = queryParts(bq);
   const a = usePageData<ObsProfile>(() => left.service ? api.profile(workspace.cluster, workspace.project, windows.a, left.service, { type, pod: left.pod, node: left.node }) : Promise.reject(new Error("Name a service in A.")), [api, workspace.cluster, workspace.project, windows.a, aq, type]);
@@ -216,6 +223,7 @@ function Comparison({ api, workspace, range, base, facets, types, state, set, ge
   const dataB = useMemo(() => (b.data ? dataOf(b.data) : null), [b.data]);
   const rows = useMemo(() => (dataA && dataB && a.data && b.data ? compareProfiles(dataA, a.data.seconds || seconds, dataB, b.data.seconds || seconds) : []), [dataA, dataB, a.data, b.data, seconds]);
   const byName = useMemo(() => new Map(rows.map((row) => [row.name, row])), [rows]);
+  const main = useMemo(() => mainChange(rows), [rows]);
   const biggest = Math.max(1, ...rows.map((row) => Math.abs(row.change)));
   const colorFor = (side: "a" | "b") => (name: string) => {
     const row = byName.get(name);
@@ -235,16 +243,17 @@ function Comparison({ api, workspace, range, base, facets, types, state, set, ge
   return <>
     <div className="obs-compare-tools obs-filter-bar">
       <label><span>Compare by</span><select aria-label="Compare by" value={type} onChange={(event) => set({ ...state, type: event.target.value })}>{types.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select></label>
-      <label><span>A is</span><select aria-label="Period A" value={period} onChange={(event) => set({ ...state, a: event.target.value })}>{Object.entries(PERIODS).map(([key, p]) => <option key={key} value={key}>{p.label}</option>)}</select></label>
+      <label><span>A is</span><select aria-label="Period A" value={period} onChange={(event) => set({ ...state, a: event.target.value })}>{periods.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <label><span>Show as</span><select aria-label="Show as" value={mode} onChange={(event) => setMode(event.target.value as "flame" | "table")}><option value="flame">Flame Graph</option><option value="table">Table</option></select></label>
       <label className="obs-check"><input type="checkbox" checked={grouped} onChange={(event) => setGrouped(event.target.checked)} /> Collapse libraries</label>
       <button type="button" className="btn btn-secondary" aria-label="Swap A and B queries" onClick={() => set({ ...state, aq: bq, bq: aq })}>⇄ Swap</button>
       {change !== null && <strong className={change > 5 ? "is-bad" : change < -5 ? "is-good" : ""}>B is {change >= 0 ? "+" : ""}{change.toFixed(0)}% against A</strong>}
     </div>
+    {main && <p className="obs-compare-main"><code>{main.name}</code> accounts for {Math.round(main.share * 100)}% of the {main.change > 0 ? "increase" : "decrease"}: {profileValue(Math.abs(main.change), unit)} {main.change > 0 ? "more" : "less"} per minute in B.</p>}
     <p className="obs-flame-legend"><span className="is-more" /> more in B <span className="is-less" /> less in B <span className="is-same" /> unchanged; purple only in A, blue only in B.</p>
     {mode === "flame" ? <div className="obs-compare">
-      <CompareSide side="a" title={PERIODS[period].label} query={aq} onQuery={(next) => set({ ...state, aq: next })} facets={facets} profile={a.data} error={a.error} data={dataA && (grouped ? collapseGroups(dataA, new Set()) : dataA)} color={colorFor("a")} unit={unit} perMinute={a.data ? perMinuteOf(a.data) : 1} needle={state.find ?? ""} note={note} />
-      <CompareSide side="b" title="The selected range" query={bq} onQuery={(next) => set({ ...state, bq: next })} facets={facets} profile={b.data} error={b.error} data={dataB && (grouped ? collapseGroups(dataB, new Set()) : dataB)} color={colorFor("b")} unit={unit} perMinute={b.data ? perMinuteOf(b.data) : 1} needle={state.find ?? ""} note={note} />
+      <CompareSide side="a" title={periods.find(([key]) => key === period)?.[1] ?? ""} query={aq} onQuery={(next) => set({ ...state, aq: next })} facets={facets} profile={a.data} error={a.error} data={dataA && (grouped ? collapseGroups(dataA, new Set()) : dataA)} color={colorFor("a")} unit={unit} perMinute={a.data ? perMinuteOf(a.data) : 1} needle={state.find ?? ""} note={note} />
+      <CompareSide side="b" title={period === "cut" ? `Since ${cutAt}` : "The selected range"} query={bq} onQuery={(next) => set({ ...state, bq: next })} facets={facets} profile={b.data} error={b.error} data={dataB && (grouped ? collapseGroups(dataB, new Set()) : dataB)} color={colorFor("b")} unit={unit} perMinute={b.data ? perMinuteOf(b.data) : 1} needle={state.find ?? ""} note={note} />
     </div> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
       <thead><tr><th>Function</th><th className="num">A per minute</th><th className="num">B per minute</th><th className="num">Change</th></tr></thead>
       <tbody>{rows.slice(0, 200).map((row) => <tr key={row.name}><td><code className="obs-break">{row.name}</code></td><td className="num">{profileValue(row.a, unit)}</td><td className="num">{profileValue(row.b, unit)}</td>
@@ -274,7 +283,23 @@ export function coresText(v: number): string {
   return `${m < 10 ? m.toFixed(1) : Math.round(m)} mCPU`;
 }
 
-function Overview({ services, namespaces, kinds, cpu, rangeKey, onOpen }: { services: string[]; namespaces: Record<string, string>; kinds: Record<string, string>; cpu: ObsProfiling["cpu"]; rangeKey: string; onOpen: (name: string) => void }) {
+const shiftClock = (t: number, seconds: number) => new Date(t * 1000).toLocaleString("en-GB", seconds > 86400 ? { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" } : { hour: "2-digit", minute: "2-digit" });
+const whenOf = (shift: CpuShift) => shiftClock(shift.at, shift.end - shift.start);
+
+/** Services whose CPU went to another level and stayed there: what to look at, and the comparison that shows which code it is. */
+function Shifts({ rows, onCompare }: { rows: Array<{ row: ProfiledRow; shift: CpuShift; points: ObsProfiling["cpu"][number]["points"] }>; onCompare: (name: string, shift: CpuShift) => void }) {
+  return <section className="card obs-cpu-shifts">
+    <div className="obs-chart-heading"><h3>CPU that changed level <small className="muted"> · and stayed there</small></h3></div>
+    <ol>{rows.map(({ row, shift, points }) => { const more = shift.after > shift.before; return <li key={row.name} className={more ? "is-more" : "is-less"}>
+      <strong className="obs-cpu-shift-times">{shiftTimes(shift)}</strong>
+      <div><p><b>{row.name}</b> uses {more ? "more" : "less"} CPU since {whenOf(shift)}</p><small className="muted">{coresText(shift.before)} before, {coresText(shift.after)} after</small></div>
+      <Sparkline points={points} color={more ? "var(--red-500)" : "var(--green-500)"} label={`CPU of ${row.name}`} />
+      <button type="button" className="btn btn-secondary" onClick={() => onCompare(row.open, shift)}>Compare before and after</button>
+    </li>; })}</ol>
+  </section>;
+}
+
+function Overview({ services, namespaces, kinds, cpu, rangeKey, onOpen, onCompare }: { onCompare: (name: string, shift: CpuShift) => void; services: string[]; namespaces: Record<string, string>; kinds: Record<string, string>; cpu: ObsProfiling["cpu"]; rangeKey: string; onOpen: (name: string) => void }) {
   // A CronJob's runs read as one job, so a busy schedule is one row, not dozens.
   const { rows, lines, cores } = useMemo(() => {
     const grouped = profiledRows(services, kinds);
@@ -289,6 +314,10 @@ function Overview({ services, namespaces, kinds, cpu, rangeKey, onOpen }: { serv
   const apps = rows.filter((row) => !isPlatform(row));
   const lead = apps.length ? apps : rows;
   const scope = apps.length && apps.length < rows.length ? "applications" : "services";
+  // A job runs and ends: its line is steps by nature.
+  const shifts = useMemo(() => new Map(lines.filter((line) => rows.some((row) => row.name === line.name && row.kind !== "job")).flatMap((line) => { const shift = cpuShift(line.points); return shift ? [[line.name, shift] as const] : []; })), [lines, rows]);
+  const moved = rows.filter((row) => shifts.has(row.name) && !isPlatform(row)).map((row) => ({ row, shift: shifts.get(row.name)!, points: lines.find((line) => line.name === row.name)!.points }))
+    .sort((a, b) => Math.abs(b.shift.after - b.shift.before) - Math.abs(a.shift.after - a.shift.before)).slice(0, 3);
   const busiest = Math.max(1e-9, ...rows.map(coreOf));
   const total = rows.reduce((sum, row) => sum + coreOf(row), 0);
   const leadTotal = lead.reduce((sum, row) => sum + coreOf(row), 0);
@@ -304,12 +333,13 @@ function Overview({ services, namespaces, kinds, cpu, rangeKey, onOpen }: { serv
       <Stat label={scope === "applications" ? "Busiest application" : "Busiest service"} value={lead[0] ? coresText(coreOf(lead[0])) : "-"} note={lead[0]?.name} />
       <Stat label="Top 5 share" value={leadTotal ? `${Math.round((topFive / leadTotal) * 100)}%` : "-"} note={`of ${scope === "applications" ? "application" : "all profiled"} CPU`} />
     </div>
+    {moved.length > 0 && <Shifts rows={moved} onCompare={onCompare} />}
     <TimeChart title={scope === "applications" ? "CPU by application" : "CPU by service"} hint="the 8 busiest" series={lines.filter((line) => top.has(line.name))} rangeKey={rangeKey} format={coresText} />
     <div className="table-wrap ui-analytics-table-shell obs-phone-cards-wrap"><table className="ui-analytics-table obs-table obs-phone-cards">
-    <thead><tr><th>Service</th><th>Namespace</th><th className="num">Average CPU</th><th aria-hidden="true" /></tr></thead>
+    <thead><tr><th>Service</th><th>Namespace</th><th>Change of level</th><th className="num">Average CPU</th><th aria-hidden="true" /></tr></thead>
     <tbody>{rows.map((row) => <tr key={row.name} className="obs-row-open" onClick={() => onOpen(row.open)} title={row.members.length > 1 ? `${row.members.length} runs in this range; opens the latest, ${row.open}` : undefined}>
       <td><button type="button" className="obs-link">{row.name}</button>{isPlatform(row) && <span className="obs-chip">platform</span>}{row.kind === "job" && <span className="obs-chip">{row.members.length > 1 ? `job · ${row.members.length} runs` : "job"}</span>}</td>
-      <td data-label="Namespace">{namespaces[row.open] ?? namespaces[row.name] ?? "-"}</td><td className="num" data-label="Average CPU">{coresText(coreOf(row))}</td>
+      <td data-label="Namespace">{namespaces[row.open] ?? namespaces[row.name] ?? "-"}</td><td data-label="Change of level">{shifts.has(row.name) ? <span className={shifts.get(row.name)!.after > shifts.get(row.name)!.before ? "is-bad" : "is-good"}>{shiftTimes(shifts.get(row.name)!)} since {whenOf(shifts.get(row.name)!)}</span> : <span className="muted">Steady</span>}</td><td className="num" data-label="Average CPU">{coresText(coreOf(row))}</td>
       <td className="obs-row-bar obs-phone-cards-wide"><span className="obs-toplist-bar"><span style={{ width: `${(coreOf(row) / busiest) * 100}%` }} /></span></td></tr>)}</tbody>
   </table></div>
   </>;
@@ -347,7 +377,7 @@ export function ProfilingTab({ api, workspace, range, tick }: TabProps) {
         {Object.entries(PERIODS).map(([key, p]) => <option key={key} value={key}>{p.label}</option>)}
       </select>
     </div>}
-    {tab === "overview" && <Overview services={data.services} namespaces={data.namespaces ?? {}} kinds={data.kinds ?? {}} cpu={data.cpu ?? []} rangeKey={data.range} onOpen={(name) => go({ ...state, tab: "explorer", q: `service:${name}` })} />}
+    {tab === "overview" && <Overview services={data.services} namespaces={data.namespaces ?? {}} kinds={data.kinds ?? {}} cpu={data.cpu ?? []} rangeKey={data.range} onOpen={(name) => go({ ...state, tab: "explorer", q: `service:${name}` })} onCompare={(name, shift) => go({ tab: "comparison", q: `service:${name}`, a: "cut", cut: `${shift.start}-${shift.at}-${shift.end}` })} />}
     {tab !== "overview" && !service && <div className="card obs-empty">
       <p>{parts.service ? `No profiles from ${parts.service} in this range. ` : ""}Choose a service to profile.</p>
       <button type="button" className="btn btn-secondary" onClick={() => go({ ...state, tab: "overview" })}>See all services</button>
