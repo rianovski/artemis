@@ -1,0 +1,567 @@
+{
+  "settings": {
+    "series": "8000",
+    "points": "280",
+    "clients": "1,8,32,100",
+    "seconds": "4.0",
+    "runs": "3",
+    "server_cpus": "0,1",
+    "client_cpus": "2,3",
+    "dialect": "victoriametrics"
+  },
+  "binaries": {
+    "before": "0f75f12a1feb5081cefe24c9523d8ad34c5d77852591ab81fd4bce3d03c2a5bd",
+    "after": "1acdcfd3e1cd57c0eb447241156c8b4add970126138154702a0930099c750805",
+    "victoria": "aca3c49816db88c0e48012772fcf2a94eb66aaccd925b35d397b8b6f7f40fb43"
+  },
+  "raw": [
+    {
+      "run": 0,
+      "engine": "before",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 276007,
+        "cpu_us_per_sample": 2.192,
+        "write_p50_ms": 1.612,
+        "write_p99_ms": 8.408,
+        "rss_peak_bytes": 50122752,
+        "rss_after_bytes": 48402432,
+        "disk_bytes": 9289728
+      },
+      "1 clients": {
+        "queries_per_second": 111.0,
+        "p50_ms": 6.66,
+        "p99_ms": 21.43,
+        "failed": 0,
+        "cpu_ms_per_query": 13.874,
+        "rss_peak_bytes": 121462784
+      },
+      "8 clients": {
+        "queries_per_second": 121.8,
+        "p50_ms": 51.05,
+        "p99_ms": 191.09,
+        "failed": 0,
+        "cpu_ms_per_query": 16.591,
+        "rss_peak_bytes": 473735168
+      },
+      "32 clients": {
+        "queries_per_second": 116.5,
+        "p50_ms": 225.2,
+        "p99_ms": 911.45,
+        "failed": 0,
+        "cpu_ms_per_query": 18.069,
+        "rss_peak_bytes": 1276153856
+      },
+      "100 clients": {
+        "queries_per_second": 145.2,
+        "p50_ms": 713.71,
+        "p99_ms": 1335.31,
+        "failed": 0,
+        "cpu_ms_per_query": 16.041,
+        "rss_peak_bytes": 1265172480
+      }
+    },
+    {
+      "run": 0,
+      "engine": "after",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 319415,
+        "cpu_us_per_sample": 2.112,
+        "write_p50_ms": 1.522,
+        "write_p99_ms": 2.927,
+        "rss_peak_bytes": 51224576,
+        "rss_after_bytes": 48586752,
+        "disk_bytes": 9289728
+      },
+      "1 clients": {
+        "queries_per_second": 114.0,
+        "p50_ms": 6.72,
+        "p99_ms": 23.88,
+        "failed": 0,
+        "cpu_ms_per_query": 13.596,
+        "rss_peak_bytes": 121868288
+      },
+      "8 clients": {
+        "queries_per_second": 141.2,
+        "p50_ms": 55.57,
+        "p99_ms": 114.27,
+        "failed": 0,
+        "cpu_ms_per_query": 13.858,
+        "rss_peak_bytes": 256409600
+      },
+      "32 clients": {
+        "queries_per_second": 146.0,
+        "p50_ms": 226.63,
+        "p99_ms": 319.32,
+        "failed": 0,
+        "cpu_ms_per_query": 13.973,
+        "rss_peak_bytes": 281784320
+      },
+      "100 clients": {
+        "queries_per_second": 154.5,
+        "p50_ms": 768.37,
+        "p99_ms": 855.52,
+        "failed": 0,
+        "cpu_ms_per_query": 15.0,
+        "rss_peak_bytes": 261984256
+      }
+    },
+    {
+      "run": 0,
+      "engine": "victoria",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 815536,
+        "cpu_us_per_sample": 1.415,
+        "write_p50_ms": 0.571,
+        "write_p99_ms": 1.047,
+        "rss_peak_bytes": 158748672,
+        "rss_after_bytes": 158748672,
+        "disk_bytes": 20480
+      },
+      "1 clients": {
+        "queries_per_second": 101.5,
+        "p50_ms": 7.59,
+        "p99_ms": 22.54,
+        "failed": 0,
+        "cpu_ms_per_query": 14.187,
+        "rss_peak_bytes": 74240000
+      },
+      "8 clients": {
+        "queries_per_second": 144.5,
+        "p50_ms": 56.05,
+        "p99_ms": 108.6,
+        "failed": 0,
+        "cpu_ms_per_query": 13.997,
+        "rss_peak_bytes": 75161600
+      },
+      "32 clients": {
+        "queries_per_second": 175.2,
+        "p50_ms": 194.4,
+        "p99_ms": 250.64,
+        "failed": 0,
+        "cpu_ms_per_query": 11.954,
+        "rss_peak_bytes": 76025856
+      },
+      "100 clients": {
+        "queries_per_second": 183.0,
+        "p50_ms": 609.75,
+        "p99_ms": 704.29,
+        "failed": 0,
+        "cpu_ms_per_query": 12.391,
+        "rss_peak_bytes": 77946880
+      }
+    },
+    {
+      "run": 1,
+      "engine": "victoria",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 839063,
+        "cpu_us_per_sample": 1.357,
+        "write_p50_ms": 0.554,
+        "write_p99_ms": 1.069,
+        "rss_peak_bytes": 156430336,
+        "rss_after_bytes": 156430336,
+        "disk_bytes": 20480
+      },
+      "1 clients": {
+        "queries_per_second": 118.0,
+        "p50_ms": 6.16,
+        "p99_ms": 20.66,
+        "failed": 0,
+        "cpu_ms_per_query": 12.479,
+        "rss_peak_bytes": 74219520
+      },
+      "8 clients": {
+        "queries_per_second": 151.2,
+        "p50_ms": 52.41,
+        "p99_ms": 96.58,
+        "failed": 0,
+        "cpu_ms_per_query": 13.174,
+        "rss_peak_bytes": 76247040
+      },
+      "32 clients": {
+        "queries_per_second": 163.5,
+        "p50_ms": 204.38,
+        "p99_ms": 252.76,
+        "failed": 0,
+        "cpu_ms_per_query": 12.813,
+        "rss_peak_bytes": 76673024
+      },
+      "100 clients": {
+        "queries_per_second": 202.8,
+        "p50_ms": 546.9,
+        "p99_ms": 644.21,
+        "failed": 0,
+        "cpu_ms_per_query": 11.221,
+        "rss_peak_bytes": 75653120
+      }
+    },
+    {
+      "run": 1,
+      "engine": "after",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 300926,
+        "cpu_us_per_sample": 2.272,
+        "write_p50_ms": 1.618,
+        "write_p99_ms": 3.083,
+        "rss_peak_bytes": 47689728,
+        "rss_after_bytes": 47689728,
+        "disk_bytes": 9293824
+      },
+      "1 clients": {
+        "queries_per_second": 118.2,
+        "p50_ms": 7.48,
+        "p99_ms": 21.15,
+        "failed": 0,
+        "cpu_ms_per_query": 13.002,
+        "rss_peak_bytes": 119889920
+      },
+      "8 clients": {
+        "queries_per_second": 130.0,
+        "p50_ms": 59.36,
+        "p99_ms": 133.35,
+        "failed": 0,
+        "cpu_ms_per_query": 15.192,
+        "rss_peak_bytes": 259993600
+      },
+      "32 clients": {
+        "queries_per_second": 128.0,
+        "p50_ms": 265.35,
+        "p99_ms": 356.04,
+        "failed": 0,
+        "cpu_ms_per_query": 16.348,
+        "rss_peak_bytes": 266293248
+      },
+      "100 clients": {
+        "queries_per_second": 144.2,
+        "p50_ms": 825.64,
+        "p99_ms": 938.74,
+        "failed": 0,
+        "cpu_ms_per_query": 16.153,
+        "rss_peak_bytes": 267931648
+      }
+    },
+    {
+      "run": 1,
+      "engine": "before",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 295567,
+        "cpu_us_per_sample": 2.321,
+        "write_p50_ms": 1.624,
+        "write_p99_ms": 3.266,
+        "rss_peak_bytes": 49827840,
+        "rss_after_bytes": 49827840,
+        "disk_bytes": 9293824
+      },
+      "1 clients": {
+        "queries_per_second": 109.0,
+        "p50_ms": 6.72,
+        "p99_ms": 22.73,
+        "failed": 0,
+        "cpu_ms_per_query": 14.06,
+        "rss_peak_bytes": 120418304
+      },
+      "8 clients": {
+        "queries_per_second": 119.2,
+        "p50_ms": 54.96,
+        "p99_ms": 182.37,
+        "failed": 0,
+        "cpu_ms_per_query": 16.981,
+        "rss_peak_bytes": 474148864
+      },
+      "32 clients": {
+        "queries_per_second": 131.0,
+        "p50_ms": 192.73,
+        "p99_ms": 736.45,
+        "failed": 0,
+        "cpu_ms_per_query": 16.164,
+        "rss_peak_bytes": 1369047040
+      },
+      "100 clients": {
+        "queries_per_second": 133.5,
+        "p50_ms": 821.3,
+        "p99_ms": 1415.01,
+        "failed": 0,
+        "cpu_ms_per_query": 18.24,
+        "rss_peak_bytes": 1241051136
+      }
+    },
+    {
+      "run": 2,
+      "engine": "before",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 303239,
+        "cpu_us_per_sample": 2.214,
+        "write_p50_ms": 1.581,
+        "write_p99_ms": 3.354,
+        "rss_peak_bytes": 49975296,
+        "rss_after_bytes": 44257280,
+        "disk_bytes": 9293824
+      },
+      "1 clients": {
+        "queries_per_second": 118.0,
+        "p50_ms": 6.64,
+        "p99_ms": 21.13,
+        "failed": 0,
+        "cpu_ms_per_query": 13.136,
+        "rss_peak_bytes": 121847808
+      },
+      "8 clients": {
+        "queries_per_second": 127.5,
+        "p50_ms": 48.53,
+        "p99_ms": 169.27,
+        "failed": 0,
+        "cpu_ms_per_query": 15.765,
+        "rss_peak_bytes": 453455872
+      },
+      "32 clients": {
+        "queries_per_second": 113.0,
+        "p50_ms": 241.53,
+        "p99_ms": 1044.56,
+        "failed": 0,
+        "cpu_ms_per_query": 18.894,
+        "rss_peak_bytes": 1276968960
+      },
+      "100 clients": {
+        "queries_per_second": 144.5,
+        "p50_ms": 733.81,
+        "p99_ms": 1298.31,
+        "failed": 0,
+        "cpu_ms_per_query": 16.263,
+        "rss_peak_bytes": 1330454528
+      }
+    },
+    {
+      "run": 2,
+      "engine": "after",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 361317,
+        "cpu_us_per_sample": 1.848,
+        "write_p50_ms": 1.302,
+        "write_p99_ms": 2.614,
+        "rss_peak_bytes": 47742976,
+        "rss_after_bytes": 44167168,
+        "disk_bytes": 9293824
+      },
+      "1 clients": {
+        "queries_per_second": 118.5,
+        "p50_ms": 5.7,
+        "p99_ms": 22.84,
+        "failed": 0,
+        "cpu_ms_per_query": 12.954,
+        "rss_peak_bytes": 117473280
+      },
+      "8 clients": {
+        "queries_per_second": 138.2,
+        "p50_ms": 55.48,
+        "p99_ms": 122.0,
+        "failed": 0,
+        "cpu_ms_per_query": 14.033,
+        "rss_peak_bytes": 262520832
+      },
+      "32 clients": {
+        "queries_per_second": 147.2,
+        "p50_ms": 231.16,
+        "p99_ms": 301.68,
+        "failed": 0,
+        "cpu_ms_per_query": 13.616,
+        "rss_peak_bytes": 255156224
+      },
+      "100 clients": {
+        "queries_per_second": 149.8,
+        "p50_ms": 794.68,
+        "p99_ms": 876.3,
+        "failed": 0,
+        "cpu_ms_per_query": 15.192,
+        "rss_peak_bytes": 255594496
+      }
+    },
+    {
+      "run": 2,
+      "engine": "victoria",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 810882,
+        "cpu_us_per_sample": 1.411,
+        "write_p50_ms": 0.567,
+        "write_p99_ms": 1.095,
+        "rss_peak_bytes": 161804288,
+        "rss_after_bytes": 161804288,
+        "disk_bytes": 20480
+      },
+      "1 clients": {
+        "queries_per_second": 101.5,
+        "p50_ms": 6.38,
+        "p99_ms": 23.12,
+        "failed": 0,
+        "cpu_ms_per_query": 14.113,
+        "rss_peak_bytes": 74457088
+      },
+      "8 clients": {
+        "queries_per_second": 145.8,
+        "p50_ms": 55.57,
+        "p99_ms": 111.64,
+        "failed": 0,
+        "cpu_ms_per_query": 13.756,
+        "rss_peak_bytes": 78901248
+      },
+      "32 clients": {
+        "queries_per_second": 173.2,
+        "p50_ms": 189.64,
+        "p99_ms": 258.26,
+        "failed": 0,
+        "cpu_ms_per_query": 11.977,
+        "rss_peak_bytes": 74649600
+      },
+      "100 clients": {
+        "queries_per_second": 190.5,
+        "p50_ms": 611.9,
+        "p99_ms": 725.16,
+        "failed": 0,
+        "cpu_ms_per_query": 12.349,
+        "rss_peak_bytes": 78929920
+      }
+    }
+  ],
+  "median": {
+    "before": {
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 295567,
+        "cpu_us_per_sample": 2.214,
+        "write_p50_ms": 1.612,
+        "write_p99_ms": 3.354,
+        "rss_peak_bytes": 49975296,
+        "rss_after_bytes": 48402432,
+        "disk_bytes": 9293824
+      },
+      "1 clients": {
+        "queries_per_second": 111.0,
+        "p50_ms": 6.66,
+        "p99_ms": 21.43,
+        "failed": 0,
+        "cpu_ms_per_query": 13.874,
+        "rss_peak_bytes": 121462784
+      },
+      "8 clients": {
+        "queries_per_second": 121.8,
+        "p50_ms": 51.05,
+        "p99_ms": 182.37,
+        "failed": 0,
+        "cpu_ms_per_query": 16.591,
+        "rss_peak_bytes": 473735168
+      },
+      "32 clients": {
+        "queries_per_second": 116.5,
+        "p50_ms": 225.2,
+        "p99_ms": 911.45,
+        "failed": 0,
+        "cpu_ms_per_query": 18.069,
+        "rss_peak_bytes": 1276968960
+      },
+      "100 clients": {
+        "queries_per_second": 144.5,
+        "p50_ms": 733.81,
+        "p99_ms": 1335.31,
+        "failed": 0,
+        "cpu_ms_per_query": 16.263,
+        "rss_peak_bytes": 1265172480
+      }
+    },
+    "after": {
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 319415,
+        "cpu_us_per_sample": 2.112,
+        "write_p50_ms": 1.522,
+        "write_p99_ms": 2.927,
+        "rss_peak_bytes": 47742976,
+        "rss_after_bytes": 47689728,
+        "disk_bytes": 9293824
+      },
+      "1 clients": {
+        "queries_per_second": 118.2,
+        "p50_ms": 6.72,
+        "p99_ms": 22.84,
+        "failed": 0,
+        "cpu_ms_per_query": 13.002,
+        "rss_peak_bytes": 119889920
+      },
+      "8 clients": {
+        "queries_per_second": 138.2,
+        "p50_ms": 55.57,
+        "p99_ms": 122.0,
+        "failed": 0,
+        "cpu_ms_per_query": 14.033,
+        "rss_peak_bytes": 259993600
+      },
+      "32 clients": {
+        "queries_per_second": 146.0,
+        "p50_ms": 231.16,
+        "p99_ms": 319.32,
+        "failed": 0,
+        "cpu_ms_per_query": 13.973,
+        "rss_peak_bytes": 266293248
+      },
+      "100 clients": {
+        "queries_per_second": 149.8,
+        "p50_ms": 794.68,
+        "p99_ms": 876.3,
+        "failed": 0,
+        "cpu_ms_per_query": 15.192,
+        "rss_peak_bytes": 261984256
+      }
+    },
+    "victoria": {
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 815536,
+        "cpu_us_per_sample": 1.411,
+        "write_p50_ms": 0.567,
+        "write_p99_ms": 1.069,
+        "rss_peak_bytes": 158748672,
+        "rss_after_bytes": 158748672,
+        "disk_bytes": 20480
+      },
+      "1 clients": {
+        "queries_per_second": 101.5,
+        "p50_ms": 6.38,
+        "p99_ms": 22.54,
+        "failed": 0,
+        "cpu_ms_per_query": 14.113,
+        "rss_peak_bytes": 74240000
+      },
+      "8 clients": {
+        "queries_per_second": 145.8,
+        "p50_ms": 55.57,
+        "p99_ms": 108.6,
+        "failed": 0,
+        "cpu_ms_per_query": 13.756,
+        "rss_peak_bytes": 76247040
+      },
+      "32 clients": {
+        "queries_per_second": 173.2,
+        "p50_ms": 194.4,
+        "p99_ms": 252.76,
+        "failed": 0,
+        "cpu_ms_per_query": 11.977,
+        "rss_peak_bytes": 76025856
+      },
+      "100 clients": {
+        "queries_per_second": 190.5,
+        "p50_ms": 609.75,
+        "p99_ms": 704.29,
+        "failed": 0,
+        "cpu_ms_per_query": 12.349,
+        "rss_peak_bytes": 77946880
+      }
+    }
+  }
+}

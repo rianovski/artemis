@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Metrics: queries take turns, as many at once as there are CPUs (3 to 32;
+  `max_running_queries`), and a burst of long ones leaves room for short ones.
+  With 32 clients on two CPUs the highest memory fell from 1.3 GB to 0.27 GB and
+  p99 from 0.9 to 0.3 s. `artemis_metrics_queries_waiting` shows the queue. A
+  cluster's querier has no queue.
+- Metrics: a querier refuses a malformed duration like any other invalid query.
+
 ## 0.2.214
 
 - Metrics: range queries over many series answer 6 to 16 times faster. Each

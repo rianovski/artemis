@@ -81,6 +81,56 @@ impl std::ops::DerefMut for EngineWrite<'_> {
     }
 }
 
+/// The turns queries take. All at once, the queries of a few dozen dashboards
+/// held a gigabyte of samples between them and each took as long as all of
+/// them together (2026-12-24). First come, first served; a query over a long
+/// stretch also needs one of half as many `long` turns, so a burst of week-long
+/// reads leaves room for the short ones.
+struct QueryQueue {
+    turns: Arc<Semaphore>,
+    long: Arc<Semaphore>,
+    waiting: AtomicUsize,
+}
+
+/// A query reading more than this is long.
+const LONG_QUERY: Duration = Duration::from_secs(6 * 3600);
+
+struct QueryTurn {
+    _turn: OwnedSemaphorePermit,
+    _long: Option<OwnedSemaphorePermit>,
+}
+
+impl QueryQueue {
+    fn new(running: usize) -> Self {
+        Self {
+            turns: Arc::new(Semaphore::new(running)),
+            long: Arc::new(Semaphore::new(running.div_ceil(2))),
+            waiting: AtomicUsize::new(0),
+        }
+    }
+
+    /// Waits for a turn; a client that hangs up gives its place away.
+    async fn turn(&self, long: bool) -> Option<QueryTurn> {
+        struct Waiting<'a>(&'a AtomicUsize);
+        impl Drop for Waiting<'_> {
+            fn drop(&mut self) {
+                self.0.fetch_sub(1, Ordering::Relaxed);
+            }
+        }
+        self.waiting.fetch_add(1, Ordering::Relaxed);
+        let _waiting = Waiting(&self.waiting);
+        // The long turn first: a long query must not hold a turn while it waits.
+        let long = match long {
+            true => Some(self.long.clone().acquire_owned().await.ok()?),
+            false => None,
+        };
+        Some(QueryTurn {
+            _turn: self.turns.clone().acquire_owned().await.ok()?,
+            _long: long,
+        })
+    }
+}
+
 const WRITER_YIELD: std::time::Duration = std::time::Duration::from_millis(50);
 
 impl EngineLock {
@@ -121,6 +171,8 @@ struct Shared {
     keys: Keyring,
     tenants: BTreeMap<String, Arc<Semaphore>>,
     requests: Arc<Semaphore>,
+    /// Queries evaluated at once (`max_running_queries`); None on a querier.
+    queries: Option<QueryQueue>,
     config: Config,
     admitting: AtomicBool,
     healthy: AtomicBool,
@@ -259,6 +311,8 @@ impl Metrics {
                     .map(|tenant| (tenant, Arc::new(Semaphore::new(config.max_tenant_requests))))
                     .collect(),
                 requests: Arc::new(Semaphore::new(config.max_inflight_requests)),
+                queries: (config.cluster.role != crate::cluster::Role::Querier)
+                    .then(|| QueryQueue::new(config.running_queries())),
                 selects: (config.cluster.selects_at_once > 0)
                     .then(|| Arc::new(Semaphore::new(config.cluster.selects_at_once))),
                 light_selects: (config.cluster.selects_at_once > 0)
@@ -666,6 +720,12 @@ async fn stats(State(shared): State<Arc<Shared>>) -> Response {
         "# TYPE artemis_metrics_out_of_order_accepted_samples_total counter\nartemis_metrics_out_of_order_accepted_samples_total {}\n",
         crate::tsdb::store::ACCEPTED_OUT_OF_ORDER.load(Ordering::Relaxed)
     ));
+    if let Some(queries) = &shared.queries {
+        text.push_str(&format!(
+            "# TYPE artemis_metrics_queries_waiting gauge\nartemis_metrics_queries_waiting {}\n",
+            queries.waiting.load(Ordering::Relaxed)
+        ));
+    }
     if shared.distributor.is_none() {
         text.push_str(&format!(
             "# TYPE artemis_metrics_head_series gauge\nartemis_metrics_head_series {}\n",
@@ -1070,8 +1130,16 @@ async fn handle_route(shared: Arc<Shared>, request: Request) -> Response {
             .await;
         }
     }
+    let turn = match &shared.queries {
+        Some(queries) if !write && !otlp => {
+            let long = long_query(&path, &query_string, form.then_some(&body[..]));
+            queries.turn(long).await
+        }
+        _ => None,
+    };
     let state = shared.clone();
     match tokio::task::spawn_blocking(move || {
+        let _turn = turn;
         let admission = admission;
         let tenant = admission.tenant.as_str();
         if otlp {
@@ -1389,22 +1457,10 @@ fn widened_align(path: &str, params: &[(String, String)], seconds: i64) -> i64 {
     let Some((_, query)) = params.iter().find(|(name, _)| name == "query") else {
         return seconds;
     };
-    let Ok(expr) = promql_parser::parser::parse(query) else {
+    let Ok(expr) = query::parse(query) else {
         return seconds;
     };
-    let mut span = longest_window(&expr);
-    if path == "/api/v1/query_range" {
-        let at = |name: &str| {
-            params
-                .iter()
-                .find(|(key, _)| key == name)
-                .and_then(|(_, value)| query::parse_time(value).ok())
-                .map(query::nanos)
-        };
-        if let (Some(start), Some(end)) = (at("start"), at("end")) {
-            span += Duration::from_nanos(u64::try_from(end.saturating_sub(start)).unwrap_or(0));
-        }
-    }
+    let span = query_span(path, params, &expr);
     let widened = if span >= 7 * DAY {
         MAX_ALIGN_SECONDS
     } else if span >= DAY {
@@ -1430,12 +1486,46 @@ fn widened_align(path: &str, params: &[(String, String)], seconds: i64) -> i64 {
     seconds.max(widened).max(by_step).min(MAX_ALIGN_SECONDS)
 }
 
+/// How far back a query reads: its longest window, and a range query's range.
+fn query_span(path: &str, params: &[(String, String)], expr: &Expr) -> Duration {
+    let mut span = longest_window(expr);
+    if path == "/api/v1/query_range" {
+        let at = |name: &str| {
+            params
+                .iter()
+                .find(|(key, _)| key == name)
+                .and_then(|(_, value)| query::parse_time(value).ok())
+                .map(query::nanos)
+        };
+        if let (Some(start), Some(end)) = (at("start"), at("end")) {
+            let range = u64::try_from(end.saturating_sub(start)).unwrap_or(0);
+            span = span.saturating_add(Duration::from_nanos(range));
+        }
+    }
+    span
+}
+
+/// Whether a query request reads more than [`LONG_QUERY`].
+fn long_query(path: &str, query_string: &str, form: Option<&[u8]>) -> bool {
+    let params: Vec<(String, String)> = url::form_urlencoded::parse(query_string.as_bytes())
+        .into_owned()
+        .chain(url::form_urlencoded::parse(form.unwrap_or_default()).into_owned())
+        .collect();
+    params
+        .iter()
+        .find(|(name, _)| name == "query")
+        .and_then(|(_, source)| query::parse(source).ok())
+        .is_some_and(|expr| query_span(path, &params, &expr) > LONG_QUERY)
+}
+
 /// The longest stretch of past samples `expr` reads before its evaluation
 /// time: range selectors and subqueries, nested ones added up.
 fn longest_window(expr: &Expr) -> Duration {
     match expr {
         Expr::MatrixSelector(selector) => selector.range,
-        Expr::Subquery(subquery) => subquery.range + longest_window(&subquery.expr),
+        Expr::Subquery(subquery) => subquery
+            .range
+            .saturating_add(longest_window(&subquery.expr)),
         Expr::Paren(paren) => longest_window(&paren.expr),
         Expr::Unary(unary) => longest_window(&unary.expr),
         Expr::Binary(binary) => longest_window(&binary.lhs).max(longest_window(&binary.rhs)),
@@ -2255,6 +2345,45 @@ async fn internal_metadata(State(shared): State<Arc<Shared>>, headers: HeaderMap
         )
             .into_response(),
         _ => failure(StatusCode::SERVICE_UNAVAILABLE, "metadata failed"),
+    }
+}
+
+#[cfg(test)]
+mod queue_tests {
+    use std::{sync::atomic::Ordering, time::Duration};
+
+    use super::{QueryQueue, long_query};
+
+    #[tokio::test]
+    async fn long_queries_leave_a_turn_and_a_dropped_wait_leaves_the_queue() {
+        let queue = QueryQueue::new(2);
+        let long = queue.turn(true).await;
+        assert!(long.is_some());
+        let wait = Duration::from_millis(20);
+        assert!(tokio::time::timeout(wait, queue.turn(true)).await.is_err());
+        assert_eq!(queue.waiting.load(Ordering::Relaxed), 0);
+        let short = tokio::time::timeout(wait, queue.turn(false)).await;
+        assert!(short.is_ok());
+        assert!(tokio::time::timeout(wait, queue.turn(false)).await.is_err());
+        drop(long);
+        assert!(tokio::time::timeout(wait, queue.turn(true)).await.is_ok());
+    }
+
+    #[test]
+    fn a_query_is_long_by_its_window_and_its_range() {
+        let range = "/api/v1/query_range";
+        assert!(!long_query("/api/v1/query", "query=rate(a[5m])", None));
+        assert!(long_query("/api/v1/query", "query=rate(a[7d])", None));
+        assert!(long_query("/api/v1/query", "", Some(b"query=rate(a[7d])")));
+        assert!(!long_query(range, "query=a&start=0&end=3600&step=60", None));
+        assert!(long_query(range, "query=a&start=0&end=86400&step=60", None));
+        assert!(!long_query("/api/v1/labels", "", None));
+        assert!(!long_query("/api/v1/query", "query=rate(", None));
+        // What the parser itself cannot take is refused later, not a panic here.
+        let huge = "query=up offset 1e999";
+        assert!(!long_query("/api/v1/query", huge, None));
+        let params = vec![("query".to_owned(), "up offset 1e999".to_owned())];
+        assert_eq!(super::widened_align("/api/v1/query", &params, 15), 15);
     }
 }
 
