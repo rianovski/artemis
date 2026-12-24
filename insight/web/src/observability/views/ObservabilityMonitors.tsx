@@ -6,6 +6,7 @@ import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObsMonitor, ObsMonitorEvent, ObsMonitorInput, ObsMonitorStatus, ObsMonitorTemplate, ObservabilityApi, ObsWorkspace } from "../api/observability.ts";
 import { EmptyCard, Stat, usePageData, LoadError } from "./observabilityShared.tsx";
 import { monitorLanes, troubleShare } from "../domain/monitorHistory.ts";
+import { sortGroups, sortMonitors, worstGroup } from "../domain/monitorOrder.ts";
 import { Segmented } from "./observabilityKit.tsx";
 import { NotifySection } from "./ObservabilityNotify.tsx";
 import { Paged } from "../components/Pager.tsx";
@@ -229,14 +230,16 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
       <div className="table-wrap ui-analytics-table-shell obs-phone-cards-wrap">
         <table className="ui-analytics-table obs-table obs-phone-cards">
           <thead><tr><th>Status</th><th>Monitor</th><th>Watching</th><th className="num">Warn</th><th className="num">Critical</th><th className="num">Lasting</th><th className="num">Affected</th><th>Checked</th></tr></thead>
-          <tbody>{monitors.map((m) => {
+          <tbody>{sortMonitors(monitors).map((m) => {
             const t = templateOf(m.template);
             const unit = t?.unit ?? "";
             const affected = m.groups.filter((g) => g.status !== "ok");
+            const worst = m.enabled ? worstGroup(m.groups) : null;
             return <Fragment key={m.id}>
               <tr className={m.enabled && m.status !== "ok" ? `obs-event-row ${STATUS_CLASS[m.status]}` : undefined}>
                 <td>{!m.enabled ? <span className="obs-chip">Off</span> : m.evaluated_at || m.groups.length ? <Status status={m.status} /> : <span className="obs-chip">Not read yet</span>}</td>
-                <td className="obs-phone-cards-wide"><button type="button" className="obs-link" aria-expanded={open === m.id} onClick={() => setOpen(open === m.id ? null : m.id)}>{m.name}</button></td>
+                <td className="obs-phone-cards-wide"><button type="button" className="obs-link" aria-expanded={open === m.id} onClick={() => setOpen(open === m.id ? null : m.id)}>{m.name}</button>
+                  {worst && <small className="muted obs-block obs-break">{worst.group}{worst.value !== null && ` at ${withUnit(unit, worst.value)}`} since {clock(worst.since)}</small>}</td>
                 <td className="obs-phone-cards-wide" data-label="Watching">{t?.label ?? m.template}{m.service && <small className="muted obs-block">{m.service}</small>}{m.pattern && <small className="muted obs-block">"{m.pattern}"</small>}</td>
                 <td className="num" data-label="Warn">{m.warn === null ? "-" : withUnit(unit, m.warn)}</td>
                 <td className="num" data-label="Critical">{withUnit(unit, m.critical)}</td>
@@ -254,7 +257,7 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
                 {!m.groups.length ? <p className="muted obs-empty">Nothing read for this monitor yet.</p> :
                   <table className="ui-analytics-table obs-table obs-phone-cards">
                     <thead><tr><th>{t ? t.grouped_by[0].toUpperCase() + t.grouped_by.slice(1) : "Group"}</th><th>Status</th><th className="num">Value</th><th>Since</th><th>Heading to</th></tr></thead>
-                    <tbody>{m.groups.map((g) => <tr key={g.group}>
+                    <tbody>{sortGroups(m.groups).map((g) => <tr key={g.group}>
                       <td>{g.group}</td><td data-label="Status"><Status status={g.status} /></td>
                       <td className="num" data-label="Value">{g.value === null ? "-" : withUnit(unit, g.value)}</td>
                       <td data-label="Since">{clock(g.since)}</td>
