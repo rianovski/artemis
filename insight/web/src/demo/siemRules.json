@@ -598,6 +598,188 @@
    "built_in": true
   },
   {
+   "id": "SW-001",
+   "title": "Password guessing on a Windows host",
+   "severity": "medium",
+   "tactic": "Credential Access",
+   "technique_id": "T1110",
+   "technique": "Brute Force",
+   "what": "Twenty or more failed logins on one Windows host within 10 minutes.",
+   "why": "Someone is trying passwords. Inside a private network that is rarely background noise: it is often an intruder moving on from another machine.",
+   "check": [
+    "Read the addresses and user names in the samples: one user from many addresses, or many users from one?",
+    "Open the machine the attempts come from and read its signals."
+   ],
+   "contain": [
+    "Block the addresses, and isolate the machine they belong to if it is one of yours.",
+    "Allow Remote Desktop only through a gateway with a second factor."
+   ],
+   "benign": "A service or scheduled task with an expired password.",
+   "kind": "threshold",
+   "source": "windows",
+   "window_minutes": 10,
+   "threshold": 20,
+   "logic": "20 or more failed logins on one Windows host in 10 minutes (agent 0.24.0 or newer)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SW-002",
+   "title": "Remote Desktop login after repeated failures",
+   "severity": "high",
+   "tactic": "Credential Access",
+   "technique_id": "T1110.001",
+   "technique": "Password Guessing",
+   "what": "An address that failed to log in to a Windows host five or more times then opened a Remote Desktop session there within 30 minutes.",
+   "why": "A guessed password looks exactly like this.",
+   "check": [
+    "Ask the account's owner whether they logged in from that address.",
+    "Read what the session did: new services, new accounts, antivirus switched off."
+   ],
+   "contain": [
+    "Sign the session out, lock the account and change its password.",
+    "Block the address."
+   ],
+   "benign": "A person who mistyped their password several times.",
+   "kind": "sequence",
+   "source": "windows",
+   "window_minutes": 5,
+   "threshold": 5,
+   "logic": "5 or more failed logins from one address, then a Remote Desktop session from it, within 30 minutes (agent 0.24.0 or newer)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SW-003",
+   "title": "New account over Remote Desktop",
+   "severity": "low",
+   "tactic": "Lateral Movement",
+   "technique_id": "T1021.001",
+   "technique": "Remote Desktop Protocol",
+   "what": "An account opened a Remote Desktop session on a host where it had not in the last 7 days.",
+   "why": "Stolen credentials are often used on hosts their owner never touches.",
+   "check": [
+    "Ask the account's owner whether they logged in to this host."
+   ],
+   "contain": [
+    "Sign the session out and lock the account if its owner did not log in."
+   ],
+   "benign": "A new administrator, or someone covering for a colleague.",
+   "kind": "new_value",
+   "source": "windows",
+   "window_minutes": 10,
+   "threshold": 1,
+   "logic": "A Remote Desktop session of an account not seen on the host in the last 7 days (after 7 days of learning, agent 0.24.0 or newer)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SW-004",
+   "title": "Windows account created or made an administrator",
+   "severity": "medium",
+   "tactic": "Persistence",
+   "technique_id": "T1136",
+   "technique": "Create Account",
+   "what": "An account was created on a Windows host or in its domain, or one was added to Administrators, Remote Desktop Users, or Domain, Schema or Enterprise Admins.",
+   "why": "A new account, or more rights for an old one, is a way back in that survives password changes.",
+   "check": [
+    "Find who did it (the by field in the samples) and whether they meant to.",
+    "On a domain controller, check the same account on every other host."
+   ],
+   "contain": [
+    "Disable the account or take it out of the group if nobody owns the change.",
+    "Treat the account that made the change as stolen."
+   ],
+   "benign": "An administrator adding a colleague or a service account.",
+   "kind": "threshold",
+   "source": "windows",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "An account created, or added to a group of administrators or Remote Desktop users (agent 0.24.0 or newer)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SW-005",
+   "title": "Windows service that runs a command",
+   "severity": "high",
+   "tactic": "Lateral Movement",
+   "technique_id": "T1569.002",
+   "technique": "System Services: Service Execution",
+   "what": "A service was installed that starts a command line or PowerShell, or a program in a temporary or public folder, an administrative share or PsExec's place.",
+   "why": "Tools that run commands on another machine, PsExec and its imitators, do it by installing such a service. Ransomware spreads this way.",
+   "check": [
+    "Read the path in the samples: what does the service start?",
+    "Find the machine and account it came from: network logins on this host just before.",
+    "Look for the same service on other hosts."
+   ],
+   "contain": [
+    "Isolate the host, then stop and delete the service.",
+    "Change the password of the administrator account that was used."
+   ],
+   "benign": "An administrator using PsExec, or a deployment tool. Agree on which hosts may, and suppress those.",
+   "kind": "threshold",
+   "source": "windows",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "A new service whose program is a command line, PowerShell or PsExec, or lies in a temporary folder, a public folder or an administrative share (agent 0.24.0 or newer)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SW-006",
+   "title": "Windows log cleared or antivirus switched off",
+   "severity": "high",
+   "tactic": "Defense Evasion",
+   "technique_id": "T1562.001",
+   "technique": "Impair Defenses: Disable or Modify Tools",
+   "what": "The Security or System event log was cleared, or Microsoft Defender's real-time protection was switched off.",
+   "why": "Nobody needs to do this in daily work. Intruders do it to hide what they did, and right before they encrypt files.",
+   "check": [
+    "Who was logged in to the host at that time?",
+    "Read the host's other signals of the last hours: Artemis still has the lines that were cleared."
+   ],
+   "contain": [
+    "Isolate the host from the network now, and keep it running for evidence.",
+    "Switch protection back on, and lock it with tamper protection."
+   ],
+   "benign": "Another antivirus product being installed, or a host being rebuilt.",
+   "kind": "threshold",
+   "source": "windows",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "An event log cleared, or Defender's real-time protection off (agent 0.24.0 or newer)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SW-007",
+   "title": "Malware found on a Windows host",
+   "severity": "high",
+   "tactic": "Execution",
+   "technique_id": "T1204.002",
+   "technique": "User Execution: Malicious File",
+   "what": "Microsoft Defender found malware on a host. The samples name the threat, the file and the program that touched it.",
+   "why": "Defender may have stopped this file, but something brought it there, and the next one may not be known.",
+   "check": [
+    "Which program wrote or ran the file? A web server's (w3wp.exe) means a break-in through a web application.",
+    "Did Defender remove it, or only report it?",
+    "Look for the same file and threat on other hosts."
+   ],
+   "contain": [
+    "Isolate the host until you know how the file arrived.",
+    "Change the passwords of accounts used on it."
+   ],
+   "benign": "A test file, or an administrator's tool that Defender treats as unwanted.",
+   "kind": "threshold",
+   "source": "windows",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "A detection by Microsoft Defender (agent 0.24.0 or newer)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
    "id": "SD-001",
    "title": "New database user active",
    "severity": "medium",

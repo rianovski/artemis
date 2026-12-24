@@ -75,6 +75,24 @@ func TestSiemIntrusionRulesReadTheRightLines(t *testing.T) {
 			`level="info" queryid="1" querytext="select 'pg_dump'"`:                                     false,
 		},
 	}
+	service := func(path string) string {
+		return `event=service_installed event_id=7045 service=x path="` + path + `" account=LocalSystem`
+	}
+	cases["SW-005"] = map[string]bool{
+		service(`%SystemRoot%\\PSEXESVC.exe`):                                   true,
+		service(`%COMSPEC% /Q /c echo cd ^> \\\\127.0.0.1\\ADMIN$\\__1`):        true,
+		service(`cmd /c start C:\\x.exe`):                                       true,
+		service(`\"C:\\Windows\\System32\\cmd.exe\" /c calc`):                   true,
+		service(`C:\\Users\\Public\\svc.exe`):                                   true,
+		service(`C:\\Windows\\Temp\\a.exe`):                                     true,
+		service(`\"C:\\Program Files\\Google\\Update\\GoogleUpdate.exe\" /svc`): false,
+		service(`C:\\Program Files\\Contoso\\commander.exe /start`):             false,
+	}
+	cases["SW-004"] = map[string]bool{
+		`event=account_created event_id=4720 user=x by=y`:            true,
+		`event=admin_added event_id=4732 member=S-1 group=Admins`:    true,
+		`event=group_member_added event_id=4732 member=S-1 group=HR`: false,
+	}
 	for id, lines := range cases {
 		r := builtin(t, id)
 		for line, want := range lines {
@@ -167,5 +185,25 @@ func TestSiemQuietHostsAreWatched(t *testing.T) {
 	}
 	if got := len(logs.queries) - n; got != 7 {
 		t.Fatalf("%d reads, want the 7 days' lines alone", got)
+	}
+}
+
+func TestSiemRemoteDesktopAfterFailures(t *testing.T) {
+	at := func(min int, line string) LogEntry {
+		return LogEntry{Time: ruleNow.Add(-time.Duration(min) * time.Minute), Line: line}
+	}
+	lines := []LogEntry{at(1, "event=login event_id=4624 user=sapadm domain=CORP ip=10.20.4.17 logon_type=10")}
+	for i := 0; i < 5; i++ {
+		lines = append(lines, at(10+i, "event=login_failed event_id=4625 user=sapadm domain=CORP ip=10.20.4.17 logon_type=3"))
+	}
+	streams := []LogStream{{Labels: map[string]string{"cluster": "vms", "project": "erp", "node": "win-1"}, Lines: lines}}
+	e := &siemEngine{logs: &ruleLogs{streams: func(string, time.Time, time.Time) []LogStream { return streams }}}
+	res, err := e.evaluate(context.Background(), builtin(t, "SW-002"), siemScope{}, siemWindow{Start: ruleNow.Add(-5 * time.Minute), End: ruleNow})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := groupHits(res.Hits)
+	if len(found) != 1 || found[0].Count != 1 || found[0].Key.Workload != "win-1" || found[0].Entities.IPs[0].Name != "10.20.4.17" || found[0].Entities.Users[0].Name != "sapadm" {
+		t.Fatalf("found %+v", found)
 	}
 }

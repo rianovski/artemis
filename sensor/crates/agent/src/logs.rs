@@ -61,6 +61,8 @@ pub struct IisSite {
 pub struct EventEntry {
     pub channel: String,
     pub record_id: u64,
+    /// The name this record's position is kept under.
+    pub position: String,
     pub provider: String,
     pub level: &'static str,
     pub event_id: u32,
@@ -1190,7 +1192,7 @@ impl Collector {
         let mut by: BTreeMap<Key, Vec<(u64, String)>> = BTreeMap::new();
         let mut kept = 0;
         while let Ok(e) = rx.try_recv() {
-            self.event_positions.insert(e.channel.clone(), e.record_id);
+            self.event_positions.insert(e.position.clone(), e.record_id);
             self.dirty = true;
             if kept >= LINES_PER_TICK {
                 stats.dropped_lines += 1;

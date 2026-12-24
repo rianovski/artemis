@@ -16,6 +16,13 @@ Releases before 0.21.0 are described in the commit history.
   which shell. Until now it stayed quiet when the container's entrypoint had
   run the same shell. After the update these pairs are learned for the usual
   7 days first.
+- Windows hosts send their security events: failed logins, Remote Desktop
+  logins, new accounts and administrators, new services, cleared logs, and
+  what Defender found or that it was switched off. Each is one line with fixed
+  fields (`event=login_failed user=… ip=…`), the same in every language of
+  Windows. `ARTEMIS_SECURITY_EVENTS=off` leaves them out. New accounts and
+  group changes need Windows' "Account Management" auditing, which is on by
+  default.
 - Update Artemis Insight first: an older one drops the hosts' signals and shows
   the new rules without an explanation.
 - Alloy 1.22.1 in the chart and the VM modules (was 1.20.1), which can use an
