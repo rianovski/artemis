@@ -68,6 +68,14 @@ func (f *fakeObservabilityMetrics) EndpointBreakdownOf(_ context.Context, w arte
 		Calls: []artemis.BreakdownCall{{Name: "SELECT items", Kind: "database", System: "postgresql", CallsPerRequest: 6}}, Repeated: []artemis.RepeatedCall{}}, nil
 }
 
+func (f *fakeObservabilityMetrics) SLOBudgetOf(_ context.Context, w artemis.Workspace, service string, _ map[string]artemis.SLOTarget) (*artemis.SLOBudget, error) {
+	f.ask("slo-budget " + w.Key() + " " + service)
+	if service != "orders" {
+		return nil, artemis.ErrUnknownService
+	}
+	return &artemis.SLOBudget{Service: service, StepSeconds: 3600, Steps: []artemis.SLOBudgetStep{{T: 1, Requests: 2, Bad: 1}}}, nil
+}
+
 func (f *fakeObservabilityMetrics) ServiceCallsOf(_ context.Context, w artemis.Workspace, service string, _ artemis.Range) (*artemis.ServiceCalls, error) {
 	f.ask("service-calls " + w.Key() + " " + service)
 	if service != "orders" {
@@ -754,6 +762,18 @@ func TestObservabilityEndpointBreakdown(t *testing.T) {
 		obsSession{role: "staff", permission: true, teams: "lab"})
 	if response, _ := obsGet(t, staff, observabilityPath+"/endpoint-breakdown?cluster=demo-prod&project=demo-prod&service=orders&endpoint=x"); response.Code != http.StatusNotFound {
 		t.Fatalf("ungranted workspace = %d", response.Code)
+	}
+}
+
+func TestObservabilitySLOBudget(t *testing.T) {
+	ws := "?cluster=shop-k3s&project=shop-platform"
+	h := observabilityHandler(discovered(), &fakeObservabilityGrants{}, obsSession{role: "admin"})
+	response, body := obsGet(t, h, observabilityPath+"/slo-budget"+ws+"&service=orders")
+	if response.Code != http.StatusOK || len(body["steps"].([]any)) != 1 {
+		t.Fatalf("GET = %d %v", response.Code, body)
+	}
+	if response, _ := obsGet(t, h, observabilityPath+"/slo-budget"+ws+"&service=ghost"); response.Code != http.StatusNotFound {
+		t.Fatalf("unknown service = %d", response.Code)
 	}
 }
 

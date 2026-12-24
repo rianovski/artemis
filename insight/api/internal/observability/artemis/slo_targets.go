@@ -157,12 +157,12 @@ func sloErrorRatioFrom(w Workspace, window, hoursFrom time.Duration) string {
 	return fmt.Sprintf("(%s or 0 * %s) / %s", failed, all, all)
 }
 
-func sloSlowRatio(w Workspace, window time.Duration, thresholdMs int) string {
+func sloSlowRatio(w Workspace, window time.Duration, thresholdMs int, only ...string) string {
 	count := strings.TrimSuffix(durationMetric, "_bucket") + "_count"
 	perSpan := func(metric string, extra ...string) string {
 		// The count and the buckets both come from the rollup or both from the
 		// raw histogram: they share every matcher but le.
-		increase, _ := spanIncrease(metric, sloServerSelector(w, append(latencyExclusions(), extra...)...), "service_name, span_name", window)
+		increase, _ := spanIncrease(metric, sloServerSelector(w, append(append(latencyExclusions(), only...), extra...)...), "service_name, span_name", window)
 		return fmt.Sprintf("sum by (service_name, span_name) (%s)", increase)
 	}
 	all := perSpan(count)

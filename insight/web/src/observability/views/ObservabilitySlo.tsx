@@ -3,6 +3,7 @@ import { issueTitle } from "../domain/observabilityIssue.ts";
 import { KIND_FILTERS, countByKind, filterByKind, type KindFilter } from "../domain/observabilityServiceKinds.ts";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObservabilityApi, ObsErrors, ObsSloRow, ObsSlos, ObsSloStatus, ObsWorkspace } from "../api/observability.ts";
+import { SloBudgetChart } from "./ObservabilitySloBudget.tsx";
 import { Segmented, SidePanel } from "./observabilityKit.tsx";
 import { Stat, TimeChart, usePageData, LoadError } from "./observabilityShared.tsx";
 import { EntityLink } from "./observabilityEntity.tsx";
@@ -158,6 +159,7 @@ function SloPanel({ api, workspace, range, row, slos, onClose, onSaved }: { api:
           <p className="muted">Burn {row.slow_burn_1h?.toFixed(1) ?? "-"}× (1 h), {row.slow_burn_6h?.toFixed(1) ?? "-"}× (6 h){slow !== null ? ` · runs out in ${hours(slow)}` : ""}</p>
         </section>
       </div>
+      {row.status !== "no-data" && <SloBudgetChart api={api} workspace={workspace} row={row} />}
       <section className="obs-section"><h4>Where the failed requests come from</h4>
         {!errors.data ? <Skeleton lines={3} /> : !issues.length ? <p className="muted obs-empty">No error issues for {row.service} in the selected range{errors.data.capped ? " (Error Inbox reads the newest 7 days)" : ""}. Widen the range, or open the service's Errors tab.</p>
           : <ul className="obs-finding-list">{issues.map((i) => <li key={i.id} className="is-bad"><div className="obs-finding-head"><strong>{issueTitle(i)}</strong><code className="muted">{i.operation}</code><span className="obs-chip">{i.count.toLocaleString("en-GB")}×</span></div></li>)}</ul>}

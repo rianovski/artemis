@@ -399,7 +399,7 @@ export function slos(params: URLSearchParams) {
     return {
       service: s.name, kind: "application",
       target: { service: s.name, availability_target: 0.995, latency_target: 0.99, latency_threshold_ms: 500, window_days: 7, custom: false },
-      availability_7d: avail, latency_7d: s.p95 > 500 ? 0.978 : 0.996, availability_budget_left: left, latency_budget_left: slowLeft,
+      availability_7d: avail, latency_7d: s.p95 > 500 ? 0.988 : 0.997, availability_budget_left: left, latency_budget_left: slowLeft,
       burn_1h: round(s.err / 0.5 * (s.name === "payments" ? 1 : 0.3), 2), burn_6h: round(s.err / 0.5 * 0.4, 2), slow_burn_1h: s.p95 > 500 ? 3.1 : 0.4, slow_burn_6h: s.p95 > 500 ? 1.4 : 0.3,
       requests: Math.round(s.rps * 604800), bad_requests: Math.round(s.rps * 604800 * (1 - avail)), allowed_bad: Math.round(s.rps * 604800 * 0.005),
       exhaust_hours: null, latency_exhaust_hours: null, status,
@@ -409,6 +409,19 @@ export function slos(params: URLSearchParams) {
     workspace: WORKSPACE, range: r.key, generated_at: iso(now()), availability_target: 0.995, latency_target: 0.99, latency_threshold_ms: 500,
     services: rows, burn: SERVICES.slice(0, 4).map((s) => incident(s.name, s.err / 0.5, r, spike(s), 0.3)), thresholds_ms: [100, 250, 500, 1000, 2000], windows_days: [7, 28, 30], can_edit: false,
   };
+}
+
+/** Payments and checkout lost their budget in the incident; the others spend a little all the time, more by day. */
+export function sloBudget(params: URLSearchParams) {
+  const row = slos(new URLSearchParams()).services.find((s) => s.service === params.get("service"));
+  if (!row) return { service: params.get("service") ?? "", target: slos(new URLSearchParams()).services[0].target, step_seconds: 14400, steps: [] };
+  const n = 42, step = 14400, end = Math.floor(now());
+  const load = Array.from({ length: n }, (_, i) => 1 + 0.55 * Math.sin(((end - (n - 1 - i) * step) / 86400) * 2 * Math.PI - 1.2));
+  const hit = Array.from({ length: n }, (_, i) => load[i] * (0.7 + ((i * 7919) % 10) / 16) * (spike(SERVICES.find((s) => s.name === row.service)!) > 1 ? (i === n - 1 ? 34 : i === 17 ? 11 : 0.5) : 1));
+  const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
+  const share = (v: number[], total: number, i: number) => Math.round((v[i] / sum(v)) * total);
+  return { service: row.service, target: row.target, step_seconds: step,
+    steps: load.map((_, i) => ({ t: end - (n - 1 - i) * step, requests: share(load, row.requests, i), bad: share(hit, row.bad_requests, i), slow: share(hit, row.requests * (1 - row.latency_7d), i) })) };
 }
 
 export function deployments(params: URLSearchParams) {
