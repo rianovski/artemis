@@ -644,6 +644,39 @@ pub struct Collector {
     services: Vec<String>,
 }
 
+/// The machine's own IPv4 addresses (see `host/net.rs`).
+fn addresses() -> std::collections::BTreeSet<std::net::Ipv4Addr> {
+    use windows_sys::Win32::NetworkManagement::IpHelper::{
+        GetIpAddrTable, MIB_IPADDRROW_XP, MIB_IPADDRTABLE,
+    };
+    let mut out = std::collections::BTreeSet::new();
+    let mut size = 0u32;
+    // SAFETY: with no buffer it only writes the size it needs.
+    unsafe { GetIpAddrTable(std::ptr::null_mut(), &mut size, 0) };
+    // u32s, so the buffer is aligned for the table.
+    let mut buf = vec![0u32; (size as usize).div_ceil(4) + 1];
+    let mut size = (buf.len() * 4) as u32;
+    // SAFETY: the buffer is as long as `size` says.
+    if unsafe { GetIpAddrTable(buf.as_mut_ptr().cast(), &mut size, 0) } != 0 {
+        return out;
+    }
+    let table = buf.as_ptr().cast::<MIB_IPADDRTABLE>();
+    // SAFETY: the call succeeded, so the table and its dwNumEntries rows are
+    // in the buffer.
+    let rows = unsafe {
+        let first = std::ptr::addr_of!((*table).table).cast::<MIB_IPADDRROW_XP>();
+        std::slice::from_raw_parts(first, (*table).dwNumEntries as usize)
+    };
+    for row in rows {
+        // In network order, as it lies in memory.
+        let ip = std::net::Ipv4Addr::from(row.dwAddr.to_ne_bytes());
+        if !ip.is_loopback() && !ip.is_link_local() && !ip.is_unspecified() {
+            out.insert(ip);
+        }
+    }
+    out
+}
+
 impl Collector {
     pub fn new(services: Vec<String>) -> Collector {
         let paths: Vec<String> = SPECS.iter().map(|s| s.path.to_string()).collect();
@@ -726,6 +759,13 @@ impl Collector {
             labels!("product" => product, "version" => version, "build_number" => build),
             1.0,
         );
+        for ip in addresses().into_iter().take(32) {
+            out.gauge(
+                "artemis_host_address",
+                labels!("address" => ip.to_string()),
+                1.0,
+            );
+        }
     }
 
     fn service_states(&self, out: &mut Out) {

@@ -63,11 +63,14 @@ export const moveIsStrong = (move: Pick<ObsSiemPathMove, "evidence">): boolean =
 
 /** Why one target follows another, as one sentence. */
 export function moveText(move: ObsSiemPathMove, targets: ReadonlyArray<ObsSiemPathTarget>): string {
-  const from = targets.find((t) => t.key === move.from)?.name ?? move.from;
+  const source = targets.find((t) => t.key === move.from), to = targets.find((t) => t.key === move.to);
+  const from = source?.name ?? move.from;
   switch (move.evidence) {
-    case "login": return `Came from ${move.detail}, the address of a pod of ${from}.`;
+    case "login": return `Came from ${move.detail}, the address of ${source?.kind === "host" ? "" : "a pod of "}${from}.`;
     case "node": return `Came from ${move.detail}, the node ${from} runs on. Other pods on that node share the address.`;
-    case "machine": return `Has the name of the Azure resource ${from}, which was acted on through Azure first.`;
+    case "machine":
+      if (source?.kind === "cloud") return `Has the name of the Azure resource ${from}, which was acted on through Azure first.`;
+      return source?.kind === "database" ? `Is the server under the database ${from}.` : to?.kind === "database" ? `Is the database on ${from}.` : `Is the same machine as ${from}.`;
     case "source": return `Reached from ${move.detail}, the internet address that also reached ${from}.`;
     case "account": return `Used the account ${move.detail}, seen on ${from} before.`;
     case "flow": return `${from} opens connections to it. That may be normal traffic: check the signals themselves.`;
@@ -75,4 +78,4 @@ export function moveText(move: ObsSiemPathMove, targets: ReadonlyArray<ObsSiemPa
   }
 }
 
-export const MOVE_LABELS: Record<string, string> = { login: "pod address", node: "node address", machine: "same machine", source: "same source", account: "same account", flow: "connection" };
+export const MOVE_LABELS: Record<string, string> = { login: "address match", node: "node address", machine: "same machine", source: "same source", account: "same account", flow: "connection" };

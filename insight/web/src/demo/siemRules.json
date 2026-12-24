@@ -811,7 +811,7 @@
    "why": "A user created by an attacker, or credentials used from somewhere new, show up as a new name in the server's sessions.",
    "check": [
     "Find who created the user (the server's role list and audit log).",
-    "Read the queries in the samples."
+    "See which addresses its sessions came from, and what else those machines did."
    ],
    "contain": [
     "Disable the user and rotate the passwords of the accounts it could reach."
@@ -821,7 +821,7 @@
    "source": "databases",
    "window_minutes": 10,
    "threshold": 1,
-   "logic": "A session of a database user not seen on the server in the last 7 days (after 7 days of learning)",
+   "logic": "A session of a database user not seen on the server in the last 7 days (after 7 days of learning; SQL Server logins from agent 0.24.0)",
    "default_on": true,
    "built_in": true
   },
@@ -876,7 +876,7 @@
    "source": "databases",
    "window_minutes": 10,
    "threshold": 1,
-   "logic": "A session of a dump tool not seen on the server in the last 7 days (after 7 days of learning)",
+   "logic": "A session of a dump tool not seen on the server in the last 7 days (after 7 days of learning; MySQL and SQL Server from agent 0.24.0)",
    "default_on": true,
    "built_in": true
   },

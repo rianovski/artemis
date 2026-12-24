@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -781,5 +782,62 @@ func TestSiemHostRulesReadJournalAndSyslogLines(t *testing.T) {
 	}
 	if m := sshSuccess.FindStringSubmatch("Accepted publickey for deploy from 203.0.113.9 port 51600 ssh2: ED25519 SHA256:x"); m == nil || m[2] != "deploy" || m[3] != "203.0.113.9" {
 		t.Errorf("success %v", m)
+	}
+}
+
+func TestSiemDatabaseSessionsLearnOnTheirOwn(t *testing.T) {
+	const instance = "sqlserver://erp-db:1433/erp"
+	count := func(op, user string) Sample {
+		return Sample{Labels: map[string]string{"cluster": "dev", "project": "shop", "namespace": "", "instance": instance, "op": op, "user": user}, Value: 3}
+	}
+	logs := &ruleLogs{
+		vector: func(q string, _ time.Time) []Sample {
+			return []Sample{count("activity", `CORP\svc-new`), count("session", `CORP\svc-new`), count("wait_event", `CORP\svc-new`)}
+		},
+		streams: func(string, time.Time, time.Time) []LogStream {
+			line := func(ip string) LogEntry {
+				return LogEntry{Time: ruleNow, Line: `level="info" datname="erp" user="CORP\\svc-new" app="bcp" client="` + ip + `"`}
+			}
+			return []LogStream{{Labels: map[string]string{"cluster": "dev", "project": "shop", "instance": instance, "op": "session"}, Lines: []LogEntry{line("10.20.4.30"), line("10.20.4.31")}}}
+		},
+	}
+	month := ruleNow.Add(-30 * 24 * time.Hour)
+	seen := ruleSeen{"dev//erp-db": {Since: month, Values: map[string]bool{`CORP\svc-new`: true}}}
+	engine := &siemEngine{logs: logs, seen: seen}
+	win := siemWindow{Start: ruleNow.Add(-10 * time.Minute), End: ruleNow}
+	run := func() siemResult {
+		t.Helper()
+		engine.watchedReads = nil
+		res, err := engine.newValue(context.Background(), builtin(t, "SD-001"), siemScope{Cluster: "dev", Project: "shop"}, win)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	// The day the agent starts writing sessions: nothing to report, and the
+	// server's sessions are now being learned.
+	res := run()
+	if len(res.Hits) != 0 || !slices.ContainsFunc(res.Seen, func(v siemSeenValue) bool { return v.Scope == "dev//erp-db#sessions" && v.Value == "" }) {
+		t.Fatalf("first day: %+v", res)
+	}
+	// A week later a new login is news, with where it came from.
+	seen["dev//erp-db#sessions"] = &siemKnown{Since: month, Values: map[string]bool{"sa": true}}
+	logs.queries = nil
+	res = run()
+	if len(res.Hits) != 1 || strings.Join(res.Hits[0].Users, ",") != "svc-new" || strings.Join(res.Hits[0].IPs, ",") != "10.20.4.30,10.20.4.31" || !strings.Contains(res.Hits[0].Line, "bcp") {
+		t.Fatalf("a new login: %+v", res.Hits)
+	}
+	if q := logs.queries[len(logs.queries)-1]; !strings.Contains(q, `| logfmt user | user="CORP\\svc-new" | instance="`+instance+`"`) || !strings.Contains(q, `project="shop"`) {
+		t.Fatalf("lines read with %s", q)
+	}
+	// The other kinds of lines count together.
+	if values, err := engine.values(context.Background(), builtin(t, "SD-001"), siemScope{Cluster: "dev", Project: "shop"}, win.Start, win.End); err != nil || len(values) != 2 || values[0].count != 6 {
+		t.Fatalf("values: %+v %v", values, err)
+	}
+	// The dump tool rule reads the same lines, apart as well.
+	seen["dev//erp-db#sessions"].Values = map[string]bool{}
+	dumps, err := engine.newValue(context.Background(), builtin(t, "SD-003"), siemScope{Cluster: "dev", Project: "shop"}, win)
+	if err != nil || len(dumps.Hits) != 1 || dumps.Hits[0].Binary != "bcp" || strings.Join(dumps.Hits[0].Users, ",") != "svc-new" {
+		t.Fatalf("dump tool: %+v %v", dumps, err)
 	}
 }

@@ -349,11 +349,11 @@ var siemBuiltinRules = []SiemDetectionRule{
 	{SiemRule: SiemRule{ID: "SD-001", Title: "New database user active", Severity: "medium", Tactic: "Persistence", TechniqueID: "T1078", Technique: "Valid Accounts",
 		What:    "A database user that had no session on this server in the last 7 days is running queries.",
 		Why:     "A user created by an attacker, or credentials used from somewhere new, show up as a new name in the server's sessions.",
-		Check:   []string{"Find who created the user (the server's role list and audit log).", "Read the queries in the samples."},
+		Check:   []string{"Find who created the user (the server's role list and audit log).", "See which addresses its sessions came from, and what else those machines did."},
 		Contain: []string{"Disable the user and rotate the passwords of the accounts it could reach."},
 		Benign:  "A new service or a new team member's account."},
 		Kind: siemNewValue, Source: "databases", Window: 10, Threshold: 1, DefaultOn: true, valueField: "user",
-		Logic: "A session of a database user not seen on the server in the last 7 days (after 7 days of learning)"},
+		Logic: "A session of a database user not seen on the server in the last 7 days (after 7 days of learning; SQL Server logins from agent 0.24.0)"},
 	{SiemRule: SiemRule{ID: "SD-002", Title: "Database used to run system commands or write files", Severity: "critical", Tactic: "Execution", TechniqueID: "T1059", Technique: "Command and Scripting Interpreter",
 		What:    "A statement on this server runs programs or writes files through the database: xp_cmdshell or OLE automation (SQL Server), COPY … PROGRAM or lo_export (PostgreSQL), INTO OUTFILE or a sys_exec function (MySQL).",
 		Why:     "Whoever can do this has left the database and works on the server under it. Applications almost never need it.",
@@ -372,7 +372,7 @@ var siemBuiltinRules = []SiemDetectionRule{
 		Kind: siemNewValue, Source: "databases", Window: 10, Threshold: 1, DefaultOn: true, valueIs: valueProgram,
 		pipeline:     ` |~ ` + quote(`(?i)\bapp="?(?:pg_dump|pg_dumpall|pg_basebackup|mysqldump|mysqlpump|mydumper|bcp|sqlpackage|expdp)`),
 		valuePattern: regexp.MustCompile(`(?i)\bapp="?(pg_dumpall|pg_dump|pg_basebackup|mysqldump|mysqlpump|mydumper|bcp|sqlpackage|expdp)`),
-		Logic:        "A session of a dump tool not seen on the server in the last 7 days (after 7 days of learning)"},
+		Logic:        "A session of a dump tool not seen on the server in the last 7 days (after 7 days of learning; MySQL and SQL Server from agent 0.24.0)"},
 	{SiemRule: SiemRule{ID: "SN-001", Title: "Workload reaches the private network for the first time", Severity: "medium", Tactic: "Lateral Movement", TechniqueID: "T1021", Technique: "Remote Services",
 		What:    "A workload opened connections to a private address outside the cluster, and had opened none in the last 7 days.",
 		Why:     "Behind a cluster sit the systems worth stealing from: on-premise databases, ERP, file servers. An intruder in a web application looks for them next, over connections the application never made before.",
@@ -632,6 +632,29 @@ func (s SiemSource) groupLabels() []string {
 	return append(out, "namespace", "pod")
 }
 
+// readLabels are the labels a reader of the source's values groups by: a
+// database's also say which kind of line it was.
+func (s SiemSource) readLabels() []string {
+	if s.Scope == "database" {
+		return append(s.groupLabels(), "op")
+	}
+	return s.groupLabels()
+}
+
+// siemSessions marks what a server's `session` lines taught. Agents before
+// 0.24.0 did not write them, so what they name is learned on its own: a
+// server watched for months would otherwise report every login the day its
+// agent is updated.
+const siemSessions = "#sessions"
+
+// seenScope is where a value read from a line with these labels is learned.
+func (s SiemSource) seenScope(t siemTarget, labels map[string]string) string {
+	if s.Scope == "database" && labels["op"] == "session" {
+		return t.scopeKey() + siemSessions
+	}
+	return t.scopeKey()
+}
+
 // siemTarget is what a signal is about.
 type siemTarget struct {
 	Cluster, Project, Namespace, Workload, Node string
@@ -683,8 +706,9 @@ func databaseServer(instance string) string {
 // --- What a line tells about its source ---
 
 var (
-	lineIPv4  = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
-	lineUser  = regexp.MustCompile(`(?i)\b(?:user(?:name)?|login|account)["']?\s*[=:]\s*["']?([A-Za-z0-9._@-]{1,64})`)
+	lineIPv4 = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
+	// A Windows account loses its domain: CORP\ana on one machine is ana on the next.
+	lineUser  = regexp.MustCompile(`(?i)\b(?:user(?:name)?|login|account)["']?\s*[=:]\s*["']?(?:[A-Za-z0-9._-]{1,64}\\{1,2})?([A-Za-z0-9._@$-]{1,64})`)
 	linePath  = regexp.MustCompile(`"(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) (/[^ "?]{0,200})`)
 	siemLineN = 500
 )

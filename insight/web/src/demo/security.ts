@@ -199,10 +199,10 @@ const signal = (id: number, ruleId: string, workload: string, x: SignalSpec) => 
     updated_at: iso(now() - last),
   };
 };
-const OUTSIDE = "203.0.113.45", INSIDE = "10.20.4.17", HOST = "vm-orders-1";
+const OUTSIDE = "203.0.113.45", INSIDE = "10.20.4.17", HOST_IP = "10.20.4.30", HOST = "vm-orders-1";
 const OUTSIDE_2 = "198.51.100.23", ADMIN = "ops@shop.example", AZURE = "azure.demo", ERP = "vm-erp-1";
 const SIGNALS = [
-  signal(1, "SD-001", "orders-db", { matches: 6, first: 540, users: ["deploy"], lines: ["op=query_sample datname=orders user=deploy app=psql state=active"] }),
+  signal(1, "SD-001", "orders-db", { matches: 6, first: 540, users: ["deploy"], ips: [HOST_IP], lines: [`datname="orders" user="deploy" app="psql" client="${HOST_IP}:41822" state="active"`] }),
   signal(2, "SH-006", HOST, { matches: 2, first: 780, last: 420, users: ["deploy"], lines: ["pam_unix(sudo:session): session opened for user root(uid=0) by deploy(uid=1001)"] }),
   signal(16, "TD-013", HOST, { matches: 1, first: 690, last: 690, paths: ["/srv/orders-admin/uploads/inv-8841.php"], lines: ["file=/srv/orders-admin/uploads/inv-8841.php server=/usr/sbin/php-fpm8.2"] }),
   signal(3, "SH-002", HOST, { matches: 1, first: 960, last: 960, users: ["deploy"], ips: [INSIDE], lines: [`Accepted password for deploy from ${INSIDE} port 51544 ssh2`, `Failed password for deploy from ${INSIDE} port 51502 ssh2`] }),
@@ -232,7 +232,7 @@ export function siemSignals(params: URLSearchParams) {
   return { workspace: WORKSPACE, range: r.key, generated_at: iso(now()), ingested_until: iso(now() - 30), signals: SIGNALS, trend: [detections("high", 1, r), detections("medium", 2, r)], trend_missing: [], rules: [...siemCatalog.agent, ...siemCatalog.built_in] };
 }
 
-/** The break-in as siem_path.go joins it: the node's address on the host, then the host's account on the database. */
+/** The break-in as siem_path.go joins it: the node's address on the host, then the host's own address on the database. */
 export function siemPaths(params: URLSearchParams) {
   const target = (key: string, kind: string, namespace: string, name: string) => {
     const own = SIGNALS.filter((s) => s.workload === name && s.namespace === namespace && s.status !== "closed").sort((a, b) => a.first_seen.localeCompare(b.first_seen));
@@ -246,7 +246,7 @@ export function siemPaths(params: URLSearchParams) {
     workspace: WORKSPACE, range: rangeOf(params).key, generated_at: iso(now()), alone: new Set(SIGNALS.filter((s) => !ids.has(s.id) && s.status !== "closed").map((s) => `${s.namespace}/${s.workload}`)).size, missing: [], cut: false,
     paths: [{
       severity: ["critical", "high", "medium", "low"].find((x) => targets.some((t) => t.severity === x))!, from: targets[0].from, to: targets[2].to, sources: [OUTSIDE], targets,
-      moves: [{ from: targets[0].key, to: targets[1].key, evidence: "node", detail: INSIDE, at: targets[1].from }, { from: targets[1].key, to: targets[2].key, evidence: "account", detail: "deploy", at: targets[2].from }],
+      moves: [{ from: targets[0].key, to: targets[1].key, evidence: "node", detail: INSIDE, at: targets[1].from }, { from: targets[1].key, to: targets[2].key, evidence: "login", detail: HOST_IP, at: targets[2].from }],
     }, {
       severity: ["critical", "high", "medium", "low"].find((x) => erp.some((t) => t.severity === x))!, from: erp[0].from, to: erp[1].to, sources: [OUTSIDE_2], targets: erp,
       moves: [{ from: erp[0].key, to: erp[1].key, evidence: "machine", detail: ERP, at: erp[1].from }],

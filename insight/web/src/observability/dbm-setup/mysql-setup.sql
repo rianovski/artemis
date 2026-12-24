@@ -7,6 +7,9 @@
 --   performance-schema-consumer-events-statements-history-long = ON
 --   max_digest_length = 4096 and performance_schema_max_digest_length = 4096
 --                                                             (whole query text)
+--   skip_name_resolve = ON      (optional: sessions show the client's address,
+--                               not the name its DNS gives; accounts named
+--                               by host name then stop matching)
 -- The consumers can also be turned on at runtime with
 -- CALL artemis.enable_events_statements_consumers(); below.
 --

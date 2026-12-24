@@ -132,3 +132,45 @@ func TestSiemPathSaysWhatItCouldNotRead(t *testing.T) {
 		t.Fatalf("= %+v", got)
 	}
 }
+
+func TestSiemPathFollowsAHostToItsDatabase(t *testing.T) {
+	address := func(node, ip string) Sample {
+		return Sample{Labels: map[string]string{"node": node, "address": ip}, Value: 1}
+	}
+	hosts := func(samples ...Sample) *fakeQuerier {
+		return &fakeQuerier{instant: []rule{{contains: "artemis_host_address", samples: samples}}}
+	}
+	signals := []SiemSignal{
+		pathSignal(1, "SH-002", "", "vm-1", "high", 0, SiemEntities{}),
+		pathSignal(2, "SD-001", "", "erp-db", "medium", 20, SiemEntities{IPs: named1("10.20.4.30"), Users: named1("copy")}),
+	}
+	got := pathsIn(t, hosts(address("vm-1", "10.20.4.30")), signals)
+	if len(got.Paths) != 1 || got.Paths[0].Moves[0].Evidence != SiemMoveLogin || got.Paths[0].Moves[0].Detail != "10.20.4.30" {
+		t.Fatalf("a session from the host = %+v", got.Paths)
+	}
+	// Two machines with the address (a Docker bridge) prove nothing.
+	if got := pathsIn(t, hosts(address("vm-1", "10.20.4.30"), address("vm-9", "10.20.4.30"), address("vm-1", "10.20.4.30")), signals); len(got.Paths) != 0 {
+		t.Fatalf("an address two hosts have = %+v", got.Paths)
+	}
+	// Out of the database, onto the server under it: known by its address.
+	escape := []SiemSignal{
+		pathSignal(1, "SD-002", "", "10.20.4.40", "critical", 0, SiemEntities{}),
+		pathSignal(2, "SW-004", "", "sql-1", "high", 5, SiemEntities{}),
+		pathSignal(3, "SW-004", "", "sql-2", "high", 6, SiemEntities{}),
+	}
+	got = pathsIn(t, hosts(address("sql-1", "10.20.4.40"), address("sql-2", "10.20.4.41")), escape)
+	if len(got.Paths) != 1 || got.Alone != 1 || got.Paths[0].Moves[0].Evidence != SiemMoveMachine || got.Paths[0].Moves[0].To != "/sql-1" {
+		t.Fatalf("the server under the database = %+v", got.Paths)
+	}
+}
+
+func TestSiemPathReadsAWindowsAccountWithoutItsDomain(t *testing.T) {
+	signals := []SiemSignal{
+		pathSignal(1, "SW-004", "", "vm-1", "high", 0, SiemEntities{Users: named1("svc-erp")}),
+		pathSignal(2, "SD-001", "", "erp-db", "medium", 20, SiemEntities{Users: named1(`CORP\svc-erp`)}),
+	}
+	got := pathsIn(t, &fakeQuerier{}, signals)
+	if len(got.Paths) != 1 || got.Paths[0].Moves[0].Evidence != SiemMoveAccount {
+		t.Fatalf("= %+v", got)
+	}
+}

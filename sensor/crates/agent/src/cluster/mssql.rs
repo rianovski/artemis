@@ -19,6 +19,7 @@
 //! workload.
 
 use super::postgres::{base64_encode, redact_literals, rfc3339, Instance, LogLine};
+use super::sessions::Group;
 use crate::model::{Labels, Out};
 use std::collections::{HashMap, HashSet};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -519,6 +520,7 @@ pub struct Dbm {
     last_activity: f64,
     associated: HashMap<String, f64>,
     explained: HashMap<String, f64>,
+    sessions: super::sessions::Log,
 }
 
 fn go_ms(ms: f64) -> String {
@@ -663,6 +665,33 @@ fn session_rows(c: &mut Db, only: Option<&[String]>) -> Result<Vec<Session>, Str
             }
         })
         .collect())
+}
+
+/// Who is connected, from where and with what. The query samples come from
+/// `dm_exec_query_stats`, which knows none of it. A session with several
+/// active result sets has a connection for each, hence the DISTINCT.
+fn connected(c: &mut Db, d: &mut Dbm, now: f64, lines: &mut Vec<LogLine>) -> Result<(), String> {
+    let rows = c.query(
+        "SELECT TOP 2000 MAX(COALESCE(DB_NAME(s.database_id), '')), s.login_name, COALESCE(s.program_name, ''),
+                COALESCE(cn.client_net_address, ''), COALESCE(s.host_name, ''), CAST(COUNT(DISTINCT s.session_id) AS FLOAT)
+         FROM sys.dm_exec_sessions s
+         LEFT JOIN sys.dm_exec_connections cn ON cn.session_id = s.session_id
+         WHERE s.is_user_process = 1 AND s.session_id <> @@SPID
+         GROUP BY s.login_name, s.program_name, cn.client_net_address, s.host_name",
+    )?;
+    let groups: Vec<Group> = rows
+        .iter()
+        .map(|r| Group {
+            database: s(r, 0),
+            user: s(r, 1),
+            app: s(r, 2),
+            client: s(r, 3),
+            client_host: s(r, 4),
+            count: f(r, 5).unwrap_or(0.0),
+        })
+        .collect();
+    d.sessions.write(&groups, now, lines);
+    Ok(())
 }
 
 /// Waits of running requests; a wait that ended since the last pass is
@@ -1031,6 +1060,9 @@ pub fn dbm_pass(inst: &Instance, d: &mut Dbm) -> Result<(String, Vec<LogLine>), 
     let now = now_secs();
     let mut lines = Vec::new();
     samples(&mut c, d, &mut lines)?;
+    connected(&mut c, d, now, &mut lines)
+        .map_err(|e| crate::log::warn("sql server sessions failed", &[("err", &e)]))
+        .ok();
     match session_rows(&mut c, None) {
         Ok(running) => {
             waits(&running, d, &mut lines);
