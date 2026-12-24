@@ -470,3 +470,22 @@ func TestHealthDatabaseMonitorJoinsItsDatabase(t *testing.T) {
 		t.Fatalf("issues = %+v", h.Issues)
 	}
 }
+
+func TestHealthVolumeFillingFast(t *testing.T) {
+	in := healthInputs()
+	in.Kubernetes = &Kubernetes{PVCs: []PVCRow{
+		{Namespace: "db", Name: "fast", Phase: "Bound", Used: f64(60), Capacity: f64(100), FullDays: f64(1.2)},
+		{Namespace: "db", Name: "slow", Phase: "Bound", Used: f64(60), Capacity: f64(100), FullDays: f64(40)},
+		{Namespace: "db", Name: "full", Phase: "Bound", Used: f64(92), Capacity: f64(100), FullDays: f64(0.5)},
+	}}
+	h := BuildHealth(in)
+	if len(h.Issues) != 2 {
+		t.Fatalf("issues = %+v", h.Issues)
+	}
+	if s := issueFor(t, h, "volume", "fast").Signals[0]; s.Severity != HealthWarning || !strings.Contains(s.Detail, "about 1.2 days") {
+		t.Errorf("fast = %+v", s)
+	}
+	if s := issueFor(t, h, "volume", "full").Signals[0]; s.Severity != HealthCritical || !strings.Contains(s.Detail, "about 0.5 days") {
+		t.Errorf("full = %+v", s)
+	}
+}

@@ -83,3 +83,20 @@ export const PVC_WARN = 0.8;
 export function pvcShare(p: ObsPvc): number | null {
   return p.used_bytes != null && p.capacity_bytes ? p.used_bytes / p.capacity_bytes : null;
 }
+
+// Home warns under the same number of days.
+export const PVC_FULL_SOON_DAYS = 3;
+export const pvcAtRisk = (p: ObsPvc) => (pvcShare(p) ?? 0) >= PVC_WARN || (p.full_days != null && p.full_days < PVC_FULL_SOON_DAYS);
+/** When a volume is full at its present growth, in words; null when it does not report its use. */
+export function pvcFullIn(p: ObsPvc): string | null {
+  if (pvcShare(p) === null) return null;
+  if (p.full_days == null || p.full_days > 365) return "not filling";
+  if (p.full_days < 2) return `full in ${Math.max(1, Math.round(p.full_days * 24))} h`;
+  return `full in ${Math.round(p.full_days)} d`;
+}
+/** Volumes at risk first, soonest full first, then the fullest. */
+export function sortPvcs(rows: ObsPvc[]): ObsPvc[] {
+  return [...rows].sort((a, b) => Number(pvcAtRisk(b)) - Number(pvcAtRisk(a))
+    || (pvcAtRisk(a) ? (a.full_days ?? Infinity) - (b.full_days ?? Infinity) || 0 : 0)
+    || (pvcShare(b) ?? -1) - (pvcShare(a) ?? -1));
+}

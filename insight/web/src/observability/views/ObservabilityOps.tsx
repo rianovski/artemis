@@ -29,7 +29,7 @@ import { useUrlFilter } from "./observabilityUrl.ts";
 import { EntityLink } from "./observabilityEntity.tsx";
 import { NodeMap } from "./NodeMap.tsx";
 import { containerProblems } from "../domain/containerIssues.ts";
-import { PVC_WARN, failureSuperseded, jobFailures, pvcShare } from "../domain/k8sPods.ts";
+import { failureSuperseded, jobFailures, pvcAtRisk, pvcFullIn, pvcShare, sortPvcs } from "../domain/k8sPods.ts";
 import { Paged } from "../components/Pager.tsx";
 
 // Observability phase 6: Kubernetes explorer, event stream, Watchdog and the
@@ -71,7 +71,7 @@ export function KubernetesTab({ api, workspace, range, tick, pods }: TabProps & 
   // Degraded first: the rows worth reading lead a long list.
   const controllers = useMemo(() => [...(data?.controllers ?? [])].sort((a, b) => Number(a.ready >= a.desired) - Number(b.ready >= b.desired)), [data]);
   const clippedControllers = useClipped(controllers);
-  const pvcs = useMemo(() => [...(data?.pvcs ?? [])].sort((a, b) => (pvcShare(b) ?? -1) - (pvcShare(a) ?? -1)), [data]);
+  const pvcs = useMemo(() => sortPvcs(data?.pvcs ?? []), [data]);
   const clippedPvcs = useClipped(pvcs);
   const sizingRows = onlyAdvice ? (data?.rightsizing ?? []).filter((r) => r.cpu_advice || r.memory_advice) : data?.rightsizing ?? [];
   const clippedSizing = useClipped(sizingRows, 15);
@@ -123,7 +123,7 @@ export function KubernetesTab({ api, workspace, range, tick, pods }: TabProps & 
         </div>{clippedControllers.toggle}</>}
       </div>
       <div className="obs-section">
-        <div className="ui-analytics-section-heading"><div><h3>PersistentVolumeClaims</h3><p className="muted">Fullest first. A volume without a used size is not mounted, or its driver does not report it.</p></div></div>
+        <div className="ui-analytics-section-heading"><div><h3>PersistentVolumeClaims</h3><p className="muted">At risk first, then the fullest. "Full in" follows the growth of the last 6 hours. A volume without a used size is not mounted, or its driver does not report it.</p></div></div>
         {!data.pvcs.length ? <p className="muted obs-empty">None.</p> : <><div className="table-wrap ui-analytics-table-shell">
           <table className="ui-analytics-table obs-table">
             <thead><tr><th>Namespace</th><th>Name</th><th>Storage class</th><th>Phase</th><th className="num">Size</th><th className="num">Used</th></tr></thead>
@@ -131,7 +131,7 @@ export function KubernetesTab({ api, workspace, range, tick, pods }: TabProps & 
               <td><EntityLink entity={{ kind: "namespace", name: p.namespace }} /></td><td className="obs-break">{p.name}</td><td>{p.storage_class || "-"}</td>
               <td><span className={`obs-chip${p.phase && p.phase !== "Bound" ? " is-warn" : ""}`}>{p.phase || "-"}</span></td>
               <td className="num">{bytes(p.requested_bytes)}</td>
-              <td className={`num${(pvcShare(p) ?? 0) >= PVC_WARN ? " is-warn" : ""}`}>{pvcShare(p) === null ? "-" : `${Math.round(pvcShare(p)! * 100)}%`}<LimitBar share={pvcShare(p)} none="Not reported" /></td>
+              <td className={`num${pvcAtRisk(p) ? " is-warn" : ""}`}>{pvcShare(p) === null ? "-" : `${Math.round(pvcShare(p)! * 100)}%`}<LimitBar share={pvcShare(p)} none="Not reported" />{pvcFullIn(p) && <small className="muted obs-block">{pvcFullIn(p)}</small>}</td>
             </tr>)}</tbody>
           </table>
         </div>{clippedPvcs.toggle}</>}

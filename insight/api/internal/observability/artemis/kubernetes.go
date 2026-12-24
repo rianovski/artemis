@@ -75,6 +75,9 @@ type PVCRow struct {
 	// pod mounts it or the node's agent does not read volumes.
 	Used     *float64 `json:"used_bytes"`
 	Capacity *float64 `json:"capacity_bytes"`
+	// FullDays is when it is full at its growth of the last 6 hours; absent
+	// while it does not grow or has under 3 hours of history.
+	FullDays *float64 `json:"full_days,omitempty"`
 }
 
 // ContainerIssue is a container waiting or last terminated for a reason worth
@@ -249,6 +252,7 @@ func (s *Service) kubernetesRead(ctx context.Context, w Workspace, r Range) (*Ku
 	b.instant("pvc_phase", ns(fmt.Sprintf("max by (cluster, namespace, persistentvolumeclaim, phase) (kube_persistentvolumeclaim_status_phase{cluster=%s} == 1)", c)))
 	b.instant("pvc_size", ns(fmt.Sprintf("max by (cluster, namespace, persistentvolumeclaim) (kube_persistentvolumeclaim_resource_requests_storage_bytes{cluster=%s})", c)))
 	b.instant("pvc_used", ns(fmt.Sprintf("max by (cluster, namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes{cluster=%s})", c)))
+	b.instant("pvc_full_days", ns(volumeFullDays(w)))
 	b.instant("pvc_capacity", ns(fmt.Sprintf("max by (cluster, namespace, persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes{cluster=%s})", c)))
 	// PodDisruptionBudgets
 	for name, metric := range map[string]string{"pdb_allowed": "pod_disruptions_allowed", "pdb_expected": "expected_pods", "pdb_healthy": "current_healthy", "pdb_desired": "desired_healthy"} {
@@ -403,6 +407,10 @@ func (s *Service) kubernetesRead(ctx context.Context, w Workspace, r Range) (*Ku
 	for _, sample := range b.samples["pvc_used"] {
 		used[objKey(sample.Labels, "persistentvolumeclaim")] = sample.Value
 	}
+	fullDays := map[string]float64{}
+	for _, sample := range b.samples["pvc_full_days"] {
+		fullDays[objKey(sample.Labels, "persistentvolumeclaim")] = sample.Value
+	}
 	for _, sample := range b.samples["pvc_capacity"] {
 		capacity[objKey(sample.Labels, "persistentvolumeclaim")] = sample.Value
 	}
@@ -415,7 +423,7 @@ func (s *Service) kubernetesRead(ctx context.Context, w Workspace, r Range) (*Ku
 	for _, sample := range b.samples["pvc_info"] {
 		k := objKey(sample.Labels, "persistentvolumeclaim")
 		out.PVCs = append(out.PVCs, PVCRow{Namespace: sample.Labels["namespace"], Name: sample.Labels["persistentvolumeclaim"],
-			StorageClass: sample.Labels["storageclass"], Phase: phases[k], Requested: lookup(sizes, k), Used: lookup(used, k), Capacity: lookup(capacity, k)})
+			StorageClass: sample.Labels["storageclass"], Phase: phases[k], Requested: lookup(sizes, k), Used: lookup(used, k), Capacity: lookup(capacity, k), FullDays: lookup(fullDays, k)})
 	}
 	sort.Slice(out.PVCs, func(i, j int) bool {
 		return out.PVCs[i].Namespace+out.PVCs[i].Name < out.PVCs[j].Namespace+out.PVCs[j].Name

@@ -170,6 +170,8 @@ const (
 	healthConntrackWarn, healthConntrackCritical     = 75.0, 90.0
 	healthDiskBusyWarn, healthDiskBusyCritical       = 80.0, 95.0
 	healthVolumeWarn, healthVolumeCritical           = 80.0, 90.0
+	// A disk or volume that is full within this many days at its present rate.
+	healthFullSoonDays = 3.0
 	// A transaction left open this many seconds holds locks and stops vacuum.
 	healthLongTxWarn, healthLongTxCritical    = 300.0, 1800.0
 	healthBlockedWarn, healthBlockedCritical  = 1.0, 5.0
@@ -964,6 +966,11 @@ func (b *healthBuilder) kubernetes() (checked, found int) {
 		}
 		used := 100 * *v.Used / *v.Capacity
 		if used < healthVolumeWarn {
+			if v.FullDays != nil && *v.FullDays < healthFullSoonDays {
+				found++
+				b.add(e, HealthSignal{Source: "volume", Severity: HealthWarning, Title: "Volume filling fast",
+					Detail: fmt.Sprintf("%s full now, and full in about %s days at the last 6 hours' rate", pctText(used), trimFloat(*v.FullDays)), Reason: "pvc_full", Value: v.FullDays, View: "kubernetes"})
+			}
 			continue
 		}
 		found++
@@ -971,8 +978,12 @@ func (b *healthBuilder) kubernetes() (checked, found int) {
 		if used >= healthVolumeCritical {
 			severity = HealthCritical
 		}
+		detail := "a full volume stops whatever writes to it"
+		if v.FullDays != nil {
+			detail += fmt.Sprintf("; full in about %s days at the last 6 hours' rate", trimFloat(*v.FullDays))
+		}
 		b.add(e, HealthSignal{Source: "volume", Severity: severity, Title: "Volume " + pctText(used) + " full",
-			Detail: "a full volume stops whatever writes to it", Reason: "pvc_full", Value: &used, View: "kubernetes"})
+			Detail: detail, Reason: "pvc_full", Value: &used, View: "kubernetes"})
 	}
 	for _, p := range k.PDBs {
 		checked++
@@ -1189,7 +1200,7 @@ func (b *healthBuilder) hosts() (checked, found int) {
 				detail = fmt.Sprintf("its fullest filesystem; full in about %s days at the last 6 hours' rate", trimFloat(*h.DiskFullDays))
 			}
 			b.add(e, HealthSignal{Source: "host", Severity: severity, Title: "Disk " + pctText(*h.DiskPct) + " full", Detail: detail, Reason: "host_disk", Value: h.DiskPct, View: "hosts"})
-		} else if h.DiskFullDays != nil && *h.DiskFullDays < 3 {
+		} else if h.DiskFullDays != nil && *h.DiskFullDays < healthFullSoonDays {
 			found++
 			b.add(e, HealthSignal{Source: "host", Severity: HealthWarning, Title: "Disk filling up",
 				Detail: fmt.Sprintf("a filesystem is full in about %s days at the last 6 hours' rate", trimFloat(*h.DiskFullDays)), Reason: "host_disk", Value: h.DiskFullDays, View: "hosts"})
