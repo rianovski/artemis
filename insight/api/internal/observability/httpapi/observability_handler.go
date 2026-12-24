@@ -42,6 +42,7 @@ var ObservabilityRoutes = []string{
 	observabilityPath + "/registry-mobile-settings",
 	observabilityPath + "/registry-project-merge",
 	observabilityPath + "/registry-project-split",
+	observabilityPath + "/registry-project-namespaces",
 	observabilityPath + "/health",
 	observabilityPath + "/siem-signals",
 	observabilityPath + "/siem-signal",
