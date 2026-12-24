@@ -29,6 +29,14 @@ Releases before 0.21.0 are described in the commit history.
   Windows. `ARTEMIS_SECURITY_EVENTS=off` leaves them out. New accounts and
   group changes need Windows' "Account Management" auditing, which is on by
   default.
+- SAP application servers send their Security Audit Log: logins and refused
+  logins, new users and authorizations, tables read directly, values changed in
+  the debugger, and changes to the audit itself. Each is one line with fixed
+  fields (`event=sap_logon_failed user=… ip=…`); started transactions and
+  function calls are left out. The files under `/usr/sap/<SID>/<instance>/log`
+  are found by themselves, on Linux and Windows. `ARTEMIS_SAP_AUDIT=off` turns
+  this off and `ARTEMIS_SAP_AUDIT=/srv/a,/srv/b` adds folders. What SAP records
+  is set in SAP (transaction RSAU_CONFIG or SM19).
 - Update Artemis Insight first: an older one drops the hosts' signals and shows
   the new rules without an explanation.
 - Alloy 1.22.1 in the chart and the VM modules (was 1.20.1), which can use an

@@ -1193,7 +1193,7 @@ func healthSignalEntity(s SiemSignal) HealthEntity {
 	switch {
 	case strings.HasPrefix(s.Rule, "SC-"):
 		return HealthEntity{Kind: "azure", Name: s.Workload}
-	case s.Namespace == "" && (strings.HasPrefix(s.Rule, "SH-") || strings.HasPrefix(s.Rule, "SW-") || strings.HasPrefix(s.Rule, "TD-")):
+	case s.Namespace == "" && (strings.HasPrefix(s.Rule, "SH-") || strings.HasPrefix(s.Rule, "SW-") || strings.HasPrefix(s.Rule, "ER-") || strings.HasPrefix(s.Rule, "TD-")):
 		return HealthEntity{Kind: "node", Name: s.Workload}
 	}
 	return HealthEntity{Kind: "workload", Namespace: s.Namespace, Name: s.Workload}

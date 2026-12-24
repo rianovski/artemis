@@ -93,6 +93,20 @@ func TestSiemIntrusionRulesReadTheRightLines(t *testing.T) {
 		`event=admin_added event_id=4732 member=S-1 group=Admins`:    true,
 		`event=group_member_added event_id=4732 member=S-1 group=HR`: false,
 	}
+	sap := func(event, user string) string {
+		return "event=" + event + " id=X sid=PRD instance=D00 client=100 user=" + user + " ip=10.0.0.9 at=2026-12-24T17:15:01"
+	}
+	cases["ER-001"] = map[string]bool{sap("sap_logon_failed", "ANA"): true, sap("sap_rfc_logon_failed", "ANA"): true, sap("sap_logon", "ANA"): false}
+	cases["ER-003"] = map[string]bool{
+		sap("sap_logon", "SAP*"): true, sap("sap_logon", "DDIC"): true, sap("sap_logon", "SAPSUPPORT"): false,
+		sap("sap_logon", "ANA") + ` detail="user=DDIC"`: false, sap("sap_logon_failed", "DDIC"): false,
+	}
+	cases["ER-007"] = map[string]bool{sap("sap_audit_changed", "ANA"): true, sap("sap_system_opened", "ANA"): true, sap("sap_audit", "ANA"): false}
+	cases["ER-008"] = map[string]bool{
+		"2026-12-24 17:15:01;indexserver;hana1;HDB;00;30003;HDB;10.0.0.9;pc;1;5;p;CRITICAL;DROP AUDIT POLICY;SYSTEM;;;;;;;SUCCESSFUL;":    true,
+		"2026-12-24 17:15:01;indexserver;hana1;HDB;00;30003;HDB;10.0.0.9;pc;1;5;p;CRITICAL;ALTER AUDIT POLICY;SYSTEM;;;;;;;UNSUCCESSFUL;": false,
+		"2026-12-24 17:15:01;indexserver;hana1;HDB;00;30003;HDB;10.0.0.9;pc;1;5;p;INFO;CONNECT;SYSTEM;;;;;;;SUCCESSFUL;":                  false,
+	}
 	for id, lines := range cases {
 		r := builtin(t, id)
 		for line, want := range lines {
@@ -205,5 +219,29 @@ func TestSiemRemoteDesktopAfterFailures(t *testing.T) {
 	found := groupHits(res.Hits)
 	if len(found) != 1 || found[0].Count != 1 || found[0].Key.Workload != "win-1" || found[0].Entities.IPs[0].Name != "10.20.4.17" || found[0].Entities.Users[0].Name != "sapadm" {
 		t.Fatalf("found %+v", found)
+	}
+}
+
+// A SAP login is tied to the refusals before it by the address, or by the
+// terminal's name where SAP writes no address.
+func TestSiemSapLoginAfterFailures(t *testing.T) {
+	for _, from := range []string{"ip=10.20.4.17", "terminal=PC-0417"} {
+		at := func(min int, event string) LogEntry {
+			return LogEntry{Time: ruleNow.Add(-time.Duration(min) * time.Minute), Line: "event=" + event + " id=X sid=PRD instance=D00 client=100 user=ANA " + from}
+		}
+		lines := []LogEntry{at(1, "sap_rfc_logon")}
+		for i := 0; i < 5; i++ {
+			lines = append(lines, at(10+i, "sap_logon_failed"))
+		}
+		streams := []LogStream{{Labels: map[string]string{"cluster": "vms", "project": "erp", "node": "sap-1", "source": "sap"}, Lines: lines}}
+		e := &siemEngine{logs: &ruleLogs{streams: func(string, time.Time, time.Time) []LogStream { return streams }}}
+		res, err := e.evaluate(context.Background(), builtin(t, "ER-002"), siemScope{}, siemWindow{Start: ruleNow.Add(-5 * time.Minute), End: ruleNow})
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := groupHits(res.Hits)
+		if len(found) != 1 || found[0].Key.Workload != "sap-1" || found[0].Entities.Users[0].Name != "ANA" {
+			t.Fatalf("%s: found %+v", from, found)
+		}
 	}
 }

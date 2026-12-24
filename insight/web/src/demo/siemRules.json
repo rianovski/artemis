@@ -801,6 +801,214 @@
    "built_in": true
   },
   {
+   "id": "ER-001",
+   "title": "Password guessing on SAP",
+   "severity": "medium",
+   "tactic": "Credential Access",
+   "technique_id": "T1110",
+   "technique": "Brute Force",
+   "what": "Twenty or more refused SAP logins on one application server within 10 minutes, in SAP GUI or over RFC.",
+   "why": "Someone is trying passwords or walking through user names. SAP holds the money and the staff records, so it is what an intruder in the network looks for.",
+   "check": [
+    "Read the users and addresses in the samples: one user from many places, or many users from one?",
+    "Open the machine the attempts come from and read its signals.",
+    "Look for users SAP locked in the same minutes (event=sap_user_locked)."
+   ],
+   "contain": [
+    "Block the address, and isolate the machine if it is one of yours.",
+    "Allow SAP GUI and RFC only from the networks that need them."
+   ],
+   "benign": "An interface whose technical user has an old password.",
+   "kind": "threshold",
+   "source": "sap",
+   "window_minutes": 10,
+   "threshold": 20,
+   "logic": "20 or more refused SAP logins on one application server in 10 minutes (agent 0.24.0 or newer)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "ER-002",
+   "title": "SAP login after repeated failures",
+   "severity": "high",
+   "tactic": "Credential Access",
+   "technique_id": "T1110.001",
+   "technique": "Password Guessing",
+   "what": "An address that was refused five or more times then logged in to SAP within 30 minutes.",
+   "why": "A guessed password looks exactly like this.",
+   "check": [
+    "Ask the user's owner whether they logged in from that address.",
+    "Read what the user did next: tables read, downloads, users created."
+   ],
+   "contain": [
+    "End the user's sessions (SM04) and lock the user (SU01).",
+    "Block the address."
+   ],
+   "benign": "A person who mistyped their password several times.",
+   "kind": "sequence",
+   "source": "sap",
+   "window_minutes": 5,
+   "threshold": 5,
+   "logic": "5 or more refused logins from one address, then a login from it, within 30 minutes (agent 0.24.0 or newer)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "ER-003",
+   "title": "SAP standard user logged in",
+   "severity": "high",
+   "tactic": "Initial Access",
+   "technique_id": "T1078.001",
+   "technique": "Default Accounts",
+   "what": "One of the users every SAP system is delivered with (SAP*, DDIC, EARLYWATCH, SAPCPIC or TMSADM) logged in at a screen.",
+   "why": "Their names, and often their first passwords, are known to everyone, and SAP* and DDIC may do almost anything.",
+   "check": [
+    "Ask the SAP administrators whether an upgrade or a transport needed this user.",
+    "Read the address it came from, and what it did next."
+   ],
+   "contain": [
+    "Lock the user, give it a new password, and check it in every client (report RSUSR003)."
+   ],
+   "benign": "An SAP upgrade or support package import by an administrator.",
+   "kind": "threshold",
+   "source": "sap",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "A dialog login of SAP*, DDIC, EARLYWATCH, SAPCPIC or TMSADM (agent 0.24.0 or newer)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "ER-004",
+   "title": "SAP user created by a new hand",
+   "severity": "medium",
+   "tactic": "Persistence",
+   "technique_id": "T1136",
+   "technique": "Create Account",
+   "what": "Someone who had created no SAP user on this server in the last 7 days created one.",
+   "why": "A user of their own is how an intruder keeps the way into SAP open after the stolen password is changed.",
+   "check": [
+    "Ask whoever made the user (the user field) whether they meant to; target is the new user.",
+    "Read the new user's roles and profiles (SU01): SAP_ALL is a reason to act now."
+   ],
+   "contain": [
+    "Lock the new user.",
+    "Treat the account that created it as stolen until its owner confirms."
+   ],
+   "benign": "A new colleague in the team that manages users.",
+   "kind": "new_value",
+   "source": "sap",
+   "window_minutes": 10,
+   "threshold": 1,
+   "logic": "A user created by an account that created none on the server in the last 7 days (after 7 days of learning, agent 0.24.0 or newer)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "ER-005",
+   "title": "SAP tables read over RFC by a new user",
+   "severity": "high",
+   "tactic": "Collection",
+   "technique_id": "T1213",
+   "technique": "Data from Information Repositories",
+   "what": "A user read SAP tables directly over RFC, and had not on this server in the last 7 days.",
+   "why": "Reading whole tables from outside is the quickest way to take customers, salaries, bank details or password hashes out of SAP, past every check in its screens.",
+   "check": [
+    "Read the tables in the samples (target): USR02 holds password hashes, PA0008 salaries, LFBK and KNBK bank accounts.",
+    "Find which machine the calls came from, and what runs there."
+   ],
+   "contain": [
+    "Lock the user and end its RFC connections.",
+    "Take S_TABU_DIS and S_TABU_NAM away from users that do not need them, and limit RFC_READ_TABLE."
+   ],
+   "benign": "A new report or interface that reads tables this way. Agree on its tables and close as benign.",
+   "kind": "new_value",
+   "source": "sap",
+   "window_minutes": 10,
+   "threshold": 1,
+   "logic": "Generic table access over RFC by a user that made none on the server in the last 7 days (after 7 days of learning, agent 0.24.0 or newer)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "ER-006",
+   "title": "Value changed in the SAP debugger",
+   "severity": "high",
+   "tactic": "Impact",
+   "technique_id": "T1565",
+   "technique": "Data Manipulation",
+   "what": "Someone changed a value while a program was stopped in the ABAP debugger.",
+   "why": "This walks past authorization checks and leaves the business document looking normal. It should not happen in a production system.",
+   "check": [
+    "Is this a production system? If not, this is a developer's daily work.",
+    "Read the program in the samples, and which documents the user changed in those minutes."
+   ],
+   "contain": [
+    "Take the right to change in the debugger (S_DEVELOP, activity 02, object type DEBUG) away in production.",
+    "Have the changed documents checked by their owner."
+   ],
+   "benign": "A developer in a development system. Suppress the rule for those servers.",
+   "kind": "threshold",
+   "source": "sap",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "A field value changed in the ABAP debugger (agent 0.24.0 or newer)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "ER-007",
+   "title": "SAP audit changed or system opened for changes",
+   "severity": "high",
+   "tactic": "Defense Evasion",
+   "technique_id": "T1562",
+   "technique": "Impair Defenses",
+   "what": "The settings of SAP's Security Audit Log were changed, or the system or a client was opened for changes.",
+   "why": "Intruders stop the record before they start, and open a closed production system to change its programs.",
+   "check": [
+    "Find who did it (the user field), and whether a change was planned.",
+    "Read the current settings in RSAU_CONFIG (or SM19) and SCC4."
+   ],
+   "contain": [
+    "Set the audit and the client back as they were.",
+    "Treat the account that made the change as stolen until its owner confirms."
+   ],
+   "benign": "An administrator changing the audit filters, or a planned emergency change.",
+   "kind": "threshold",
+   "source": "sap",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "A change of the Security Audit Log's settings, or of the system's or a client's changeability (agent 0.24.0 or newer)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "ER-008",
+   "title": "SAP HANA audit switched off or changed",
+   "severity": "high",
+   "tactic": "Defense Evasion",
+   "technique_id": "T1562",
+   "technique": "Impair Defenses",
+   "what": "An audit policy of a SAP HANA database was dropped, disabled or changed. The line comes from HANA's own audit trail in the host's system log.",
+   "why": "HANA keeps the data under SAP. Whoever works on the database directly wants its record gone first.",
+   "check": [
+    "Read the user and the client address in the line, and ask the database administrators.",
+    "Compare the policies that are left with the ones you had (AUDIT_POLICIES)."
+   ],
+   "contain": [
+    "Switch the policies back on.",
+    "Change the password of the user that did it, and of SYSTEM."
+   ],
+   "benign": "A database administrator changing the policies on purpose.",
+   "kind": "threshold",
+   "source": "hosts",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "DROP, ALTER or DISABLE AUDIT POLICY in HANA's audit trail, when HANA writes it to syslog",
+   "default_on": true,
+   "built_in": true
+  },
+  {
    "id": "SD-001",
    "title": "New database user active",
    "severity": "medium",
@@ -1314,6 +1522,13 @@
   {
    "id": "windows",
    "label": "Windows event log",
+   "scope": "host",
+   "heavy": false,
+   "custom": true
+  },
+  {
+   "id": "sap",
+   "label": "SAP security audit log",
    "scope": "host",
    "heavy": false,
    "custom": true

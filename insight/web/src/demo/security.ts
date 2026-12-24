@@ -219,6 +219,7 @@ const SIGNALS = [
   signal(13, "SC-001", ERP, { namespace: AZURE, matches: 1, first: 9000, last: 9000, users: [ADMIN], ips: [OUTSIDE_2], lines: [`event=azure op=microsoft.authorization/roleassignments/write user=${ADMIN} ip=${OUTSIDE_2} role="Owner"`] }),
   signal(14, "SC-002", ERP, { namespace: AZURE, matches: 2, first: 8400, last: 8280, users: [ADMIN], ips: [OUTSIDE_2], lines: [`event=azure op=microsoft.compute/virtualmachines/runcommand/action user=${ADMIN} ip=${OUTSIDE_2} status=succeeded`] }),
   signal(15, "SW-004", ERP, { matches: 1, first: 8220, last: 8220, users: ["svc-backup"] }),
+  signal(18, "ER-005", ERP, { matches: 4, first: 7500, last: 7320, users: ["RFC_REPORT"], lines: ["event=sap_rfc_table_read id=CUZ sid=PRD instance=D00 client=100 user=RFC_REPORT terminal=vm-erp-1 target=LFBK", "event=sap_rfc_table_read id=CUZ sid=PRD instance=D00 client=100 user=RFC_REPORT terminal=vm-erp-1 target=USR02"] }),
 ];
 const openSignals = () => SIGNALS.filter((s) => s.status !== "closed").length;
 
