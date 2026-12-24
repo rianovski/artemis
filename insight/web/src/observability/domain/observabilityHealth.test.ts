@@ -103,6 +103,11 @@ const signal = (over: object) => ({ source: "monitor", severity: "critical", tit
   assert.equal(lost?.severity, "bad");
   assert.deepEqual(lost?.steps[1].go, { entity: { kind: "namespace", name: "db" } });
   assert.equal(explainSignal(signal({ source: "volume", reason: "pvc_full" }), volume)?.title, "Volume filling");
+
+  const app = explainSignal(signal({ source: "app", severity: "critical", reason: "web_failed_sessions", detail: "30 of 100 sessions in the last 15 minutes" }), { kind: "service", name: "shop" });
+  assert.equal(app?.title, "People see failed requests");
+  assert.equal(app?.severity, "bad");
+  assert.equal(app?.evidence, "30 of 100 sessions in the last 15 minutes");
 }
 
 { // explains the signals added in 14.1

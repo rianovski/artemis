@@ -17,7 +17,7 @@ export const ENTITY_KIND_LABELS: Record<string, string> = { service: "Service", 
 
 export const SOURCE_LABELS: Record<string, string> = {
   monitor: "Monitor", error_rate: "Error rate", slo: "SLO", new_error: "New error", anomaly: "Anomaly Radar", workload: "Replicas",
-  container: "Container", deployment: "Deployment", network: "Network", node: "Node", volume: "Volume", host: "Host", synthetic: "Uptime Checks", security: "Security signal", database: "Database", queue: "Queue",
+  container: "Container", deployment: "Deployment", network: "Network", node: "Node", volume: "Volume", host: "Host", synthetic: "Uptime Checks", security: "Security signal", database: "Database", queue: "Queue", app: "Web or mobile app",
 };
 
 /** What an issue's name opens. A volume opens its namespace; a check has no panel. */
@@ -195,6 +195,10 @@ export function explainSignal(s: HealthSignalLike, e: HealthEntityLike): Explana
     case "monitor": case "host": case "slo":
       if (s.source === "host" && reason === "host_disk_busy") return explainDiskBusy(s, e);
       return explainMonitor(reason, [{ group: e.name, status }]);
+    case "app": {
+      const x = explainMonitor(reason, [{ group: e.name, status }]);
+      return x && { ...x, evidence: s.detail || x.evidence };
+    }
     case "volume":
       if (reason === "pvc_Pending") return { title: "Volume claim not bound", severity: "warn", evidence: s.detail || reason,
         meaning: "The claim has no volume yet, so any pod that needs it cannot start.",

@@ -140,6 +140,8 @@ type HealthInputs struct {
 	Databases   *Databases
 	Queues      *Queues
 	DNS         *DNS
+	// Apps are the web and mobile apps people use (health_apps.go).
+	Apps []AppCheck
 	// Deploys is the latest deployments, judged (phase 15.5).
 	Deploys *DeploymentChecks
 
@@ -386,6 +388,11 @@ func (b *healthBuilder) agentSources(out *Health, source func(key, label, unit s
 			queues, found = b.queues()
 		}
 		source("queue", "Queues", "queues", true, queues, found)
+	}
+	// Apps are listed once a browser or a phone has reported.
+	if len(in.Apps) > 0 || in.Pending["app"] {
+		apps, found := b.apps()
+		source("app", "Web and mobile apps", "apps", true, apps, found)
 	}
 	// DNS appears only once the agent sends it; before that it is not a source.
 	if (in.DNS != nil && in.DNS.Available) || in.Pending["dns"] {
