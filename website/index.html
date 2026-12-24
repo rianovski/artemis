@@ -309,7 +309,7 @@
   <div class="wrap">
     <div class="head">
       <h2>How your data is protected</h2>
-      <p>Connections from the agent, and connections to the Artemis gateway, offer a post-quantum key exchange first. Certificates are not post-quantum yet. This table shows where each part stands.</p>
+      <p>Connections from the agent, and connections to the Artemis gateway, offer a post-quantum key exchange first. Agent certificates can be post-quantum too, once your side is ready for them. This table shows where each part stands.</p>
     </div>
     <div class="cable">
       <div class="cable-view">
@@ -326,7 +326,7 @@
           <tr><th scope="row">Insight to hub</th><td>TLS 1.3 or 1.2, with a client certificate. Offers the hybrid X25519MLKEM768 key exchange.</td><td><b class="part">Ready on our side</b><small>Used when the TLS endpoint in front of your hub supports it.</small></td></tr>
           <tr><th scope="row">Artemis gateway</th><td>Accepts TLS 1.3 or 1.2, and prefers X25519MLKEM768 with every client that offers it.</td><td><b class="yes">Yes, key exchange</b></td></tr>
           <tr><th scope="row">Browser to Insight</th><td>HTTPS from your own proxy or ingress, so your certificates and policy apply.</td><td><b class="part">Up to your proxy</b></td></tr>
-          <tr><th scope="row">Agent identity</th><td>ECDSA P-256 certificates, requested with a one-time token and renewed before they expire.</td><td><b class="no">Not yet</b></td></tr>
+          <tr><th scope="row">Agent identity</th><td>A certificate, requested with a one-time token and renewed before it expires. ECDSA P-256 by default, or ML-DSA-65 if you choose it.</td><td><b class="part">Opt-in, from agent 0.23</b><small>Off by default. It needs a hub TLS endpoint with TLS 1.3 that verifies ML-DSA, such as nginx with OpenSSL 3.5, and an ML-DSA certificate authority. Agents already enrolled need a new token.</small></td></tr>
           <tr><th scope="row">Database passwords sent to an agent</th><td>Sealed with P-256 and ML-KEM-768 together, HKDF-SHA256 and AES-256-GCM. Only the agent they are meant for can open them.</td><td><b class="yes">Yes, from agent 0.22</b><small>Older agents use P-256 alone. A password saved for one is sealed the new way when you enter it again.</small></td></tr>
           <tr><th scope="row">Telemetry on disk</th><td>Optional AES-256-GCM for metrics, logs, traces and profiles, with a key that you supply. Off by default.</td><td><b class="yes">Considered safe</b><small>When you turn it on.</small></td></tr>
           <tr><th scope="row">Secrets stored by Insight</th><td>AES-256-GCM, with a key that you supply.</td><td><b class="yes">Considered safe</b><small>No public-key step to break.</small></td></tr>
@@ -345,7 +345,7 @@
       <details><summary>Do we have to change our applications?</summary><p>Not to begin. The agent sees HTTP, database, cache and Kafka requests from the kernel. For your own spans, send OpenTelemetry. For mobile and web user data, add the Artemis SDK to the app.</p></details>
       <details><summary>Can we keep our Grafana dashboards?</summary><p>Grafana can read the Artemis stores through the supported query APIs, so both can run side by side while you decide. Ask us to check the queries your dashboards use.</p></details>
       <details><summary>How sure is the root cause?</summary><p>Artemis says "most likely", and shows why: which service is failing, what it calls, when errors climbed and which release came just before. Your team can check each step.</p></details>
-      <details><summary>Is Artemis ready for post-quantum cryptography?</summary><p>Partly. The agent, Insight and the Artemis gateway support a hybrid post-quantum key exchange, which protects recorded traffic from being decrypted later. It is used when both ends support it. From agent 0.22, database passwords are sealed with a hybrid of P-256 and ML-KEM-768. Certificates still use classical P-256. The <a href="#cryptography">protection table</a> shows each part.</p></details>
+      <details><summary>Is Artemis ready for post-quantum cryptography?</summary><p>Partly. The agent, Insight and the Artemis gateway support a hybrid post-quantum key exchange, which protects recorded traffic from being decrypted later. It is used when both ends support it. From agent 0.22, database passwords are sealed with a hybrid of P-256 and ML-KEM-768. From agent 0.23, agent certificates can use ML-DSA-65. That is off by default, because your TLS endpoint and certificate authority must support it. Other certificates depend on what you issue. The <a href="#cryptography">protection table</a> shows each part.</p></details>
       <details><summary>What does the license cover?</summary><p>Artemis is proprietary software. Running it, changing it or offering it to others needs written permission, and that includes a pilot. Terms are agreed with each customer.</p></details>
       <details><summary>Is the demo the real product?</summary><p>It is the real web app on made-up data: a small shop with a payments incident in progress. Most changes are switched off so everyone sees the same shop.</p></details>
     </div>
