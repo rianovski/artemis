@@ -44,7 +44,7 @@ const OBSERVABILITY: Record<string, (p: Params) => unknown> = {
   security: sec.security, "security-workload": sec.securityWorkload, "security-programs": sec.securityPrograms, "security-priorities": sec.securityPriorities, "security-trend": sec.securityTrend,
   "security-overview": sec.securityOverview, "security-cluster": sec.securityCluster, "security-checks": sec.securityChecks, "security-check": sec.securityCheck,
   "security-decisions": sec.securityDecisions, vulnerability: sec.vulnerability, advisory: sec.advisory, image: sec.image,
-  "siem-signals": sec.siemSignals, "siem-signal": sec.siemSignal, "siem-rules": sec.siemRules,
+  "siem-signals": sec.siemSignals, "siem-signal": sec.siemSignal, "siem-paths": sec.siemPaths, "siem-rules": sec.siemRules,
   azure: sec.azure, "azure-cost": sec.azureCost, "azure-resource": sec.azureResource, "azure-endpoints": sec.azureEndpoints, "azure-catalog": sec.azureCatalog, "azure-selection": sec.azureSelection,
   // Manage
   registry: admin.registry, "agent-clusters": admin.agentClusters, "agent-apm": admin.agentApm, "synthetic-checks": admin.syntheticChecks, "managed-databases": admin.managedDatabases,

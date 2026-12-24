@@ -16,6 +16,7 @@ import (
 // show as a page that is unavailable.
 var (
 	_ observabilitySiemMetrics = (*artemis.Service)(nil)
+	_ observabilitySiemPaths   = (*artemis.Service)(nil)
 	_ ObservabilitySiemStore   = (*artemis.SQLAdapter)(nil)
 )
 
@@ -34,6 +35,10 @@ func (m siemMetrics) SiemTrend(ctx context.Context, w artemis.Workspace, _ artem
 	found, _ := rules.SiemRuleTrend(ctx, w.Cluster, namespaces, time.Time{}, time.Time{}, time.Minute)
 	m.trend.Series, m.trend.RulesUncounted, m.trend.RulesFrom = found.Series, found.Uncounted, found.Since
 	return m.trend
+}
+
+func (m siemMetrics) SiemPaths(_ context.Context, w artemis.Workspace, r artemis.Range, signals []artemis.SiemSignal) *artemis.SiemPaths {
+	return &artemis.SiemPaths{Workspace: w, Range: r.Key, Signals: signals}
 }
 
 type fakeSiem struct {
@@ -102,6 +107,9 @@ func TestSiemNeedsItsOwnPermission(t *testing.T) {
 	if body["can_siem"] != false {
 		t.Fatalf("can_siem = %v", body["can_siem"])
 	}
+	if r := siemRequest(closed, http.MethodGet, observabilityPath+"/siem-paths?range=24h&"+ws, ""); r.Code != http.StatusForbidden {
+		t.Fatalf("paths without observability:siem: %d", r.Code)
+	}
 	open := siemHandler(store, "staff", true)
 	if _, body := obsGet(t, open, observabilityPath+"/workspaces"); body["can_siem"] != true {
 		t.Fatalf("can_siem = %v", body["can_siem"])
@@ -111,6 +119,9 @@ func TestSiemNeedsItsOwnPermission(t *testing.T) {
 	}
 	if len(store.asked) != 1 || store.asked[0] != "shop-k3s:shop" {
 		t.Fatalf("scope asked: %v", store.asked)
+	}
+	if r := siemRequest(open, http.MethodGet, observabilityPath+"/siem-paths?range=24h&"+ws, ""); r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"TD-003"`) {
+		t.Fatalf("paths: %d %s", r.Code, r.Body.String())
 	}
 	// A workspace the team was not granted is not found, signals or not.
 	if r := siemRequest(open, http.MethodGet, observabilityPath+"/siem-signals?range=24h&cluster=demo-prod&project=demo-prod", ""); r.Code != http.StatusNotFound {

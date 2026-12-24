@@ -19,7 +19,7 @@ interface TabProps { api: ObservabilityApi; workspace: ObsWorkspace; range: stri
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const count = (n: number) => Math.round(n).toLocaleString("en-GB");
 
-function SeverityChip({ severity }: { severity: string }) {
+export function SeverityChip({ severity }: { severity: string }) {
   return <span className={`obs-chip is-${severityTone(severity)}`}>{severity}</span>;
 }
 
@@ -32,7 +32,7 @@ function Target({ signal, block = false }: { signal: Pick<ObsSiemSignal, "rule" 
   return block ? <>{name}<small className="muted obs-block">{where}</small></> : <>{name} <small className="muted">{where}</small></>;
 }
 
-function StatusChip({ signal }: { signal: Pick<ObsSiemSignal, "status" | "resolution"> }) {
+export function StatusChip({ signal }: { signal: Pick<ObsSiemSignal, "status" | "resolution"> }) {
   const tone = signal.status === "closed" ? (signal.resolution === "true_positive" ? "bad" : "ok") : signal.status === "review" ? "info" : "warn";
   return <span className={`obs-chip is-${tone}`}>{statusText(signal)}</span>;
 }
@@ -108,7 +108,7 @@ export function SignalsTab({ api, workspace, range, tick, canTriage }: TabProps 
   </div>;
 }
 
-function SignalPanel({ api, workspace, id, canTriage, startClosing = false, onOpen, onChanged, onClose }: {
+export function SignalPanel({ api, workspace, id, canTriage, startClosing = false, onOpen, onChanged, onClose }: {
   api: ObservabilityApi; workspace: ObsWorkspace; id: number; canTriage: boolean;
   startClosing?: boolean; onOpen: (id: number) => void; onChanged: () => void; onClose: () => void;
 }) {

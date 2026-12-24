@@ -18,6 +18,7 @@ import (
 // workspace grant; guests read and never triage.
 //
 //	GET /api/v1/observability/siem-signals?cluster&project&range  the workspace's signals
+//	GET /api/v1/observability/siem-paths?cluster&project&range    the same signals joined into attack paths
 //	GET /api/v1/observability/siem-signal?cluster&project&id      one signal, rule, timeline, related
 //	PUT /api/v1/observability/siem-signal?cluster&project         {id, action: status|assign|note, …}
 
@@ -34,6 +35,11 @@ type ObservabilitySiemStore interface {
 type observabilitySiemMetrics interface {
 	WorkspaceNamespaces(ctx context.Context, w artemis.Workspace) ([]string, error)
 	SiemTrend(ctx context.Context, w artemis.Workspace, r artemis.Range, namespaces []string, rules artemis.SiemRuleDetections) artemis.SiemTrend
+}
+
+// observabilitySiemPaths joins signals into attack paths.
+type observabilitySiemPaths interface {
+	SiemPaths(ctx context.Context, w artemis.Workspace, r artemis.Range, signals []artemis.SiemSignal) *artemis.SiemPaths
 }
 
 func (h *ObservabilityHandler) siem(w http.ResponseWriter, r *http.Request, caller observabilityCaller, sub string) {
@@ -67,7 +73,7 @@ func (h *ObservabilityHandler) siem(w http.ResponseWriter, r *http.Request, call
 		return
 	}
 	switch {
-	case sub == "siem-signals":
+	case sub == "siem-signals" || sub == "siem-paths":
 		rng, ok := artemis.ParseRange(r.URL.Query().Get("range"))
 		if !ok {
 			writeJSONError(w, http.StatusBadRequest, "unknown range")
@@ -81,6 +87,15 @@ func (h *ObservabilityHandler) siem(w http.ResponseWriter, r *http.Request, call
 		if err != nil {
 			h.logFailure(r, "siem signals", err)
 			writeJSONError(w, http.StatusInternalServerError, "Signals cannot be read right now. Try again in a moment.")
+			return
+		}
+		if sub == "siem-paths" {
+			paths, ok := h.metrics.(observabilitySiemPaths)
+			if !ok {
+				writeJSONError(w, http.StatusServiceUnavailable, observabilityUnavailable)
+				return
+			}
+			writeJSON(w, r, http.StatusOK, paths.SiemPaths(r.Context(), ws, rng, signals))
 			return
 		}
 		until, err := store.SiemCursor(r.Context(), "artemis-threat")

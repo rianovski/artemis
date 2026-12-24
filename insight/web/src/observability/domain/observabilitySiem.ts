@@ -19,7 +19,7 @@ export function statusText(s: Pick<ObsSiemSignal, "status" | "resolution">): str
 
 /** Where a signal came from, by its rule's family (the agent's runtime rules are TD-). */
 export const SIGNAL_SOURCES: Record<string, string> = {
-  TD: "Runtime", SE: "Correlation", SP: "Posture change", SH: "Hosts", SD: "Databases", SA: "Application logs", CR: "Custom rule",
+  TD: "Runtime", SE: "Correlation", SP: "Posture change", SH: "Hosts", SW: "Windows hosts", SN: "Network", SD: "Databases", SA: "Application logs", CR: "Custom rule",
 };
 export const signalSource = (rule: string): string => SIGNAL_SOURCES[rule.slice(0, 2)] ?? "Other";
 

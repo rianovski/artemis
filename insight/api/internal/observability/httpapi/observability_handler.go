@@ -46,6 +46,7 @@ var ObservabilityRoutes = []string{
 	observabilityPath + "/health",
 	observabilityPath + "/siem-signals",
 	observabilityPath + "/siem-signal",
+	observabilityPath + "/siem-paths",
 	observabilityPath + "/siem-rules",
 	observabilityPath + "/siem-rule",
 	observabilityPath + "/siem-rule-setting",
@@ -761,7 +762,7 @@ func (h *ObservabilityHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 		h.sloTarget(w, r, caller)
 		return
 	}
-	if sub == "siem-signals" || sub == "siem-signal" {
+	if sub == "siem-signals" || sub == "siem-signal" || sub == "siem-paths" {
 		h.siem(w, r, caller, sub)
 		return
 	}

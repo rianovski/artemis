@@ -30,16 +30,16 @@ export function startView(visible: ReadonlySet<string> | undefined): Tab {
  * Views a kind of project is limited to. A mobile project reports from the app only, so it shows
  * the Mobile Apps view and nothing else. A group of hosts shows what its agent sends: host metrics,
  * logs (journal and files, or Event Log and IIS), traces from instrumented apps, and uptime checks
- * of its sites. Web and mobile apps are projects of their own, so a host never shows them.
+ * of its sites, and the security signals found in its logs. Web and mobile apps are projects of their own, so a host never shows them.
  * A Windows Server's agent stops there; a Linux VM's also sends processes, Docker containers,
- * profiles, image scans, threat signals and database and queue metrics. Network flows are off on
+ * profiles, image scans, runtime threat signals and database and queue metrics. Network flows are off on
  * a VM. A Kubernetes cluster shows everything.
  */
 const HOST_VIEWS: ReadonlyArray<Tab> = [
   "home", "overview", "map", "traces", "errors", "deployments", "slos", "instrument", "hosts", "monitors", "incidents", "events", "logs",
-  "explorer", "metrics-summary", "dashboards", "notebooks", "synthetics",
+  "explorer", "metrics-summary", "dashboards", "notebooks", "synthetics", "siem", "siem-rules",
 ];
-const LINUX_ONLY: ReadonlyArray<Tab> = ["profiling", "processes", "workloads", "security", "siem", "siem-rules", "databases", "queues"];
+const LINUX_ONLY: ReadonlyArray<Tab> = ["profiling", "processes", "workloads", "security", "databases", "queues"];
 const ONLY_VIEWS_FOR_KIND: Partial<Record<string, ReadonlyArray<Tab>>> = {
   mobile: ["mobile"],
   // Azure resources only (App Services, VMs, databases): no agent, no SDK.

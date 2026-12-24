@@ -38,6 +38,7 @@ import { EndpointPage, NotebooksTab, ScorecardsTab, UniversalServicesTab, invest
 import { urlParams, writeUrl } from "./observabilityUrl.ts";
 import { groupOf, groupWorkspaces, projectLabel, setupViewFor } from "../domain/observabilityWorkspaces.ts";
 import { SignalsTab } from "./ObservabilitySiem.tsx";
+import { AttackPathTab } from "./ObservabilitySiemPath.tsx";
 import { DetectionRulesTab } from "./ObservabilitySiemRules.tsx";
 import { ObsCanManage, SetupPointer } from "./ObservabilitySetupGuide.tsx";
 import { HomeTab } from "./ObservabilityHome.tsx";
@@ -465,6 +466,8 @@ export function ObservabilityView({ showToast, isAdmin, teams, api = observabili
             {tab === "security" && <SecurityTab api={api} workspace={workspace} range={range} tick={tick} teams={teamNames} />}
             {tab === "siem" && (canSiem ? <SignalsTab api={api} workspace={workspace} range={range} tick={tick} canTriage={canInvestigate} />
               : <EmptyState kind="no-access" what="Security signals need the Observability · SIEM permission." />)}
+            {tab === "siem-path" && (canSiem ? <AttackPathTab api={api} workspace={workspace} range={range} tick={tick} canTriage={canInvestigate} />
+              : <EmptyState kind="no-access" what="Attack paths need the Observability · SIEM permission." />)}
             {tab === "siem-rules" && (canSiem ? <DetectionRulesTab api={api} workspace={workspace} tick={tick} />
               : <EmptyState kind="no-access" what="Detection rules need the Observability · SIEM permission." />)}
             {tab === "network" && <NetworkTab api={api} workspace={workspace} range={range} tick={tick} />}
