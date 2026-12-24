@@ -4,6 +4,7 @@ pub mod config;
 pub mod engine;
 pub mod fallback;
 pub mod otlp;
+mod parallel;
 pub mod query;
 pub mod ruler;
 pub mod server;

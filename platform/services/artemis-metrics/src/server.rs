@@ -1298,10 +1298,13 @@ async fn handle_route(shared: Arc<Shared>, request: Request) -> Response {
             };
             match result {
                 Ok(value) => {
-                    let mut response = json!({"status":"success","data":value});
-                    annotations.add_to(&mut response);
-                    let bytes =
-                        Bytes::from(serde_json::to_vec(&response).expect("JSON serializable data"));
+                    let mut rest = json!({"status":"success"});
+                    annotations.add_to(&mut rest);
+                    let mut response = String::from("{\"data\":");
+                    value.write(&mut response);
+                    response.push(',');
+                    response.push_str(&rest.to_string()[1..]);
+                    let bytes = Bytes::from(response);
                     if bytes.len() > MAX_RESPONSE_BYTES {
                         return failure(
                             StatusCode::UNPROCESSABLE_ENTITY,
@@ -1530,7 +1533,7 @@ fn execute_split(
     params: &[(String, String)],
     split: Split,
     annotations: &mut query::Annotations,
-) -> Result<Value, query::Error> {
+) -> Result<query::Answer, query::Error> {
     let param = |name: &str| {
         params
             .iter()
@@ -1547,7 +1550,7 @@ fn execute_split(
         return execute(querier, tenant, path, params, annotations);
     };
     let Some(ring_start) = split.ring_start else {
-        return Ok(history);
+        return Ok(history.into());
     };
     let ring_params: Vec<(String, String)> = params
         .iter()
@@ -1561,7 +1564,7 @@ fn execute_split(
         })
         .collect();
     let ring = execute(querier, tenant, path, &ring_params, annotations)?;
-    Ok(join_matrices(history, ring))
+    Ok(join_matrices(history, ring.into_json()).into())
 }
 
 fn join_matrices(history: Value, ring: Value) -> Value {
@@ -1595,7 +1598,7 @@ fn execute(
     path: &str,
     params: &[(String, String)],
     annotations: &mut query::Annotations,
-) -> Result<Value, query::Error> {
+) -> Result<query::Answer, query::Error> {
     let param = |name: &str| {
         params
             .iter()
@@ -1617,7 +1620,7 @@ fn execute(
         )
         .map(|(data, notes)| {
             *annotations = notes;
-            data
+            data.into()
         }),
         "/api/v1/query_range" => query::range_annotated(
             engine,
@@ -1653,7 +1656,7 @@ fn execute(
                     .or_default()
                     .push(json!({"type":kind,"help":entry.help,"unit":entry.unit}));
             }
-            Ok(json!(result))
+            Ok(json!(result).into())
         }
         _ if path == "/api/v1/labels"
             || path == "/api/v1/series"
@@ -1740,7 +1743,8 @@ fn execute(
                             .map(|label| (label.name.as_str(), label.value.as_str()))
                             .collect::<BTreeMap<_, _>>())
                         .collect::<Vec<_>>()
-                ));
+                )
+                .into());
             }
             let label_name = path
                 .strip_prefix("/api/v1/label/")
@@ -1757,7 +1761,7 @@ fn execute(
                     }
                 }
             }
-            Ok(json!(values))
+            Ok(json!(values).into())
         }
         _ => Err(query::Error::Invalid("endpoint is not implemented")),
     }

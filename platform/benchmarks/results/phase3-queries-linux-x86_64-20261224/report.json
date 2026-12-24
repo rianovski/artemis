@@ -1,0 +1,2012 @@
+{
+  "host": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cpus": 4,
+    "machine": "x86_64",
+    "kernel": "6.18.44-fc-v5705"
+  },
+  "settings": {
+    "dialect": "victoriametrics",
+    "runs": 5,
+    "seconds": 1.0,
+    "warmup": 20,
+    "server_cpus": "0,1"
+  },
+  "binaries": {
+    "before/tsdb": "7e9f183d6bed0756c4fea5d00d0069b732de91ff60b66499b3e8686cb88420bb",
+    "before/journal": "7e9f183d6bed0756c4fea5d00d0069b732de91ff60b66499b3e8686cb88420bb",
+    "after/tsdb": "3a236e480ade531288c6a0d7851c579af8273412411f3918228dbf035ba22bbb",
+    "after/journal": "3a236e480ade531288c6a0d7851c579af8273412411f3918228dbf035ba22bbb",
+    "victoria": "aca3c49816db88c0e48012772fcf2a94eb66aaccd925b35d397b8b6f7f40fb43"
+  },
+  "raw": [
+    {
+      "run": 0,
+      "shape": "small",
+      "engine": "before/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 2189,
+          "p50_ms": 0.4817,
+          "p99_ms": 0.9908,
+          "cpu_ms_per_query": 0.2147,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 726,
+          "p50_ms": 1.3461,
+          "p99_ms": 2.2003,
+          "cpu_ms_per_query": 1.0055,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 613,
+          "p50_ms": 1.6081,
+          "p99_ms": 2.3996,
+          "cpu_ms_per_query": 1.2072,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 39161856
+    },
+    {
+      "run": 0,
+      "shape": "small",
+      "engine": "before/journal",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 2734,
+          "p50_ms": 0.2778,
+          "p99_ms": 0.8187,
+          "cpu_ms_per_query": 0.1719,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1338,
+          "p50_ms": 0.7304,
+          "p99_ms": 1.0652,
+          "cpu_ms_per_query": 0.426,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1122,
+          "p50_ms": 0.8748,
+          "p99_ms": 1.2247,
+          "cpu_ms_per_query": 0.5793,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 64536576
+    },
+    {
+      "run": 0,
+      "shape": "small",
+      "engine": "after/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 3147,
+          "p50_ms": 0.2202,
+          "p99_ms": 0.769,
+          "cpu_ms_per_query": 0.1684,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1209,
+          "p50_ms": 0.8208,
+          "p99_ms": 1.5856,
+          "cpu_ms_per_query": 0.6286,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1022,
+          "p50_ms": 0.961,
+          "p99_ms": 1.4786,
+          "cpu_ms_per_query": 0.7143,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 33824768
+    },
+    {
+      "run": 0,
+      "shape": "small",
+      "engine": "after/journal",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 2367,
+          "p50_ms": 0.43,
+          "p99_ms": 0.8126,
+          "cpu_ms_per_query": 0.1986,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1365,
+          "p50_ms": 0.7033,
+          "p99_ms": 1.1004,
+          "cpu_ms_per_query": 0.4029,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1182,
+          "p50_ms": 0.8228,
+          "p99_ms": 1.2568,
+          "cpu_ms_per_query": 0.4992,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 69283840
+    },
+    {
+      "run": 0,
+      "shape": "small",
+      "engine": "victoria",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 4581,
+          "p50_ms": 0.1749,
+          "p99_ms": 0.7015,
+          "cpu_ms_per_query": 0.1615,
+          "response_bytes": 254,
+          "answer_sha256": "883b62944a06aeba6e2cd5ff89066c5a9dc0f37eb57ba521fa76dac677e850c6"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1174,
+          "p50_ms": 0.8115,
+          "p99_ms": 1.7233,
+          "cpu_ms_per_query": 0.8177,
+          "response_bytes": 163,
+          "answer_sha256": "22641f7e84666ff4d386f64541b4e4d14b9b219c144b75d3d510cf7e772b3d31"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1154,
+          "p50_ms": 0.8258,
+          "p99_ms": 1.947,
+          "cpu_ms_per_query": 0.9185,
+          "response_bytes": 526,
+          "answer_sha256": "3255dbc8e77033acba0738f8b8fc70d1dc928dd2750662ae9f5ded0c6ed928c6"
+        }
+      },
+      "rss_bytes_after": 62558208
+    },
+    {
+      "run": 0,
+      "shape": "dashboard",
+      "engine": "before/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 2461,
+          "p50_ms": 0.4095,
+          "p99_ms": 0.8547,
+          "cpu_ms_per_query": 0.195,
+          "response_bytes": 203,
+          "answer_sha256": "37d3d24afddd09ecf62be3155fd12d25e03c47a3e51bef454f26132ed1cc28bb"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 209,
+          "p50_ms": 4.7642,
+          "p99_ms": 6.345,
+          "cpu_ms_per_query": 4.2584,
+          "response_bytes": 111,
+          "answer_sha256": "c0f8bd1a976e1f97a779f133d17dcc4cae54aa33f82b03ee7e982c1d7e139dc8"
+        },
+        "sum, 1 h": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 23,
+          "p50_ms": 43.6647,
+          "p99_ms": 54.1368,
+          "cpu_ms_per_query": 42.1739,
+          "response_bytes": 1719,
+          "answer_sha256": "7db30b9481567ed4c06a5bbec5931d912421dc3213252718165953a6ae4fe461"
+        },
+        "rate by group, 1 h": {
+          "query": "sum by (group) (rate(bench_counter_total[5m]))",
+          "requests": 20,
+          "p50_ms": 205.2729,
+          "p99_ms": 252.338,
+          "cpu_ms_per_query": 211.5,
+          "response_bytes": 8502,
+          "answer_sha256": "98101960188718a4b21f87e32e6b045d307252bebd64473bd9980ff40e0f2d49"
+        },
+        "rate per series, 1 h": {
+          "query": "rate(bench_counter_total{group=\"0\"}[5m])",
+          "requests": 20,
+          "p50_ms": 111.853,
+          "p99_ms": 194.9002,
+          "cpu_ms_per_query": 117.5,
+          "response_bytes": 2224507,
+          "answer_sha256": "1b9cfd3f3a25f295472d1c870986d9986cf605d6a3e598ae656798e5547bab20"
+        },
+        "max by group, 1 h": {
+          "query": "max by (group) (max_over_time(bench_gauge[5m]))",
+          "requests": 20,
+          "p50_ms": 392.1648,
+          "p99_ms": 712.7184,
+          "cpu_ms_per_query": 419.0,
+          "response_bytes": 6062,
+          "answer_sha256": "4e05f7359ff7bc1f06a4fe07be280879e7b55036e9e15fd1366f3c71b18e4ef7"
+        }
+      },
+      "rss_bytes_after": 109514752
+    },
+    {
+      "run": 0,
+      "shape": "dashboard",
+      "engine": "after/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 2134,
+          "p50_ms": 0.4696,
+          "p99_ms": 0.9121,
+          "cpu_ms_per_query": 0.2202,
+          "response_bytes": 203,
+          "answer_sha256": "37d3d24afddd09ecf62be3155fd12d25e03c47a3e51bef454f26132ed1cc28bb"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 509,
+          "p50_ms": 1.9004,
+          "p99_ms": 3.0254,
+          "cpu_ms_per_query": 2.0039,
+          "response_bytes": 111,
+          "answer_sha256": "c0f8bd1a976e1f97a779f133d17dcc4cae54aa33f82b03ee7e982c1d7e139dc8"
+        },
+        "sum, 1 h": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 170,
+          "p50_ms": 5.7802,
+          "p99_ms": 8.9368,
+          "cpu_ms_per_query": 8.0588,
+          "response_bytes": 1719,
+          "answer_sha256": "7db30b9481567ed4c06a5bbec5931d912421dc3213252718165953a6ae4fe461"
+        },
+        "rate by group, 1 h": {
+          "query": "sum by (group) (rate(bench_counter_total[5m]))",
+          "requests": 50,
+          "p50_ms": 20.0001,
+          "p99_ms": 24.7848,
+          "cpu_ms_per_query": 32.4,
+          "response_bytes": 8502,
+          "answer_sha256": "98101960188718a4b21f87e32e6b045d307252bebd64473bd9980ff40e0f2d49"
+        },
+        "rate per series, 1 h": {
+          "query": "rate(bench_counter_total{group=\"0\"}[5m])",
+          "requests": 76,
+          "p50_ms": 11.3443,
+          "p99_ms": 16.2663,
+          "cpu_ms_per_query": 13.8158,
+          "response_bytes": 2224507,
+          "answer_sha256": "1b9cfd3f3a25f295472d1c870986d9986cf605d6a3e598ae656798e5547bab20"
+        },
+        "max by group, 1 h": {
+          "query": "max by (group) (max_over_time(bench_gauge[5m]))",
+          "requests": 50,
+          "p50_ms": 19.7713,
+          "p99_ms": 23.6229,
+          "cpu_ms_per_query": 31.4,
+          "response_bytes": 6062,
+          "answer_sha256": "4e05f7359ff7bc1f06a4fe07be280879e7b55036e9e15fd1366f3c71b18e4ef7"
+        }
+      },
+      "rss_bytes_after": 97742848
+    },
+    {
+      "run": 0,
+      "shape": "dashboard",
+      "engine": "victoria",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 3817,
+          "p50_ms": 0.2249,
+          "p99_ms": 0.7176,
+          "cpu_ms_per_query": 0.2043,
+          "response_bytes": 254,
+          "answer_sha256": "651e9fd115a3d0e76c22387016e46132c9893a74c5f9bdc79164bd9bfd65b8e6"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 307,
+          "p50_ms": 3.065,
+          "p99_ms": 6.3573,
+          "cpu_ms_per_query": 4.1694,
+          "response_bytes": 165,
+          "answer_sha256": "9d46cbb1b391c6bc9df3084d3aa0d45dd7182904bf83a33c1b43004d4559b179"
+        },
+        "sum, 1 h": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 199,
+          "p50_ms": 4.7433,
+          "p99_ms": 10.318,
+          "cpu_ms_per_query": 7.4874,
+          "response_bytes": 1653,
+          "answer_sha256": "b6686005622de45cdae91e9d9d427d5469b71bc726ebb0da5606d93d0580237f"
+        },
+        "rate by group, 1 h": {
+          "query": "sum by (group) (rate(bench_counter_total[5m]))",
+          "requests": 58,
+          "p50_ms": 16.9962,
+          "p99_ms": 26.0576,
+          "cpu_ms_per_query": 28.6207,
+          "response_bytes": 8193,
+          "answer_sha256": "1498b3f9e7fdcd89e49e92b9ac108ecd69b1fcb77e54d0687a8de69109ad0f6f"
+        },
+        "rate per series, 1 h": {
+          "query": "rate(bench_counter_total{group=\"0\"}[5m])",
+          "requests": 49,
+          "p50_ms": 21.018,
+          "p99_ms": 28.8799,
+          "cpu_ms_per_query": 24.0816,
+          "response_bytes": 2102563,
+          "answer_sha256": "68373281911621156c1c7b542b3195c29ef15f489480e911c954db1898c24d69"
+        },
+        "max by group, 1 h": {
+          "query": "max by (group) (max_over_time(bench_gauge[5m]))",
+          "requests": 51,
+          "p50_ms": 19.8276,
+          "p99_ms": 26.3722,
+          "cpu_ms_per_query": 33.1373,
+          "response_bytes": 5631,
+          "answer_sha256": "709440e08775c39615c69e45f608a153e61dabad9dee15c951f8b69c004bb708"
+        }
+      },
+      "rss_bytes_after": 74596352
+    },
+    {
+      "run": 1,
+      "shape": "small",
+      "engine": "victoria",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 3729,
+          "p50_ms": 0.2176,
+          "p99_ms": 0.7239,
+          "cpu_ms_per_query": 0.2011,
+          "response_bytes": 254,
+          "answer_sha256": "883b62944a06aeba6e2cd5ff89066c5a9dc0f37eb57ba521fa76dac677e850c6"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1009,
+          "p50_ms": 0.9622,
+          "p99_ms": 1.9574,
+          "cpu_ms_per_query": 0.9911,
+          "response_bytes": 163,
+          "answer_sha256": "22641f7e84666ff4d386f64541b4e4d14b9b219c144b75d3d510cf7e772b3d31"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 940,
+          "p50_ms": 1.0512,
+          "p99_ms": 1.9945,
+          "cpu_ms_per_query": 1.117,
+          "response_bytes": 526,
+          "answer_sha256": "3255dbc8e77033acba0738f8b8fc70d1dc928dd2750662ae9f5ded0c6ed928c6"
+        }
+      },
+      "rss_bytes_after": 54304768
+    },
+    {
+      "run": 1,
+      "shape": "small",
+      "engine": "after/journal",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 2201,
+          "p50_ms": 0.463,
+          "p99_ms": 0.9354,
+          "cpu_ms_per_query": 0.2045,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1193,
+          "p50_ms": 0.8033,
+          "p99_ms": 1.4892,
+          "cpu_ms_per_query": 0.4359,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1087,
+          "p50_ms": 0.8999,
+          "p99_ms": 1.3637,
+          "cpu_ms_per_query": 0.552,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 67006464
+    },
+    {
+      "run": 1,
+      "shape": "small",
+      "engine": "after/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 1993,
+          "p50_ms": 0.5087,
+          "p99_ms": 1.1676,
+          "cpu_ms_per_query": 0.2208,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1097,
+          "p50_ms": 0.8758,
+          "p99_ms": 1.8893,
+          "cpu_ms_per_query": 0.6655,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1046,
+          "p50_ms": 0.9226,
+          "p99_ms": 1.4166,
+          "cpu_ms_per_query": 0.6979,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 38154240
+    },
+    {
+      "run": 1,
+      "shape": "small",
+      "engine": "before/journal",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 2640,
+          "p50_ms": 0.2604,
+          "p99_ms": 0.8487,
+          "cpu_ms_per_query": 0.1856,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1242,
+          "p50_ms": 0.7807,
+          "p99_ms": 1.2755,
+          "cpu_ms_per_query": 0.4428,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1075,
+          "p50_ms": 0.9124,
+          "p99_ms": 1.2738,
+          "cpu_ms_per_query": 0.5953,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 68575232
+    },
+    {
+      "run": 1,
+      "shape": "small",
+      "engine": "before/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 2502,
+          "p50_ms": 0.3023,
+          "p99_ms": 0.8747,
+          "cpu_ms_per_query": 0.1998,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 682,
+          "p50_ms": 1.4493,
+          "p99_ms": 2.0423,
+          "cpu_ms_per_query": 1.0557,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 612,
+          "p50_ms": 1.6021,
+          "p99_ms": 2.3187,
+          "cpu_ms_per_query": 1.2255,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 32739328
+    },
+    {
+      "run": 1,
+      "shape": "dashboard",
+      "engine": "victoria",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 4238,
+          "p50_ms": 0.2076,
+          "p99_ms": 0.6439,
+          "cpu_ms_per_query": 0.1817,
+          "response_bytes": 254,
+          "answer_sha256": "651e9fd115a3d0e76c22387016e46132c9893a74c5f9bdc79164bd9bfd65b8e6"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 316,
+          "p50_ms": 3.0527,
+          "p99_ms": 6.0386,
+          "cpu_ms_per_query": 4.1139,
+          "response_bytes": 165,
+          "answer_sha256": "9d46cbb1b391c6bc9df3084d3aa0d45dd7182904bf83a33c1b43004d4559b179"
+        },
+        "sum, 1 h": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 203,
+          "p50_ms": 4.6841,
+          "p99_ms": 8.4111,
+          "cpu_ms_per_query": 7.4384,
+          "response_bytes": 1653,
+          "answer_sha256": "b6686005622de45cdae91e9d9d427d5469b71bc726ebb0da5606d93d0580237f"
+        },
+        "rate by group, 1 h": {
+          "query": "sum by (group) (rate(bench_counter_total[5m]))",
+          "requests": 56,
+          "p50_ms": 17.5447,
+          "p99_ms": 27.1014,
+          "cpu_ms_per_query": 30.3571,
+          "response_bytes": 8193,
+          "answer_sha256": "0af22abf866f9e57da9a18b0168bd33e87cc89c591f96b77d39844ed9b7cdae0"
+        },
+        "rate per series, 1 h": {
+          "query": "rate(bench_counter_total{group=\"0\"}[5m])",
+          "requests": 49,
+          "p50_ms": 20.741,
+          "p99_ms": 33.4193,
+          "cpu_ms_per_query": 24.0816,
+          "response_bytes": 2102563,
+          "answer_sha256": "68373281911621156c1c7b542b3195c29ef15f489480e911c954db1898c24d69"
+        },
+        "max by group, 1 h": {
+          "query": "max by (group) (max_over_time(bench_gauge[5m]))",
+          "requests": 50,
+          "p50_ms": 19.0287,
+          "p99_ms": 34.1018,
+          "cpu_ms_per_query": 34.4,
+          "response_bytes": 5631,
+          "answer_sha256": "709440e08775c39615c69e45f608a153e61dabad9dee15c951f8b69c004bb708"
+        }
+      },
+      "rss_bytes_after": 71995392
+    },
+    {
+      "run": 1,
+      "shape": "dashboard",
+      "engine": "after/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 3150,
+          "p50_ms": 0.2277,
+          "p99_ms": 0.7953,
+          "cpu_ms_per_query": 0.1714,
+          "response_bytes": 203,
+          "answer_sha256": "37d3d24afddd09ecf62be3155fd12d25e03c47a3e51bef454f26132ed1cc28bb"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 513,
+          "p50_ms": 1.8969,
+          "p99_ms": 2.9547,
+          "cpu_ms_per_query": 2.0468,
+          "response_bytes": 111,
+          "answer_sha256": "c0f8bd1a976e1f97a779f133d17dcc4cae54aa33f82b03ee7e982c1d7e139dc8"
+        },
+        "sum, 1 h": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 166,
+          "p50_ms": 5.9694,
+          "p99_ms": 7.551,
+          "cpu_ms_per_query": 8.3735,
+          "response_bytes": 1719,
+          "answer_sha256": "7db30b9481567ed4c06a5bbec5931d912421dc3213252718165953a6ae4fe461"
+        },
+        "rate by group, 1 h": {
+          "query": "sum by (group) (rate(bench_counter_total[5m]))",
+          "requests": 44,
+          "p50_ms": 22.9152,
+          "p99_ms": 31.8692,
+          "cpu_ms_per_query": 37.0455,
+          "response_bytes": 8502,
+          "answer_sha256": "98101960188718a4b21f87e32e6b045d307252bebd64473bd9980ff40e0f2d49"
+        },
+        "rate per series, 1 h": {
+          "query": "rate(bench_counter_total{group=\"0\"}[5m])",
+          "requests": 70,
+          "p50_ms": 12.6281,
+          "p99_ms": 18.1757,
+          "cpu_ms_per_query": 15.1429,
+          "response_bytes": 2224507,
+          "answer_sha256": "1b9cfd3f3a25f295472d1c870986d9986cf605d6a3e598ae656798e5547bab20"
+        },
+        "max by group, 1 h": {
+          "query": "max by (group) (max_over_time(bench_gauge[5m]))",
+          "requests": 45,
+          "p50_ms": 22.5062,
+          "p99_ms": 26.8151,
+          "cpu_ms_per_query": 35.1111,
+          "response_bytes": 6062,
+          "answer_sha256": "4e05f7359ff7bc1f06a4fe07be280879e7b55036e9e15fd1366f3c71b18e4ef7"
+        }
+      },
+      "rss_bytes_after": 102535168
+    },
+    {
+      "run": 1,
+      "shape": "dashboard",
+      "engine": "before/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 3042,
+          "p50_ms": 0.2444,
+          "p99_ms": 0.7888,
+          "cpu_ms_per_query": 0.1742,
+          "response_bytes": 203,
+          "answer_sha256": "37d3d24afddd09ecf62be3155fd12d25e03c47a3e51bef454f26132ed1cc28bb"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 201,
+          "p50_ms": 4.9554,
+          "p99_ms": 6.5864,
+          "cpu_ms_per_query": 4.4776,
+          "response_bytes": 111,
+          "answer_sha256": "c0f8bd1a976e1f97a779f133d17dcc4cae54aa33f82b03ee7e982c1d7e139dc8"
+        },
+        "sum, 1 h": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 22,
+          "p50_ms": 44.9594,
+          "p99_ms": 59.669,
+          "cpu_ms_per_query": 45.9091,
+          "response_bytes": 1719,
+          "answer_sha256": "7db30b9481567ed4c06a5bbec5931d912421dc3213252718165953a6ae4fe461"
+        },
+        "rate by group, 1 h": {
+          "query": "sum by (group) (rate(bench_counter_total[5m]))",
+          "requests": 20,
+          "p50_ms": 214.8479,
+          "p99_ms": 308.6673,
+          "cpu_ms_per_query": 217.0,
+          "response_bytes": 8502,
+          "answer_sha256": "98101960188718a4b21f87e32e6b045d307252bebd64473bd9980ff40e0f2d49"
+        },
+        "rate per series, 1 h": {
+          "query": "rate(bench_counter_total{group=\"0\"}[5m])",
+          "requests": 20,
+          "p50_ms": 103.0781,
+          "p99_ms": 173.2365,
+          "cpu_ms_per_query": 107.0,
+          "response_bytes": 2224507,
+          "answer_sha256": "1b9cfd3f3a25f295472d1c870986d9986cf605d6a3e598ae656798e5547bab20"
+        },
+        "max by group, 1 h": {
+          "query": "max by (group) (max_over_time(bench_gauge[5m]))",
+          "requests": 20,
+          "p50_ms": 374.1712,
+          "p99_ms": 633.2408,
+          "cpu_ms_per_query": 409.0,
+          "response_bytes": 6062,
+          "answer_sha256": "4e05f7359ff7bc1f06a4fe07be280879e7b55036e9e15fd1366f3c71b18e4ef7"
+        }
+      },
+      "rss_bytes_after": 105205760
+    },
+    {
+      "run": 2,
+      "shape": "small",
+      "engine": "before/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 3236,
+          "p50_ms": 0.2248,
+          "p99_ms": 0.8003,
+          "cpu_ms_per_query": 0.1638,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 733,
+          "p50_ms": 1.3427,
+          "p99_ms": 2.0224,
+          "cpu_ms_per_query": 0.9959,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 623,
+          "p50_ms": 1.5791,
+          "p99_ms": 2.5805,
+          "cpu_ms_per_query": 1.2199,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 33157120
+    },
+    {
+      "run": 2,
+      "shape": "small",
+      "engine": "before/journal",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 2949,
+          "p50_ms": 0.2243,
+          "p99_ms": 0.7904,
+          "cpu_ms_per_query": 0.1628,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1360,
+          "p50_ms": 0.7163,
+          "p99_ms": 1.0745,
+          "cpu_ms_per_query": 0.4485,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1133,
+          "p50_ms": 0.8604,
+          "p99_ms": 1.281,
+          "cpu_ms_per_query": 0.5737,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 68317184
+    },
+    {
+      "run": 2,
+      "shape": "small",
+      "engine": "after/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 3831,
+          "p50_ms": 0.1901,
+          "p99_ms": 0.7782,
+          "cpu_ms_per_query": 0.141,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1312,
+          "p50_ms": 0.793,
+          "p99_ms": 1.2728,
+          "cpu_ms_per_query": 0.5716,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1123,
+          "p50_ms": 0.894,
+          "p99_ms": 1.3295,
+          "cpu_ms_per_query": 0.6589,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 27455488
+    },
+    {
+      "run": 2,
+      "shape": "small",
+      "engine": "after/journal",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 5354,
+          "p50_ms": 0.1676,
+          "p99_ms": 0.5577,
+          "cpu_ms_per_query": 0.1083,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1455,
+          "p50_ms": 0.6662,
+          "p99_ms": 1.0608,
+          "cpu_ms_per_query": 0.3918,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1355,
+          "p50_ms": 0.6948,
+          "p99_ms": 1.1867,
+          "cpu_ms_per_query": 0.4576,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 60321792
+    },
+    {
+      "run": 2,
+      "shape": "small",
+      "engine": "victoria",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 5562,
+          "p50_ms": 0.1462,
+          "p99_ms": 0.6217,
+          "cpu_ms_per_query": 0.1366,
+          "response_bytes": 254,
+          "answer_sha256": "883b62944a06aeba6e2cd5ff89066c5a9dc0f37eb57ba521fa76dac677e850c6"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1278,
+          "p50_ms": 0.736,
+          "p99_ms": 1.6808,
+          "cpu_ms_per_query": 0.7746,
+          "response_bytes": 163,
+          "answer_sha256": "22641f7e84666ff4d386f64541b4e4d14b9b219c144b75d3d510cf7e772b3d31"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1174,
+          "p50_ms": 0.7805,
+          "p99_ms": 2.2173,
+          "cpu_ms_per_query": 0.8944,
+          "response_bytes": 526,
+          "answer_sha256": "3255dbc8e77033acba0738f8b8fc70d1dc928dd2750662ae9f5ded0c6ed928c6"
+        }
+      },
+      "rss_bytes_after": 59883520
+    },
+    {
+      "run": 2,
+      "shape": "dashboard",
+      "engine": "before/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 2467,
+          "p50_ms": 0.4142,
+          "p99_ms": 0.8575,
+          "cpu_ms_per_query": 0.1946,
+          "response_bytes": 203,
+          "answer_sha256": "37d3d24afddd09ecf62be3155fd12d25e03c47a3e51bef454f26132ed1cc28bb"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 224,
+          "p50_ms": 4.2882,
+          "p99_ms": 6.5977,
+          "cpu_ms_per_query": 3.9732,
+          "response_bytes": 111,
+          "answer_sha256": "c0f8bd1a976e1f97a779f133d17dcc4cae54aa33f82b03ee7e982c1d7e139dc8"
+        },
+        "sum, 1 h": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 27,
+          "p50_ms": 35.652,
+          "p99_ms": 60.3295,
+          "cpu_ms_per_query": 38.1481,
+          "response_bytes": 1719,
+          "answer_sha256": "7db30b9481567ed4c06a5bbec5931d912421dc3213252718165953a6ae4fe461"
+        },
+        "rate by group, 1 h": {
+          "query": "sum by (group) (rate(bench_counter_total[5m]))",
+          "requests": 20,
+          "p50_ms": 189.0711,
+          "p99_ms": 276.014,
+          "cpu_ms_per_query": 198.5,
+          "response_bytes": 8502,
+          "answer_sha256": "98101960188718a4b21f87e32e6b045d307252bebd64473bd9980ff40e0f2d49"
+        },
+        "rate per series, 1 h": {
+          "query": "rate(bench_counter_total{group=\"0\"}[5m])",
+          "requests": 20,
+          "p50_ms": 120.2772,
+          "p99_ms": 161.3825,
+          "cpu_ms_per_query": 119.5,
+          "response_bytes": 2224507,
+          "answer_sha256": "1b9cfd3f3a25f295472d1c870986d9986cf605d6a3e598ae656798e5547bab20"
+        },
+        "max by group, 1 h": {
+          "query": "max by (group) (max_over_time(bench_gauge[5m]))",
+          "requests": 20,
+          "p50_ms": 357.9182,
+          "p99_ms": 668.9169,
+          "cpu_ms_per_query": 404.0,
+          "response_bytes": 6062,
+          "answer_sha256": "4e05f7359ff7bc1f06a4fe07be280879e7b55036e9e15fd1366f3c71b18e4ef7"
+        }
+      },
+      "rss_bytes_after": 89268224
+    },
+    {
+      "run": 2,
+      "shape": "dashboard",
+      "engine": "after/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 2323,
+          "p50_ms": 0.4222,
+          "p99_ms": 0.9202,
+          "cpu_ms_per_query": 0.2109,
+          "response_bytes": 203,
+          "answer_sha256": "37d3d24afddd09ecf62be3155fd12d25e03c47a3e51bef454f26132ed1cc28bb"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 507,
+          "p50_ms": 1.9472,
+          "p99_ms": 2.9602,
+          "cpu_ms_per_query": 2.0316,
+          "response_bytes": 111,
+          "answer_sha256": "c0f8bd1a976e1f97a779f133d17dcc4cae54aa33f82b03ee7e982c1d7e139dc8"
+        },
+        "sum, 1 h": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 168,
+          "p50_ms": 5.8828,
+          "p99_ms": 8.1341,
+          "cpu_ms_per_query": 8.0357,
+          "response_bytes": 1719,
+          "answer_sha256": "7db30b9481567ed4c06a5bbec5931d912421dc3213252718165953a6ae4fe461"
+        },
+        "rate by group, 1 h": {
+          "query": "sum by (group) (rate(bench_counter_total[5m]))",
+          "requests": 44,
+          "p50_ms": 22.2996,
+          "p99_ms": 27.6195,
+          "cpu_ms_per_query": 36.1364,
+          "response_bytes": 8502,
+          "answer_sha256": "98101960188718a4b21f87e32e6b045d307252bebd64473bd9980ff40e0f2d49"
+        },
+        "rate per series, 1 h": {
+          "query": "rate(bench_counter_total{group=\"0\"}[5m])",
+          "requests": 72,
+          "p50_ms": 11.8872,
+          "p99_ms": 19.7636,
+          "cpu_ms_per_query": 14.5833,
+          "response_bytes": 2224507,
+          "answer_sha256": "1b9cfd3f3a25f295472d1c870986d9986cf605d6a3e598ae656798e5547bab20"
+        },
+        "max by group, 1 h": {
+          "query": "max by (group) (max_over_time(bench_gauge[5m]))",
+          "requests": 43,
+          "p50_ms": 22.7491,
+          "p99_ms": 28.6604,
+          "cpu_ms_per_query": 35.3488,
+          "response_bytes": 6062,
+          "answer_sha256": "4e05f7359ff7bc1f06a4fe07be280879e7b55036e9e15fd1366f3c71b18e4ef7"
+        }
+      },
+      "rss_bytes_after": 102641664
+    },
+    {
+      "run": 2,
+      "shape": "dashboard",
+      "engine": "victoria",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 4676,
+          "p50_ms": 0.1781,
+          "p99_ms": 0.6441,
+          "cpu_ms_per_query": 0.1647,
+          "response_bytes": 254,
+          "answer_sha256": "651e9fd115a3d0e76c22387016e46132c9893a74c5f9bdc79164bd9bfd65b8e6"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 329,
+          "p50_ms": 2.9595,
+          "p99_ms": 6.4277,
+          "cpu_ms_per_query": 4.0426,
+          "response_bytes": 165,
+          "answer_sha256": "9d46cbb1b391c6bc9df3084d3aa0d45dd7182904bf83a33c1b43004d4559b179"
+        },
+        "sum, 1 h": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 213,
+          "p50_ms": 4.5379,
+          "p99_ms": 8.6985,
+          "cpu_ms_per_query": 7.277,
+          "response_bytes": 1653,
+          "answer_sha256": "b6686005622de45cdae91e9d9d427d5469b71bc726ebb0da5606d93d0580237f"
+        },
+        "rate by group, 1 h": {
+          "query": "sum by (group) (rate(bench_counter_total[5m]))",
+          "requests": 55,
+          "p50_ms": 17.9901,
+          "p99_ms": 25.3568,
+          "cpu_ms_per_query": 30.7273,
+          "response_bytes": 8193,
+          "answer_sha256": "fefbfa1130813d8965bf9980072ae8a6d4287bf46af839bea6d2648e0488db99"
+        },
+        "rate per series, 1 h": {
+          "query": "rate(bench_counter_total{group=\"0\"}[5m])",
+          "requests": 48,
+          "p50_ms": 21.1097,
+          "p99_ms": 31.3922,
+          "cpu_ms_per_query": 25.0,
+          "response_bytes": 2102563,
+          "answer_sha256": "68373281911621156c1c7b542b3195c29ef15f489480e911c954db1898c24d69"
+        },
+        "max by group, 1 h": {
+          "query": "max by (group) (max_over_time(bench_gauge[5m]))",
+          "requests": 51,
+          "p50_ms": 19.6216,
+          "p99_ms": 28.0489,
+          "cpu_ms_per_query": 33.7255,
+          "response_bytes": 5631,
+          "answer_sha256": "709440e08775c39615c69e45f608a153e61dabad9dee15c951f8b69c004bb708"
+        }
+      },
+      "rss_bytes_after": 75014144
+    },
+    {
+      "run": 3,
+      "shape": "small",
+      "engine": "victoria",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 4395,
+          "p50_ms": 0.187,
+          "p99_ms": 0.6419,
+          "cpu_ms_per_query": 0.1775,
+          "response_bytes": 254,
+          "answer_sha256": "883b62944a06aeba6e2cd5ff89066c5a9dc0f37eb57ba521fa76dac677e850c6"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1117,
+          "p50_ms": 0.8879,
+          "p99_ms": 1.7809,
+          "cpu_ms_per_query": 0.9042,
+          "response_bytes": 163,
+          "answer_sha256": "22641f7e84666ff4d386f64541b4e4d14b9b219c144b75d3d510cf7e772b3d31"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 982,
+          "p50_ms": 0.9925,
+          "p99_ms": 2.2897,
+          "cpu_ms_per_query": 1.0692,
+          "response_bytes": 526,
+          "answer_sha256": "3255dbc8e77033acba0738f8b8fc70d1dc928dd2750662ae9f5ded0c6ed928c6"
+        }
+      },
+      "rss_bytes_after": 62111744
+    },
+    {
+      "run": 3,
+      "shape": "small",
+      "engine": "after/journal",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 3502,
+          "p50_ms": 0.2124,
+          "p99_ms": 0.7952,
+          "cpu_ms_per_query": 0.1485,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1326,
+          "p50_ms": 0.7272,
+          "p99_ms": 1.1561,
+          "cpu_ms_per_query": 0.4299,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1195,
+          "p50_ms": 0.803,
+          "p99_ms": 1.3955,
+          "cpu_ms_per_query": 0.5021,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 59592704
+    },
+    {
+      "run": 3,
+      "shape": "small",
+      "engine": "after/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 2432,
+          "p50_ms": 0.4328,
+          "p99_ms": 0.8661,
+          "cpu_ms_per_query": 0.1974,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1203,
+          "p50_ms": 0.8109,
+          "p99_ms": 1.259,
+          "cpu_ms_per_query": 0.6151,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1111,
+          "p50_ms": 0.8878,
+          "p99_ms": 1.5083,
+          "cpu_ms_per_query": 0.6751,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 37949440
+    },
+    {
+      "run": 3,
+      "shape": "small",
+      "engine": "before/journal",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 3961,
+          "p50_ms": 0.193,
+          "p99_ms": 0.7304,
+          "cpu_ms_per_query": 0.1363,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1691,
+          "p50_ms": 0.6358,
+          "p99_ms": 1.0137,
+          "cpu_ms_per_query": 0.3607,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1137,
+          "p50_ms": 0.8722,
+          "p99_ms": 1.1588,
+          "cpu_ms_per_query": 0.5717,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 57933824
+    },
+    {
+      "run": 3,
+      "shape": "small",
+      "engine": "before/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 2549,
+          "p50_ms": 0.3848,
+          "p99_ms": 0.8125,
+          "cpu_ms_per_query": 0.1922,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 802,
+          "p50_ms": 1.2241,
+          "p99_ms": 1.9734,
+          "cpu_ms_per_query": 0.9102,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 699,
+          "p50_ms": 1.4116,
+          "p99_ms": 2.0903,
+          "cpu_ms_per_query": 1.073,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 34095104
+    },
+    {
+      "run": 3,
+      "shape": "dashboard",
+      "engine": "victoria",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 4849,
+          "p50_ms": 0.1646,
+          "p99_ms": 0.7038,
+          "cpu_ms_per_query": 0.1547,
+          "response_bytes": 254,
+          "answer_sha256": "651e9fd115a3d0e76c22387016e46132c9893a74c5f9bdc79164bd9bfd65b8e6"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 350,
+          "p50_ms": 2.7563,
+          "p99_ms": 5.778,
+          "cpu_ms_per_query": 3.6857,
+          "response_bytes": 165,
+          "answer_sha256": "9d46cbb1b391c6bc9df3084d3aa0d45dd7182904bf83a33c1b43004d4559b179"
+        },
+        "sum, 1 h": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 234,
+          "p50_ms": 4.0771,
+          "p99_ms": 7.9319,
+          "cpu_ms_per_query": 6.5385,
+          "response_bytes": 1653,
+          "answer_sha256": "b6686005622de45cdae91e9d9d427d5469b71bc726ebb0da5606d93d0580237f"
+        },
+        "rate by group, 1 h": {
+          "query": "sum by (group) (rate(bench_counter_total[5m]))",
+          "requests": 60,
+          "p50_ms": 16.5068,
+          "p99_ms": 23.6541,
+          "cpu_ms_per_query": 28.3333,
+          "response_bytes": 8193,
+          "answer_sha256": "e56c7dcbf638e49b72bbf18b473f69bbf4ef8af20f5be65d01e37c41e4dffe7c"
+        },
+        "rate per series, 1 h": {
+          "query": "rate(bench_counter_total{group=\"0\"}[5m])",
+          "requests": 53,
+          "p50_ms": 18.8222,
+          "p99_ms": 23.3795,
+          "cpu_ms_per_query": 22.6415,
+          "response_bytes": 2102563,
+          "answer_sha256": "68373281911621156c1c7b542b3195c29ef15f489480e911c954db1898c24d69"
+        },
+        "max by group, 1 h": {
+          "query": "max by (group) (max_over_time(bench_gauge[5m]))",
+          "requests": 56,
+          "p50_ms": 17.6737,
+          "p99_ms": 24.1501,
+          "cpu_ms_per_query": 30.3571,
+          "response_bytes": 5631,
+          "answer_sha256": "709440e08775c39615c69e45f608a153e61dabad9dee15c951f8b69c004bb708"
+        }
+      },
+      "rss_bytes_after": 69906432
+    },
+    {
+      "run": 3,
+      "shape": "dashboard",
+      "engine": "after/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 3281,
+          "p50_ms": 0.2226,
+          "p99_ms": 0.7822,
+          "cpu_ms_per_query": 0.1554,
+          "response_bytes": 203,
+          "answer_sha256": "37d3d24afddd09ecf62be3155fd12d25e03c47a3e51bef454f26132ed1cc28bb"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 515,
+          "p50_ms": 1.8904,
+          "p99_ms": 3.2866,
+          "cpu_ms_per_query": 2.0194,
+          "response_bytes": 111,
+          "answer_sha256": "c0f8bd1a976e1f97a779f133d17dcc4cae54aa33f82b03ee7e982c1d7e139dc8"
+        },
+        "sum, 1 h": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 166,
+          "p50_ms": 5.948,
+          "p99_ms": 7.9301,
+          "cpu_ms_per_query": 8.3133,
+          "response_bytes": 1719,
+          "answer_sha256": "7db30b9481567ed4c06a5bbec5931d912421dc3213252718165953a6ae4fe461"
+        },
+        "rate by group, 1 h": {
+          "query": "sum by (group) (rate(bench_counter_total[5m]))",
+          "requests": 44,
+          "p50_ms": 22.492,
+          "p99_ms": 26.9516,
+          "cpu_ms_per_query": 36.3636,
+          "response_bytes": 8502,
+          "answer_sha256": "98101960188718a4b21f87e32e6b045d307252bebd64473bd9980ff40e0f2d49"
+        },
+        "rate per series, 1 h": {
+          "query": "rate(bench_counter_total{group=\"0\"}[5m])",
+          "requests": 75,
+          "p50_ms": 11.9342,
+          "p99_ms": 16.2008,
+          "cpu_ms_per_query": 14.1333,
+          "response_bytes": 2224507,
+          "answer_sha256": "1b9cfd3f3a25f295472d1c870986d9986cf605d6a3e598ae656798e5547bab20"
+        },
+        "max by group, 1 h": {
+          "query": "max by (group) (max_over_time(bench_gauge[5m]))",
+          "requests": 43,
+          "p50_ms": 23.1489,
+          "p99_ms": 26.4929,
+          "cpu_ms_per_query": 36.2791,
+          "response_bytes": 6062,
+          "answer_sha256": "4e05f7359ff7bc1f06a4fe07be280879e7b55036e9e15fd1366f3c71b18e4ef7"
+        }
+      },
+      "rss_bytes_after": 102748160
+    },
+    {
+      "run": 3,
+      "shape": "dashboard",
+      "engine": "before/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 2621,
+          "p50_ms": 0.2611,
+          "p99_ms": 0.8584,
+          "cpu_ms_per_query": 0.1908,
+          "response_bytes": 203,
+          "answer_sha256": "37d3d24afddd09ecf62be3155fd12d25e03c47a3e51bef454f26132ed1cc28bb"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 195,
+          "p50_ms": 5.1489,
+          "p99_ms": 7.6217,
+          "cpu_ms_per_query": 4.6154,
+          "response_bytes": 111,
+          "answer_sha256": "c0f8bd1a976e1f97a779f133d17dcc4cae54aa33f82b03ee7e982c1d7e139dc8"
+        },
+        "sum, 1 h": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 25,
+          "p50_ms": 38.1636,
+          "p99_ms": 53.5954,
+          "cpu_ms_per_query": 40.0,
+          "response_bytes": 1719,
+          "answer_sha256": "7db30b9481567ed4c06a5bbec5931d912421dc3213252718165953a6ae4fe461"
+        },
+        "rate by group, 1 h": {
+          "query": "sum by (group) (rate(bench_counter_total[5m]))",
+          "requests": 20,
+          "p50_ms": 175.9651,
+          "p99_ms": 246.255,
+          "cpu_ms_per_query": 181.5,
+          "response_bytes": 8502,
+          "answer_sha256": "98101960188718a4b21f87e32e6b045d307252bebd64473bd9980ff40e0f2d49"
+        },
+        "rate per series, 1 h": {
+          "query": "rate(bench_counter_total{group=\"0\"}[5m])",
+          "requests": 20,
+          "p50_ms": 108.6036,
+          "p99_ms": 149.9396,
+          "cpu_ms_per_query": 108.0,
+          "response_bytes": 2224507,
+          "answer_sha256": "1b9cfd3f3a25f295472d1c870986d9986cf605d6a3e598ae656798e5547bab20"
+        },
+        "max by group, 1 h": {
+          "query": "max by (group) (max_over_time(bench_gauge[5m]))",
+          "requests": 20,
+          "p50_ms": 364.762,
+          "p99_ms": 686.1712,
+          "cpu_ms_per_query": 402.0,
+          "response_bytes": 6062,
+          "answer_sha256": "4e05f7359ff7bc1f06a4fe07be280879e7b55036e9e15fd1366f3c71b18e4ef7"
+        }
+      },
+      "rss_bytes_after": 105922560
+    },
+    {
+      "run": 4,
+      "shape": "small",
+      "engine": "before/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 2463,
+          "p50_ms": 0.3898,
+          "p99_ms": 0.8675,
+          "cpu_ms_per_query": 0.2071,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 746,
+          "p50_ms": 1.315,
+          "p99_ms": 2.1326,
+          "cpu_ms_per_query": 0.9786,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 654,
+          "p50_ms": 1.5026,
+          "p99_ms": 2.308,
+          "cpu_ms_per_query": 1.1315,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 38154240
+    },
+    {
+      "run": 4,
+      "shape": "small",
+      "engine": "before/journal",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 3188,
+          "p50_ms": 0.2057,
+          "p99_ms": 0.7727,
+          "cpu_ms_per_query": 0.1631,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1247,
+          "p50_ms": 0.7756,
+          "p99_ms": 1.1236,
+          "cpu_ms_per_query": 0.4571,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1096,
+          "p50_ms": 0.8922,
+          "p99_ms": 1.3159,
+          "cpu_ms_per_query": 0.5839,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 59174912
+    },
+    {
+      "run": 4,
+      "shape": "small",
+      "engine": "after/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 2179,
+          "p50_ms": 0.4898,
+          "p99_ms": 0.8186,
+          "cpu_ms_per_query": 0.2065,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1189,
+          "p50_ms": 0.8265,
+          "p99_ms": 1.2659,
+          "cpu_ms_per_query": 0.6224,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1277,
+          "p50_ms": 0.7739,
+          "p99_ms": 1.2875,
+          "cpu_ms_per_query": 0.6186,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 39804928
+    },
+    {
+      "run": 4,
+      "shape": "small",
+      "engine": "after/journal",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 4494,
+          "p50_ms": 0.1774,
+          "p99_ms": 0.6567,
+          "cpu_ms_per_query": 0.1224,
+          "response_bytes": 203,
+          "answer_sha256": "81aa8e55c53bbae85cfde8bde14a0546e5b5264367f20e7f877740b1e670e914"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1665,
+          "p50_ms": 0.6248,
+          "p99_ms": 0.9515,
+          "cpu_ms_per_query": 0.3483,
+          "response_bytes": 110,
+          "answer_sha256": "88a2206128b9a9818cc65fe2df55132aac90840fa0c2cd6273c869bf1c44da61"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1236,
+          "p50_ms": 0.8034,
+          "p99_ms": 1.1207,
+          "cpu_ms_per_query": 0.4854,
+          "response_bytes": 503,
+          "answer_sha256": "f9a8b2a13a95e1ec553ac156716ba1e9ce3b80f517048d67ba9b6c2c28f20a88"
+        }
+      },
+      "rss_bytes_after": 59015168
+    },
+    {
+      "run": 4,
+      "shape": "small",
+      "engine": "victoria",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 4706,
+          "p50_ms": 0.1668,
+          "p99_ms": 0.671,
+          "cpu_ms_per_query": 0.1615,
+          "response_bytes": 254,
+          "answer_sha256": "883b62944a06aeba6e2cd5ff89066c5a9dc0f37eb57ba521fa76dac677e850c6"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1198,
+          "p50_ms": 0.8192,
+          "p99_ms": 1.7207,
+          "cpu_ms_per_query": 0.8514,
+          "response_bytes": 163,
+          "answer_sha256": "22641f7e84666ff4d386f64541b4e4d14b9b219c144b75d3d510cf7e772b3d31"
+        },
+        "sum, 16 steps": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 1136,
+          "p50_ms": 0.8531,
+          "p99_ms": 1.7587,
+          "cpu_ms_per_query": 0.9595,
+          "response_bytes": 526,
+          "answer_sha256": "3255dbc8e77033acba0738f8b8fc70d1dc928dd2750662ae9f5ded0c6ed928c6"
+        }
+      },
+      "rss_bytes_after": 62545920
+    },
+    {
+      "run": 4,
+      "shape": "dashboard",
+      "engine": "before/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 3184,
+          "p50_ms": 0.213,
+          "p99_ms": 0.7613,
+          "cpu_ms_per_query": 0.157,
+          "response_bytes": 203,
+          "answer_sha256": "37d3d24afddd09ecf62be3155fd12d25e03c47a3e51bef454f26132ed1cc28bb"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 255,
+          "p50_ms": 3.8146,
+          "p99_ms": 5.6618,
+          "cpu_ms_per_query": 3.5294,
+          "response_bytes": 111,
+          "answer_sha256": "c0f8bd1a976e1f97a779f133d17dcc4cae54aa33f82b03ee7e982c1d7e139dc8"
+        },
+        "sum, 1 h": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 25,
+          "p50_ms": 38.7704,
+          "p99_ms": 68.3956,
+          "cpu_ms_per_query": 40.8,
+          "response_bytes": 1719,
+          "answer_sha256": "7db30b9481567ed4c06a5bbec5931d912421dc3213252718165953a6ae4fe461"
+        },
+        "rate by group, 1 h": {
+          "query": "sum by (group) (rate(bench_counter_total[5m]))",
+          "requests": 20,
+          "p50_ms": 168.4642,
+          "p99_ms": 236.229,
+          "cpu_ms_per_query": 175.5,
+          "response_bytes": 8502,
+          "answer_sha256": "98101960188718a4b21f87e32e6b045d307252bebd64473bd9980ff40e0f2d49"
+        },
+        "rate per series, 1 h": {
+          "query": "rate(bench_counter_total{group=\"0\"}[5m])",
+          "requests": 20,
+          "p50_ms": 93.3711,
+          "p99_ms": 141.0063,
+          "cpu_ms_per_query": 100.5,
+          "response_bytes": 2224507,
+          "answer_sha256": "1b9cfd3f3a25f295472d1c870986d9986cf605d6a3e598ae656798e5547bab20"
+        },
+        "max by group, 1 h": {
+          "query": "max by (group) (max_over_time(bench_gauge[5m]))",
+          "requests": 20,
+          "p50_ms": 312.0572,
+          "p99_ms": 365.025,
+          "cpu_ms_per_query": 315.0,
+          "response_bytes": 6062,
+          "answer_sha256": "4e05f7359ff7bc1f06a4fe07be280879e7b55036e9e15fd1366f3c71b18e4ef7"
+        }
+      },
+      "rss_bytes_after": 95318016
+    },
+    {
+      "run": 4,
+      "shape": "dashboard",
+      "engine": "after/tsdb",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 3544,
+          "p50_ms": 0.1939,
+          "p99_ms": 0.7383,
+          "cpu_ms_per_query": 0.1439,
+          "response_bytes": 203,
+          "answer_sha256": "37d3d24afddd09ecf62be3155fd12d25e03c47a3e51bef454f26132ed1cc28bb"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 551,
+          "p50_ms": 1.7794,
+          "p99_ms": 2.73,
+          "cpu_ms_per_query": 1.8512,
+          "response_bytes": 111,
+          "answer_sha256": "c0f8bd1a976e1f97a779f133d17dcc4cae54aa33f82b03ee7e982c1d7e139dc8"
+        },
+        "sum, 1 h": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 183,
+          "p50_ms": 5.4153,
+          "p99_ms": 7.5132,
+          "cpu_ms_per_query": 7.4317,
+          "response_bytes": 1719,
+          "answer_sha256": "7db30b9481567ed4c06a5bbec5931d912421dc3213252718165953a6ae4fe461"
+        },
+        "rate by group, 1 h": {
+          "query": "sum by (group) (rate(bench_counter_total[5m]))",
+          "requests": 54,
+          "p50_ms": 18.0182,
+          "p99_ms": 25.101,
+          "cpu_ms_per_query": 29.6296,
+          "response_bytes": 8502,
+          "answer_sha256": "98101960188718a4b21f87e32e6b045d307252bebd64473bd9980ff40e0f2d49"
+        },
+        "rate per series, 1 h": {
+          "query": "rate(bench_counter_total{group=\"0\"}[5m])",
+          "requests": 87,
+          "p50_ms": 9.8658,
+          "p99_ms": 13.4343,
+          "cpu_ms_per_query": 11.8391,
+          "response_bytes": 2224507,
+          "answer_sha256": "1b9cfd3f3a25f295472d1c870986d9986cf605d6a3e598ae656798e5547bab20"
+        },
+        "max by group, 1 h": {
+          "query": "max by (group) (max_over_time(bench_gauge[5m]))",
+          "requests": 50,
+          "p50_ms": 19.8817,
+          "p99_ms": 26.9814,
+          "cpu_ms_per_query": 31.6,
+          "response_bytes": 6062,
+          "answer_sha256": "4e05f7359ff7bc1f06a4fe07be280879e7b55036e9e15fd1366f3c71b18e4ef7"
+        }
+      },
+      "rss_bytes_after": 103538688
+    },
+    {
+      "run": 4,
+      "shape": "dashboard",
+      "engine": "victoria",
+      "queries": {
+        "selector, instant": {
+          "query": "{job=\"benchmark\",sid=\"0000\"}",
+          "requests": 5419,
+          "p50_ms": 0.1551,
+          "p99_ms": 0.6057,
+          "cpu_ms_per_query": 0.1421,
+          "response_bytes": 254,
+          "answer_sha256": "651e9fd115a3d0e76c22387016e46132c9893a74c5f9bdc79164bd9bfd65b8e6"
+        },
+        "sum, instant": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 347,
+          "p50_ms": 2.7429,
+          "p99_ms": 5.9424,
+          "cpu_ms_per_query": 3.6888,
+          "response_bytes": 165,
+          "answer_sha256": "9d46cbb1b391c6bc9df3084d3aa0d45dd7182904bf83a33c1b43004d4559b179"
+        },
+        "sum, 1 h": {
+          "query": "sum({job=\"benchmark\",group=\"0\"})",
+          "requests": 248,
+          "p50_ms": 3.9382,
+          "p99_ms": 6.736,
+          "cpu_ms_per_query": 5.9274,
+          "response_bytes": 1653,
+          "answer_sha256": "b6686005622de45cdae91e9d9d427d5469b71bc726ebb0da5606d93d0580237f"
+        },
+        "rate by group, 1 h": {
+          "query": "sum by (group) (rate(bench_counter_total[5m]))",
+          "requests": 59,
+          "p50_ms": 16.8357,
+          "p99_ms": 21.9716,
+          "cpu_ms_per_query": 28.4746,
+          "response_bytes": 8193,
+          "answer_sha256": "3034ae0d2c1de71830b23ad97f1740b8bedfcc16f46fc2ad81c3a5a2bfcd9245"
+        },
+        "rate per series, 1 h": {
+          "query": "rate(bench_counter_total{group=\"0\"}[5m])",
+          "requests": 52,
+          "p50_ms": 18.5884,
+          "p99_ms": 27.952,
+          "cpu_ms_per_query": 22.8846,
+          "response_bytes": 2102563,
+          "answer_sha256": "68373281911621156c1c7b542b3195c29ef15f489480e911c954db1898c24d69"
+        },
+        "max by group, 1 h": {
+          "query": "max by (group) (max_over_time(bench_gauge[5m]))",
+          "requests": 54,
+          "p50_ms": 18.1398,
+          "p99_ms": 25.8573,
+          "cpu_ms_per_query": 32.2222,
+          "response_bytes": 5631,
+          "answer_sha256": "709440e08775c39615c69e45f608a153e61dabad9dee15c951f8b69c004bb708"
+        }
+      },
+      "rss_bytes_after": 70168576
+    }
+  ],
+  "median": {
+    "small before/tsdb": {
+      "selector, instant": {
+        "p50_ms": 0.3848,
+        "p99_ms": 0.8675,
+        "cpu_ms_per_query": 0.1998
+      },
+      "sum, instant": {
+        "p50_ms": 1.3427,
+        "p99_ms": 2.0423,
+        "cpu_ms_per_query": 0.9959
+      },
+      "sum, 16 steps": {
+        "p50_ms": 1.5791,
+        "p99_ms": 2.3187,
+        "cpu_ms_per_query": 1.2072
+      }
+    },
+    "small before/journal": {
+      "selector, instant": {
+        "p50_ms": 0.2243,
+        "p99_ms": 0.7904,
+        "cpu_ms_per_query": 0.1631
+      },
+      "sum, instant": {
+        "p50_ms": 0.7304,
+        "p99_ms": 1.0745,
+        "cpu_ms_per_query": 0.4428
+      },
+      "sum, 16 steps": {
+        "p50_ms": 0.8748,
+        "p99_ms": 1.2738,
+        "cpu_ms_per_query": 0.5793
+      }
+    },
+    "small after/tsdb": {
+      "selector, instant": {
+        "p50_ms": 0.4328,
+        "p99_ms": 0.8186,
+        "cpu_ms_per_query": 0.1974
+      },
+      "sum, instant": {
+        "p50_ms": 0.8208,
+        "p99_ms": 1.2728,
+        "cpu_ms_per_query": 0.6224
+      },
+      "sum, 16 steps": {
+        "p50_ms": 0.894,
+        "p99_ms": 1.4166,
+        "cpu_ms_per_query": 0.6751
+      }
+    },
+    "small after/journal": {
+      "selector, instant": {
+        "p50_ms": 0.2124,
+        "p99_ms": 0.7952,
+        "cpu_ms_per_query": 0.1485
+      },
+      "sum, instant": {
+        "p50_ms": 0.7033,
+        "p99_ms": 1.1004,
+        "cpu_ms_per_query": 0.4029
+      },
+      "sum, 16 steps": {
+        "p50_ms": 0.8034,
+        "p99_ms": 1.2568,
+        "cpu_ms_per_query": 0.4992
+      }
+    },
+    "small victoria": {
+      "selector, instant": {
+        "p50_ms": 0.1749,
+        "p99_ms": 0.671,
+        "cpu_ms_per_query": 0.1615
+      },
+      "sum, instant": {
+        "p50_ms": 0.8192,
+        "p99_ms": 1.7233,
+        "cpu_ms_per_query": 0.8514
+      },
+      "sum, 16 steps": {
+        "p50_ms": 0.8531,
+        "p99_ms": 1.9945,
+        "cpu_ms_per_query": 0.9595
+      }
+    },
+    "dashboard before/tsdb": {
+      "selector, instant": {
+        "p50_ms": 0.2611,
+        "p99_ms": 0.8547,
+        "cpu_ms_per_query": 0.1908
+      },
+      "sum, instant": {
+        "p50_ms": 4.7642,
+        "p99_ms": 6.5864,
+        "cpu_ms_per_query": 4.2584
+      },
+      "sum, 1 h": {
+        "p50_ms": 38.7704,
+        "p99_ms": 59.669,
+        "cpu_ms_per_query": 40.8
+      },
+      "rate by group, 1 h": {
+        "p50_ms": 189.0711,
+        "p99_ms": 252.338,
+        "cpu_ms_per_query": 198.5
+      },
+      "rate per series, 1 h": {
+        "p50_ms": 108.6036,
+        "p99_ms": 161.3825,
+        "cpu_ms_per_query": 108.0
+      },
+      "max by group, 1 h": {
+        "p50_ms": 364.762,
+        "p99_ms": 668.9169,
+        "cpu_ms_per_query": 404.0
+      }
+    },
+    "dashboard after/tsdb": {
+      "selector, instant": {
+        "p50_ms": 0.2277,
+        "p99_ms": 0.7953,
+        "cpu_ms_per_query": 0.1714
+      },
+      "sum, instant": {
+        "p50_ms": 1.8969,
+        "p99_ms": 2.9602,
+        "cpu_ms_per_query": 2.0194
+      },
+      "sum, 1 h": {
+        "p50_ms": 5.8828,
+        "p99_ms": 7.9301,
+        "cpu_ms_per_query": 8.0588
+      },
+      "rate by group, 1 h": {
+        "p50_ms": 22.2996,
+        "p99_ms": 26.9516,
+        "cpu_ms_per_query": 36.1364
+      },
+      "rate per series, 1 h": {
+        "p50_ms": 11.8872,
+        "p99_ms": 16.2663,
+        "cpu_ms_per_query": 14.1333
+      },
+      "max by group, 1 h": {
+        "p50_ms": 22.5062,
+        "p99_ms": 26.8151,
+        "cpu_ms_per_query": 35.1111
+      }
+    },
+    "dashboard victoria": {
+      "selector, instant": {
+        "p50_ms": 0.1781,
+        "p99_ms": 0.6441,
+        "cpu_ms_per_query": 0.1647
+      },
+      "sum, instant": {
+        "p50_ms": 2.9595,
+        "p99_ms": 6.0386,
+        "cpu_ms_per_query": 4.0426
+      },
+      "sum, 1 h": {
+        "p50_ms": 4.5379,
+        "p99_ms": 8.4111,
+        "cpu_ms_per_query": 7.277
+      },
+      "rate by group, 1 h": {
+        "p50_ms": 16.9962,
+        "p99_ms": 25.3568,
+        "cpu_ms_per_query": 28.6207
+      },
+      "rate per series, 1 h": {
+        "p50_ms": 20.741,
+        "p99_ms": 28.8799,
+        "cpu_ms_per_query": 24.0816
+      },
+      "max by group, 1 h": {
+        "p50_ms": 19.0287,
+        "p99_ms": 26.3722,
+        "cpu_ms_per_query": 33.1373
+      }
+    }
+  }
+}

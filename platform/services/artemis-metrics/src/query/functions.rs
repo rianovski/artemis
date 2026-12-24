@@ -2,11 +2,16 @@
 //! `histogram_quantile`: instant transforms, `*_over_time` rollups, label
 //! rewriting, `absent`, `time()` and sorting.
 
+use std::ops::Range;
+
 use artemis_protocol::remote_write::Label;
 use promql_parser::{label::MatchOp, parser::Expr};
 
-use super::{Error, Evaluation, Output, Plan, Sample, charge, drop_metric, nanos, seconds};
-use crate::engine::{Point, Timestamp};
+use super::{
+    Dialect, Error, Evaluation, Output, Plan, Row, Sample, Samples, charge, drop_metric, nanos,
+    seconds, sweep::Leaf,
+};
+use crate::engine::Timestamp;
 
 const INSTANT: &[&str] = &[
     "abs",
@@ -227,7 +232,7 @@ impl Function {
             "timestamp" => {
                 let mut samples = match &self.args[0] {
                     Plan::Select(rows, None, timing) => {
-                        super::instant_samples(rows, timing, time, evaluation)?
+                        super::leaf_samples(Leaf::Latest(rows, *timing), time, evaluation)?
                             .into_iter()
                             .map(|(mut sample, at)| {
                                 sample.value = (nanos(at) / 1_000_000) as f64 / 1e3;
@@ -359,27 +364,20 @@ impl Function {
                 Vec::new()
             }));
         }
-        // MetricsQL's linear regression gives one sample a slope of 0;
-        // PromQL needs two.
-        let regression_points = if evaluation.dialect == super::Dialect::VictoriaMetrics {
-            1
-        } else {
-            2
+        let rollup = Rollup {
+            kind: Kind::parse(name).expect("listed range function"),
+            parameter: parameter.unwrap_or(f64::NAN),
         };
         let mut samples = Vec::with_capacity(rows.len());
-        for row in rows {
-            charge(&mut evaluation.work, row.points.len())?;
-            let Some(value) = rollup_value(
-                name,
-                &row.points,
-                parameter.unwrap_or(f64::NAN),
-                nanos(time),
-                regression_points,
-            ) else {
+        for row in rows.into_iter().map(Row::from) {
+            let all = 0..row.samples.len();
+            charge(&mut evaluation.work, all.len())?;
+            let Some(value) = rollup.value(&row.samples, all, nanos(time), evaluation.dialect)
+            else {
                 continue;
             };
             let mut labels = row.labels;
-            if !matches!(name, "last_over_time" | "default_rollup") {
+            if rollup.kind != Kind::Last {
                 drop_metric(&mut labels);
             }
             samples.push(Sample { labels, value });
@@ -412,19 +410,11 @@ fn set_label(labels: &mut Vec<Label>, name: &str, value: String) {
     }
 }
 
-fn value(point: &Point) -> f64 {
-    point.value.expect("stored value").as_f64()
-}
-
-fn time_ns(point: &Point) -> i128 {
-    nanos(point.timestamp.expect("stored time"))
-}
-
 /// Least-squares slope and intercept, x in seconds from `origin`
 /// (Prometheus' linearRegression, constant series included).
-fn regression(points: &[Point], origin: i128) -> (f64, f64) {
-    let first = value(&points[0]);
-    if points.iter().all(|point| value(point) == first) {
+fn regression(samples: &Samples, window: Range<usize>, origin: i128) -> (f64, f64) {
+    let first = samples.value(window.start);
+    if samples.values(window.clone()).all(|value| value == first) {
         return if first.is_infinite() {
             (f64::NAN, f64::NAN)
         } else {
@@ -432,9 +422,9 @@ fn regression(points: &[Point], origin: i128) -> (f64, f64) {
         };
     }
     let (mut n, mut sx, mut sy, mut sxy, mut sx2) = (0.0, 0.0, 0.0, 0.0, 0.0);
-    for point in points {
-        let x = ((time_ns(point) - origin) / 1_000_000) as f64 / 1e3;
-        let y = value(point);
+    for index in window {
+        let x = ((samples.at(index) - origin) / 1_000_000) as f64 / 1e3;
+        let y = samples.value(index);
         n += 1.0;
         sx += x;
         sy += y;
@@ -463,59 +453,149 @@ pub(super) fn quantile(fraction: f64, mut values: Vec<f64>) -> f64 {
     values[lower] * (1.0 - weight) + values[upper] * weight
 }
 
-fn rollup_value(
-    name: &str,
-    points: &[Point],
+/// A function of the samples in a window.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Last,
+    LastTime,
+    FirstTime,
+    Count,
+    Present,
+    Sum,
+    Avg,
+    Min,
+    Max,
+    Stddev,
+    Stdvar,
+    Quantile,
+    Changes,
+    Deriv,
+    PredictLinear,
+}
+
+impl Kind {
+    /// `absent_over_time` is not one: it answers for all series at once.
+    fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "last_over_time" | "default_rollup" => Self::Last,
+            "tlast_over_time" => Self::LastTime,
+            "tfirst_over_time" => Self::FirstTime,
+            "count_over_time" => Self::Count,
+            "present_over_time" => Self::Present,
+            "sum_over_time" => Self::Sum,
+            "avg_over_time" => Self::Avg,
+            "min_over_time" => Self::Min,
+            "max_over_time" => Self::Max,
+            "stddev_over_time" => Self::Stddev,
+            "stdvar_over_time" => Self::Stdvar,
+            "quantile_over_time" => Self::Quantile,
+            "changes" => Self::Changes,
+            "deriv" => Self::Deriv,
+            "predict_linear" => Self::PredictLinear,
+            _ => return None,
+        })
+    }
+}
+
+/// A [`Kind`] with its scalar parameter, if it has one.
+#[derive(Clone, Copy)]
+pub(super) struct Rollup {
+    kind: Kind,
     parameter: f64,
-    at: i128,
-    regression_points: usize,
-) -> Option<f64> {
-    let count = points.len() as f64;
-    let values = || points.iter().map(value);
-    Some(match name {
-        "last_over_time" | "default_rollup" => value(points.last()?),
-        "tlast_over_time" => (time_ns(points.last()?) / 1_000_000) as f64 / 1e3,
-        "tfirst_over_time" => (time_ns(points.first()?) / 1_000_000) as f64 / 1e3,
-        "count_over_time" => count,
-        "present_over_time" => 1.0,
-        "sum_over_time" => values().sum(),
-        "avg_over_time" => values().sum::<f64>() / count,
-        "min_over_time" => values().fold(
-            f64::NAN,
-            |min, v| if min.is_nan() || v < min { v } else { min },
-        ),
-        "max_over_time" => values().fold(
-            f64::NAN,
-            |max, v| if max.is_nan() || v > max { v } else { max },
-        ),
-        "stddev_over_time" | "stdvar_over_time" => {
-            let (mut n, mut mean, mut aux) = (0.0, 0.0, 0.0);
-            for v in values() {
-                n += 1.0;
-                let delta = v - mean;
-                mean += delta / n;
-                aux += delta * (v - mean);
+}
+
+impl Rollup {
+    /// `name` over a range selector as a [`Plan::Rollup`]; gives `args` back
+    /// when it is another function, or its window or parameter has to be
+    /// evaluated at each step.
+    pub(super) fn plan(name: &str, mut args: Vec<Plan>) -> Result<Plan, Vec<Plan>> {
+        let Some(kind) = Kind::parse(name) else {
+            return Err(args);
+        };
+        let parameter = match (kind, &args[..]) {
+            (Kind::Quantile, [Plan::Scalar(parameter), Plan::Select(_, Some(_), _)])
+            | (Kind::PredictLinear, [Plan::Select(_, Some(_), _), Plan::Scalar(parameter)]) => {
+                *parameter
             }
-            let variance = aux / n;
-            if name == "stddev_over_time" {
-                variance.sqrt()
-            } else {
-                variance
+            (_, [Plan::Select(_, Some(_), _)]) => f64::NAN,
+            _ => return Err(args),
+        };
+        let matrix = args.swap_remove(usize::from(kind == Kind::Quantile));
+        let Plan::Select(mut rows, Some(range), timing) = matrix else {
+            unreachable!("matched a range selector");
+        };
+        for row in &mut rows {
+            row.samples.retain_real();
+            if kind != Kind::Last {
+                drop_metric(&mut row.labels);
             }
         }
-        "quantile_over_time" => quantile(parameter, values().collect()),
-        "changes" => values()
-            .collect::<Vec<_>>()
-            .windows(2)
-            .filter(|pair| pair[0] != pair[1] && !(pair[0].is_nan() && pair[1].is_nan()))
-            .count() as f64,
-        "deriv" if points.len() >= regression_points.max(1) => {
-            regression(points, time_ns(&points[0])).0
+        Ok(Plan::Rollup(Self { kind, parameter }, range, rows, timing))
+    }
+
+    /// The function's value over the samples of `window`, which has some,
+    /// evaluated at `at`.
+    pub(super) fn value(
+        &self,
+        samples: &Samples,
+        window: Range<usize>,
+        at: i128,
+        dialect: Dialect,
+    ) -> Option<f64> {
+        if window.is_empty() {
+            return None;
         }
-        "predict_linear" if points.len() >= regression_points.max(1) => {
-            let (slope, intercept) = regression(points, at);
-            intercept + slope * parameter
-        }
-        _ => return None,
-    })
+        let count = window.len() as f64;
+        let values = || samples.values(window.clone());
+        let seconds_at = |index| (samples.at(index) / 1_000_000) as f64 / 1e3;
+        // MetricsQL's linear regression gives one sample a slope of 0;
+        // PromQL needs two.
+        let regresses = dialect == Dialect::VictoriaMetrics || window.len() >= 2;
+        Some(match self.kind {
+            Kind::Last => samples.value(window.end - 1),
+            Kind::LastTime => seconds_at(window.end - 1),
+            Kind::FirstTime => seconds_at(window.start),
+            Kind::Count => count,
+            Kind::Present => 1.0,
+            Kind::Sum => values().sum(),
+            Kind::Avg => values().sum::<f64>() / count,
+            Kind::Min => values().fold(
+                f64::NAN,
+                |min, v| if min.is_nan() || v < min { v } else { min },
+            ),
+            Kind::Max => values().fold(
+                f64::NAN,
+                |max, v| if max.is_nan() || v > max { v } else { max },
+            ),
+            Kind::Stddev | Kind::Stdvar => {
+                let (mut n, mut mean, mut aux) = (0.0, 0.0, 0.0);
+                for v in values() {
+                    n += 1.0;
+                    let delta = v - mean;
+                    mean += delta / n;
+                    aux += delta * (v - mean);
+                }
+                let variance: f64 = aux / n;
+                if self.kind == Kind::Stddev {
+                    variance.sqrt()
+                } else {
+                    variance
+                }
+            }
+            Kind::Quantile => quantile(self.parameter, values().collect()),
+            Kind::Changes => values()
+                .zip(values().skip(1))
+                .filter(|(a, b)| a != b && !(a.is_nan() && b.is_nan()))
+                .count() as f64,
+            Kind::Deriv if regresses => {
+                let origin = samples.at(window.start);
+                regression(samples, window, origin).0
+            }
+            Kind::PredictLinear if regresses => {
+                let (slope, intercept) = regression(samples, window, at);
+                intercept + slope * self.parameter
+            }
+            Kind::Deriv | Kind::PredictLinear => return None,
+        })
+    }
 }

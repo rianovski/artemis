@@ -66,6 +66,11 @@ acknowledged point after SIGKILL. Raw CPU/RSS/I/O/storage/recovery/maintenance d
 source archives and limitations are preserved. These bounded sequential workloads
 do not prove maximum throughput or a general Artemis performance advantage.
 
+A [query latency run](benchmarks/results/phase3-queries-linux-x86_64-20261224/README.md)
+measures the deployed mode (TSDB store, VictoriaMetrics dialect) with one-hour
+dashboard queries over 8,000 series, before and after a rewrite of the query
+path, against VictoriaMetrics v1.155.0.
+
 A [Phase 3 codec experiment](benchmarks/results/phase3-codecs-linux-arm64-20261104/README.md)
 now measures raw/LZ4/Zstandard encoding/decoding and payload sizes in five
 independent Linux arm64 processes. It is a checkpoint payload microbenchmark,

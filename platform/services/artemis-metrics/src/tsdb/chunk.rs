@@ -51,19 +51,52 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
+    /// The next 64 bits, left-aligned; those past the end are zero. Only the
+    /// first 57 or more are valid when `bit` is not on a byte boundary.
+    #[inline]
+    fn peek(&self) -> u64 {
+        let at = self.bit / 8;
+        let word = match self.bytes.get(at..at + 8) {
+            Some(bytes) => u64::from_be_bytes(bytes.try_into().expect("eight bytes")),
+            None => {
+                let mut bytes = [0u8; 8];
+                let rest = self.bytes.get(at..).unwrap_or_default();
+                bytes[..rest.len()].copy_from_slice(rest);
+                u64::from_be_bytes(bytes)
+            }
+        };
+        word << (self.bit % 8)
+    }
+
+    /// Moves past `bits`, or fails when the bytes end before them.
+    #[inline]
+    fn skip(&mut self, bits: usize) -> Option<()> {
+        let bit = self.bit + bits;
+        (bit <= self.bytes.len() * 8).then(|| self.bit = bit)
+    }
+
+    #[inline]
     fn bit(&mut self) -> Option<bool> {
-        let byte = *self.bytes.get(self.bit / 8)?;
-        let value = byte & (0x80 >> (self.bit % 8)) != 0;
-        self.bit += 1;
+        let value = self.peek() >> 63 != 0;
+        self.skip(1)?;
         Some(value)
     }
 
+    #[inline]
     fn read(&mut self, bits: u8) -> Option<u64> {
-        let mut value = 0u64;
-        for _ in 0..bits {
-            value = (value << 1) | u64::from(self.bit()?);
+        match bits {
+            0 => Some(0),
+            1..=57 => {
+                let value = self.peek() >> (64 - bits);
+                self.skip(usize::from(bits))?;
+                Some(value)
+            }
+            _ => {
+                let high = self.read(32)?;
+                let low = bits - 32;
+                Some(high << low | self.read(low)?)
+            }
         }
-        Some(value)
     }
 
     fn uvarint(&mut self) -> Option<u64> {
@@ -254,6 +287,151 @@ impl<'a> Iter<'a> {
         }
     }
 
+    /// Appends the samples in `[start, end]` to `out`, given that the chunk
+    /// holds none outside `[min, max]`.
+    pub fn read_into(
+        mut self,
+        (min, max): (i64, i64),
+        (start, end): (i64, i64),
+        out: &mut Vec<(i64, f64)>,
+    ) {
+        if start <= min && max <= end {
+            out.reserve(usize::from(self.remaining));
+            self.each(|t, v| out.push((t, v)));
+        } else {
+            self.each(|t, v| {
+                if (start..=end).contains(&t) {
+                    out.push((t, v));
+                }
+            });
+        }
+    }
+
+    /// Hands every sample left to `take`, as iterating does. Most of a range
+    /// query's time went to decoding, so the bulk of a chunk is read with its
+    /// state in locals and no end-of-bytes check for each field.
+    #[inline]
+    fn each(&mut self, mut take: impl FnMut(i64, f64)) {
+        // The first two samples are written differently.
+        while self.read < 2 {
+            let Some((t, v)) = self.next() else {
+                return;
+            };
+            take(t, v);
+        }
+        let bytes = self.reader.bytes;
+        if !self.bulk(bytes, bytes.len() * 8, &mut take) || self.remaining == 0 {
+            return;
+        }
+        // Too near the end for whole loads: go on in a padded copy.
+        let start = (self.reader.bit / 8).min(bytes.len());
+        let rest = &bytes[start..];
+        let mut padded = [0u8; 80];
+        let Some(copy) = padded.get_mut(..rest.len()) else {
+            return;
+        };
+        copy.copy_from_slice(rest);
+        self.reader.bit -= start * 8;
+        self.bulk(&padded, rest.len() * 8, &mut take);
+    }
+
+    /// Decodes from `bytes` while a whole sample can be loaded from them.
+    /// False once a sample does not end within `limit` bits.
+    #[inline]
+    fn bulk(&mut self, bytes: &[u8], limit: usize, take: &mut impl FnMut(i64, f64)) -> bool {
+        let load = |bit: usize| -> Option<u64> {
+            let word = bytes.get(bit / 8..bit / 8 + 8)?;
+            Some(u64::from_be_bytes(word.try_into().ok()?) << (bit % 8))
+        };
+        // Up to 64 bits, of which one load gives 57.
+        let wide = |bit: usize, bits: u32| -> Option<u64> {
+            Some(match bits {
+                0 => 0,
+                1..=57 => load(bit)? >> (64 - bits),
+                _ => {
+                    let low = bits - 32;
+                    load(bit)? >> 32 << low | load(bit + 32)? >> (64 - low)
+                }
+            })
+        };
+        let (mut bit, mut t, mut delta, mut v) = (self.reader.bit, self.t, self.delta, self.v);
+        let (mut leading, mut trailing) = (u32::from(self.leading), u32::from(self.trailing));
+        let mut remaining = self.remaining;
+        // A sample is at most 145 bits, the last of them loaded with up to
+        // eight bytes.
+        while remaining > 0 && bit / 8 + 32 <= bytes.len() {
+            let Some(mut word) = load(bit) else {
+                break;
+            };
+            // At most 24 of the 57 bits go to the usual timestamps.
+            let mut used = 1;
+            if word >> 63 != 0 {
+                let prefix = word.leading_ones().min(4);
+                let dod = if prefix < 4 {
+                    let bits = u32::from(BUCKETS[prefix as usize - 1].2);
+                    let raw = (word << (prefix + 1) >> (64 - bits)) as i64;
+                    used = prefix + 1 + bits;
+                    // Sign-extend from `bits`.
+                    if raw > (1 << (bits - 1)) {
+                        raw - (1 << bits)
+                    } else {
+                        raw
+                    }
+                } else {
+                    let Some(raw) = wide(bit + 4, 64) else {
+                        break;
+                    };
+                    bit += 68;
+                    used = 0;
+                    word = load(bit).unwrap_or_default();
+                    raw as i64
+                };
+                delta = delta.wrapping_add(dod);
+            }
+            word <<= used;
+            bit += used as usize;
+            t += delta;
+            if word >> 63 == 0 {
+                bit += 1;
+            } else {
+                if word >> 62 == 0b10 {
+                    bit += 2;
+                } else {
+                    // 13 bits: two of prefix, the leading zeros and the
+                    // significant bits, 64 written as 0.
+                    leading = (word >> 57) as u32 & 0x1f;
+                    let significant = match (word >> 51) as u32 & 0x3f {
+                        0 => 64,
+                        bits => bits,
+                    };
+                    if leading + significant > 64 {
+                        // Damaged bytes; no chunk is written so.
+                        return false;
+                    }
+                    trailing = 64 - leading - significant;
+                    bit += 13;
+                }
+                let significant = 64 - leading - trailing;
+                let Some(xor) = wide(bit, significant) else {
+                    break;
+                };
+                v ^= xor << trailing;
+                bit += significant as usize;
+            }
+            if bit > limit {
+                return false;
+            }
+            remaining -= 1;
+            take(t, f64::from_bits(v));
+        }
+        self.reader.bit = bit;
+        (self.t, self.delta, self.v) = (t, delta, v);
+        (self.leading, self.trailing) = (leading as u8, trailing as u8);
+        self.remaining = remaining;
+        true
+    }
+
+    #[inline]
     fn value(&mut self) -> Option<()> {
         if !self.reader.bit()? {
             return Some(());
@@ -271,6 +449,7 @@ impl<'a> Iter<'a> {
         Some(())
     }
 
+    #[inline]
     fn step(&mut self) -> Option<(i64, f64)> {
         match self.read {
             0 => {
@@ -283,10 +462,8 @@ impl<'a> Iter<'a> {
                 self.value()?;
             }
             _ => {
-                let mut prefix = 0u8;
-                while prefix < 4 && self.reader.bit()? {
-                    prefix += 1;
-                }
+                let prefix = self.reader.peek().leading_ones().min(4) as u8;
+                self.reader.skip(usize::from(prefix.min(3)) + 1)?;
                 let dod = match prefix {
                     0 => 0,
                     4 => self.reader.read(64)? as i64,
@@ -325,11 +502,70 @@ impl Iterator for Iter<'_> {
         }
         sample
     }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (0, Some(usize::from(self.remaining)))
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use proptest::strategy::Strategy as _;
+
     use super::*;
+
+    /// What `read_into` gives for a whole chunk.
+    fn bulk(bytes: &[u8], count: u16) -> Vec<(i64, u64)> {
+        let (mut out, all) = (Vec::new(), (i64::MIN, i64::MAX));
+        Iter::new(bytes, count).read_into(all, all, &mut out);
+        out.into_iter().map(|(t, v)| (t, v.to_bits())).collect()
+    }
+
+    fn one_by_one(bytes: &[u8], count: u16) -> Vec<(i64, u64)> {
+        Iter::new(bytes, count)
+            .map(|(t, v)| (t, v.to_bits()))
+            .collect()
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn bulk_reads_are_the_iterator(
+            samples in proptest::collection::vec(
+                (
+                    proptest::prop_oneof![
+                        4 => proptest::strategy::Just(15_000i64),
+                        3 => 14_900..15_100i64,
+                        2 => 1..600_000i64,
+                        1 => 1..(1i64 << 45),
+                    ],
+                    proptest::prop_oneof![
+                        3 => (0..5_000i64).prop_map(|v| (v as f64).to_bits()),
+                        2 => (0..5_000i64).prop_map(|v| (v as f64 / 7.0).to_bits()),
+                        1 => proptest::num::u64::ANY,
+                    ],
+                ),
+                0..130,
+            ),
+            cut in 0..64usize,
+        ) {
+            let mut chunk = Chunk::new();
+            let mut t = -1_000_000;
+            for (delta, value) in samples {
+                t += delta;
+                chunk.append(t, f64::from_bits(value));
+            }
+            proptest::prop_assert_eq!(
+                bulk(chunk.bytes(), chunk.len()),
+                one_by_one(chunk.bytes(), chunk.len())
+            );
+            // Bytes that end early give the same samples before they do.
+            let bytes = &chunk.bytes()[..chunk.bytes().len().saturating_sub(cut)];
+            proptest::prop_assert_eq!(
+                bulk(bytes, chunk.len()),
+                one_by_one(bytes, chunk.len())
+            );
+        }
+    }
 
     fn roundtrip(samples: &[(i64, f64)]) -> Chunk {
         let mut chunk = Chunk::new();

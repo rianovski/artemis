@@ -42,6 +42,39 @@ impl Windows {
         self.step_ms > 0 && self.range_ms > 0 && self.first_ms <= self.last_ms
     }
 
+    /// The window edges (`t`, and `t - range`) in `[lo, hi]`, in order and
+    /// each once; none when either kind has more than [`MAX_EXTREMA_EDGES`].
+    fn edges(&self, lo: i64, hi: i64) -> Option<impl Iterator<Item = i64>> {
+        let ends = self.indices(lo, hi, 0);
+        let starts = self.indices(lo, hi, -self.range_ms);
+        if [&ends, &starts]
+            .iter()
+            .any(|indices| indices.end - indices.start > MAX_EXTREMA_EDGES)
+        {
+            return None;
+        }
+        let Self {
+            first_ms,
+            step_ms,
+            range_ms,
+            ..
+        } = *self;
+        let mut ends = ends.map(move |k| first_ms + k * step_ms).peekable();
+        let mut starts = starts
+            .map(move |k| first_ms + k * step_ms - range_ms)
+            .peekable();
+        Some(std::iter::from_fn(move || {
+            let next = match (ends.peek(), starts.peek()) {
+                (Some(end), Some(start)) => *end.min(start),
+                (Some(edge), None) | (None, Some(edge)) => *edge,
+                (None, None) => return None,
+            };
+            ends.next_if_eq(&next);
+            starts.next_if_eq(&next);
+            Some(next)
+        }))
+    }
+
     /// Evaluation indices `k` whose time `first + k·step + shift` lies in
     /// `[lo, hi]`.
     fn indices(&self, lo: i64, hi: i64, shift: i64) -> std::ops::Range<i64> {
@@ -97,6 +130,18 @@ impl Cut {
     }
 }
 
+/// How many of time-sorted `samples` are at or before `time`, given that the
+/// first `from` are: window edges are walked in order and lie close together.
+fn seek(samples: &[(i64, f64)], mut from: usize, time: i64) -> usize {
+    for _ in 0..8 {
+        match samples.get(from) {
+            Some((t, _)) if *t <= time => from += 1,
+            _ => return from,
+        }
+    }
+    from + samples[from..].partition_point(|(t, _)| *t <= time)
+}
+
 /// Most evaluations whose cells an extrema cut walks; beyond, it keeps all.
 const MAX_EXTREMA_EDGES: i64 = 100_000;
 
@@ -110,16 +155,9 @@ pub fn cut_extrema(samples: &mut Vec<(i64, f64)>, windows: &Windows) {
         return;
     }
     let (lo, hi) = (samples[0].0, samples[n - 1].0);
-    let mut edges = Vec::new();
-    for shift in [0, -windows.range_ms] {
-        let indices = windows.indices(lo, hi, shift);
-        if indices.end - indices.start > MAX_EXTREMA_EDGES {
-            return;
-        }
-        edges.extend(indices.map(|k| windows.first_ms + k * windows.step_ms + shift));
-    }
-    edges.sort_unstable();
-    edges.dedup();
+    let Some(edges) = windows.edges(lo, hi) else {
+        return;
+    };
     let mut keep = vec![false; n];
     // Cells are `(edge[i-1], edge[i]]`, plus the open ends before the first
     // edge and after the last.
@@ -141,7 +179,7 @@ pub fn cut_extrema(samples: &mut Vec<(i64, f64)>, windows: &Windows) {
         keep[min] = true;
     };
     for edge in edges {
-        let end = start + samples[start..].partition_point(|(t, _)| *t <= edge);
+        let end = seek(samples, start, edge);
         close(start, end, &mut keep);
         start = end;
     }
@@ -167,16 +205,9 @@ pub fn cut_edges(samples: &mut Vec<(i64, f64)>, windows: &Windows) {
         return;
     }
     let (lo, hi) = (samples[0].0, samples[n - 1].0);
-    let mut edges = Vec::new();
-    for shift in [0, -windows.range_ms] {
-        let indices = windows.indices(lo, hi, shift);
-        if indices.end - indices.start > MAX_EXTREMA_EDGES {
-            return;
-        }
-        edges.extend(indices.map(|k| windows.first_ms + k * windows.step_ms + shift));
-    }
-    edges.sort_unstable();
-    edges.dedup();
+    let Some(edges) = windows.edges(lo, hi) else {
+        return;
+    };
     let real = |index: &usize| samples[*index].1.to_bits() != STALE_NAN_BITS;
     let mut keep = vec![false; n];
     let mut close = |from: usize, to: usize| {
@@ -189,7 +220,7 @@ pub fn cut_edges(samples: &mut Vec<(i64, f64)>, windows: &Windows) {
     };
     let mut start = 0;
     for edge in edges {
-        let end = start + samples[start..].partition_point(|(t, _)| *t <= edge);
+        let end = seek(samples, start, edge);
         close(start, end);
         start = end;
     }
@@ -224,9 +255,9 @@ pub fn cut_latest(samples: &mut Vec<(i64, f64)>, windows: &Windows) {
     // pick may hold two older samples the whole's pick does not.
     keep[..HEAD + 2].iter_mut().for_each(|k| *k = true);
     keep[n - 1] = true;
+    let mut after = 0;
     for k in indices {
-        let time = windows.first_ms + k * windows.step_ms;
-        let after = samples.partition_point(|(t, _)| *t <= time);
+        after = seek(samples, after, windows.first_ms + k * windows.step_ms);
         if let Some(index) = after.checked_sub(1) {
             keep[index] = true;
         }
@@ -239,25 +270,33 @@ pub fn cut_latest(samples: &mut Vec<(i64, f64)>, windows: &Windows) {
 }
 
 /// Cuts time-sorted `samples` to what the counter functions read over
-/// `windows`: the first samples, every staleness marker, both samples of
-/// every drop, the two last samples, and two samples on each side of every
-/// window edge. Cutting parts of a series that do not overlap in time and
+/// `windows`: the first samples, every NaN (staleness markers included), both
+/// samples of every drop, the two last samples, and two samples on each side
+/// of every window edge. Those functions skip staleness markers, so a marker
+/// is not one of the two. Cutting parts of a series that do not overlap in time and
 /// then cutting their concatenation keeps what cutting it whole keeps.
 pub fn cut(samples: &mut Vec<(i64, f64)>, windows: &Windows) {
     let n = samples.len();
     if n <= SHORT || !windows.valid() {
         return;
     }
+    let (lo, hi) = (samples[0].0, samples[n - 1].0);
+    // Edges so close together that nearly every sample is next to one.
+    if windows
+        .edges(lo, hi)
+        .is_some_and(|edges| edges.take(n).count() * 4 + HEAD >= n)
+    {
+        return;
+    }
     let mut keep = vec![false; n];
-    keep[..HEAD].iter_mut().for_each(|k| *k = true);
-    keep[n - 2] = true;
-    keep[n - 1] = true;
+    let mut real = Vec::with_capacity(n);
     let mut previous: Option<usize> = None;
     for (index, (_, value)) in samples.iter().enumerate() {
+        keep[index] = value.is_nan();
         if value.to_bits() == STALE_NAN_BITS {
-            keep[index] = true;
             continue;
         }
+        real.push(index);
         if let Some(p) = previous
             && *value < samples[p].1
         {
@@ -266,16 +305,22 @@ pub fn cut(samples: &mut Vec<(i64, f64)>, windows: &Windows) {
         }
         previous = Some(index);
     }
-    let (lo, hi) = (samples[0].0, samples[n - 1].0);
-    let mut edge = |time: i64| {
-        let after = samples.partition_point(|(t, _)| *t <= time);
-        keep[after.saturating_sub(2)..(after + 2).min(n)]
-            .iter_mut()
-            .for_each(|k| *k = true);
-    };
+    for index in real.iter().take(HEAD).chain(real.iter().rev().take(2)) {
+        keep[*index] = true;
+    }
     for shift in [0, -windows.range_ms] {
+        // Samples, and real ones, at or before the edge.
+        let (mut after, mut passed) = (0, 0);
         for k in windows.indices(lo, hi, shift) {
-            edge(windows.first_ms + k * windows.step_ms + shift);
+            after = seek(
+                samples,
+                after,
+                windows.first_ms + k * windows.step_ms + shift,
+            );
+            passed += real[passed..].partition_point(|index| *index < after);
+            for index in &real[passed.saturating_sub(2)..(passed + 2).min(real.len())] {
+                keep[*index] = true;
+            }
         }
     }
     let mut index = 0;
@@ -381,6 +426,48 @@ mod tests {
                 t += windows.step_ms;
             }
         }
+    }
+
+    #[test]
+    fn counter_cuts_look_past_staleness_markers_and_keep_nan() {
+        let marker = f64::from_bits(STALE_NAN_BITS);
+        let windows = Windows {
+            first_ms: 1_000_000,
+            last_ms: 9_000_000,
+            step_ms: 1_000_000,
+            range_ms: 3_600_000,
+        };
+        let mut full: Vec<(i64, f64)> = (0..1_000).map(|i| (i * 10_000, i as f64)).collect();
+        // Markers right before an edge, and among the first and last samples.
+        for index in [3, 4, 599, 600, 998, 999] {
+            full[index].1 = marker;
+        }
+        full[450].1 = f64::NAN;
+        let real = |samples: &[(i64, f64)]| -> Vec<(i64, u64)> {
+            samples
+                .iter()
+                .filter(|(_, v)| v.to_bits() != STALE_NAN_BITS)
+                .map(|(t, v)| (*t, v.to_bits()))
+                .collect()
+        };
+        let mut thin = full.clone();
+        cut(&mut thin, &windows);
+        assert!(thin.len() < 200, "{}", thin.len());
+        let (full, thin) = (real(&full), real(&thin));
+        assert_eq!(full[..HEAD], thin[..HEAD]);
+        assert!(thin.contains(&(4_500_000, f64::NAN.to_bits())));
+        for edge in (1_000_000..=9_000_000).step_by(1_000_000) {
+            for edge in [edge, edge - windows.range_ms] {
+                let near = |samples: &[(i64, u64)]| {
+                    let after = samples.partition_point(|(t, _)| *t <= edge);
+                    samples[after.saturating_sub(2)..(after + 2).min(samples.len())].to_vec()
+                };
+                if edge >= 0 {
+                    assert_eq!(near(&full), near(&thin), "{edge}");
+                }
+            }
+        }
+        assert_eq!(full[full.len() - 2..], thin[thin.len() - 2..]);
     }
 
     #[test]

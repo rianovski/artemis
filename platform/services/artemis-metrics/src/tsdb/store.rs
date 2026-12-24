@@ -1354,7 +1354,7 @@ impl Store {
         };
         let ms = |t: Timestamp| t.millis + i64::from(t.sub_millis_ns > 0);
         let (lo, hi) = (ms(low), end.millis);
-        let mut memory: BTreeMap<Vec<Label>, BTreeMap<i64, f64>> = BTreeMap::new();
+        let mut memory = Rows::new();
         let mut blocks = Vec::new();
         if lo <= hi {
             blocks = tenant
@@ -1363,30 +1363,23 @@ impl Store {
                 .filter(|b| b.meta().max_time >= lo && b.meta().min_time <= hi)
                 .cloned()
                 .collect();
-            for id in tenant.ooo.matching(matchers) {
-                let samples = tenant.ooo.samples_in(id, lo, hi);
-                if !samples.is_empty() {
-                    memory
-                        .entry(tenant.ooo.labels(id))
-                        .or_default()
-                        .extend(samples);
-                }
-            }
-            for id in tenant.head.matching(matchers) {
-                let samples = match first_evaluation {
-                    Some((first, keep)) => {
-                        tenant
-                            .head
-                            .latest_samples_in(id, (lo, hi), first.millis, keep)
-                    }
-                    None => tenant.head.samples_in(id, lo, hi),
-                };
-                if !samples.is_empty() {
-                    memory
-                        .entry(tenant.head.labels(id))
-                        .or_default()
-                        .extend(samples);
-                }
+            let head = &tenant.head;
+            memory = head_rows(
+                head,
+                &head.matching(matchers),
+                |id| match first_evaluation {
+                    Some((first, keep)) => head.latest_samples_in(id, (lo, hi), first.millis, keep),
+                    None => head.samples_in(id, lo, hi),
+                },
+            );
+            let ooo = &tenant.ooo;
+            for (labels, mut samples) in head_rows(ooo, &ooo.matching(matchers), |id| {
+                ooo.samples_in(id, lo, hi)
+            }) {
+                let held = memory.entry(labels).or_default();
+                // The head wins a timestamp both hold.
+                overlay(&mut samples, std::mem::take(held));
+                *held = samples;
             }
         }
         Ok(Selection {
@@ -1548,6 +1541,80 @@ impl Store {
     }
 }
 
+/// Selected samples by label set, each series' in strictly increasing time.
+type Rows = BTreeMap<Vec<Label>, Vec<(i64, f64)>>;
+
+/// Samples worth a thread of their own when read from memory.
+const PARALLEL_SAMPLES: usize = 32_768;
+
+/// The labels and samples (`read`) of the series `ids` of a head, without
+/// those that have none.
+fn head_rows(
+    head: &super::head::Head,
+    ids: &[u32],
+    read: impl Fn(u32) -> Vec<(i64, f64)> + Sync,
+) -> Rows {
+    let average = head.samples() as usize / head.series_count().max(1);
+    let parts = crate::parallel::ranges(
+        ids.len(),
+        ids.len() * average.max(16),
+        PARALLEL_SAMPLES,
+        |range| {
+            let mut rows = ids[range]
+                .iter()
+                .filter_map(|id| {
+                    let samples = read(*id);
+                    (!samples.is_empty()).then(|| (head.labels(*id), samples))
+                })
+                .collect::<Vec<_>>();
+            rows.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
+            rows
+        },
+    );
+    // Built from the whole list, which merges the sorted parts.
+    parts.into_iter().flatten().collect()
+}
+
+/// Puts `newer` over `samples`, both in strictly increasing time: `newer`
+/// wins a timestamp both hold. Parts seldom overlap, so most calls append.
+fn overlay(samples: &mut Vec<(i64, f64)>, mut newer: Vec<(i64, f64)>) {
+    let (Some(last), Some(first)) = (samples.last(), newer.first()) else {
+        if samples.is_empty() {
+            *samples = newer;
+        }
+        return;
+    };
+    if last.0 < first.0 {
+        samples.append(&mut newer);
+        return;
+    }
+    if newer[newer.len() - 1].0 < samples[0].0 {
+        newer.append(samples);
+        *samples = newer;
+        return;
+    }
+    let mut merged = Vec::with_capacity(samples.len() + newer.len());
+    let mut older = samples.iter().copied().peekable();
+    for sample in newer {
+        while let Some(earlier) = older.next_if(|(t, _)| *t < sample.0) {
+            merged.push(earlier);
+        }
+        older.next_if(|(t, _)| *t == sample.0);
+        merged.push(sample);
+    }
+    merged.extend(older);
+    *samples = merged;
+}
+
+/// Puts samples read from chunks that overlap in time in order, the last
+/// read of a timestamp kept.
+fn in_order(samples: &mut Vec<(i64, f64)>) {
+    if samples.windows(2).any(|pair| pair[0].0 >= pair[1].0) {
+        let ordered: BTreeMap<i64, f64> = samples.drain(..).collect();
+        samples.extend(ordered);
+    }
+}
+
 /// Blocks one selection reads at once.
 const PARALLEL_BLOCK_READS: usize = 4;
 
@@ -1577,6 +1644,7 @@ fn read_block(
             }
             None => block.samples(&metas, lo, hi).map_err(storage)?,
         };
+        in_order(&mut samples);
         if let Some((split, keep)) = latest {
             latest_samples(&mut samples, split, keep);
         }
@@ -1689,7 +1757,7 @@ pub(crate) fn latest_samples(samples: &mut Vec<(i64, f64)>, split: i64, keep: us
 pub struct Selection {
     matchers: Vec<Matcher>,
     blocks: Vec<Arc<Block>>,
-    memory: BTreeMap<Vec<Label>, BTreeMap<i64, f64>>,
+    memory: Rows,
     range: (i64, i64),
     limits: (usize, usize, usize),
     first_evaluation: Option<(Timestamp, usize)>,
@@ -1699,10 +1767,31 @@ pub struct Selection {
 
 impl Selection {
     pub fn run(self) -> Result<Vec<Series>, EngineError> {
+        let rows = self.run_samples()?;
+        let samples = rows.iter().map(|(_, samples)| samples.len()).sum();
+        Ok(crate::parallel::map(
+            rows,
+            samples,
+            PARALLEL_SAMPLES,
+            |(labels, samples)| Series {
+                labels,
+                points: samples
+                    .into_iter()
+                    .map(|(t, v)| {
+                        Point::new(Timestamp::milliseconds(t), Value::FloatBits(v.to_bits()))
+                    })
+                    .collect(),
+            },
+        ))
+    }
+
+    /// [`Self::run`], with each series' samples in milliseconds.
+    #[allow(clippy::type_complexity)]
+    pub fn run_samples(self) -> Result<Vec<(Vec<Label>, Vec<(i64, f64)>)>, EngineError> {
         let Self {
             matchers,
             blocks,
-            memory,
+            mut memory,
             range: (lo, hi),
             limits: (max_series, max_points, max_bytes),
             first_evaluation,
@@ -1714,17 +1803,11 @@ impl Selection {
         // charged: a 24 h window of dense span series otherwise charged every
         // sample and was refused (2026-12-02).
         let latest = first_evaluation.map(|(first, keep)| (first.millis, keep));
-        let memory: BTreeMap<Vec<Label>, BTreeMap<i64, f64>> = match latest {
-            Some((split, keep)) => memory
-                .into_iter()
-                .map(|(labels, samples)| {
-                    let mut samples: Vec<(i64, f64)> = samples.into_iter().collect();
-                    latest_samples(&mut samples, split, keep);
-                    (labels, samples.into_iter().collect())
-                })
-                .collect(),
-            None => memory,
-        };
+        if let Some((split, keep)) = latest {
+            for samples in memory.values_mut() {
+                latest_samples(samples, split, keep);
+            }
+        }
         // The budget is charged as blocks are read, as the result is charged
         // below: a select past it stops before it holds all it found.
         let budget = std::sync::atomic::AtomicUsize::new(
@@ -1742,7 +1825,7 @@ impl Selection {
         // again below either way.
         let memory_from = memory
             .values()
-            .filter_map(|samples| samples.keys().next().copied())
+            .filter_map(|samples| samples.first().map(|(t, _)| *t))
             .min()
             .unwrap_or(i64::MAX);
         let alone: Vec<bool> = blocks
@@ -1767,65 +1850,64 @@ impl Selection {
         // every other and no 7 d select was cut. Each series of such a block
         // is cut on its own when no other source holds it in the same time;
         // the chunk index says that without decoding a sample.
-        let only: Vec<Option<std::collections::HashSet<Vec<Label>>>> = if thin.is_some()
-            && alone.iter().any(|a| !a)
-        {
-            let mut spans: std::collections::HashMap<Vec<Label>, Vec<(usize, i64, i64)>> =
-                std::collections::HashMap::new();
-            for (labels, samples) in &memory {
-                if let (Some(a), Some(b)) = (samples.keys().next(), samples.keys().next_back()) {
-                    spans
-                        .entry(labels.clone())
-                        .or_default()
-                        .push((usize::MAX, *a, *b));
-                }
-            }
-            let matchers_ref = &matchers;
-            for (group_index, group) in blocks.chunks(PARALLEL_BLOCK_READS).enumerate() {
-                let read = std::thread::scope(|scope| {
-                    let workers: Vec<_> = group
-                        .iter()
-                        .map(|block| {
-                            scope.spawn(move || block_spans(block, matchers_ref, (lo, hi)))
-                        })
-                        .collect();
-                    workers
-                        .into_iter()
-                        .map(|w| {
-                            w.join()
-                                .unwrap_or(Err(EngineError::Unavailable("block read")))
-                        })
-                        .collect::<Vec<_>>()
-                });
-                for (offset, found) in read.into_iter().enumerate() {
-                    let source = group_index * PARALLEL_BLOCK_READS + offset;
-                    for (labels, (a, b)) in found? {
-                        spans.entry(labels).or_default().push((source, a, b));
+        let only: Vec<Option<std::collections::HashSet<Vec<Label>>>> =
+            if thin.is_some() && alone.iter().any(|a| !a) {
+                let mut spans: std::collections::HashMap<Vec<Label>, Vec<(usize, i64, i64)>> =
+                    std::collections::HashMap::new();
+                for (labels, samples) in &memory {
+                    if let (Some((a, _)), Some((b, _))) = (samples.first(), samples.last()) {
+                        spans
+                            .entry(labels.clone())
+                            .or_default()
+                            .push((usize::MAX, *a, *b));
                     }
                 }
-            }
-            let mut only: Vec<Option<std::collections::HashSet<Vec<Label>>>> = alone
-                .iter()
-                .map(|a| (!a).then(std::collections::HashSet::new))
-                .collect();
-            for (labels, parts) in spans {
-                for &(source, a, b) in &parts {
-                    let Some(Some(set)) = only.get_mut(source) else {
-                        continue;
-                    };
-                    if parts
-                        .iter()
-                        .all(|&(other, x, y)| other == source || y < a || x > b)
-                    {
-                        set.insert(labels.clone());
+                let matchers_ref = &matchers;
+                for (group_index, group) in blocks.chunks(PARALLEL_BLOCK_READS).enumerate() {
+                    let read = std::thread::scope(|scope| {
+                        let workers: Vec<_> = group
+                            .iter()
+                            .map(|block| {
+                                scope.spawn(move || block_spans(block, matchers_ref, (lo, hi)))
+                            })
+                            .collect();
+                        workers
+                            .into_iter()
+                            .map(|w| {
+                                w.join()
+                                    .unwrap_or(Err(EngineError::Unavailable("block read")))
+                            })
+                            .collect::<Vec<_>>()
+                    });
+                    for (offset, found) in read.into_iter().enumerate() {
+                        let source = group_index * PARALLEL_BLOCK_READS + offset;
+                        for (labels, (a, b)) in found? {
+                            spans.entry(labels).or_default().push((source, a, b));
+                        }
                     }
                 }
-            }
-            only
-        } else {
-            alone.iter().map(|_| None).collect()
-        };
-        let mut merged: BTreeMap<Vec<Label>, BTreeMap<i64, f64>> = BTreeMap::new();
+                let mut only: Vec<Option<std::collections::HashSet<Vec<Label>>>> = alone
+                    .iter()
+                    .map(|a| (!a).then(std::collections::HashSet::new))
+                    .collect();
+                for (labels, parts) in spans {
+                    for &(source, a, b) in &parts {
+                        let Some(Some(set)) = only.get_mut(source) else {
+                            continue;
+                        };
+                        if parts
+                            .iter()
+                            .all(|&(other, x, y)| other == source || y < a || x > b)
+                        {
+                            set.insert(labels.clone());
+                        }
+                    }
+                }
+                only
+            } else {
+                alone.iter().map(|_| None).collect()
+            };
+        let mut merged = Rows::new();
         // Block reads wait on the disk, so a few run at once; they merge in
         // block order, so a later block still wins a shared timestamp.
         let (matchers_ref, budget_ref) = (&matchers, &budget);
@@ -1868,66 +1950,46 @@ impl Selection {
             });
             for rows in read {
                 for (labels, samples) in rows? {
-                    merged.entry(labels).or_default().extend(samples);
+                    overlay(merged.entry(labels).or_default(), samples);
                 }
             }
         }
         // The heads win a timestamp the blocks also hold, as before.
-        for (labels, samples) in memory {
-            merged.entry(labels).or_default().extend(samples);
+        if merged.is_empty() {
+            merged = memory;
+        } else {
+            for (labels, samples) in memory {
+                overlay(merged.entry(labels).or_default(), samples);
+            }
         }
         let mut result = Vec::new();
         let (mut count, mut bytes) = (0usize, 0usize);
-        for (labels, samples) in merged {
-            let chosen: Vec<(i64, f64)> = match first_evaluation {
-                Some((first, keep)) => {
-                    let split = first.millis;
-                    // The latest `keep` real samples, and any staleness
-                    // markers after them.
-                    let mut before = Vec::new();
-                    let mut real = 0;
-                    for sample in samples.range(..=split).rev() {
-                        before.push(sample);
-                        if sample.1.to_bits() != crate::engine::STALE_NAN_BITS {
-                            real += 1;
-                            if real == keep {
-                                break;
-                            }
-                        }
-                    }
-                    before.reverse();
-                    let mut chosen: Vec<(i64, f64)> = before
-                        .into_iter()
-                        .chain(samples.range(split + 1..))
-                        .map(|(t, v)| (*t, *v))
-                        .collect();
-                    if let Some(cut) = thin.as_ref().filter(|cut| cut.overlap_safe()) {
-                        cut.apply(&mut chosen);
-                    }
-                    chosen
+        let samples = merged.values().map(Vec::len).sum();
+        let rows = crate::parallel::map(
+            merged.into_iter().collect(),
+            samples,
+            PARALLEL_SAMPLES,
+            |(labels, mut chosen)| {
+                if let Some((split, keep)) = latest {
+                    latest_samples(&mut chosen, split, keep);
                 }
-                None => {
-                    let mut all: Vec<(i64, f64)> = samples.into_iter().collect();
-                    if let Some(windows) = &thin {
-                        windows.apply(&mut all);
-                    }
-                    all
+                if let Some(cut) = thin
+                    .as_ref()
+                    .filter(|cut| latest.is_none() || cut.overlap_safe())
+                {
+                    cut.apply(&mut chosen);
                 }
-            };
-            let mut points = Vec::with_capacity(chosen.len());
-            for (t, v) in chosen {
-                count += 1;
-                bytes += 128;
-                if bytes > max_bytes {
-                    return Err(EngineError::Limit("query bytes"));
-                }
-                if count > max_points {
-                    return Err(EngineError::Limit("query points"));
-                }
-                points.push(Point::new(
-                    Timestamp::milliseconds(t),
-                    Value::FloatBits(v.to_bits()),
-                ));
+                (labels, chosen)
+            },
+        );
+        for (labels, points) in rows {
+            count += points.len();
+            bytes += 128 * points.len();
+            if bytes > max_bytes {
+                return Err(EngineError::Limit("query bytes"));
+            }
+            if count > max_points {
+                return Err(EngineError::Limit("query points"));
             }
             if points.is_empty() {
                 continue;
@@ -1939,7 +2001,7 @@ impl Selection {
             if result.len() >= max_series {
                 return Err(EngineError::Limit("query series"));
             }
-            result.push(Series { labels, points });
+            result.push((labels, points));
         }
         Ok(result)
     }

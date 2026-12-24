@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Metrics: range queries over many series answer 6 to 16 times faster. Each
+  series is read once for all steps, on up to four cores, and answers are
+  written without an intermediate tree.
+- Metrics: with the TSDB store and the VictoriaMetrics dialect, `irate` and
+  `resets` over windows of a series with staleness markers or NaN could answer
+  wrongly, because a needed sample was cut. They now answer as uncut data does.
+
 ## 0.2.213
 
 **Before upgrading a traces store, take a backup (OPERATIONS.md). This version

@@ -1,8 +1,13 @@
+mod answer;
 mod binary;
 mod functions;
 mod reuse;
+mod samples;
+mod sweep;
 
+pub use answer::Answer;
 pub use reuse::SubqueryCache;
+pub use samples::{Row, Samples};
 
 use std::{
     cell::{OnceCell, RefCell},
@@ -18,6 +23,7 @@ use promql_parser::{
     parser::{self, AtModifier, Expr, LabelModifier, Offset, VectorSelector},
 };
 use serde_json::{Value as JsonValue, json};
+use sweep::{Fold, Grid, Leaf, Total};
 
 use crate::engine::{Engine, EngineError, Matcher, Point, Series, Timestamp, Value};
 
@@ -185,6 +191,20 @@ pub trait Source: Sync {
     fn select_many(&self, tenant: &str, calls: &[Call]) -> Vec<Result<Vec<Series>, EngineError>> {
         calls.iter().map(|call| call.run(self, tenant)).collect()
     }
+    /// One call's selection as a query evaluates it, within `limits` (series
+    /// and points). A store that holds samples so skips the protocol's form.
+    fn select_rows(
+        &self,
+        tenant: &str,
+        call: &Call,
+        limits: (usize, usize),
+    ) -> Result<Vec<Row>, EngineError> {
+        Ok(call
+            .run_within(self, tenant, limits)?
+            .into_iter()
+            .map(Row::from)
+            .collect())
+    }
     /// Whether a selection for `last_over_time` may keep only the latest
     /// points before the first evaluation: every store behind the source
     /// must keep the latest real ones past staleness markers.
@@ -295,6 +315,38 @@ impl Source for Engine {
         Engine::select_thinned(
             self, tenant, matchers, start, end, windows, max_series, max_points,
         )
+    }
+    fn select_rows(
+        &self,
+        tenant: &str,
+        call: &Call,
+        limits: (usize, usize),
+    ) -> Result<Vec<Row>, EngineError> {
+        let (matchers, range, first, cut) = match call {
+            Call::Window {
+                matchers,
+                lookback_start,
+                window: (first, end),
+                latest,
+            } => (
+                matchers,
+                (*lookback_start, *end),
+                Some(*first),
+                latest.map(crate::thin::Cut::Latest),
+            ),
+            Call::Cut {
+                matchers,
+                range,
+                cut,
+            } => (matchers, *range, None, Some(*cut)),
+            Call::Plain {
+                matchers,
+                start,
+                end,
+            } => (matchers, (*start, *end), None, None),
+        };
+        self.prepare_select(tenant, matchers, range, first, limits, cut)?
+            .run_rows()
     }
     fn query_limits(&self) -> QueryLimits {
         Engine::query_limits(self)
@@ -593,17 +645,20 @@ fn selector_matchers(vs: &VectorSelector) -> Result<Vec<Matcher>, Error> {
 
 enum Plan {
     Scalar(f64),
-    Select(Vec<Series>, Option<i128>, SelectionTime),
+    Select(Vec<Row>, Option<i128>, SelectionTime),
     Unary(Box<Plan>),
     Binary(binary::Binary, Box<Plan>, Box<Plan>),
-    /// The last field caches, for an aggregation directly over `rate` and
-    /// friends, which group each input series falls in: the series are the
+    /// The last field caches, for an aggregation directly over a selection
+    /// (`Leaf`), which group each input series falls in: the series are the
     /// same at every step of a range query.
-    Aggregate(String, Option<LabelModifier>, Box<Plan>, OnceCell<Groups>),
+    Aggregate(Fold, Option<LabelModifier>, Box<Plan>, OnceCell<Groups>),
     /// quantile, stddev and stdvar: aggregations over every value of a group.
     Statistic(String, Option<LabelModifier>, Option<Box<Plan>>, Box<Plan>),
     Rank(bool, Option<LabelModifier>, Box<Plan>, Box<Plan>),
     Function(functions::Function),
+    /// A function of a range selector's window, over rows without staleness
+    /// markers and with the labels the function leaves.
+    Rollup(functions::Rollup, i128, Vec<Row>, SelectionTime),
     /// The last field keeps the inner expression's answers by instant: a
     /// subquery's instants fall on multiples of its step, so consecutive
     /// outer steps share all but the newest ones.
@@ -691,6 +746,7 @@ impl CounterFunction {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn sample(
         self,
         row: &CounterSeries,
@@ -698,14 +754,13 @@ impl CounterFunction {
         end: usize,
         lower: i128,
         upper: i128,
-        evaluation: &mut Evaluation,
-    ) -> Result<Option<f64>, Error> {
-        if evaluation.dialect == Dialect::VictoriaMetrics
-            && matches!(self, Self::Rate | Self::Increase)
-        {
-            return Ok(self.victoria(row, start, end, lower));
+        dialect: Dialect,
+        work: &mut usize,
+    ) -> Option<f64> {
+        if dialect == Dialect::VictoriaMetrics && matches!(self, Self::Rate | Self::Increase) {
+            return self.victoria(row, start, end, lower);
         }
-        let points = &row.points[start..end];
+        let count = end - start;
         let resets = || {
             // A reset counts only when both its adjacent samples are in the window.
             let left = row.resets.partition_point(|index| *index <= start);
@@ -713,31 +768,31 @@ impl CounterFunction {
             &row.resets[left..left + right]
         };
         if matches!(self, Self::Resets) {
-            return Ok((!points.is_empty()).then(|| resets().len() as f64));
+            return (count > 0).then(|| resets().len() as f64);
         }
-        if points.len() < 2 {
-            return Ok(None);
+        if count < 2 {
+            return None;
         }
-        let last = &points[points.len() - 1];
-        let (last_time, last_value) = point(last);
+        let point = |index| (row.samples.at(index), row.samples.value(index));
+        let (last_time, last_value) = point(end - 1);
         if matches!(self, Self::InstantRate) {
-            let (previous_time, previous_value) = point(&points[points.len() - 2]);
+            let (previous_time, previous_value) = point(end - 2);
             let increase = if last_value < previous_value {
                 last_value
             } else {
                 last_value - previous_value
             };
-            return Ok(Some(increase / seconds(last_time - previous_time)));
+            return Some(increase / seconds(last_time - previous_time));
         }
-        let (first_time, first_value) = point(&points[0]);
+        let (first_time, first_value) = point(start);
         let resets = resets();
-        charge(&mut evaluation.work, resets.len())?;
+        *work += resets.len();
         let mut increase = last_value - first_value;
         for index in resets {
-            increase += row.points[*index - 1].value.expect("stored value").as_f64();
+            increase += row.samples.value(*index - 1);
         }
         let observed = seconds(last_time - first_time);
-        let average = observed / (points.len() - 1) as f64;
+        let average = observed / (count - 1) as f64;
         let extrapolate = |gap| {
             if gap >= average * 1.1 {
                 average / 2.0
@@ -754,7 +809,7 @@ impl CounterFunction {
         if matches!(self, Self::Rate) {
             factor /= seconds(upper - lower);
         }
-        Ok(Some(increase * factor))
+        Some(increase * factor)
     }
 }
 
@@ -762,35 +817,37 @@ impl CounterFunction {
     /// MetricsQL rate and increase: no extrapolation; the window starts at
     /// the sample just before it (rollupDerivFast and rollupDelta).
     fn victoria(self, row: &CounterSeries, start: usize, end: usize, lower: i128) -> Option<f64> {
-        let values = &row.corrected[start..end];
-        let time = |index: usize| row.times[index];
+        let time = |index: usize| row.samples.at(index);
+        let value = |index: usize| row.corrected(index);
         let real_previous = start.checked_sub(1);
         let previous = real_previous.filter(|index| time(*index) > lower - row.max_previous);
-        let last = *values.last()?;
+        if start == end {
+            return None;
+        }
+        let last = value(end - 1);
         match self {
             Self::Rate => {
-                let (value, at) = match previous {
-                    Some(index) => (row.corrected[index], time(index)),
-                    None if values.len() >= 2 => (values[0], time(start)),
+                let first = match previous {
+                    Some(index) => index,
+                    None if end - start >= 2 => start,
                     None => return None,
                 };
-                Some((last - value) / seconds(time(end - 1) - at))
+                Some((last - value(first)) / seconds(time(end - 1) - time(first)))
             }
             _ => {
-                if let Some(index) = previous.or(real_previous) {
-                    return Some(last - row.corrected[index]);
+                if let Some(index) = real_previous {
+                    return Some(last - value(index));
                 }
-                let step = if values.len() > 1 {
-                    values[1] - values[0]
-                } else if end < row.corrected.len() {
-                    row.corrected[end] - values[0]
+                let first = value(start);
+                let step = if start + 1 < row.samples.len() {
+                    value(start + 1) - first
                 } else {
                     0.0
                 };
-                if values[0].abs() < 10.0 * (step.abs() + 1.0) {
+                if first.abs() < 10.0 * (step.abs() + 1.0) {
                     Some(last)
-                } else if values.len() > 1 {
-                    Some(last - values[0])
+                } else if end - start > 1 {
+                    Some(last - first)
                 } else {
                     Some(0.0)
                 }
@@ -802,15 +859,12 @@ impl CounterFunction {
 /// VictoriaMetrics' removeCounterResets: a drop of less than an eighth is a
 /// partial reset and adds the drop back, a larger one adds the previous value;
 /// either way the next sample is compared with this one's raw value.
-fn victoria_corrected(points: &[Point]) -> Vec<f64> {
+fn victoria_corrected(samples: &Samples) -> Vec<f64> {
     let mut correction = 0.0;
-    let mut previous = points
-        .first()
-        .map_or(0.0, |point| point.value.expect("stored value").as_f64());
-    points
-        .iter()
-        .map(|point| {
-            let value = point.value.expect("stored value").as_f64();
+    let mut previous = samples.values(0..samples.len()).next().unwrap_or(0.0);
+    samples
+        .values(0..samples.len())
+        .map(|value| {
             let drop = value - previous;
             if drop < 0.0 {
                 if -drop * 8.0 < previous {
@@ -827,21 +881,19 @@ fn victoria_corrected(points: &[Point]) -> Vec<f64> {
 
 /// getMaxPrevInterval over getScrapeInterval: the 0.6 quantile of the first
 /// 20 intervals, widened more for short intervals.
-fn victoria_max_previous(points: &[Point]) -> i128 {
-    victoria_max_previous_or(points, 60_000_000_000)
+fn victoria_max_previous(samples: &Samples) -> i128 {
+    victoria_max_previous_or(samples, 60_000_000_000)
 }
 
 /// As [`victoria_max_previous`], with `default` as the interval of a series
 /// with fewer than two samples.
-fn victoria_max_previous_or(points: &[Point], default: i128) -> i128 {
-    let mut intervals: Vec<i128> = points
-        .windows(2)
-        .take(20)
-        .map(|pair| {
-            nanos(pair[1].timestamp.expect("stored time"))
-                - nanos(pair[0].timestamp.expect("stored time"))
-        })
-        .collect();
+fn victoria_max_previous_or(samples: &Samples, default: i128) -> i128 {
+    let mut intervals = [0i128; 20];
+    let count = samples.len().saturating_sub(1).min(intervals.len());
+    let intervals = &mut intervals[..count];
+    for (index, interval) in intervals.iter_mut().enumerate() {
+        *interval = samples.at(index + 1) - samples.at(index);
+    }
     let interval = if intervals.is_empty() {
         default
     } else {
@@ -867,59 +919,59 @@ fn victoria_max_previous_or(points: &[Point], default: i128) -> i128 {
 
 struct CounterSeries {
     labels: Vec<Label>,
-    points: Vec<Point>,
-    /// Each point's time in nanoseconds, searched at every step.
-    times: Vec<i128>,
+    samples: Samples,
     resets: Vec<usize>,
-    /// Values with resets removed the VictoriaMetrics way.
+    /// Values with resets removed the VictoriaMetrics way; empty when there
+    /// are none to remove.
     corrected: Vec<f64>,
     /// How far before a window its previous sample may lie (VictoriaMetrics).
     max_previous: i128,
 }
 
+/// Samples worth a thread of their own when prepared for counting.
+const PARALLEL_SAMPLES: usize = 32_768;
+
 impl CounterSeries {
-    fn new(mut series: Series) -> Self {
-        series
-            .points
-            .retain(|point| !point.value.expect("stored value").is_stale());
-        let resets = series
-            .points
-            .windows(2)
+    fn all(rows: Vec<Row>) -> Vec<Self> {
+        let samples = rows.iter().map(|row| row.samples.len()).sum();
+        crate::parallel::map(rows, samples, PARALLEL_SAMPLES, Self::new)
+    }
+
+    fn new(mut row: Row) -> Self {
+        row.samples.retain_real();
+        drop_metric(&mut row.labels);
+        let values = row.samples.values(0..row.samples.len());
+        let resets: Vec<usize> = values
+            .clone()
+            .zip(values.skip(1))
             .enumerate()
-            .filter_map(|(index, pair)| {
-                let first = pair[0].value.expect("stored value").as_f64();
-                let second = pair[1].value.expect("stored value").as_f64();
-                (second < first).then_some(index + 1)
-            })
-            .collect();
-        drop_metric(&mut series.labels);
-        let corrected = victoria_corrected(&series.points);
-        let max_previous = victoria_max_previous(&series.points);
-        let times = series
-            .points
-            .iter()
-            .map(|point| nanos(point.timestamp.expect("stored time")))
+            .filter_map(|(index, (first, second))| (second < first).then_some(index + 1))
             .collect();
         Self {
-            labels: series.labels,
-            points: series.points,
-            times,
+            corrected: if resets.is_empty() {
+                Vec::new()
+            } else {
+                victoria_corrected(&row.samples)
+            },
+            max_previous: victoria_max_previous(&row.samples),
+            labels: row.labels,
+            samples: row.samples,
             resets,
-            corrected,
-            max_previous,
+        }
+    }
+
+    fn corrected(&self, index: usize) -> f64 {
+        match self.corrected.get(index) {
+            Some(value) => *value,
+            // As the correction of none adds: -0 becomes 0.
+            None => self.samples.value(index) + 0.0,
         }
     }
 }
 
-fn point(point: &Point) -> (i128, f64) {
-    (
-        nanos(point.timestamp.expect("stored time")),
-        point.value.expect("stored value").as_f64(),
-    )
-}
-
 fn seconds(ns: i128) -> f64 {
-    ns as f64 / 1e9
+    // The same number either way; from 64 bits it is one instruction.
+    i64::try_from(ns).map_or_else(|_| ns as f64, |ns| ns as f64) / 1e9
 }
 
 fn charge(work: &mut Work, units: usize) -> Result<(), Error> {
@@ -975,6 +1027,9 @@ struct Evaluation {
     dialect: Dialect,
     /// The evaluation step: VictoriaMetrics sizes a bare selector's window from it.
     step: i128,
+    /// The steps of the range query being evaluated; none inside a subquery,
+    /// which evaluates at steps of its own.
+    grid: Option<Grid>,
 }
 
 impl Evaluation {
@@ -1631,69 +1686,62 @@ impl Planner<'_> {
             } else {
                 None
             };
-            let rows = if let Some(windows) = instant {
-                self.engine.select_instant_cut(
-                    self.tenant,
-                    &matchers,
-                    lower,
-                    (start, end),
-                    windows,
-                    limits.max_series,
-                    limits.max_input_points - self.input_points,
-                )?
-            } else if let Some(by) = self.group_by.as_ref().filter(|_| self.latest_only) {
-                self.engine.select_latest_grouped(
-                    self.tenant,
-                    &matchers,
-                    lower,
-                    (start, end),
-                    by,
-                    limits.max_series,
-                    limits.max_input_points - self.input_points,
-                )?
-            } else if range.is_none() || self.latest_only {
-                self.engine.select_instant_window(
-                    self.tenant,
-                    &matchers,
-                    lower,
-                    (start, end),
-                    limits.max_series,
-                    limits.max_input_points - self.input_points,
-                )?
-            } else if let Some(windows) = self.counter_windows(&timing, range)? {
-                let cut = if self.counter {
-                    crate::thin::Cut::Counter(windows)
-                } else if self.edges {
-                    crate::thin::Cut::Edges(windows)
-                } else {
-                    crate::thin::Cut::Extrema(windows)
-                };
-                self.engine.select_cut(
-                    self.tenant,
-                    &matchers,
-                    (lower, end),
-                    cut,
-                    (
-                        limits.max_series,
-                        limits.max_input_points - self.input_points,
-                    ),
-                )?
-            } else {
-                self.engine.select(
-                    self.tenant,
-                    &matchers,
-                    lower,
-                    end,
-                    limits.max_series,
-                    limits.max_input_points - self.input_points,
-                )?
+            let left = (
+                limits.max_series,
+                limits.max_input_points - self.input_points,
+            );
+            let window = |latest| Call::Window {
+                matchers: matchers.clone(),
+                lookback_start: lower,
+                window: (start, end),
+                latest,
             };
-            self.input_points += rows.iter().map(|series| series.points.len()).sum::<usize>();
+            let rows = if instant.is_some() {
+                self.engine
+                    .select_rows(self.tenant, &window(instant), left)?
+            } else if let Some(by) = self.group_by.as_ref().filter(|_| self.latest_only) {
+                self.engine
+                    .select_latest_grouped(
+                        self.tenant,
+                        &matchers,
+                        lower,
+                        (start, end),
+                        by,
+                        left.0,
+                        left.1,
+                    )?
+                    .into_iter()
+                    .map(Row::from)
+                    .collect()
+            } else if range.is_none() || self.latest_only {
+                self.engine.select_rows(self.tenant, &window(None), left)?
+            } else {
+                let call = match self.counter_windows(&timing, range)? {
+                    Some(windows) => Call::Cut {
+                        matchers,
+                        range: (lower, end),
+                        cut: if self.counter {
+                            crate::thin::Cut::Counter(windows)
+                        } else if self.edges {
+                            crate::thin::Cut::Edges(windows)
+                        } else {
+                            crate::thin::Cut::Extrema(windows)
+                        },
+                    },
+                    None => Call::Plain {
+                        matchers,
+                        start: lower,
+                        end,
+                    },
+                };
+                self.engine.select_rows(self.tenant, &call, left)?
+            };
+            self.input_points += rows.iter().map(|row| row.samples.len()).sum::<usize>();
             self.input_bytes += rows
                 .iter()
-                .map(|series| {
-                    128 * series.points.len()
-                        + series
+                .map(|row| {
+                    128 * row.samples.len()
+                        + row
                             .labels
                             .iter()
                             .map(|label| 128 + label.name.len() + label.value.len())
@@ -1747,11 +1795,9 @@ impl Planner<'_> {
             }
             Expr::Aggregate(aggregate) => {
                 let op = aggregate.op.to_string();
-                if aggregate.param.is_some()
-                    || !["sum", "count", "avg", "min", "max", "group"].contains(&op.as_str())
-                {
+                let Some(fold) = Fold::parse(&op).filter(|_| aggregate.param.is_none()) else {
                     return Err(Error::Invalid("unsupported aggregation"));
-                }
+                };
                 // `group by (…) (last_over_time(x[d]))` at one instant
                 // asks only which values of the labels have a recent sample:
                 // the selection may send one series per value
@@ -1778,7 +1824,7 @@ impl Planner<'_> {
                 let inner = self.build(&aggregate.expr, depth + 1);
                 self.group_by = saved;
                 Plan::Aggregate(
-                    op,
+                    fold,
                     aggregate.modifier.clone(),
                     Box::new(inner?),
                     OnceCell::new(),
@@ -1811,12 +1857,7 @@ impl Planner<'_> {
                 let Plan::Select(rows, Some(range), timing) = plan? else {
                     return Err(Error::Invalid("counter function requires a range selector"));
                 };
-                Plan::Counter(
-                    function,
-                    range,
-                    rows.into_iter().map(CounterSeries::new).collect(),
-                    timing,
-                )
+                Plan::Counter(function, range, CounterSeries::all(rows), timing)
             }
             Expr::Call(call) if functions::supported(call.func.name) => {
                 let (mut args, mut text) = (Vec::new(), Vec::new());
@@ -1851,12 +1892,15 @@ impl Planner<'_> {
                         other => args.push(self.build(other, depth + 1)?),
                     }
                 }
-                Plan::Function(functions::Function::new(
-                    call.func.name,
-                    args,
-                    text,
-                    &call.args.args,
-                )?)
+                match functions::Rollup::plan(call.func.name, args) {
+                    Ok(plan) => plan,
+                    Err(args) => Plan::Function(functions::Function::new(
+                        call.func.name,
+                        args,
+                        text,
+                        &call.args.args,
+                    )?),
+                }
             }
             Expr::Subquery(subquery) => {
                 let range = subquery.range.as_nanos() as i128;
@@ -2063,22 +2107,38 @@ fn drop_metric(labels: &mut Vec<Label>) {
 /// after it was written: its window is the step, widened to the largest gap it
 /// tolerates between the series' samples. The window is capped at the
 /// five-minute lookback, which is all a selection fetches.
-fn victoria_fresh(points: &[Point], age: i128, step: i128) -> bool {
-    age < step || age < victoria_max_previous_or(points, step)
+fn victoria_fresh(samples: &Samples, age: i128, step: i128) -> bool {
+    age < step || age < victoria_max_previous_or(samples, step)
 }
 
-/// The latest non-stale sample of every row within the lookback, with its time.
-fn instant_samples(
-    rows: &[Series],
-    timing: &SelectionTime,
+impl Plan {
+    /// The selection this node reads series by series, if it does only that.
+    fn leaf(&self) -> Option<Leaf<'_>> {
+        Some(match self {
+            Self::Select(rows, None, timing) => Leaf::Latest(rows, *timing),
+            Self::Counter(function, range, rows, timing) => {
+                Leaf::Counter(*function, *range, rows, *timing)
+            }
+            Self::Rollup(rollup, range, rows, timing) => {
+                Leaf::Rollup(*rollup, *range, rows, *timing)
+            }
+            _ => return None,
+        })
+    }
+}
+
+/// Every series of a selection with a value at `time`, with the time of the
+/// last sample read.
+fn leaf_samples(
+    leaf: Leaf,
     time: Timestamp,
     evaluation: &mut Evaluation,
 ) -> Result<Vec<(Sample, Timestamp)>, Error> {
     let mut samples = Vec::new();
-    instant_each(rows, timing, time, evaluation, |row, value, at| {
+    leaf.at(time, evaluation, |row, value, at| {
         samples.push((
             Sample {
-                labels: rows[row].labels.clone(),
+                labels: leaf.labels(row).to_vec(),
                 value,
             },
             at,
@@ -2087,71 +2147,34 @@ fn instant_samples(
     Ok(samples)
 }
 
-/// Each row's latest sample at `time` within the lookback, as its row index,
-/// value and time.
-fn instant_each(
-    rows: &[Series],
-    timing: &SelectionTime,
-    time: Timestamp,
-    evaluation: &mut Evaluation,
-    mut each: impl FnMut(usize, f64, Timestamp),
-) -> Result<(), Error> {
-    let time = timing.resolve(time)?;
-    let upper = nanos(time);
-    let lower = upper - LOOKBACK_NS;
-    let victoria = (evaluation.dialect == Dialect::VictoriaMetrics).then_some(evaluation.step);
-    for (index, row) in rows.iter().enumerate() {
-        charge(&mut evaluation.work, 1)?;
-        let end = row
-            .points
-            .partition_point(|point| point.timestamp.expect("stored time") <= time);
-        if let Some(point) = end.checked_sub(1).map(|index| &row.points[index])
-            && nanos(point.timestamp.expect("stored time")) > lower
-            && victoria.is_none_or(|step| {
-                victoria_fresh(
-                    &row.points,
-                    upper - nanos(point.timestamp.expect("stored time")),
-                    step,
-                )
-            })
-            && !point.value.expect("stored value").is_stale()
-        {
-            each(
-                index,
-                point.value.expect("stored value").as_f64(),
-                point.timestamp.expect("stored time"),
-            );
-        }
-    }
-    Ok(())
-}
 impl Plan {
     fn evaluate(&self, time: Timestamp, evaluation: &mut Evaluation) -> Result<Output, Error> {
         charge(&mut evaluation.work, 1)?;
-        Ok(match self {
-            Self::Scalar(value) => Output::Scalar(*value),
-            Self::Select(rows, None, timing) => Output::Vector(
-                instant_samples(rows, timing, time, evaluation)?
+        if let Some(leaf) = self.leaf() {
+            return Ok(Output::Vector(
+                leaf_samples(leaf, time, evaluation)?
                     .into_iter()
                     .map(|(sample, _)| sample)
                     .collect(),
-            ),
+            ));
+        }
+        Ok(match self {
+            Self::Scalar(value) => Output::Scalar(*value),
+            Self::Select(_, None, _) | Self::Counter(..) | Self::Rollup(..) => {
+                unreachable!("evaluated as a leaf")
+            }
             Self::Select(rows, Some(range), timing) => {
                 let time = timing.resolve(time)?;
                 let mut matrix = Vec::new();
                 let lower = nanos(time) - range;
                 for row in rows {
                     charge(&mut evaluation.work, 1)?;
-                    let end = row
-                        .points
-                        .partition_point(|point| point.timestamp.expect("stored time") <= time);
-                    let start = row.points[..end].partition_point(|point| {
-                        nanos(point.timestamp.expect("stored time")) <= lower
-                    });
-                    let points: Vec<_> = row.points[start..end]
-                        .iter()
-                        .filter(|point| !point.value.expect("stored value").is_stale())
-                        .cloned()
+                    let samples = &row.samples;
+                    let end = samples.seek(0, time);
+                    let start = samples.seek(0, timestamp(lower)?).min(end);
+                    let points: Vec<_> = (start..end)
+                        .filter(|index| !samples.is_stale(*index))
+                        .map(|index| samples.point(index))
                         .collect();
                     charge(&mut evaluation.work, end - start)?;
                     if !points.is_empty() {
@@ -2171,6 +2194,7 @@ impl Plan {
                 let mut at = (upper - range).div_euclid(*step) * step + step;
                 let mut series: BTreeMap<Vec<Label>, Vec<Point>> = BTreeMap::new();
                 let outer_step = std::mem::replace(&mut evaluation.step, *step);
+                let outer_grid = evaluation.grid.take();
                 // Instants before this window are not needed again by a range
                 // query, whose steps only move forward.
                 let mut answers = answers.borrow_mut();
@@ -2215,6 +2239,7 @@ impl Plan {
                     at += step;
                 }
                 evaluation.step = outer_step;
+                evaluation.grid = outer_grid;
                 Output::Matrix(
                     series
                         .into_iter()
@@ -2226,35 +2251,14 @@ impl Plan {
                 let Output::Matrix(series) = inner.evaluate(time, evaluation)? else {
                     return Err(Error::Invalid("counter function requires a range selector"));
                 };
-                let rows: Vec<CounterSeries> = series.into_iter().map(CounterSeries::new).collect();
-                let mut samples = Vec::new();
-                counter_each(
-                    (*function, *range, &rows, *timing),
-                    time,
-                    evaluation,
-                    |row, value| {
-                        samples.push(Sample {
-                            labels: rows[row].labels.clone(),
-                            value,
-                        })
-                    },
-                )?;
-                Output::Vector(samples)
-            }
-            Self::Counter(function, range, rows, timing) => {
-                let mut samples = Vec::new();
-                counter_each(
-                    (*function, *range, rows, *timing),
-                    time,
-                    evaluation,
-                    |row, value| {
-                        samples.push(Sample {
-                            labels: rows[row].labels.clone(),
-                            value,
-                        })
-                    },
-                )?;
-                Output::Vector(samples)
+                let rows = CounterSeries::all(series.into_iter().map(Row::from).collect());
+                let leaf = Leaf::Counter(*function, *range, &rows, *timing);
+                Output::Vector(
+                    leaf_samples(leaf, time, evaluation)?
+                        .into_iter()
+                        .map(|(sample, _)| sample)
+                        .collect(),
+                )
             }
             Self::Unary(inner) => {
                 // MetricsQL parses `-x` as `0 - x`, so it never yields -0 (and
@@ -2353,43 +2357,20 @@ impl Plan {
                         .collect(),
                 )
             }
-            Self::Aggregate(op, grouping, inner, cache) => {
-                let fused = match &**inner {
-                    Self::Counter(_, _, rows, _) => Some(cache.get_or_init(|| {
-                        Groups::new(rows.iter().map(|row| &row.labels[..]), grouping)
-                    })),
-                    Self::Select(rows, None, _) => Some(cache.get_or_init(|| {
-                        Groups::new(rows.iter().map(|row| &row.labels[..]), grouping)
-                    })),
-                    _ => None,
-                };
-                if let Some(groups) = fused {
+            Self::Aggregate(fold, grouping, inner, cache) => {
+                if let Some(leaf) = inner.leaf() {
                     // What evaluating the inner node charges first.
                     charge(&mut evaluation.work, 1)?;
-                    let start = aggregate_start(op);
-                    let mut totals = vec![(start, 0usize); groups.labels.len()];
-                    let mut add = |row: usize, value: f64| {
-                        aggregate_add(op, &mut totals[groups.of[row]], value)
-                    };
-                    match &**inner {
-                        Self::Counter(function, range, rows, timing) => {
-                            counter_each((*function, *range, rows, *timing), time, evaluation, add)?
-                        }
-                        Self::Select(rows, None, timing) => {
-                            instant_each(rows, timing, time, evaluation, |row, value, _| {
-                                add(row, value)
-                            })?
-                        }
-                        _ => unreachable!("only fused shapes have groups"),
-                    }
+                    let groups = cache.get_or_init(|| Groups::new(leaf.all_labels(), grouping));
+                    let totals = groups.totals(*fold, leaf, time, evaluation)?;
                     return Ok(Output::Vector(
                         totals
-                            .into_iter()
+                            .iter()
                             .zip(&groups.labels)
                             .filter(|((_, count), _)| *count > 0)
-                            .map(|((value, count), labels)| Sample {
+                            .map(|(total, labels)| Sample {
                                 labels: labels.clone(),
-                                value: aggregate_finish(op, value, count),
+                                value: fold.finish(*total),
                             })
                             .collect(),
                     ));
@@ -2397,18 +2378,17 @@ impl Plan {
                 let Output::Vector(samples) = inner.evaluate(time, evaluation)? else {
                     return Err(Error::Invalid("aggregation requires instant vector"));
                 };
-                let mut groups: BTreeMap<Vec<Label>, (f64, usize)> = BTreeMap::new();
+                let mut groups: BTreeMap<Vec<Label>, Total> = BTreeMap::new();
                 for sample in samples {
                     let labels = group_labels(sample.labels, grouping);
-                    let group = groups.entry(labels).or_insert((aggregate_start(op), 0));
-                    aggregate_add(op, group, sample.value);
+                    fold.add(groups.entry(labels).or_insert(fold.start()), sample.value);
                 }
                 Output::Vector(
                     groups
                         .into_iter()
-                        .map(|(labels, (value, count))| Sample {
+                        .map(|(labels, total)| Sample {
                             labels,
-                            value: aggregate_finish(op, value, count),
+                            value: fold.finish(total),
                         })
                         .collect(),
                 )
@@ -2431,91 +2411,59 @@ impl Plan {
     }
 }
 
-/// Evaluates a counter function (`rate`, `increase`, …) over every row at
-/// `time`, handing each row's index and value to `each`.
-fn counter_each(
-    (function, range, rows, timing): (CounterFunction, i128, &[CounterSeries], SelectionTime),
-    time: Timestamp,
-    evaluation: &mut Evaluation,
-    mut each: impl FnMut(usize, f64),
-) -> Result<(), Error> {
-    let time = timing.resolve(time)?;
-    charge(&mut evaluation.work, rows.len())?;
-    let upper = nanos(time);
-    let lower = upper - range;
-    for (index, row) in rows.iter().enumerate() {
-        let end = row.times.partition_point(|at| *at <= upper);
-        let start = row.times[..end].partition_point(|at| *at <= lower);
-        if let Some(value) = function.sample(row, start, end, lower, upper, evaluation)? {
-            each(index, value);
-        }
-    }
-    Ok(())
-}
-
 /// The group of each input series of an aggregation, in label order.
 struct Groups {
     of: Vec<usize>,
     labels: Vec<Vec<Label>>,
+    /// The totals of a range query, by step and then by group.
+    steps: OnceCell<Vec<Total>>,
 }
 
 impl Groups {
     fn new<'a>(rows: impl Iterator<Item = &'a [Label]>, grouping: &Option<LabelModifier>) -> Self {
-        let keys: Vec<Vec<Label>> = rows
-            .map(|labels| group_labels(labels.iter().cloned(), grouping))
+        let keys: Vec<Vec<&Label>> = rows
+            .map(|labels| {
+                labels
+                    .iter()
+                    .filter(|label| in_group(label, grouping))
+                    .collect()
+            })
             .collect();
-        let mut labels = keys.clone();
-        labels.sort();
-        labels.dedup();
+        let mut unique = keys.clone();
+        unique.sort_unstable();
+        unique.dedup();
         let of = keys
             .iter()
-            .map(|key| labels.binary_search(key).expect("a group of its own key"))
+            .map(|key| unique.binary_search(key).expect("a group of its own key"))
             .collect();
-        Self { of, labels }
+        let labels = unique
+            .into_iter()
+            .map(|key| key.into_iter().cloned().collect())
+            .collect();
+        Self {
+            of,
+            labels,
+            steps: OnceCell::new(),
+        }
     }
 }
 
-fn group_labels(
-    labels: impl IntoIterator<Item = Label>,
-    grouping: &Option<LabelModifier>,
-) -> Vec<Label> {
+/// Whether an aggregation keeps `label` in its groups' labels.
+fn in_group(label: &Label, grouping: &Option<LabelModifier>) -> bool {
+    match grouping {
+        Some(LabelModifier::Include(names)) => names.labels.contains(&label.name),
+        Some(LabelModifier::Exclude(names)) => {
+            label.name != "__name__" && !names.labels.contains(&label.name)
+        }
+        None => false,
+    }
+}
+
+fn group_labels(labels: Vec<Label>, grouping: &Option<LabelModifier>) -> Vec<Label> {
     labels
         .into_iter()
-        .filter(|label| match grouping {
-            Some(LabelModifier::Include(names)) => names.labels.contains(&label.name),
-            Some(LabelModifier::Exclude(names)) => {
-                label.name != "__name__" && !names.labels.contains(&label.name)
-            }
-            None => false,
-        })
+        .filter(|label| in_group(label, grouping))
         .collect()
-}
-
-fn aggregate_start(op: &str) -> f64 {
-    if op == "min" || op == "max" {
-        f64::NAN
-    } else {
-        0.0
-    }
-}
-
-fn aggregate_add(op: &str, group: &mut (f64, usize), value: f64) {
-    group.0 = match op {
-        "min" if group.0.is_nan() || value < group.0 => value,
-        "max" if group.0.is_nan() || value > group.0 => value,
-        "min" | "max" => group.0,
-        _ => group.0 + value,
-    };
-    group.1 += 1;
-}
-
-fn aggregate_finish(op: &str, value: f64, count: usize) -> f64 {
-    match op {
-        "count" => count as f64,
-        "avg" => value / count as f64,
-        "group" => 1.0,
-        _ => value,
-    }
 }
 
 fn value_string(value: f64) -> String {
@@ -2664,7 +2612,7 @@ pub fn range(
     end: Timestamp,
     step: i128,
 ) -> Result<JsonValue, Error> {
-    range_annotated(engine, tenant, source, start, end, step).map(|(data, _)| data)
+    range_annotated(engine, tenant, source, start, end, step).map(|(data, _)| data.into_json())
 }
 
 pub(crate) fn range_annotated(
@@ -2674,7 +2622,7 @@ pub(crate) fn range_annotated(
     start: Timestamp,
     end: Timestamp,
     step: i128,
-) -> Result<(JsonValue, Annotations), Error> {
+) -> Result<(Answer, Annotations), Error> {
     if start > end || step <= 0 {
         return Err(Error::Invalid("invalid range or step"));
     }
@@ -2684,8 +2632,12 @@ pub(crate) fn range_annotated(
     }
     let expr = parse(source)?;
     let plan = build_plan(engine, tenant, &expr, (start, end), step)?;
-    let mut rows: HashMap<Vec<Label>, (i128, Vec<JsonValue>)> = HashMap::new();
-    let mut count = 0;
+    let grid = Grid {
+        first: nanos(start),
+        step,
+        count: evaluations as usize,
+    };
+    let max_output = engine.query_limits().max_output_points;
     let mut evaluation = Evaluation {
         dialect: engine.dialect(),
         step,
@@ -2693,11 +2645,21 @@ pub(crate) fn range_annotated(
             used: 0,
             limit: engine.query_limits().max_work,
         },
+        grid: Some(grid),
         ..Evaluation::default()
     };
-    for index in 0..evaluations {
-        let time = timestamp(nanos(start) + index * step)?;
-        let samples = match plan.evaluate(time, &mut evaluation)? {
+    let times = (0..grid.count)
+        .map(|index| grid.time(index))
+        .collect::<Result<Vec<_>, _>>()?;
+    if let Some(leaf) = plan.leaf() {
+        let rows = sweep::rows(leaf, &grid, &mut evaluation, max_output)?;
+        let answer = Answer::Matrix(answer::Matrix { times, rows });
+        return Ok((answer, evaluation.annotations));
+    }
+    let mut rows: HashMap<Vec<Label>, Vec<(u32, f64)>> = HashMap::new();
+    let mut count = 0;
+    for (index, time) in (0u32..).zip(&times) {
+        let samples = match plan.evaluate(*time, &mut evaluation)? {
             Output::Scalar(value) => vec![Sample {
                 labels: vec![],
                 value,
@@ -2710,37 +2672,24 @@ pub(crate) fn range_annotated(
             }
         };
         count += samples.len();
-        if count > engine.query_limits().max_output_points {
+        if count > max_output {
             return Err(Error::Invalid("result point budget exceeded"));
         }
         for sample in samples {
             if evaluation.dialect == Dialect::VictoriaMetrics && sample.value.is_nan() {
                 continue;
             }
-            let (last_step, values) = rows.entry(sample.labels).or_insert((-1, Vec::new()));
-            if *last_step == index {
+            let values = rows.entry(sample.labels).or_default();
+            if values.last().is_some_and(|(last, _)| *last == index) {
                 return Err(Error::Invalid("expression produces duplicate label sets"));
             }
-            *last_step = index;
-            values.push(sample_json(time, sample.value));
+            values.push((index, sample.value));
         }
     }
     let mut rows = rows.into_iter().collect::<Vec<_>>();
     rows.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
-    let result = rows
-        .into_iter()
-        .map(|(labels, (_, values))| {
-            let mut row = serde_json::Map::new();
-            row.insert("metric".into(), json!(metric(&labels)));
-            row.insert("values".into(), JsonValue::Array(values));
-            JsonValue::Object(row)
-        })
-        .collect();
-    let mut data = serde_json::Map::new();
-    data.insert("resultType".into(), JsonValue::String("matrix".into()));
-    data.insert("result".into(), JsonValue::Array(result));
-    let data = JsonValue::Object(data);
-    Ok((data, evaluation.annotations))
+    let answer = Answer::Matrix(answer::Matrix { times, rows });
+    Ok((answer, evaluation.annotations))
 }
 
 #[cfg(test)]
