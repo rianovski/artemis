@@ -5,11 +5,12 @@ import { Skeleton } from "../components/Skeleton.tsx";
 import type {
   ObservabilityApi, ObsErrors, ObsFacets, ObsIssue, ObsIssueDetail, ObsIssueStatus, ObsLogAnalytics, ObsLogLine, ObsLogPattern, ObsLogPatterns, ObsLogs, ObsSpanHits, ObsTraceAnalytics, ObsTraceFlow, ObsTraces, ObsTraceDetail, ObsWorkspace,
 } from "../api/observability.ts";
-import { formatQuery, parseQuery, type ParsedQuery } from "../domain/observabilityQuery.ts";
+import { formatQuery, parseQuery, spansDays, type ParsedQuery } from "../domain/observabilityQuery.ts";
 import { CoverageChip, EmptyState, Stat, TimeChart, ms, serviceColor, SERIES_COLORS, sumSeries, usePageData, LoadError } from "./observabilityShared.tsx";
 import { isPending } from "../domain/staleAge.ts";
 import { cappedNote, isNewIssue } from "../domain/observabilityCoverage.ts";
 import { FacetPanel, QueryBar, Segmented, SidePanel, Tabs, type Facet, type PanelSteps } from "./observabilityKit.tsx";
+import { changedPatterns, patternChanges, type PatternChange } from "../domain/patternChange.ts";
 import { ago, issueServices, shortSpan, sortIssues, type IssueSort } from "../domain/errorInbox.ts";
 import { useUrlFilter } from "./observabilityUrl.ts";
 import { SavedViewsBar } from "./ObservabilityInvestigate.tsx";
@@ -446,20 +447,43 @@ function LogPanel({ api, workspace, line, onClose, onTrace, onFilter }: { api: O
   </SidePanel>;
 }
 
+const CHANGE_WORDS: Record<PatternChange["kind"], string> = { new: "New", more: "More", stopped: "Stopped" };
+const changeWord = (change: PatternChange) => (change.kind === "more" ? `${change.times.toFixed(change.times < 10 ? 1 : 0)}×` : CHANGE_WORDS[change.kind]);
+
+/** Patterns that began, grew or stopped within the range: usually the line that explains the rest. */
+function PatternChanges({ data, changes, onOpen }: { data: ObsLogPatterns; changes: Map<string, PatternChange>; onOpen: (pattern: ObsLogPattern) => void }) {
+  const [all, setAll] = useState(false);
+  const list = changedPatterns(data.patterns, changes);
+  if (!list.length) return null;
+  const when = (t: number) => new Date(t * 1000).toLocaleString("en-GB", spansDays(data.range) ? { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" } : { hour: "2-digit", minute: "2-digit" });
+  return <section className="card obs-pattern-changes">
+    <div className="obs-chart-heading"><h3>What the logs started or stopped saying</h3></div>
+    <ol>{(all ? list : list.slice(0, 4)).map(({ pattern: p, change }) => <li key={p.pattern} className={`obs-log-row is-${levelKey(p.level)}`}>
+      <span className={`obs-chip obs-pattern-change is-${change.kind}`}>{changeWord(change)}</span>
+      <div><button type="button" className="obs-link" onClick={() => onOpen(p)}><code className="obs-clamp-2">{p.pattern}</code></button>
+        <small className="muted">{[p.services.slice(0, 2).join(", "), p.level, change.kind === "stopped" ? `none since about ${when(change.at)}` : change.kind === "new" ? `since about ${when(change.at)}, not before` : `since about ${when(change.at)}`].filter(Boolean).join(" · ")}</small></div>
+      <PatternBars counts={p.timeline!} />
+    </li>)}</ol>
+    {list.length > 4 && <button type="button" className="btn btn-secondary obs-more" onClick={() => setAll(!all)}>{all ? "Show less" : `Show all ${list.length}`}</button>}
+  </section>;
+}
+
 function LogPatternsView({ api, workspace, range, tick, search, onPattern, onTrace }: TabProps & { search: string; onPattern: (text: string) => void; onTrace: (id: string) => void }) {
   const { data, error } = usePageData<ObsLogPatterns>(() => api.logPatterns(workspace.cluster, workspace.project, range, { search }), [api, workspace.cluster, workspace.project, range, tick, search]);
   const [open, setOpen] = useState<ObsLogPattern | null>(null);
+  const changes = useMemo(() => (data ? patternChanges(data) : new Map<string, PatternChange>()), [data]);
   if (error) return <LoadError message={error} />;
   if (!data) return <Skeleton lines={6} />;
   if (!data.patterns.length) return <p className="muted obs-empty">No patterns in this range.</p>;
   const narrow = (p: ObsLogPattern) => onPattern(p.pattern.split("<")[0].trim().split(" ").slice(0, 3).join(" "));
   return <>
-    <p className="muted">{data.lines.toLocaleString("en-GB")} lines{data.truncated ? " (the newest, capped)" : ""} grouped into {data.patterns.length} patterns: numbers, ids and addresses are replaced by placeholders. Open a pattern for its lines, requests and likely cause.</p>
+    <PatternChanges data={data} changes={changes} onOpen={setOpen} />
+    <p className="muted">{data.sampled ? `About ${data.lines.toLocaleString("en-GB")} lines, estimated from ${data.sampled.toLocaleString("en-GB")} spread over the range (rare lines can be missing: search to narrow it down),` : `${data.lines.toLocaleString("en-GB")} lines${data.truncated ? ` (the newest, since ${data.covered_from ? clock(data.covered_from) : "the read limit"})` : ""}`} grouped into {data.patterns.length} patterns: numbers, ids and addresses are replaced by placeholders. Open a pattern for its lines, requests and likely cause.</p>
     <Paged rows={data.patterns} reset={`${search}|${range}`}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
       <thead><tr><th className="num">Count</th><th>Level</th><th>Pattern</th><th>Over the range</th><th>Service</th></tr></thead>
       <tbody>{page.map((p) => <tr key={p.pattern} className={`obs-row-open obs-log-row is-${levelKey(p.level)}`} tabIndex={0} onClick={() => setOpen(p)} onKeyDown={(e) => { if (e.key === "Enter") setOpen(p); }}>
         <td className="num">{p.count.toLocaleString("en-GB")}</td><td><span className="obs-log-level">{p.level || "-"}</span></td>
-        <td><code className="obs-pattern" title={p.sample}>{p.pattern}</code></td>
+        <td>{changes.has(p.pattern) && <span className={`obs-chip obs-pattern-change is-${changes.get(p.pattern)!.kind}`}>{changeWord(changes.get(p.pattern)!)}</span>}<code className="obs-pattern" title={p.sample}>{p.pattern}</code></td>
         <td>{p.timeline ? <PatternBars counts={p.timeline} /> : null}</td>
         <td>{p.services.map((name) => <EntityLink key={name} entity={{ kind: "service", name }} className="obs-service-tag" />)}</td></tr>)}</tbody>
     </table></div>{pager}</>}</Paged>

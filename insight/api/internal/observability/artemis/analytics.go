@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"sort"
 	"strings"
@@ -69,11 +70,17 @@ const patternSamples = 5
 
 // LogPatterns is the patterns view.
 type LogPatterns struct {
-	Workspace   Workspace    `json:"workspace"`
-	Range       string       `json:"range"`
-	GeneratedAt time.Time    `json:"generated_at"`
-	Lines       int          `json:"lines"`
-	Truncated   bool         `json:"truncated"`
+	Workspace   Workspace `json:"workspace"`
+	Range       string    `json:"range"`
+	GeneratedAt time.Time `json:"generated_at"`
+	Lines       int       `json:"lines"`
+	Truncated   bool      `json:"truncated"`
+	// Sampled is how many lines the counts are estimated from, when there
+	// were too many to read them all.
+	Sampled int `json:"sampled,omitempty"`
+	// CoveredFrom is where the timelines start: the range's start, or the
+	// oldest line read when Truncated.
+	CoveredFrom time.Time    `json:"covered_from"`
 	Patterns    []LogPattern `json:"patterns"`
 }
 
@@ -97,16 +104,44 @@ func (s *Service) LogPatternsOf(ctx context.Context, w Workspace, r Range, f Log
 		return nil, err
 	}
 	lines := toLines(streams)
-	out := &LogPatterns{Workspace: w, Range: r.Key, GeneratedAt: end.UTC(), Lines: len(lines), Truncated: len(lines) >= maxPatternLines,
-		Patterns: patternsOf(lines, end.Add(-r.Duration), r.Duration)}
+	out := &LogPatterns{Workspace: w, Range: r.Key, GeneratedAt: end.UTC(), Lines: len(lines), CoveredFrom: end.Add(-r.Duration).UTC()}
+	if len(lines) < maxPatternLines {
+		out.Patterns = patternsOf(lines, end.Add(-r.Duration), r.Duration, nil)
+	} else if spread, err := s.spreadPatternLines(ctx, logSelector(w, f), end, r.Duration); err == nil && len(spread.lines) > 0 {
+		out.Lines, out.Sampled, out.CoveredFrom = spread.total, len(spread.lines), spread.start.UTC()
+		out.Patterns = patternsOf(spread.lines, spread.start, spread.width*patternBuckets, spread.weights)
+	} else {
+		// The newest lines alone: from the oldest of them, or every pattern
+		// would seem to have begun where the reading stopped.
+		from := oldestLine(lines, end)
+		out.Truncated, out.CoveredFrom = true, from.UTC()
+		out.Patterns = patternsOf(lines, from, end.Sub(from), nil)
+	}
 	s.remember(key, out)
 	return out, nil
 }
 
+// oldestLine is when the oldest line was written, end when there is none.
+func oldestLine(lines []LogLine, end time.Time) time.Time {
+	oldest := end
+	for _, line := range lines {
+		if line.Time.Before(oldest) {
+			oldest = line.Time
+		}
+	}
+	return oldest
+}
+
 // patternsOf groups lines by their template (LogTemplate), the most common
 // first, each spread over patternBuckets parts of [start, start+d).
-func patternsOf(lines []LogLine, start time.Time, d time.Duration) []LogPattern {
+// A line counts as often as its part's weight; without weights, once.
+func patternsOf(lines []LogLine, start time.Time, d time.Duration, weights []float64) []LogPattern {
+	type sums struct {
+		count, traced float64
+		timeline      [patternBuckets]float64
+	}
 	groups := map[string]*LogPattern{}
+	added := map[string]*sums{}
 	services := map[string]map[string]bool{}
 	pods := map[string]map[string]bool{}
 	bucket := d / patternBuckets
@@ -116,20 +151,28 @@ func patternsOf(lines []LogLine, start time.Time, d time.Duration) []LogPattern 
 		if g == nil {
 			g = &LogPattern{Pattern: t, Sample: line.Message, Level: line.Level, LastSeen: line.Time, FirstSeen: line.Time, Timeline: make([]int, patternBuckets)}
 			groups[t] = g
+			added[t] = &sums{}
 			services[t] = map[string]bool{}
 			pods[t] = map[string]bool{}
 		}
-		g.Count++
+		weight, sum, part := 1.0, added[t], -1
+		if bucket > 0 {
+			if i := int(line.Time.Sub(start) / bucket); i >= 0 && i < patternBuckets {
+				part = i
+			}
+		}
+		if part >= 0 {
+			if weights != nil {
+				weight = weights[part]
+			}
+			sum.timeline[part] += weight
+		}
+		sum.count += weight
 		if line.Time.After(g.LastSeen) {
 			g.LastSeen = line.Time
 		}
 		if line.Time.Before(g.FirstSeen) {
 			g.FirstSeen = line.Time
-		}
-		if bucket > 0 {
-			if i := int(line.Time.Sub(start) / bucket); i >= 0 && i < patternBuckets {
-				g.Timeline[i]++
-			}
 		}
 		if line.Service != "" {
 			services[t][line.Service] = true
@@ -138,12 +181,16 @@ func patternsOf(lines []LogLine, start time.Time, d time.Duration) []LogPattern 
 			pods[t][line.Namespace+"/"+line.Pod] = true
 		}
 		if line.TraceID != "" {
-			g.WithTrace++
+			sum.traced += weight
 		}
 		g.Samples = addSample(g.Samples, line)
 	}
 	out := []LogPattern{}
 	for t, g := range groups {
+		g.Count, g.WithTrace = int(math.Round(added[t].count)), int(math.Round(added[t].traced))
+		for i, n := range added[t].timeline {
+			g.Timeline[i] = int(math.Round(n))
+		}
 		for name := range services[t] {
 			g.Services = append(g.Services, name)
 		}
