@@ -7,7 +7,8 @@ import type { GroupedFlow } from "./observabilityFlows.ts";
 export const FLOW_BOX_W = 256;
 export const FLOW_BOX_H = 46;
 const GAP = 12;
-const MIDDLE = 260;
+/** The lines' part of a wide map; on a narrow one the boxes shrink first. */
+const MIDDLE = 260, NARROW_MIDDLE = 48, NARROW_BOX_H = 58, MIN_BOX_W = 120;
 const PAD = 8;
 
 export interface FlowNode {
@@ -37,7 +38,7 @@ export interface FlowLink {
   labelY: number;
 }
 
-export interface FlowLayout { width: number; height: number; nodes: FlowNode[]; links: FlowLink[]; hidden: number }
+export interface FlowLayout { boxWidth: number; boxHeight: number; width: number; height: number; nodes: FlowNode[]; links: FlowLink[]; hidden: number }
 
 export const END_LABELS: Record<string, string> = { external: "Outside the cluster", unresolved: "Not resolved" };
 export const END_SUBS: Record<string, string> = { external: "public addresses", unresolved: "private address" };
@@ -68,7 +69,11 @@ function sweep(order: string[], fixed: string[], links: Array<{ a: string; b: st
   return [...order].sort((x, y) => (centre.get(x) ?? 0) - (centre.get(y) ?? 0) || order.indexOf(x) - order.indexOf(y));
 }
 
-export function layoutFlows(flows: GroupedFlow[], limit = 15): FlowLayout {
+export function layoutFlows(flows: GroupedFlow[], limit = 15, room = Infinity): FlowLayout {
+  const narrow = room < FLOW_BOX_W * 2 + NARROW_MIDDLE * 2;
+  const boxWidth = narrow ? Math.max(MIN_BOX_W, Math.floor((room - NARROW_MIDDLE) / 2)) : FLOW_BOX_W;
+  const boxHeight = narrow ? NARROW_BOX_H : FLOW_BOX_H;
+  const middle = narrow ? NARROW_MIDDLE : MIDDLE;
   const top = flows.slice(0, limit);
   const bytesOf = (f: GroupedFlow) => f.sent + f.recv;
   const nodes = new Map<string, FlowNode>();
@@ -91,15 +96,15 @@ export function layoutFlows(flows: GroupedFlow[], limit = 15): FlowLayout {
     left = sweep(left, right, backward);
   }
   const rows = Math.max(left.length, right.length, 1);
-  const height = PAD * 2 + rows * FLOW_BOX_H + (rows - 1) * GAP;
+  const height = PAD * 2 + rows * boxHeight + (rows - 1) * GAP;
   const place = (ids: string[], x: number) => {
     // A shorter column is centred against the taller one.
-    const offset = PAD + ((rows - ids.length) * (FLOW_BOX_H + GAP)) / 2;
-    ids.forEach((id, i) => { const n = nodes.get(id)!; n.x = x; n.y = offset + i * (FLOW_BOX_H + GAP); });
+    const offset = PAD + ((rows - ids.length) * (boxHeight + GAP)) / 2;
+    ids.forEach((id, i) => { const n = nodes.get(id)!; n.x = x; n.y = offset + i * (boxHeight + GAP); });
   };
-  const width = FLOW_BOX_W * 2 + MIDDLE;
+  const width = boxWidth * 2 + middle;
   place(left, 0);
-  place(right, FLOW_BOX_W + MIDDLE);
+  place(right, boxWidth + middle);
   // Lines leave and arrive spread over the box's height, in the order of the
   // other end, so lines into one box do not pile on one point.
   const ports = new Map<string, number>();
@@ -112,14 +117,14 @@ export function layoutFlows(flows: GroupedFlow[], limit = 15): FlowLayout {
   const links = raw.map((l): FlowLink => {
     const a = nodes.get(l.from)!;
     const b = nodes.get(l.to)!;
-    const x1 = a.x + FLOW_BOX_W;
-    const y1 = a.y + FLOW_BOX_H * (ports.get(`${l.from}|${l.from}>${l.to}`) ?? 0.5);
+    const x1 = a.x + boxWidth;
+    const y1 = a.y + boxHeight * (ports.get(`${l.from}|${l.from}>${l.to}`) ?? 0.5);
     const x2 = b.x;
-    const y2 = b.y + FLOW_BOX_H * (ports.get(`${l.to}|${l.from}>${l.to}`) ?? 0.5);
+    const y2 = b.y + boxHeight * (ports.get(`${l.to}|${l.from}>${l.to}`) ?? 0.5);
     const mid = (x1 + x2) / 2;
     return { from: l.from, to: l.to, flow: l.flow, bytes: bytesOf(l.flow), path: `M${x1} ${y1} C${mid} ${y1} ${mid} ${y2} ${x2} ${y2}`, labelX: x2 - 8, labelY: y2 - 4 };
   });
-  return { width, height, nodes: [...left, ...right].map((id) => nodes.get(id)!), links, hidden: Math.max(0, flows.length - top.length) };
+  return { boxWidth, boxHeight, width, height, nodes: [...left, ...right].map((id) => nodes.get(id)!), links, hidden: Math.max(0, flows.length - top.length) };
 }
 
 /** How many pairs of lines cross: the number the ordering keeps small. */

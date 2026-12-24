@@ -6,8 +6,9 @@ import { FacetPanel, QueryBar, type Facet } from "./observabilityKit.tsx";
 import { formatQuery, matchesQuery, parseQuery } from "../domain/observabilityQuery.ts";
 import { groupFlows, type FlowGroup, type GroupedFlow } from "../domain/observabilityFlows.ts";
 import { useUrlFilter } from "./observabilityUrl.ts";
+import { useWidth } from "./ObservabilityRootCause.tsx";
 import { EntityLink, useObsNav } from "./observabilityEntity.tsx";
-import { END_LABELS, END_SUBS, FLOW_BOX_H, FLOW_BOX_W, layoutFlows, type FlowNode } from "../domain/observabilityFlowLayout.ts";
+import { END_LABELS, END_SUBS, FLOW_BOX_W, layoutFlows, type FlowNode } from "../domain/observabilityFlowLayout.ts";
 import type { ObsEntity } from "../domain/observabilityEntity.ts";
 import type { FlowEnd } from "../domain/observabilityFlows.ts";
 
@@ -49,7 +50,9 @@ const LABELLED = 4;
 /** Sources on the left, destinations on the right, the largest flows only, lines as thick as their traffic. */
 function FlowMap({ flows }: { flows: GroupedFlow[] }) {
   const nav = useObsNav();
-  const layout = useMemo(() => layoutFlows(flows, MAP_EDGES), [flows]);
+  const [canvas, room] = useWidth();
+  const layout = useMemo(() => layoutFlows(flows, MAP_EDGES, room || undefined), [flows, room]);
+  const { boxWidth, boxHeight } = layout, narrow = boxWidth < FLOW_BOX_W;
   const [hot, setHot] = useState<string | null>(null);
   const widest = Math.max(1, ...layout.links.map((l) => l.bytes));
   const labelled = useMemo(() => new Set([...layout.links].sort((a, b) => b.bytes - a.bytes).slice(0, LABELLED).map((l) => `${l.from}>${l.to}`)), [layout]);
@@ -66,8 +69,7 @@ function FlowMap({ flows }: { flows: GroupedFlow[] }) {
   };
   return <section className="card obs-flowmap" aria-label="Flow map">
     <header className="obs-flowmap-head"><span>Source</span><span className="muted">{layout.hidden ? `the ${MAP_EDGES} largest of ${flows.length} flows; line width is traffic` : "line width is traffic"}</span><span>Destination</span></header>
-    <p className="muted obs-flowmap-narrow">The map needs a wider screen; the table below lists every flow.</p>
-    <div className="obs-flowmap-canvas">
+    <div className="obs-flowmap-canvas" ref={canvas}>
       <svg viewBox={`0 0 ${layout.width} ${layout.height}`} width={layout.width} height={layout.height} role="img" aria-label={`Network flows between ${layout.nodes.length} ends`} onMouseLeave={() => setHot(null)}>
         {layout.links.map((l) => {
           const key = `${l.from}>${l.to}`;
@@ -76,7 +78,7 @@ function FlowMap({ flows }: { flows: GroupedFlow[] }) {
           const outside = l.flow.destination.kind === "external";
           return <g key={key} className={`obs-flowmap-link${outside ? " is-outside" : ""}${lit ? " is-hot" : ""}`} opacity={near && !lit ? 0.12 : 1}>
             <path d={l.path} strokeWidth={width}><title>{`${l.flow.source.name} → ${l.flow.destination.name}\n${rate(l.flow.sent)} sent, ${rate(l.flow.recv)} received, ${Math.round(l.flow.connections)} connections`}</title></path>
-            {(lit || (!near && labelled.has(key))) && <text x={l.labelX} y={l.labelY} textAnchor="end">{rate(l.bytes)}</text>}
+            {!narrow && (lit || (!near && labelled.has(key))) && <text x={l.labelX} y={l.labelY} textAnchor="end">{rate(l.bytes)}</text>}
           </g>;
         })}
         {layout.nodes.map((n) => {
@@ -84,10 +86,10 @@ function FlowMap({ flows }: { flows: GroupedFlow[] }) {
           return <g key={n.id} className={`obs-flowmap-node is-${n.kind}${open ? " is-open" : ""}`} transform={`translate(${n.x} ${n.y})`} opacity={near && !near.has(n.id) ? 0.35 : 1}
             onMouseEnter={() => setHot(n.id)} onFocus={() => setHot(n.id)} onBlur={() => setHot(null)} onClick={() => openNode(n)}
             tabIndex={open ? 0 : undefined} role={open ? "button" : undefined} aria-label={`${n.label}, ${n.sub}, ${rate(n.bytes)}`} onKeyDown={(e) => { if (e.key === "Enter") openNode(n); }}>
-            <rect width={FLOW_BOX_W} height={FLOW_BOX_H} rx={8} />
-            <text x={12} y={19} className="obs-flowmap-label">{shorten(n.label, LABEL_CHARS)}</text>
-            <text x={12} y={35} className="obs-flowmap-sub">{shorten(n.sub, subChars(rate(n.bytes)))}</text>
-            <text x={FLOW_BOX_W - 12} y={35} textAnchor="end" className="obs-flowmap-rate">{rate(n.bytes)}</text>
+            <rect width={boxWidth} height={boxHeight} rx={8} />
+            <text x={12} y={19} className="obs-flowmap-label">{shorten(n.label, labelChars(boxWidth))}</text>
+            <text x={12} y={35} className="obs-flowmap-sub">{shorten(n.sub, subChars(boxWidth, narrow ? "" : rate(n.bytes)))}</text>
+            <text x={narrow ? 12 : boxWidth - 12} y={narrow ? 50 : 35} textAnchor={narrow ? "start" : "end"} className="obs-flowmap-rate">{rate(n.bytes)}</text>
             <title>{n.name}</title>
           </g>;
         })}
@@ -98,8 +100,8 @@ function FlowMap({ flows }: { flows: GroupedFlow[] }) {
 
 const shorten = (text: string, length: number) => (text.length > length ? `${text.slice(0, length - 1)}…` : text);
 /** Roughly how many characters fit across a box: the name in bold small text, the namespace beside its rate in extra-small text. */
-const LABEL_CHARS = Math.floor((FLOW_BOX_W - 24) / 7.6);
-const subChars = (rateText: string) => Math.max(6, Math.floor((FLOW_BOX_W - 24 - 10) / 5.9) - rateText.length);
+const labelChars = (box: number) => Math.floor((box - 24) / 7.6);
+const subChars = (box: number, rateText: string) => Math.max(6, Math.floor((box - 24 - 10) / 5.9) - rateText.length);
 
 export function NetworkFlowsView({ api, workspace, range, tick }: TabProps) {
   const { data, error } = usePageData<ObsNetworkFlows>(() => api.networkFlows(workspace.cluster, workspace.project, range), [api, workspace.cluster, workspace.project, range, tick]);

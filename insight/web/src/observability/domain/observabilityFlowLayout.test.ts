@@ -39,3 +39,10 @@ test("a destination many sources reach is one box, its traffic summed", () => {
   assert.equal(db.length, 1);
   assert.equal(db[0].bytes, 30);
 });
+
+test("on a narrow screen the boxes shrink and the map fits", () => {
+  const layout = layoutFlows([flow("shop/api", "shop/db", 10), flow("shop/web", "shop/api", 5)], 15, 330);
+  assert.equal(layout.width <= 330, true);
+  assert.equal(layout.boxWidth, 141);
+  assert.equal(layoutFlows([flow("shop/api", "shop/db", 10)], 15, 1200).boxWidth, 256);
+});

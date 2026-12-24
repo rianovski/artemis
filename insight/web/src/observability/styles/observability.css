@@ -157,6 +157,12 @@ button.obs-map-open:hover strong { text-decoration: underline; }
 .obs-map-open small { overflow: hidden; color: var(--text-secondary); font-size: var(--text-xs); line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .obs-map-kind { overflow: hidden; color: var(--text-muted); font-size: var(--text-xs); line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 .obs-map .react-flow__handle { opacity: 0; }
+.card.obs-map.is-phone { padding: 0; }
+.obs-map.is-phone .obs-map-open { padding: 3px 5px 3px 6px; gap: 1px; }
+.obs-map.is-phone .obs-map-open strong { font-size: var(--text-xs); }
+.obs-map.is-phone .obs-map-open small { font-size: 11px; }
+.obs-map.is-phone .obs-map-kind, .obs-map.is-phone .obs-map-p95, .obs-map.is-phone .obs-lang-mark { display: none; }
+.obs-map.is-phone .react-flow__pane, .obs-map.is-phone .react-flow__node { touch-action: pan-y; }
 
 /* Logs, traces, RUM (phase 3) */
 .obs-filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 12px; }
@@ -2333,11 +2339,11 @@ button.obs-home-count:focus-visible { outline: 2px solid var(--accent-color); ou
 .obs-flowmap-sub { font-size: var(--text-xs); fill: var(--text-muted); }
 .obs-flowmap-rate { font-size: var(--text-xs); font-weight: 600; fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .obs-flowmap-link path { transition: none; } }
-.obs-flowmap-narrow { display: none; margin: 0; }
 @media (max-width: 599px) {
-  .obs-flowmap-canvas, .obs-flowmap-head .muted { display: none; }
-  .obs-flowmap-narrow { display: block; }
-  .obs-flowmap-head { display: none; }
+  .obs-flowmap { padding: 10px; }
+  .obs-flowmap-head { grid-template-columns: 1fr 1fr; }
+  .obs-flowmap-head .muted { display: none; }
+  .obs-flowmap-canvas svg { min-width: 0; }
 }
 
 /* Touch (audit 002, R-03): text-sized controls get a 44px hit area without
