@@ -9,7 +9,7 @@ import { useUrlFilter } from "./observabilityUrl.ts";
 import { EntityLink, useObsNav } from "./observabilityEntity.tsx";
 import { HexMap, type HexCell } from "./ObservabilityHexMap.tsx";
 import { HostPanel } from "./ObservabilityHostPanel.tsx";
-import { POD_PILLS, cpuShare, podLines, isNearLimit, memoryShare, pillCounts, podHas, podStatus, sortPods, type PodPill, type PodSort, type PodStatus } from "../domain/k8sPods.ts";
+import { POD_PILLS, cpuShare, podLines, isNearLimit, memoryShare, pillCounts, podHas, podStatus, PVC_WARN, pvcShare, sortPods, type PodPill, type PodSort, type PodStatus } from "../domain/k8sPods.ts";
 import { briefHost } from "../domain/hostPlatform.ts";
 import { Paged } from "../components/Pager.tsx";
 
@@ -130,13 +130,6 @@ export function ContainerMapTab({ api, workspace, range, tick }: TabProps) {
 }
 
 // --- Kubernetes explorer ---
-
-// Used against the volume's own capacity, which on a local-path claim is the
-// node's disk. Warn where the monitor's default does.
-const PVC_WARN = 0.8;
-function pvcShare(p: ObsPvc): number | null {
-  return p.used_bytes != null && p.capacity_bytes ? p.used_bytes / p.capacity_bytes : null;
-}
 
 /** A budget that allows no pod to be taken down stops a node drain or a rolling upgrade. */
 const pdbBlocks = (p: ObsPdb) => p.disruptions_allowed === 0 && p.expected > 0;
@@ -261,7 +254,7 @@ export function KubernetesExplorer({ api, workspace, range, tick }: TabProps) {
       ["overview", "Summary"], ["pods", "Pods", counts.pods], ["workloads", "Workloads", counts.workloads], ["nodes", "Nodes", counts.nodes],
       ["jobs", "Jobs", counts.jobs], ["cronjobs", "CronJobs", counts.cronjobs], ["pvcs", "PVC", counts.pvcs], ["pdbs", "PDB", counts.pdbs], ["hpas", "HPA", counts.hpas]]} />
     {resource !== "overview" && <input className="obs-k8s-search" type="search" aria-label="Search resources" placeholder="Search name or namespace" value={state.q ?? ""} onChange={(e) => setState({ ...state, q: e.target.value || undefined })} />}
-    {resource === "overview" && <KubernetesTab api={api} workspace={workspace} range={range} tick={tick} />}
+    {resource === "overview" && <KubernetesTab api={api} workspace={workspace} range={range} tick={tick} pods={pods} />}
     {resource !== "overview" && (k8s.error || workloads.error) && <div className="notice error">{k8s.error || workloads.error}</div>}
     {resource !== "overview" && (!k || !workloads.data) && !k8s.error && !workloads.error && <Skeleton lines={6} />}
     {k && workloads.data && <>
