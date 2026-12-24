@@ -16,6 +16,7 @@
 use super::postgres::{
     base64_encode, redact_literals, rfc3339, trace_fields, traceparent, Instance, LogLine,
 };
+use super::sessions::Group;
 use crate::model::{Labels, Out};
 use mysql::prelude::Queryable;
 use mysql::{Conn, Opts, OptsBuilder, Row};
@@ -456,6 +457,7 @@ pub struct Dbm {
     associated: HashMap<String, f64>,
     explained: HashMap<String, f64>,
     no_explain: HashMap<String, f64>,
+    sessions: super::sessions::Log,
 }
 
 fn go_ms(ms: f64) -> String {
@@ -525,10 +527,11 @@ fn samples(c: &mut Conn, d: &mut Dbm, boot: f64, lines: &mut Vec<LogLine>) -> Re
             op: "query_sample",
             time_ns: ((boot + start / PS) * 1e9) as u64,
             line: format!(
-                "datname={} pid={} user={} app=\"\" backend_type=\"client backend\" state=\"active\" query_time={} lock_time={} rows_sent=\"{}\" rows_examined=\"{}\" error=\"{}\" queryid={}",
+                "datname={} pid={} user={} app=\"\" client={} backend_type=\"client backend\" state=\"active\" query_time={} lock_time={} rows_sent=\"{}\" rows_examined=\"{}\" error=\"{}\" queryid={}",
                 q(&s(&r, 5)),
                 q(&s(&r, 7)),
                 q(&s(&r, 8)),
+                q(&s(&r, 9)),
                 q(&go_ms(ms)),
                 q(&go_ms(lock_ms)),
                 f(&r, 10).unwrap_or(0.0),
@@ -544,6 +547,34 @@ fn samples(c: &mut Conn, d: &mut Dbm, boot: f64, lines: &mut Vec<LogLine>) -> Re
     if d.seen_end.len() > 10_000 {
         d.seen_end.clear();
     }
+    Ok(())
+}
+
+/// Who is connected, from where and with what: the host of a thread has no
+/// port, and `program_name` is what the client says it is (mysqldump does).
+fn connected(c: &mut Conn, d: &mut Dbm, now: f64, lines: &mut Vec<LogLine>) -> Result<(), String> {
+    let rows: Vec<Row> = c
+        .query(
+            "SELECT MAX(COALESCE(t.PROCESSLIST_DB, '')), t.PROCESSLIST_USER, COALESCE(a.ATTR_VALUE, ''), COALESCE(t.PROCESSLIST_HOST, ''), COUNT(*)
+             FROM performance_schema.threads t
+             LEFT JOIN performance_schema.session_connect_attrs a ON a.PROCESSLIST_ID = t.PROCESSLIST_ID AND a.ATTR_NAME = 'program_name'
+             WHERE t.TYPE = 'FOREGROUND' AND t.PROCESSLIST_ID != CONNECTION_ID() AND t.PROCESSLIST_USER IS NOT NULL
+               AND t.PROCESSLIST_USER NOT IN ('event_scheduler', 'unauthenticated user')
+             GROUP BY 2, 3, 4 LIMIT 2000",
+        )
+        .map_err(|e| e.to_string())?;
+    let groups: Vec<Group> = rows
+        .iter()
+        .map(|r| Group {
+            database: s(r, 0),
+            user: s(r, 1),
+            app: s(r, 2),
+            client: s(r, 3),
+            client_host: String::new(),
+            count: f(r, 4).unwrap_or(0.0),
+        })
+        .collect();
+    d.sessions.write(&groups, now, lines);
     Ok(())
 }
 
@@ -1010,6 +1041,9 @@ pub fn dbm_pass(inst: &Instance, d: &mut Dbm) -> Result<(String, Vec<LogLine>), 
     let (boot, _) = boot_secs(&mut c)?;
     let mut lines = Vec::new();
     samples(&mut c, d, boot, &mut lines)?;
+    connected(&mut c, d, now, &mut lines)
+        .map_err(|e| crate::log::warn("mysql sessions failed", &[("err", &e)]))
+        .ok();
     waits(&mut c, d, boot, &mut lines)
         .map_err(|e| crate::log::warn("mysql waits failed", &[("err", &e)]))
         .ok();
@@ -1056,6 +1090,30 @@ pub fn run_setup(admin_dsn: &str, statements: &[String]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Against a server set up with `docs/dbm/mysql-setup.sql`, with another
+    /// session open: ARTEMIS_TEST_MYSQL_DSN.
+    #[test]
+    #[ignore]
+    fn sessions_name_their_program_and_address() {
+        let inst: Instance = serde_json::from_value(serde_json::json!({
+            "instance": "mysql://test/", "dsn_env": "ARTEMIS_TEST_MYSQL_DSN"
+        }))
+        .unwrap();
+        let mut d = Dbm::default();
+        let (_, lines) = dbm_pass(&inst, &mut d).unwrap();
+        for l in lines
+            .iter()
+            .filter(|l| l.op == "session" || l.op == "query_sample")
+        {
+            println!("{} {}", l.op, l.line);
+        }
+        assert!(lines
+            .iter()
+            .any(|l| l.op == "session" && l.line.contains("app=\"mysql\"")));
+        let (_, again) = dbm_pass(&inst, &mut d).unwrap();
+        assert!(!again.iter().any(|l| l.op == "session"));
+    }
 
     #[test]
     fn waits_read_as_type_and_kind() {

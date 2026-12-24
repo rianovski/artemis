@@ -3,7 +3,9 @@ package artemis
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -271,7 +273,13 @@ func (t siemTarget) scopeKey() string {
 	return t.Cluster + "/" + t.Namespace + "/" + t.Workload
 }
 
-var siemValueSafe = regexp.MustCompile(`^[A-Za-z0-9._@-]{1,64}$`)
+var siemValueSafe = regexp.MustCompile(`^[A-Za-z0-9._@$\\-]{1,64}$`)
+
+// siemValueReads bounds the lines read back for new values in one pass.
+const siemValueReads = 10
+
+// accountName is a Windows account without its domain.
+func accountName(v string) string { return v[strings.LastIndexByte(v, '\\')+1:] }
 
 // values reads the rule's values in (start, end]: a logfmt field counted by
 // the log store, or a line pattern read in Go.
@@ -289,7 +297,7 @@ func (e *siemEngine) values(ctx context.Context, r *SiemDetectionRule, scope sie
 	}
 	out := []siemValue{}
 	if r.valueField != "" {
-		labels := append(src.groupLabels(), r.valueField)
+		labels := append(src.readLabels(), r.valueField)
 		q := fmt.Sprintf(`sum by (%s) (count_over_time(%s | logfmt %s | __error__="" [%s]))`,
 			strings.Join(labels, ", "), stream, r.valueField, promDuration(end.Sub(start)))
 		rctx, cancel := readCtx(ctx)
@@ -298,13 +306,22 @@ func (e *siemEngine) values(ctx context.Context, r *SiemDetectionRule, scope sie
 		if err != nil {
 			return nil, err
 		}
+		// One user shows up in several kinds of lines.
+		index := map[string]int{}
 		for _, s := range samples {
 			t, ok := src.targetOf(s.Labels)
 			v := s.Labels[r.valueField]
 			if !ok || !siemValueSafe.MatchString(v) {
 				continue
 			}
-			out = append(out, siemValue{target: t, scope: t.scopeKey(), value: v, count: s.Value,
+			valueScope := src.seenScope(t, s.Labels)
+			key := valueScope + "\x00" + v
+			if i, seen := index[key]; seen {
+				out[i].count += s.Value
+				continue
+			}
+			index[key] = len(out)
+			out = append(out, siemValue{target: t, scope: valueScope, value: v, count: s.Value,
 				line: siemLine{LogEntry: LogEntry{Time: end, Line: r.valueField + "=" + v}, Labels: s.Labels}})
 		}
 		return out, nil
@@ -325,13 +342,14 @@ func (e *siemEngine) values(ctx context.Context, r *SiemDetectionRule, scope sie
 		if !ok {
 			continue
 		}
-		key := t.scopeKey() + "\x00" + m[1]
+		scope := src.seenScope(t, l.Labels)
+		key := scope + "\x00" + m[1]
 		if i, seen := index[key]; seen {
 			out[i].count++
 			continue
 		}
 		index[key] = len(out)
-		out = append(out, siemValue{target: t, scope: t.scopeKey(), value: m[1], count: 1, line: l})
+		out = append(out, siemValue{target: t, scope: scope, value: m[1], count: 1, line: l})
 	}
 	return out, nil
 }
@@ -410,7 +428,7 @@ func (e *siemEngine) watched(ctx context.Context, r *SiemDetectionRule, scope si
 		return known, nil
 	}
 	src, _ := siemSourceOf(r.Source)
-	targets := []siemTarget{}
+	targets, sessions := []siemTarget{}, []siemSeenValue{}
 	if r.Source == siemAzureSource {
 		for _, t := range e.azureTargets {
 			targets = append(targets, t.target(t.item.Name))
@@ -429,18 +447,25 @@ func (e *siemEngine) watched(ctx context.Context, r *SiemDetectionRule, scope si
 		}
 		rctx, cancel := readCtx(ctx)
 		samples, err := e.logs.LokiVector(rctx, fmt.Sprintf("sum by (%s) (count_over_time(%s [%s]))",
-			strings.Join(src.groupLabels(), ", "), stream, promDuration(end.Sub(start))), end)
+			strings.Join(src.readLabels(), ", "), stream, promDuration(end.Sub(start))), end)
 		cancel()
 		if err != nil {
 			return nil, err
 		}
 		for _, s := range samples {
-			if t, ok := src.targetOf(s.Labels); ok {
+			t, ok := src.targetOf(s.Labels)
+			if !ok {
+				continue
+			}
+			if key := src.seenScope(t, s.Labels); key != t.scopeKey() {
+				sessions = append(sessions, siemSeenValue{Scope: key, At: end})
+			}
+			if !slices.Contains(targets, t) {
 				targets = append(targets, t)
 			}
 		}
 	}
-	out := []siemSeenValue{}
+	out := sessions
 	for _, t := range targets {
 		out = append(out, siemSeenValue{Scope: t.scopeKey(), At: end})
 	}
@@ -472,6 +497,7 @@ func (e *siemEngine) newValue(ctx context.Context, r *SiemDetectionRule, scope s
 	if err != nil {
 		return siemResult{}, err
 	}
+	reads := 0
 	for _, v := range values {
 		res.Seen = append(res.Seen, siemSeenValue{Scope: v.scope, Value: v.value, At: v.line.Time})
 		k := known[v.scope]
@@ -482,16 +508,54 @@ func (e *siemEngine) newValue(ctx context.Context, r *SiemDetectionRule, scope s
 		k.Values[v.value] = true
 		h := v.target.hit(r, win.End)
 		h.withLine(v.line)
+		if r.valueField != "" && reads < siemValueReads {
+			reads++
+			e.addLine(ctx, r, scope, win, v, &h)
+		}
 		h.Count = v.count
 		switch r.valueIs {
 		case "":
-			h.Users = append([]string{v.value}, h.Users...)
+			h.Users = append([]string{accountName(v.value)}, slices.DeleteFunc(h.Users, func(u string) bool { return u == accountName(v.value) })...)
 		case valueProgram:
 			h.Binary = v.value
 		}
 		res.Hits = append(res.Hits, h)
 	}
 	return res, nil
+}
+
+// addLine gives the hit of a value that was only counted a line that has it,
+// and the addresses its lines name: where a new database user came from. The
+// hit stands without them.
+func (e *siemEngine) addLine(ctx context.Context, r *SiemDetectionRule, scope siemScope, win siemWindow, v siemValue, h *siemHit) {
+	stream, err := r.streamQuery(scope)
+	if err != nil {
+		return
+	}
+	q := fmt.Sprintf("%s | logfmt %s | %s=%s", stream, r.valueField, r.valueField, quote(v.value))
+	if instance := v.line.Labels["instance"]; instance != "" {
+		q += " | instance=" + quote(instance)
+	}
+	rctx, cancel := readCtx(ctx)
+	defer cancel()
+	streams, err := e.logs.LokiStreams(rctx, q, win.Start.Add(time.Nanosecond), win.End, 50)
+	if err != nil {
+		slog.Default().WarnContext(ctx, "observability: lines of a new value", slog.String("rule", r.ID), slog.String("cause", err.Error()))
+		return
+	}
+	lines := linesOf(streams, 0)
+	if len(lines) == 0 {
+		return
+	}
+	h.withLine(lines[0])
+	for _, l := range lines[1:] {
+		ips, _, _ := lineEntities(l.Line)
+		for _, ip := range ips {
+			if !slices.Contains(h.IPs, ip) && len(h.IPs) < siemMaxEntities {
+				h.IPs = append(h.IPs, ip)
+			}
+		}
+	}
 }
 
 // learn reads the 7 days before end a day at a time, so a rule seen for the

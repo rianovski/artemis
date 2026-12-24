@@ -30,5 +30,9 @@ test("the title and the reason read as sentences", () => {
   const erp = { ...path, targets: [{ ...target("azure.shop/erp", "erp", 0, [1]), kind: "cloud" as const }, target("/erp", "erp", 4, [2])] };
   assert.equal(pathTitle(erp, pathSteps(erp, signals)), "Azure to erp in 4 min");
   assert.equal(moveText(path.moves[0], path.targets), "Came from 10.20.4.17, the node web runs on. Other pods on that node share the address.");
+  const db = { ...target("db:/erp-db", "erp-db", 9, [3]), kind: "database" as const }, move = (from: string, to: string, evidence: string) => ({ from, to, evidence, detail: "10.20.4.30", at: time(9) });
+  assert.equal(moveText(move("/vm", db.key, "login"), [path.targets[1], db]), "Came from 10.20.4.30, the address of vm.");
+  assert.equal(moveText(move(db.key, "/vm", "machine"), [path.targets[1], db]), "Is the server under the database erp-db.");
+  assert.equal(moveText(move("/vm", db.key, "machine"), [path.targets[1], db]), "Is the database on vm.");
   assert.deepEqual([45, 360, 7800, 7200, 97200].map(span), ["45 s", "6 min", "2 h 10 min", "2 h", "1 d 3 h"]);
 });

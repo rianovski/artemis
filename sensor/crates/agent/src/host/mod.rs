@@ -49,6 +49,7 @@ type Collector = fn(&Host, &mut Out) -> Result<(), String>;
 
 /// node_exporter's collector names, so `node_scrape_collector_*` match.
 const COLLECTORS: &[(&str, Collector)] = &[
+    ("addresses", net::addresses),
     ("arp", net::arp),
     ("conntrack", proc::conntrack),
     ("cpu", proc::cpu),

@@ -14,6 +14,7 @@ pub mod posture;
 pub mod quantity;
 pub mod redis;
 pub mod rum;
+pub mod sessions;
 pub mod synthetics;
 
 use crate::kube::Kube;

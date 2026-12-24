@@ -5,8 +5,12 @@
 use super::{read, read_trim, Host};
 use crate::labels;
 use crate::model::Out;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::net::Ipv4Addr;
 use std::path::PathBuf;
+
+/// A container host has an address for each bridge.
+const MAX_ADDRESSES: usize = 32;
 
 fn net(h: &Host) -> PathBuf {
     h.proc.join("1/net")
@@ -170,6 +174,40 @@ pub fn netclass(h: &Host, out: &mut Out) -> Result<(), String> {
                 "operstate" => operstate,
                 "adminstate" => if flags & 1 == 1 { "up" } else { "down" },
             ),
+            1.0,
+        );
+    }
+    Ok(())
+}
+
+/// The machine's own IPv4 addresses, from the kernel's routing trie: each is
+/// the `|--` line above a `/32 host LOCAL`.
+fn local_addresses(fib_trie: &str) -> BTreeSet<Ipv4Addr> {
+    let (mut out, mut leaf) = (BTreeSet::new(), None);
+    for line in fib_trie.lines() {
+        let line = line.trim();
+        if let Some(ip) = line.strip_prefix("|-- ") {
+            leaf = ip.parse::<Ipv4Addr>().ok();
+        } else if line == "/32 host LOCAL" {
+            out.extend(leaf.filter(|ip| !ip.is_loopback() && !ip.is_link_local()));
+        }
+    }
+    out
+}
+
+/// Not one of node_exporter's: `artemis_host_address{address}`, by which the
+/// hub knows a login or a database session from this machine as its own. A
+/// Kubernetes node's is in `kube_node_info`, and kube-proxy may give it every
+/// service's address as well.
+pub fn addresses(h: &Host, out: &mut Out) -> Result<(), String> {
+    if !h.vm {
+        return Ok(());
+    }
+    let trie = read(&net(h).join("fib_trie"))?;
+    for ip in local_addresses(&trie).into_iter().take(MAX_ADDRESSES) {
+        out.gauge(
+            "artemis_host_address",
+            labels!("address" => ip.to_string()),
             1.0,
         );
     }
@@ -356,6 +394,34 @@ pub fn udp_queues(h: &Host, out: &mut Out) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_machine_knows_its_own_addresses() {
+        let trie = "Main:
+  +-- 0.0.0.0/0 3 0 5
+     |-- 0.0.0.0
+        /0 universe UNICAST
+        |-- 127.0.0.1
+           /32 host LOCAL
+     +-- 10.20.4.0/24 2 0 2
+        |-- 10.20.4.0
+           /24 link UNICAST
+        |-- 10.20.4.17
+           /32 host LOCAL
+        |-- 10.20.4.255
+           /32 link BROADCAST
+        |-- 169.254.3.4
+           /32 host LOCAL
+Local:
+        |-- 10.20.4.17
+           /32 host LOCAL
+";
+        let found: Vec<String> = local_addresses(trie)
+            .iter()
+            .map(|a| a.to_string())
+            .collect();
+        assert_eq!(found, ["10.20.4.17"]);
+    }
 
     #[test]
     fn netstat_fields_match_node_exporter_defaults() {

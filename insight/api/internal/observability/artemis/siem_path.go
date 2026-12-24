@@ -27,9 +27,9 @@ const (
 
 // Evidence of a move, the strongest first.
 const (
-	SiemMoveLogin   = "login"   // the address of one target's pod is in the other's signals
+	SiemMoveLogin   = "login"   // the address of one target's pod or host is in the other's signals
 	SiemMoveNode    = "node"    // the same, for the node the pod ran on
-	SiemMoveMachine = "machine" // an Azure resource and the host or database server of its name
+	SiemMoveMachine = "machine" // one machine seen as an Azure resource, a host or a database server
 	SiemMoveSource  = "source"  // both were reached from the same internet address
 	SiemMoveAccount = "account" // the same account shows up on both
 	SiemMoveFlow    = "flow"    // one opens connections to the other
@@ -92,6 +92,7 @@ type SiemPaths struct {
 type siemPathFacts struct {
 	pods  map[string][]string // address → "namespace/workload"
 	nodes map[string]string   // address → node
+	hosts map[string]string   // address → the one host outside Kubernetes that has it
 	flows map[[2]string]bool  // "namespace/workload" pairs, client first
 }
 
@@ -189,7 +190,7 @@ func siemMove(a, b *siemPathGroup, facts siemPathFacts) (SiemPathMove, bool) {
 			}
 		}
 		for _, u := range s.Entities.Users {
-			if name := strings.ToLower(u.Name); !sharedAccounts[name] {
+			if name := strings.ToLower(accountName(u.Name)); !sharedAccounts[name] {
 				accounts[name] = true
 			}
 		}
@@ -201,6 +202,9 @@ func siemMove(a, b *siemPathGroup, facts siemPathFacts) (SiemPathMove, bool) {
 	}
 	for _, s := range b.signals {
 		for _, ip := range s.Entities.IPs {
+			if a.Kind == "host" && facts.hosts[ip.Name] == a.Name {
+				add(SiemMoveLogin, ip.Name, s.FirstSeen)
+			}
 			if a.Kind == "workload" {
 				for _, pod := range facts.pods[ip.Name] {
 					if pod == siemPathKey(a.Namespace, a.Name) {
@@ -216,18 +220,37 @@ func siemMove(a, b *siemPathGroup, facts siemPathFacts) (SiemPathMove, bool) {
 			}
 		}
 		for _, u := range s.Entities.Users {
-			if accounts[strings.ToLower(u.Name)] {
+			if accounts[strings.ToLower(accountName(u.Name))] {
 				add(SiemMoveAccount, u.Name, s.FirstSeen)
 			}
 		}
 	}
-	if a.Kind == "cloud" && (b.Kind == "host" || b.Kind == "database") && strings.EqualFold(a.Name, b.Name) {
+	if siemSameMachine(a, b, facts) {
 		add(SiemMoveMachine, b.Name, b.From)
 	}
 	if a.Kind == "workload" && b.Kind == "workload" && facts.flows[[2]string{siemPathKey(a.Namespace, a.Name), siemPathKey(b.Namespace, b.Name)}] {
 		add(SiemMoveFlow, "", b.From)
 	}
 	return best, found
+}
+
+// siemSameMachine: an Azure resource, a host and a database server are one
+// machine when they share a name, or when the database is reached at the
+// host's address.
+func siemSameMachine(a, b *siemPathGroup, facts siemPathFacts) bool {
+	if a.Kind == b.Kind || a.Kind == "workload" || b.Kind == "workload" {
+		return false
+	}
+	return strings.EqualFold(siemMachine(a, facts), siemMachine(b, facts))
+}
+
+func siemMachine(g *siemPathGroup, facts siemPathFacts) string {
+	if g.Kind == "database" {
+		if host := facts.hosts[g.Name]; host != "" {
+			return host
+		}
+	}
+	return g.Name
 }
 
 // siemPathsOf joins targets into paths. A target has one way in, the move
@@ -332,16 +355,22 @@ func (s *Service) SiemPaths(ctx context.Context, w Workspace, r Range, signals [
 // siemPathAddresses finds which pods and nodes had the private addresses the
 // signals name.
 func (s *Service) siemPathAddresses(ctx context.Context, w Workspace, r Range, groups []*siemPathGroup) (siemPathFacts, error) {
-	facts := siemPathFacts{pods: map[string][]string{}, nodes: map[string]string{}}
+	facts := siemPathFacts{pods: map[string][]string{}, nodes: map[string]string{}, hosts: map[string]string{}}
 	seen, list := map[string]bool{}, []string{}
+	want := func(name string) {
+		addr, err := netip.ParseAddr(name)
+		if err == nil && !addr.IsLoopback() && !seen[name] {
+			seen[name] = true
+			list = append(list, regexp.QuoteMeta(name))
+		}
+	}
 	for _, g := range groups {
+		if g.Kind == "database" {
+			want(g.Name)
+		}
 		for _, one := range g.signals {
 			for _, ip := range one.Entities.IPs {
-				addr, err := netip.ParseAddr(ip.Name)
-				if err == nil && !addr.IsLoopback() && !seen[ip.Name] {
-					seen[ip.Name] = true
-					list = append(list, regexp.QuoteMeta(ip.Name))
-				}
+				want(ip.Name)
 			}
 		}
 	}
@@ -367,6 +396,22 @@ func (s *Service) siemPathAddresses(ctx context.Context, w Workspace, r Range, g
 	}
 	for _, n := range nodes {
 		facts.nodes[n.Labels["internal_ip"]] = n.Labels["node"]
+	}
+	hosts, err := s.q.Query(rctx, fmt.Sprintf(`group by (node, address) (last_over_time(artemis_host_address{cluster=%s,address=~%s}[%s]))`, quote(w.Cluster), addresses, window), at)
+	if err != nil {
+		return facts, err
+	}
+	shared := map[string]bool{}
+	for _, h := range hosts {
+		// Every Docker host has 172.17.0.1: an address of two says nothing.
+		ip, node := h.Labels["address"], h.Labels["node"]
+		if other, ok := facts.hosts[ip]; ok && other != node {
+			shared[ip] = true
+		}
+		facts.hosts[ip] = node
+	}
+	for ip := range shared {
+		delete(facts.hosts, ip)
 	}
 	return facts, nil
 }
