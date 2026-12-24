@@ -4622,3 +4622,23 @@ td > .obs-pattern-change { margin-right: 8px; }
 .obs-log-row.is-warn .obs-spark.obs-pattern-bars > span { background: var(--amber-500); }
 .obs-log-row.is-error .obs-spark.obs-pattern-bars > span, .obs-sidepanel .obs-spark.obs-pattern-bars.is-error > span { background: var(--red-500); }
 .observability .obs-pattern-changes li.obs-log-row { background: none; }
+
+/* Traces: each request by start and duration. */
+.obs-trace-scatter { padding: 14px 16px; margin-bottom: var(--obs-gap, 16px); }
+.obs-trace-apart { margin: 6px 0 14px; min-height: 1.4em; }
+.obs-trace-apart code { font-size: var(--text-sm); overflow-wrap: anywhere; }
+.obs-trace-scatter-plot { display: grid; grid-template-columns: 56px minmax(0, 1fr); grid-template-rows: 170px 20px; }
+.obs-trace-scatter-y, .obs-trace-scatter-x { position: relative; }
+.obs-trace-scatter-x { grid-column: 2; }
+.obs-trace-scatter-plot small { position: absolute; font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+.obs-trace-scatter-y small { right: 10px; transform: translateY(50%); }
+.obs-trace-scatter-x small { top: 6px; transform: translateX(-50%); }
+.obs-trace-scatter-area { position: relative; border-bottom: 1px solid color-mix(in srgb, var(--text-secondary) 25%, transparent); cursor: crosshair; touch-action: pan-y; user-select: none; }
+.obs-trace-scatter-area > i { position: absolute; inset-inline: 0; height: 1px; background: color-mix(in srgb, var(--blue-600) 10%, transparent); }
+.observability .obs-trace-scatter-area > button { position: absolute; width: 10px; height: 10px; min-width: 0; min-height: 0; margin: 0 0 -5px -5px; padding: 0; border: 1px solid color-mix(in srgb, var(--blue-600) 70%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--blue-500) 45%, transparent); cursor: pointer; transition: transform .14s ease, opacity .2s ease; animation: obs-event-pop .4s cubic-bezier(.2, 1.3, .4, 1) both; }
+.observability .obs-trace-scatter-area > button.is-error { border-color: var(--red-600, var(--red-500)); background: color-mix(in srgb, var(--red-500) 60%, transparent); z-index: 1; }
+.observability .obs-trace-scatter-area > button.is-out { opacity: .22; }
+.observability .obs-trace-scatter-area > button:hover { transform: scale(1.6); z-index: 2; }
+.obs-trace-scatter-box { position: absolute; border: 1.5px solid var(--accent-color); border-radius: 4px; background: color-mix(in srgb, var(--accent-color) 9%, transparent); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .observability .obs-trace-scatter-area > button { animation: none; transition: none; } }
+.obs-trace-scatter > .obs-chart-heading { align-items: center; min-height: 38px; }
