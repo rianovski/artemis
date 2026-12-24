@@ -85,6 +85,7 @@ var ObservabilityRoutes = []string{
 	observabilityPath + "/profile",
 	observabilityPath + "/deployments",
 	observabilityPath + "/slos",
+	observabilityPath + "/slo-budget",
 	observabilityPath + "/security",
 	observabilityPath + "/security-workload",
 	observabilityPath + "/security-priorities",
@@ -353,6 +354,10 @@ type ObservabilitySLOTargets interface {
 // (OSV, FIRST EPSS, CISA KEV); artemis.AdvisoryReader is the real one.
 type ObservabilityAdvisories interface {
 	Advisory(ctx context.Context, id string) (*artemis.Advisory, error)
+}
+
+type observabilitySLOBudgets interface {
+	SLOBudgetOf(ctx context.Context, w artemis.Workspace, service string, targets map[string]artemis.SLOTarget) (*artemis.SLOBudget, error)
 }
 
 type observabilitySLOsWith interface {
@@ -818,7 +823,7 @@ func (h *ObservabilityHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	case "workspaces":
 		h.workspaces(w, r, caller)
 	case "overview", "service", "workloads", "map", "synthetics", "databases", "queues", "logs", "traces", "spans", "trace-flow", "trace", "rum", "rum-explorer", "mobile", "mobile-counts", "mobile-facets", "mobile-issues", "mobile-issue", "mobile-summary", "mobile-vital", "mobile-explorer", "mobile-replay", "mobile-replay-data", "web-replay", "web-replay-data",
-		"errors", "error-samples", "hosts", "processes", "profiling", "profile", "deployments", "slos", "security", "security-overview", "security-workload", "security-priorities", "security-trend", "security-cluster", "security-programs", "security-checks", "security-check", "security-decisions", "vulnerability", "image", "advisory", "pod-detail", "service-links", "service-insights", "host-detail", "network", "kubernetes", "events", "watchdog",
+		"errors", "error-samples", "hosts", "processes", "profiling", "profile", "deployments", "slos", "slo-budget", "security", "security-overview", "security-workload", "security-priorities", "security-trend", "security-cluster", "security-programs", "security-checks", "security-check", "security-decisions", "vulnerability", "image", "advisory", "pod-detail", "service-links", "service-insights", "host-detail", "network", "kubernetes", "events", "watchdog",
 		"metrics-catalog", "metrics-labels", "dashboards", "log-patterns", "log-analytics", "trace-analytics",
 		"endpoint", "endpoint-breakdown", "service-calls", "usm", "notebooks", "span-percentile", "pod", "trace-facets", "log-facets", "issue", "source", "db-query", "db-queries", "db-instance", "db-query-match", "network-flows", "dns", "azure-endpoints":
 		h.page(w, r, caller, sub)
@@ -1190,6 +1195,24 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 			_, editable := h.issues.(ObservabilitySLOTargets)
 			copied.CanEdit = editable && (caller.role == "leader" || caller.admin)
 			body = &copied
+		}
+	case "slo-budget":
+		reader, ok := h.metrics.(observabilitySLOBudgets)
+		if !ok {
+			writeJSONError(w, http.StatusNotFound, "not found")
+			return
+		}
+		var targets map[string]artemis.SLOTarget
+		if store, ok := h.issues.(ObservabilitySLOTargets); ok {
+			// Without the stored target the steps would answer another question.
+			if targets, err = store.SLOTargets(r.Context(), want); err != nil {
+				break
+			}
+		}
+		body, err = reader.SLOBudgetOf(r.Context(), want, strings.TrimSpace(query.Get("service")), targets)
+		if errors.Is(err, artemis.ErrUnknownService) {
+			writeJSONError(w, http.StatusNotFound, "service not found")
+			return
 		}
 	case "security":
 		var sec *artemis.Security

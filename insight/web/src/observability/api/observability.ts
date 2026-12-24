@@ -805,6 +805,8 @@ export interface ObsSloRow {
   latency_exhaust_hours: number | null;
   status: ObsSloStatus;
 }
+/** Where a service's error budget went: its SLO window in steps, each ending at t. */
+export interface ObsSloBudget { service: string; target: ObsSloTarget; step_seconds: number; steps: Array<{ t: number; requests: number; bad: number; slow: number }> }
 export interface ObsSlos {
   workspace: { cluster: string; project: string };
   range: string;
@@ -1475,6 +1477,7 @@ export interface ObservabilityApi {
   profile(cluster: string, project: string, range: string, service: string, filter?: ObsProfileFilter): Promise<ObsProfile>;
   deployments(cluster: string, project: string, range: string): Promise<ObsDeployments>;
   slos(cluster: string, project: string, range: string): Promise<ObsSlos>;
+  sloBudget(cluster: string, project: string, service: string): Promise<ObsSloBudget>;
   setSloTarget(cluster: string, project: string, target: Omit<ObsSloTarget, "custom" | "updated_by" | "updated_at">): Promise<ObsSloTarget>;
   resetSloTarget(cluster: string, project: string, service: string): Promise<void>;
   security(cluster: string, project: string, range: string): Promise<ObsSecurity>;
@@ -1667,6 +1670,7 @@ export const observabilityApi: ObservabilityApi = {
   profile: (cluster, project, range, service, filter) => apiRequest<ObsProfile>(`${BASE}/profile?${query({ cluster, project, range, service, ...defined({ ...filter, type: filter?.type && filter.type !== "cpu" ? filter.type : undefined, baseline: filter?.baseline === "previous" ? undefined : filter?.baseline }) })}`),
   deployments: (cluster, project, range) => apiRequest<ObsDeployments>(`${BASE}/deployments?${query({ cluster, project, range })}`),
   slos: (cluster, project, range) => apiRequest<ObsSlos>(`${BASE}/slos?${query({ cluster, project, range })}`),
+  sloBudget: (cluster, project, service) => apiRequest<ObsSloBudget>(`${BASE}/slo-budget?${query({ cluster, project, service })}`),
   setSloTarget: (cluster, project, target) => apiRequest<ObsSloTarget>(`${BASE}/slo-target?${query({ cluster, project })}`, { method: "PUT", body: JSON.stringify(target) }),
   resetSloTarget: async (cluster, project, service) => { await apiRequest(`${BASE}/slo-target?${query({ cluster, project, service })}`, { method: "DELETE" }); },
   security: (cluster, project, range) => apiRequest<ObsSecurity>(`${BASE}/security?${query({ cluster, project, range })}`),
