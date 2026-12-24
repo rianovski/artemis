@@ -4,6 +4,20 @@ Releases before 0.21.0 are described in the commit history.
 
 ## Next
 
+- Threat detection runs on Linux VMs and bare-metal hosts too, with
+  `ARTEMIS_RUNTIME=native`. Until now the agent watched their processes but
+  checked none. An administrator's shells, tools and new programs are not
+  reported there.
+- New threat rules: a command run by a web server (TD-010), a file with
+  passwords or keys read by a command (TD-011) and a scan of private addresses
+  (TD-012, where network flows are on). Arguments are checked on the machine
+  and never sent.
+- "Shell started by an application" (TD-002) remembers which program started
+  which shell. Until now it stayed quiet when the container's entrypoint had
+  run the same shell. After the update these pairs are learned for the usual
+  7 days first.
+- Update Artemis Insight first: an older one drops the hosts' signals and shows
+  the new rules without an explanation.
 - Alloy 1.22.1 in the chart and the VM modules (was 1.20.1), which can use an
   agent's post-quantum certificate. Mirror the new image before upgrading. With
   `agent.rust.enabled=false`, PostgreSQL instances get a new `server_id` and

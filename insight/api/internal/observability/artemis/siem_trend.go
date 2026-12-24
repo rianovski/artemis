@@ -167,16 +167,15 @@ type siemAgentCounts struct {
 }
 
 func (s *Service) siemAgentTrend(ctx context.Context, w Workspace, r Range, namespaces []string) (*siemAgentCounts, error) {
-	if len(namespaces) == 0 {
-		return &siemAgentCounts{grid: s.siemGrid(r)}, nil // no pods to detect anything in
-	}
 	if s.lt == nil {
 		return nil, ErrLogsUnavailable
 	}
-	quoted := make([]string, len(namespaces))
+	quoted := make([]string, len(namespaces), len(namespaces)+1)
 	for i, ns := range namespaces {
 		quoted[i] = regexp.QuoteMeta(ns)
 	}
+	// The cluster's hosts have no namespace; the list shows their signals too.
+	quoted = append(quoted, "")
 	step := stepFor(r.Duration)
 	query := fmt.Sprintf(`sum by (severity) (count_over_time({source=%s,cluster=%s,namespace=~%s} | logfmt | __error__="" [%s]))`,
 		quote(siemSource), quote(w.Cluster), quote(strings.Join(quoted, "|")), promDuration(step))

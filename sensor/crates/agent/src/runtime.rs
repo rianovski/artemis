@@ -63,6 +63,8 @@ struct Process {
     /// A container's exec probe (or its child): counted, not exported, as
     /// Tetragon's `health_check` export filter does.
     probe: bool,
+    /// The web server that started it, directly or through a shell.
+    origin: String,
 }
 
 /// Tetragon's exec-probe match: the probe command's first word is the
@@ -97,7 +99,7 @@ fn args_of(proc_root: &Path, tgid: u32) -> Option<String> {
 /// Tetragon's workload name: a ReplicaSet's Deployment (its name without
 /// the hash), a CronJob's run (a Job named `<cronjob>-<minutes>`) its
 /// CronJob, any other owner's name, else the pod's own name.
-fn workload(pod: &Pod) -> String {
+pub(crate) fn workload(pod: &Pod) -> String {
     let Some((kind, name)) = pod.owners.first() else {
         return pod.name.clone();
     };
@@ -152,8 +154,10 @@ pub struct Table {
     errors: BTreeMap<&'static str, u64>,
     limiter: Limiter,
     lines: VecDeque<Line>,
-    /// Threat rules on execs in pods (Kubernetes only); `None` when off.
+    /// Threat rules on execs in pods, or on a VM the host's; `None` when off.
     pub threat: Option<crate::threat::Detector>,
+    /// The VM's name, the workload of its signals.
+    pub host: String,
 }
 
 impl Table {
@@ -173,6 +177,7 @@ impl Table {
             },
             lines: VecDeque::new(),
             threat: None,
+            host: String::new(),
         }
     }
 
@@ -203,6 +208,7 @@ impl Table {
                     binary,
                     pod,
                     probe: false,
+                    origin: String::new(),
                 },
             );
         }
@@ -249,6 +255,7 @@ impl Table {
                             .unwrap_or_default(),
                             pod: pod_of(proc_root, parent, by_uid),
                             probe: false,
+                            origin: String::new(),
                         }
                     }
                 };
@@ -279,32 +286,52 @@ impl Table {
                                     &pod.exec_probes,
                                 )
                         });
-                let parent = self
+                let (parent, origin) = self
                     .processes
                     .get(&tgid)
-                    .map(|p| p.binary.clone())
+                    .map(|p| {
+                        let origin = crate::threat::origin_of(&p.binary, &p.origin);
+                        (p.binary.clone(), origin)
+                    })
                     .unwrap_or_default();
-                let p = Process { binary, pod, probe };
-                if let (Some(d), Some(pod), false, false) =
-                    (self.threat.as_mut(), p.pod.as_ref(), p.probe, self.vm)
+                let p = Process {
+                    binary,
+                    pod,
+                    probe,
+                    origin,
+                };
+                let (namespace, workload, pod_name) = match &p.pod {
+                    _ if self.vm => ("", self.host.as_str(), ""),
+                    Some(pod) => (
+                        pod.namespace.as_str(),
+                        pod.workload.as_str(),
+                        pod.name.as_str(),
+                    ),
+                    None => ("", "", ""),
+                };
+                if let (Some(d), false, false) =
+                    (self.threat.as_mut(), p.probe, workload.is_empty())
                 {
-                    if !DENIED_NAMESPACES.contains(&pod.namespace.as_str())
-                        && crate::system::sent(&pod.namespace)
+                    if self.vm
+                        || !DENIED_NAMESPACES.contains(&namespace) && crate::system::sent(namespace)
                     {
                         let name = p.binary.rsplit('/').next().unwrap_or("");
-                        // Arguments are read only where a rule needs them (a shell).
+                        // Arguments are read only where a rule needs them (a
+                        // shell, a program that prints files).
                         let args = crate::threat::needs_args(name)
                             .then(|| args_of(proc_root, tgid))
                             .flatten()
                             .map(|a| a.split_whitespace().map(str::to_string).collect());
                         d.exec(
                             &crate::threat::Exec {
-                                namespace: &pod.namespace,
-                                workload: &pod.workload,
-                                pod: &pod.name,
+                                namespace,
+                                workload,
+                                pod: pod_name,
                                 binary: &p.binary,
                                 parent: &parent,
                                 args,
+                                origin: &p.origin,
+                                host: self.vm,
                             },
                             now_s(),
                         );
@@ -372,6 +399,48 @@ impl Table {
         });
     }
 
+    /// A scan the network flows found (`flows::Scan`), as a signal of the pod,
+    /// or on a VM of the host or its Docker container.
+    pub fn scanned(&mut self, scan: &crate::flows::Scan, pods: &[Pod], proc_root: &Path) {
+        let Some((owner, name)) = scan.local.split_once('/') else {
+            return;
+        };
+        let owned = (!self.vm)
+            .then(|| pods.iter().find(|p| p.namespace == owner && p.name == name))
+            .flatten()
+            .map(workload);
+        let (namespace, workload, pod) = match &owned {
+            Some(w) => (owner, w.as_str(), name),
+            None if self.vm => ("", self.host.as_str(), ""),
+            None => return,
+        };
+        if self.threat.is_none() || !self.vm && DENIED_NAMESPACES.contains(&namespace) {
+            return;
+        }
+        let known = self.processes.get(&scan.tgid);
+        let binary = known.map(|p| p.binary.clone()).unwrap_or_else(|| {
+            std::fs::read_link(proc_root.join(scan.tgid.to_string()).join("exe"))
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|_| "unknown".into())
+        });
+        let origin = known.map(|p| p.origin.clone()).unwrap_or_default();
+        if let Some(d) = self.threat.as_mut() {
+            d.scan(
+                &crate::threat::Exec {
+                    namespace,
+                    workload,
+                    pod,
+                    binary: &binary,
+                    parent: "",
+                    args: None,
+                    origin: &origin,
+                    host: self.vm,
+                },
+                now_s(),
+            );
+        }
+    }
+
     /// The exported events since the last call, oldest first.
     pub fn drain_lines(&mut self) -> Vec<Line> {
         self.lines.drain(..).collect()
@@ -429,7 +498,7 @@ impl Table {
     }
 }
 
-fn now_s() -> f64 {
+pub(crate) fn now_s() -> f64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs_f64())
@@ -765,6 +834,37 @@ mod tests {
         assert!(l
             .iter()
             .any(|(k, v)| *k == "binary" && v == "/usr/bin/true"));
+    }
+
+    #[test]
+    fn a_web_shell_on_a_host_is_a_signal_of_the_host() {
+        let root = proc_root("webshell", &[]);
+        let mut t = Table::new(true);
+        t.host = "vm-1".into();
+        t.threat = Some(crate::threat::Detector::new(0.0));
+        let none = HashMap::new();
+        let exec = |t: &mut Table, tgid, binary: &str| {
+            let binary = binary.into();
+            t.handle(Event::Exec { tgid, binary }, &root, &none);
+        };
+        let fork = |t: &mut Table, tgid, parent| {
+            t.handle(Event::Fork { tgid, parent }, &root, &none);
+        };
+        exec(&mut t, 10, "/usr/sbin/httpd");
+        fork(&mut t, 11, 10);
+        exec(&mut t, 11, "/bin/sh");
+        fork(&mut t, 12, 11);
+        exec(&mut t, 12, "/usr/bin/whoami");
+        // An administrator's session next to it.
+        exec(&mut t, 20, "/bin/bash");
+        fork(&mut t, 21, 20);
+        exec(&mut t, 21, "/usr/bin/whoami");
+        let found = t.threat.as_mut().unwrap().drain();
+        let binaries: Vec<_> = found.iter().map(|s| s.binary.as_str()).collect();
+        assert_eq!(binaries, vec!["/bin/sh", "/usr/bin/whoami"]);
+        assert!(found
+            .iter()
+            .all(|s| s.rule == "TD-010" && s.workload == "vm-1" && s.namespace.is_empty()));
     }
 
     #[test]
