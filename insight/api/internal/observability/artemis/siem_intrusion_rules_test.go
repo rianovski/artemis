@@ -245,3 +245,38 @@ func TestSiemSapLoginAfterFailures(t *testing.T) {
 		}
 	}
 }
+
+// A workload that uploads a dump is reported; one that always sends that much,
+// one that sends little and one watched for less than a week are not.
+func TestSiemWorkloadSendsFarMoreThanBefore(t *testing.T) {
+	const gib = float64(1 << 30)
+	pod := func(name string, v float64) Sample {
+		return Sample{Labels: map[string]string{"cluster": "dev", "src_namespace": "shop", "src_pod": "shop/" + name}, Value: v}
+	}
+	web, backup, young, small := "web-6d9f7b8c5d-abcde", "backup-7c8d9e6f5a-zzzzz", "young-5b6c7d8e9f-aaaaa", "small-5b6c7d8e9f-bbbbb"
+	m := &ruleMetrics{answer: func(q string) []Sample {
+		switch {
+		case strings.Contains(q, "flows_query_success"):
+			// The agent reports every 15 seconds: 120 reports in 30 minutes.
+			return []Sample{{Labels: map[string]string{"cluster": "dev"}, Value: 120}}
+		case strings.HasPrefix(q, "max_over_time"):
+			// Last week web's earlier pod sent little, the backup as much as now.
+			return []Sample{pod("web-5c8e6a7b4c-older", 0.1*gib), pod(backup, 7*gib)}
+		case strings.Contains(q, "conn_active"):
+			return []Sample{pod("web-5c8e6a7b4c-older", 1), pod(backup, 1), pod(small, 1)}
+		}
+		// Sums over 120 reports of amounts per 30 seconds: twice what was sent.
+		return []Sample{pod(web, 8*gib), pod(backup, 8*gib), pod(young, 8*gib), pod(small, 1.5*gib)}
+	}}
+	res, err := (&siemEngine{metrics: m}).evaluate(context.Background(), builtin(t, "SN-003"), siemScope{}, siemWindow{Start: ruleNow.Add(-30 * time.Minute), End: ruleNow})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Hits) != 1 || res.Hits[0].Workload != "web" || res.Hits[0].Pod != web ||
+		res.Hits[0].Line != "shop/web sent 4.0 GiB out of the cluster in 30 minutes; at most 51 MiB in the week before" {
+		t.Fatalf("hits %+v", res.Hits)
+	}
+	if q := m.queries[0]; !strings.Contains(q, `role="client"`) || !strings.Contains(q, `remote_service=~"external|unresolved"`) || !strings.Contains(q, "[30m]") {
+		t.Fatalf("query %s", q)
+	}
+}

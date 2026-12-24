@@ -96,6 +96,8 @@ func (e *siemEngine) evaluate(ctx context.Context, r *SiemDetectionRule, scope s
 		hits, err = e.loginAfterFailures(ctx, r, scope, win)
 	case siemCorrelation:
 		hits, err = e.correlate(ctx, r, scope, win)
+	case siemVolume:
+		hits, err = e.sentMore(ctx, r, scope, win)
 	case siemDrift:
 		hits, err = e.drift(ctx, r, scope, win)
 	default:
@@ -363,6 +365,11 @@ func (e *siemEngine) values(ctx context.Context, r *SiemDetectionRule, scope sie
 // flowSelector picks the connections workloads opened; the agent leaves the
 // namespace empty for a host's own processes.
 func flowSelector(scope siemScope, matchers ...string) (string, error) {
+	return flowSelectorOf("unified_pixie_conn_active", scope, matchers...)
+}
+
+// flowSelectorOf is flowSelector over another metric of the connections.
+func flowSelectorOf(metric string, scope siemScope, matchers ...string) (string, error) {
 	m := append([]string{`src_namespace!=""`}, matchers...)
 	if !scope.all() {
 		if len(scope.Namespaces) == 0 {
@@ -374,7 +381,7 @@ func flowSelector(scope siemScope, matchers ...string) (string, error) {
 		}
 		m = append(m, "cluster="+quote(scope.Cluster), "src_namespace=~"+quote(strings.Join(quoted, "|")))
 	}
-	return metricSelector("unified_pixie_conn_active", m...), nil
+	return metricSelector(metric, m...), nil
 }
 
 // flowTargets are the workloads with matching connections in (start, end].
@@ -392,16 +399,9 @@ func (e *siemEngine) flowTargets(ctx context.Context, scope siemScope, start, en
 	if err != nil {
 		return nil, err
 	}
-	src, _ := siemSourceOf("network")
 	out, seen := []siemTarget{}, map[siemTarget]bool{}
 	for _, s := range samples {
-		// src_pod is namespace/pod.
-		_, pod, ok := strings.Cut(s.Labels["src_pod"], "/")
-		if !ok {
-			pod = s.Labels["src_pod"]
-		}
-		t, ok := src.targetOf(map[string]string{"cluster": s.Labels["cluster"], "namespace": s.Labels["src_namespace"], "pod": pod})
-		if ok && !seen[t] {
+		if t, _, ok := flowTarget(s.Labels); ok && !seen[t] {
 			seen[t] = true
 			out = append(out, t)
 		}

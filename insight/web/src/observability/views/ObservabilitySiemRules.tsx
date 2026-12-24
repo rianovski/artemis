@@ -1,9 +1,9 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
 import { Paged } from "../components/Pager.tsx";
-import type { ObservabilityApi, ObsSiemRuleDraft, ObsSiemRuleRow, ObsSiemRulesPage, ObsSiemRuleTest, ObsWorkspace } from "../api/observability.ts";
+import type { ObservabilityApi, ObsSiemAgentRuleRow, ObsSiemRuleDraft, ObsSiemRuleRow, ObsSiemRulesPage, ObsSiemRuleTest, ObsWorkspace } from "../api/observability.ts";
 import { formatQuery, matchesQuery, parseQuery, selected as chosen, toggleTerm } from "../domain/observabilityQuery.ts";
-import { EMPTY_RULE, ago, ruleCell, ruleDraftProblem, ruleFields, ruleHealth, severityTone, sortRules, tacticCoverage, type SiemFacet } from "../domain/observabilitySiem.ts";
+import { EMPTY_RULE, ago, openCell, ruleCell, ruleDraftProblem, ruleFields, ruleHealth, severityTone, sortRules, tacticCoverage, type SiemFacet } from "../domain/observabilitySiem.ts";
 import { FacetPanel, QueryBar, SidePanel } from "./observabilityKit.tsx";
 import { LoadError, Stat, usePageData } from "./observabilityShared.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
@@ -21,7 +21,7 @@ type Ui = { search?: string; rule?: string; edit?: string };
 const count = (n: number) => Math.round(n).toLocaleString("en-GB");
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const clipText = (text: string, n: number) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
-const KIND_LABELS: Record<string, string> = { threshold: "Count", new_value: "New value", sequence: "Sequence", correlation: "Correlation", drift: "Change" };
+const KIND_LABELS: Record<string, string> = { threshold: "Count", new_value: "New value", sequence: "Sequence", correlation: "Correlation", volume: "Volume", drift: "Change" };
 
 function facet(key: string, label: string, values: string[], labels?: Record<string, string>): SiemFacet {
   const counts = new Map<string, number>();
@@ -31,18 +31,28 @@ function facet(key: string, label: string, values: string[], labels?: Record<str
 }
 
 /** Every rule as a square under the attack step it looks for, in the order an attack goes: what fired, and which steps nothing watches. */
-function CoverageMap({ rules, tactics, chosenTactics, onTactic, onRule }: { rules: ObsSiemRuleRow[]; tactics: string[]; chosenTactics: string[]; onTactic: (tactic: string) => void; onRule: (id: string) => void }) {
+function CoverageMap({ rules, agent, onAgentRule, tactics, chosenTactics, onTactic, onRule }: { rules: ObsSiemRuleRow[]; agent: ObsSiemAgentRuleRow[]; onAgentRule?: (id: string) => void; tactics: string[]; chosenTactics: string[]; onTactic: (tactic: string) => void; onRule: (id: string) => void }) {
   const steps = tacticCoverage(rules, tactics);
-  const bare = steps.filter((s) => s.on === 0).length;
+  // The agents' own rules run wherever an agent does; there is nothing to turn off here.
+  const own = tacticCoverage(agent.map((r) => ({ ...r, enabled: true })), tactics);
+  const covered = steps.filter((s, i) => s.on + own[i].on > 0).length;
   return <section className="card obs-coverage" aria-label="Coverage by attack step">
-    <div className="obs-chart-heading"><h3>Coverage by attack step</h3><small className="muted">{bare ? `${steps.length - bare} of ${steps.length} steps have a rule on` : "every step has a rule on"} · the agents' own runtime rules are not counted</small></div>
-    <ol>{steps.map((s) => <li key={s.tactic} className={s.open ? "has-open" : s.on ? undefined : "is-bare"}>
-      <button type="button" className="obs-coverage-step" aria-pressed={chosenTactics.includes(s.tactic)} disabled={!s.rules.length} onClick={() => onTactic(s.tactic)} title={s.rules.length ? `Show only ${s.tactic}` : `No detection rule looks for ${s.tactic}`}>{s.tactic}</button>
-      <div className="obs-coverage-cells">{s.rules.map((r) => <button key={r.id} type="button" className={`is-${ruleCell(r)}`} onClick={() => onRule(r.id)}
-        title={`${r.id} ${r.title}: ${r.open_signals ? `${count(r.open_signals)} open` : ruleHealth(r).text.toLowerCase()}`} aria-label={`${r.id} ${r.title}`} />)}</div>
-      <small>{s.open ? <strong>{count(s.open)} open</strong> : s.rules.length ? `${s.on} on` : "no rule"}</small>
-    </li>)}</ol>
-    <p className="obs-coverage-key" aria-hidden="true"><i className="is-bad" />open, high or critical <i className="is-warn" />open, medium <i className="is-low" />open, low <i className="is-quiet" />watching <i className="is-problem" />not running well <i className="is-off" />off</p>
+    <div className="obs-chart-heading"><h3>Coverage by attack step</h3><small className="muted">{covered === steps.length ? "a rule is on for every step" : `a rule is on for ${covered} of ${steps.length} steps`}</small></div>
+    <ol>{steps.map((s, i) => {
+      const open = s.open + own[i].open;
+      const on = s.on + own[i].on;
+      return <li key={s.tactic} className={open ? "has-open" : on ? undefined : "is-bare"}>
+        <button type="button" className="obs-coverage-step" aria-pressed={chosenTactics.includes(s.tactic)} disabled={!s.rules.length} onClick={() => onTactic(s.tactic)} title={s.rules.length ? `Show only ${s.tactic}` : `No detection rule below looks for ${s.tactic}`}>{s.tactic}</button>
+        <div className="obs-coverage-cells">
+          {s.rules.map((r) => <button key={r.id} type="button" className={`is-${ruleCell(r)}`} onClick={() => onRule(r.id)}
+            title={`${r.id} ${r.title}: ${r.open_signals ? `${count(r.open_signals)} open` : ruleHealth(r).text.toLowerCase()}`} aria-label={`${r.id} ${r.title}`} />)}
+          {own[i].rules.map((r) => <button key={r.id} type="button" className={`is-agent is-${r.open_signals > 0 ? openCell(r.severity) : "quiet"}`} disabled={!onAgentRule} onClick={() => onAgentRule?.(r.id)}
+            title={`${r.id} ${r.title}, by the agents: ${r.open_signals ? `${count(r.open_signals)} open` : "nothing open"}`} aria-label={`${r.id} ${r.title}`} />)}
+        </div>
+        <small>{open ? <strong>{count(open)} open</strong> : on ? `${on} on` : "no rule"}</small>
+      </li>;
+    })}</ol>
+    <p className="obs-coverage-key" aria-hidden="true"><i className="is-bad" />open, high or critical <i className="is-warn" />open, medium <i className="is-low" />open, low <i className="is-quiet" />watching <i className="is-problem" />not running well <i className="is-off" />off{agent.length > 0 && <><i className="is-quiet is-agent" />round: watched by the agents</>}</p>
   </section>;
 }
 
@@ -50,6 +60,7 @@ export function DetectionRulesTab({ api, workspace, tick }: Props) {
   const [version, setVersion] = useState(0);
   const { data, error } = usePageData<ObsSiemRulesPage>(() => api.siemRules(workspace.cluster, workspace.project), [api, workspace.cluster, workspace.project, tick, version]);
   const [ui, setUi] = useUrlFilter<Ui>("siem-rules", {});
+  const nav = useObsNav();
   const search = ui.search ?? "";
   const query = useMemo(() => parseQuery(search), [search]);
   const [busy, setBusy] = useState("");
@@ -91,7 +102,7 @@ export function DetectionRulesTab({ api, workspace, tick }: Props) {
       <Stat label="Open signals" value={count(rows.reduce((t, r) => t + r.open_signals, 0))} note="from detection rules, still to triage" state={rows.some((r) => r.open_signals > 0) ? "warn" : undefined} />
       <Stat label="Need attention" value={String(attention.length)} note={attention.length ? attention.map((r) => r.id).join(", ") : "every rule that is on runs"} state={attention.some((r) => ruleHealth(r).tone === "bad") ? "bad" : attention.length ? "warn" : undefined} />
     </div>
-    <CoverageMap rules={rows} tactics={data.tactics} chosenTactics={chosen(query, "tactic")} onTactic={(tactic) => setUi({ ...ui, search: formatQuery(toggleTerm(query, "tactic", tactic)) || undefined })} onRule={openRule} />
+    <CoverageMap rules={rows} agent={data.agent_rules ?? []} onAgentRule={nav?.view ? (id) => nav.view?.("siem", { search: `rule:${id}` }) : undefined} tactics={data.tactics} chosenTactics={chosen(query, "tactic")} onTactic={(tactic) => setUi({ ...ui, search: formatQuery(toggleTerm(query, "tactic", tactic)) || undefined })} onRule={openRule} />
     <div className="obs-explorer">
       <FacetPanel facets={facets} query={query} onChange={(next) => setUi({ ...ui, search: formatQuery(next) || undefined })} />
       <div className="obs-explorer-main">

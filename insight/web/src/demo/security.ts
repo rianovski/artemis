@@ -266,13 +266,19 @@ export function siemSignal(params: URLSearchParams) {
   };
 }
 
+const found = (rule: string) => ({
+  open_signals: SIGNALS.filter((s) => s.rule === rule && s.status !== "closed").length,
+  signals_24h: SIGNALS.filter((s) => s.rule === rule && s.first_seen > iso(now() - 86400)).length,
+});
+
 export function siemRules() {
   return {
     workspace: WORKSPACE, generated_at: iso(now()), can_edit: false, sources: siemCatalog.sources, tactics: siemCatalog.tactics, windows: [5, 10, 15, 30, 60],
+    agent_rules: siemCatalog.agent.map((r) => ({ ...r, ...found(r.id) })),
     rules: siemCatalog.built_in.map((r, i) => ({
       ...r, source_label: { threats: "Agent runtime detections", posture: "Configuration checks", network: "Network connections", azure: "Azure activity log", azure_signins: "Azure sign-ins" }[r.source] ?? siemCatalog.sources.find((x) => x.id === r.source)?.label ?? r.source,
       enabled: true, state: { rule: r.id, last_run: iso(now() - 60), last_ok: iso(now() - 60), failures: 0, duration_ms: 120 + i * 17, signals: 1 },
-      open_signals: SIGNALS.filter((s) => s.rule === r.id && s.status !== "closed").length, signals_24h: SIGNALS.filter((s) => s.rule === r.id && s.first_seen > iso(now() - 86400)).length,
+      ...found(r.id),
     })),
   };
 }

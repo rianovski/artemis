@@ -414,6 +414,15 @@ type SiemRulesPage struct {
 	Tactics     []string      `json:"tactics"`
 	Windows     []int         `json:"windows"`
 	Rules       []SiemRuleRow `json:"rules"`
+	// AgentRules are what the agents watch for on their own.
+	AgentRules []SiemAgentRuleRow `json:"agent_rules"`
+}
+
+// SiemAgentRuleRow is a rule of the agent and what it found here.
+type SiemAgentRuleRow struct {
+	SiemRule
+	OpenSignals int `json:"open_signals"`
+	Signals24h  int `json:"signals_24h"`
 }
 
 // BuildSiemRulesPage puts the built-in rules and the workspace's own together.
@@ -421,7 +430,10 @@ func BuildSiemRulesPage(w Workspace, custom []SiemDetectionRule, list []SiemRule
 	counts map[string]SiemRuleCount, canEdit bool, now time.Time) SiemRulesPage {
 	settings := siemSettingsOf(list)
 	page := SiemRulesPage{Workspace: w, GeneratedAt: now.UTC(), CanEdit: canEdit, Sources: SiemSources(), Tactics: siemTactics,
-		Windows: siemWindows, Rules: []SiemRuleRow{}}
+		Windows: siemWindows, Rules: []SiemRuleRow{}, AgentRules: []SiemAgentRuleRow{}}
+	for _, rule := range SiemRules {
+		page.AgentRules = append(page.AgentRules, SiemAgentRuleRow{SiemRule: rule, OpenSignals: counts[rule.ID].Open, Signals24h: counts[rule.ID].Recent})
+	}
 	for _, rule := range append(SiemBuiltinRules(), custom...) {
 		rule := rule
 		row := SiemRuleRow{SiemDetectionRule: rule, Enabled: settings.enabled(&rule, w.Cluster, w.Project),

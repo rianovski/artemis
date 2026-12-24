@@ -1142,6 +1142,34 @@
    "built_in": true
   },
   {
+   "id": "SN-003",
+   "title": "Workload sends far more data out than ever before",
+   "severity": "high",
+   "tactic": "Exfiltration",
+   "technique_id": "T1048",
+   "technique": "Exfiltration Over Alternative Protocol",
+   "what": "A workload sent at least 1 GiB out of the cluster in half an hour, and at least five times what it sent in any half hour of the week before.",
+   "why": "Stolen data has to leave. Whatever way an intruder came in, a database dump or an archive of files shows as a workload that suddenly uploads far more than its work needs.",
+   "check": [
+    "Was an export, a backup or a migration started at that time?",
+    "See where it went and how much is still going (Network › Flows, filtered by the workload).",
+    "Read the workload's and its databases' other signals of the last day: a new database user, a shell, a script in a web folder."
+   ],
+   "contain": [
+    "Block the workload's egress with a network policy while you look.",
+    "Keep the pod and its logs: they say which files or tables were read.",
+    "Tell whoever is responsible for personal data early: a leak often has a legal deadline."
+   ],
+   "benign": "A first backup to a bucket outside the cluster, a data migration, or a new export.",
+   "kind": "volume",
+   "source": "network",
+   "window_minutes": 30,
+   "threshold": 1,
+   "logic": "At least 1 GiB sent out of the cluster in 30 minutes by a workload, and 5 times its busiest 30 minutes of the week before (after 7 days of learning)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
    "id": "SC-001",
    "title": "Azure access that can change everything was granted",
    "severity": "high",

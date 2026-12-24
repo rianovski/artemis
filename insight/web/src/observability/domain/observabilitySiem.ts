@@ -174,9 +174,15 @@ export function sortRules<T extends Pick<ObsSiemRuleRow, "id" | "title" | "built
 /** How one rule's square on the coverage map is drawn. */
 export type RuleCell = "bad" | "warn" | "low" | "problem" | "quiet" | "off";
 
+/** The square of a rule with signals to triage. */
+export function openCell(severity: string): RuleCell {
+  const tone = severityTone(severity);
+  return tone === "info" ? "low" : tone;
+}
+
 /** Open signals show in the rule's severity; a rule that is on but not running shows that before "quiet". */
 export function ruleCell(r: Pick<ObsSiemRuleRow, "enabled" | "state" | "window_minutes" | "open_signals" | "severity">, now = Date.now()): RuleCell {
-  if (r.open_signals > 0) { const tone = severityTone(r.severity); return tone === "info" ? "low" : tone; }
+  if (r.open_signals > 0) return openCell(r.severity);
   if (!r.enabled) return "off";
   const tone = ruleHealth(r, now).tone;
   return tone === "bad" || tone === "warn" ? "problem" : "quiet";

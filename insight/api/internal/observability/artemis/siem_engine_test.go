@@ -666,7 +666,7 @@ func TestSiemRulesPageAndTest(t *testing.T) {
 	page := BuildSiemRulesPage(Workspace{Cluster: "dev", Project: "shop"},
 		[]SiemDetectionRule{{SiemRule: SiemRule{ID: "CR-7", Title: "Mine", Severity: "low"}, Source: "hosts", Kind: siemThreshold, DefaultOn: true}},
 		[]SiemRuleSetting{{Cluster: "dev", Project: "shop", Rule: "SA-002", Enabled: true}, {Cluster: "dev", Project: "shop", Rule: "SH-001", Enabled: false}},
-		map[string]SiemRuleState{"SE-001": {Rule: "SE-001", Signals: 2}}, map[string]SiemRuleCount{"SE-001": {Open: 3, Recent: 1}}, true, ruleNow)
+		map[string]SiemRuleState{"SE-001": {Rule: "SE-001", Signals: 2}}, map[string]SiemRuleCount{"SE-001": {Open: 3, Recent: 1}, "TD-003": {Open: 2, Recent: 1}}, true, ruleNow)
 	rows := map[string]SiemRuleRow{}
 	for _, r := range page.Rules {
 		rows[r.ID] = r
@@ -674,6 +674,9 @@ func TestSiemRulesPageAndTest(t *testing.T) {
 	if !rows["SA-002"].Enabled || rows["SA-001"].Enabled || rows["SH-001"].Enabled || !rows["CR-7"].Enabled || rows["SE-001"].OpenSignals != 3 ||
 		rows["SE-001"].State == nil || rows["SH-001"].SourceLabel == "" || len(page.Sources) == 0 {
 		t.Fatalf("page %+v", rows)
+	}
+	if len(page.AgentRules) != len(SiemRules) || page.AgentRules[2].ID != "TD-003" || page.AgentRules[2].OpenSignals != 2 {
+		t.Fatalf("agent rules %+v", page.AgentRules)
 	}
 	logs := &ruleLogs{
 		matrix: func(string) []Series {
