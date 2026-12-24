@@ -1,7 +1,7 @@
 // What a queue's or database's numbers mean. Deterministic rules, each
 // naming its evidence, worst first, like the host and workload findings.
 
-import type { ObsDatabases, ObsQueues } from "../api/observability.ts";
+import type { ObsDatabases, ObsQueues, ObsStatement } from "../api/observability.ts";
 
 export interface IntegrationFinding { severity: "bad" | "warn" | "info"; title: string; evidence: string; steps: string[] }
 
@@ -94,4 +94,13 @@ export function sortRabbit(list: ObsQueues["rabbitmq"]): ObsQueues["rabbitmq"] {
 }
 export function sortKafka(list: ObsQueues["kafka"]): ObsQueues["kafka"] {
   return [...list].sort((a, b) => STATE_RANK[kafkaState(a)] - STATE_RANK[kafkaState(b)] || (b.lag ?? 0) - (a.lag ?? 0) || a.group.localeCompare(b.group) || a.topic.localeCompare(b.topic));
+}
+
+/** The statements that take the most database time: calls per second × average ms, most first; those without both numbers are left out. */
+export function busiestStatements(statements: ObsStatement[], limit: number): Array<{ statement: ObsStatement; work: number }> {
+  return statements
+    .map((statement) => ({ statement, work: (statement.calls_per_sec ?? 0) * (statement.mean_ms ?? 0) }))
+    .filter((s) => s.work > 0)
+    .sort((a, b) => b.work - a.work)
+    .slice(0, limit);
 }

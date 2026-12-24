@@ -122,7 +122,7 @@ export function DatabaseInstanceView({ api, workspace, range, tick = 0, instance
     </section>
     <section className="obs-section"><h3>Tables ({(data.tables_total ?? 0) > data.tables.length ? `largest ${data.tables.length} of ${data.tables_total}` : data.tables.length})</h3>
       {data.tables.length > 8 && <input type="search" className="obs-filter" aria-label="Filter tables" placeholder="Filter by table, schema or database" value={tableFilter} onChange={(e) => setTableFilter(e.target.value)} />}
-      {!data.tables.length ? <p className="muted obs-empty">No user tables reported.</p> : !tables.length ? <p className="muted obs-empty">No table matches “{tableFilter}”.</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
+      {!data.tables.length ? <p className="muted obs-empty">No user tables reported.</p> : !tables.length ? <p className="muted obs-empty">No table matches “{tableFilter}”.</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table" data-own-filter={data.tables.length > 8 ? "" : undefined}>
         <thead><tr><th>Table</th>{sortHeader("size", "Size")}<th className="num">Indexes</th>{sortHeader("rows", "Rows")}{vacuum && <>{sortHeader("dead", "Dead rows")}<th>Last vacuum</th>{sortHeader("seq", "Seq / index scans/s")}</>}</tr></thead>
         <tbody>{tables.map((t) => {
           const vacuumed = [t.last_autovacuum, t.last_vacuum].filter((v): v is string => !!v).sort().pop() ?? null;

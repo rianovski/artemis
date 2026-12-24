@@ -2691,7 +2691,9 @@ p.obs-all-clear .ui-icon { width: 16px; height: 16px; }
 .observability .obs-stat.has-trend { padding-bottom: 46px; }
 
 /* Sparklines draw themselves in once; their newest point glows in the metric's colour. */
-.obs-sparkline-line { stroke-dasharray: 1; stroke-dashoffset: 0; animation: obs-spark-draw 900ms var(--ease-out) both; }
+/* A stretched line with a fixed stroke width measures its dashes in screen pixels, so a dash leaves gaps: it is uncovered with a clip instead. */
+.obs-sparkline-line { animation: obs-spark-reveal 900ms var(--ease-out) both; }
+@keyframes obs-spark-reveal { from { clip-path: inset(-4px 100% -4px 0); } to { clip-path: inset(-4px -4px -4px 0); } }
 .obs-sparkline-fill { animation: obs-fade-in 900ms var(--ease-out) both; }
 @keyframes obs-spark-draw { from { stroke-dashoffset: 1; } }
 @keyframes obs-fade-in { from { opacity: 0; } }
@@ -3817,7 +3819,7 @@ button.obs-act-seek:hover { background: var(--bg-secondary); }
 .obs-rc-verdict { margin: 0; font-size: var(--text-lg, 17px); font-weight: 650; color: var(--text-primary); line-height: 1.35; letter-spacing: -.01em; }
 .obs-rc-body { display: grid; gap: var(--obs-gap); align-items: stretch; min-width: 0; }
 .obs-rc-body > * { min-width: 0; }
-@media (min-width: 1100px) { .obs-rc-body { grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); } }
+@media (min-width: 1100px) { .obs-rc-body { grid-template-columns: minmax(0, 11fr) minmax(320px, 9fr); } }
 .obs-rc-sub { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .obs-rc-sub h4 { margin: 0; font-size: var(--text-sm); font-weight: 600; }
 .obs-rc-sub .obs-link { display: inline-flex; align-items: center; gap: 4px; }
@@ -3841,7 +3843,7 @@ button.obs-act-seek:hover { background: var(--bg-secondary); }
 .obs-rc-spark { position: absolute; right: 0; bottom: 0; width: 55%; height: 60%; opacity: .9; }
 .obs-rc-spark.is-bad { color: var(--red-500); }
 .obs-rc-spark.is-accent { color: var(--accent-color); }
-.obs-rc-spark-line { fill: none; stroke: currentColor; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-dasharray: 1; animation: obs-spark-draw 1.1s var(--ease-out) both .2s; }
+.obs-rc-spark-line { fill: none; stroke: currentColor; stroke-width: 1.6; vector-effect: non-scaling-stroke; animation: obs-spark-reveal 1.1s var(--ease-out) both .2s; }
 .obs-rc-spark-fill { animation: obs-fade-in 900ms var(--ease-out) both .5s; }
 
 /* Spread chain */
@@ -4255,3 +4257,19 @@ button.obs-act-seek:hover { background: var(--bg-secondary); }
   .obs-path-name strong, .obs-path-name small { font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { .obs-path-draw, .obs-path-draw.is-weak, .observability .obs-path-dot[type="button"] { animation: none; } }
+
+/* Databases: connections against their limit, and the statements that keep the databases busy. */
+.obs-db-use { display: inline-flex; align-items: center; justify-content: flex-end; text-align: right; }
+.obs-bar.is-warn > span { background: var(--amber-500); }
+.obs-db-busy { display: flex; flex-direction: column; min-width: 0; }
+.obs-db-busy ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.obs-db-busy button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.obs-db-busy button:hover { background: var(--bg-secondary); }
+.obs-db-busy button:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; }
+.obs-db-busy code { overflow: hidden; background: none; padding: 0; font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.obs-db-busy strong { font-variant-numeric: tabular-nums; }
+.obs-db-busy-track { grid-column: 1 / -1; height: 5px; overflow: hidden; border-radius: var(--radius-bar); background: var(--neutral-100); }
+.obs-db-busy-track i { display: block; width: var(--w); height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent-color), color-mix(in srgb, var(--accent-color) 45%, var(--bg-card))); transform-origin: left; animation: obs-db-grow 700ms var(--ease-out) both; animation-delay: calc(var(--i) * 60ms); }
+.obs-db-busy small { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes obs-db-grow { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .obs-db-busy-track i, .obs-rc-spark-line { animation: none; } }

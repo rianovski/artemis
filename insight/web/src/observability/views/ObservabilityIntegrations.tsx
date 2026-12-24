@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
 import { CloudDatabases } from "./ObservabilityAzure.tsx";
 import type {
@@ -17,7 +17,7 @@ import { EmptyState, Sparkline, Stat, TimeChart, bytes, errorState, fixed, ms, p
 import { coverageText, rangeText } from "../domain/observabilityQuery.ts";
 import { DetectedCard } from "./ObservabilityDetected.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
-import { databaseFindings, kafkaState, queueFindings, rabbitState, sortKafka, sortRabbit, type IntegrationFinding } from "../domain/observabilityIntegrations.ts";
+import { busiestStatements, databaseFindings, kafkaState, queueFindings, rabbitState, sortKafka, sortRabbit, type IntegrationFinding } from "../domain/observabilityIntegrations.ts";
 import { CheckTypeIcon, EngineLogo } from "./dataBrand.tsx";
 import { blankCheck, checkOutages, durationStats, failureLines, probePoints, recentOutages, uptimeSegments, uptimeSummary, probeRowKey, siteSummary, sourceLabel } from "../domain/observabilitySynthetics.ts";
 import { CheckDialog, ManageChecks } from "./ObservabilitySyntheticsManage.tsx";
@@ -227,7 +227,7 @@ export function SyntheticsTab({ api, workspace, range, tick, isAdmin = false, sh
       <span className="obs-k8s-count muted">{shown.length === data.probes.length ? `${data.probes.length} checks` : `${shown.length} of ${data.probes.length} checks`}</span>
     </div>
     <Paged rows={shown} reset={JSON.stringify(f)}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell obs-synthetics-wrap">
-      <table className="ui-analytics-table obs-table obs-synthetics">
+      <table className="ui-analytics-table obs-table obs-synthetics" data-own-filter="">
         <thead><tr><th>Check</th><th>Status</th>{sites && <th>Sites</th>}<th className="num">Uptime</th><th className="num">Duration</th><th className="num">HTTP</th><th className="num">Certificate</th></tr></thead>
         <tbody>{!shown.length && <tr><td colSpan={columns} className="muted obs-empty">No check matches this filter.</td></tr>}{page.map((probe) => { const where = siteSummary(probe), why = failureLines(probe.failing), points = probePoints(probe, data.success, data.duration);
           return <tr key={probeRowKey(probe)} onClick={() => setOpenKey(probeRowKey(probe))} className={`obs-row-open obs-event-row is-${probe.up === false ? "bad" : checkIs(probe, "flaky") || checkIs(probe, "cert") ? "warn" : probe.up ? "ok" : "info"}`}>
@@ -254,6 +254,34 @@ export function SyntheticsTab({ api, workspace, range, tick, isAdmin = false, sh
 
 // --- Databases ---
 
+/** Connections in use as a bar against the limit, amber from 80% and red from 95%. */
+function ConnectionUse({ value, max }: { value: number | null; max: number | null }) {
+  if (value === null || !max) return <>{count(value)}</>;
+  const share = value / max;
+  return <span className="obs-db-use" title={`${count(value)} of ${count(max)} connections in use`}>
+    <span className={`obs-bar${share >= 0.95 ? " is-bad" : share >= 0.8 ? " is-warn" : ""}`} aria-hidden="true"><span style={{ width: `${Math.min(100, share * 100)}%` }} /></span>
+    <span>{Math.round(share * 100)}%<small className="muted obs-block">{count(value)} of {count(max)}</small></span>
+  </span>;
+}
+
+/** The statements that keep the databases busiest, across every instance: calls × average time, in ms of work per second. */
+function BusiestQueries({ data, onOpen }: { data: ObsDatabases; onOpen: (key: string) => void }) {
+  const engine = (instance: string) => (data.mysql?.some((m) => m.instance === instance) ? "my" : data.mssql?.some((m) => m.instance === instance) ? "ms" : "pg");
+  const top = busiestStatements(data.statements, 5);
+  if (!top.length) return null;
+  const most = top[0].work;
+  return <section className="card obs-db-busy">
+    <div className="obs-chart-heading"><h3>Queries that keep the databases busy</h3><small className="muted">ms of work per second</small></div>
+    <ol>{top.map(({ statement: s, work }, i) => <li key={`${s.instance}/${s.database}/${s.query_id}`} style={{ ["--i" as string]: i, ["--w" as string]: `${(work / most) * 100}%` }}>
+      <button type="button" onClick={() => onOpen(`${engine(s.instance)}:${s.instance}`)} title={s.text}>
+        <code>{s.text}</code><strong>{work >= 100 ? count(Math.round(work)) : work.toFixed(1)}</strong>
+        <span className="obs-db-busy-track" aria-hidden="true"><i /></span>
+        <small className="muted">{s.instance} · {s.database} · {rate(s.calls_per_sec)}/s × {latencyText(s.mean_ms)}</small>
+      </button>
+    </li>)}</ol>
+  </section>;
+}
+
 function used(value: number | null, limit: number | null, format: (v: number | null) => string): string {
   if (value === null) return "-";
   if (!limit) return format(value);
@@ -264,7 +292,7 @@ function used(value: number | null, limit: number | null, format: (v: number | n
 // whatever the engine, opening a side panel with the instance's numbers,
 // trend, databases and heaviest queries.
 
-type DbRow = { key: string; engine: "PostgreSQL" | "MySQL" | "SQL Server" | "Redis"; instance: string; namespace: string; up: boolean; connections: string; load: number | null; latency: number | null; hit: number | null };
+type DbRow = { key: string; engine: "PostgreSQL" | "MySQL" | "SQL Server" | "Redis"; instance: string; namespace: string; up: boolean; connections: ReactNode; load: number | null; latency: number | null; hit: number | null };
 
 const latencyText = (v: number | null | undefined) => (v === null || v === undefined ? "-" : v < 1 ? `${v.toFixed(3)} ms` : ms(v));
 
@@ -305,9 +333,9 @@ export function DatabasesTab({ api, workspace, range, tick, onOpenAzure, isAdmin
     {cloud}{admin}
   </div>;
   const rows: DbRow[] = [
-    ...data.postgres.map((pg): DbRow => ({ key: `pg:${pg.instance}`, engine: "PostgreSQL", instance: pg.instance, namespace: pg.namespace, up: pg.up, connections: used(pg.connections, pg.max_connections, count), load: pg.queries_per_sec ?? pg.tps, latency: pg.avg_latency_ms ?? null, hit: pg.cache_hit_pct })),
-    ...mysql.map((my): DbRow => ({ key: `my:${my.instance}`, engine: "MySQL", instance: my.instance, namespace: my.namespace, up: my.up, connections: used(my.connections, my.max_connections, count), load: my.queries_per_sec ?? null, latency: my.avg_latency_ms ?? null, hit: my.cache_hit_pct })),
-    ...mssql.map((ms): DbRow => ({ key: `ms:${ms.instance}`, engine: "SQL Server", instance: ms.instance, namespace: ms.namespace, up: ms.up, connections: used(ms.connections, ms.max_connections, count), load: ms.queries_per_sec ?? ms.tps, latency: ms.avg_latency_ms ?? null, hit: ms.cache_hit_pct })),
+    ...data.postgres.map((pg): DbRow => ({ key: `pg:${pg.instance}`, engine: "PostgreSQL", instance: pg.instance, namespace: pg.namespace, up: pg.up, connections: <ConnectionUse value={pg.connections} max={pg.max_connections} />, load: pg.queries_per_sec ?? pg.tps, latency: pg.avg_latency_ms ?? null, hit: pg.cache_hit_pct })),
+    ...mysql.map((my): DbRow => ({ key: `my:${my.instance}`, engine: "MySQL", instance: my.instance, namespace: my.namespace, up: my.up, connections: <ConnectionUse value={my.connections} max={my.max_connections} />, load: my.queries_per_sec ?? null, latency: my.avg_latency_ms ?? null, hit: my.cache_hit_pct })),
+    ...mssql.map((ms): DbRow => ({ key: `ms:${ms.instance}`, engine: "SQL Server", instance: ms.instance, namespace: ms.namespace, up: ms.up, connections: <ConnectionUse value={ms.connections} max={ms.max_connections} />, load: ms.queries_per_sec ?? ms.tps, latency: ms.avg_latency_ms ?? null, hit: ms.cache_hit_pct })),
     ...data.redis.map((rd): DbRow => ({ key: `redis:${rd.instance}`, engine: "Redis", instance: rd.instance, namespace: rd.namespace, up: rd.up, connections: count(rd.clients), load: rd.ops_per_sec, latency: null, hit: rd.hit_pct })),
   ];
   const down = rows.filter((r) => !r.up).length;
@@ -316,13 +344,17 @@ export function DatabasesTab({ api, workspace, range, tick, onOpenAzure, isAdmin
   return <div className="obs-page">
     {actions}
     <div className="card-grid obs-stats">
-      <Stat label="Databases" value={String(rows.length)} note={`${data.postgres.length} PostgreSQL · ${mysql.length} MySQL · ${mssql.length} SQL Server · ${data.redis.length} Redis`} />
+      <Stat label="Databases" value={String(rows.length)} note={([[data.postgres.length, "PostgreSQL"], [mysql.length, "MySQL"], [mssql.length, "SQL Server"], [data.redis.length, "Redis"]] as const).filter(([n]) => n > 0).map(([n, engine]) => `${n} ${engine}`).join(" · ")} />
       <Stat label="Down" value={String(down)} state={down ? "bad" : undefined} />
       {/* The sum of the table's Queries/s column (TPS where an engine has no statement rate). */}
       <Stat label="Queries/s" value={rate(rows.filter((r) => r.engine !== "Redis").reduce((t, r) => t + (r.load ?? 0), 0))} note="SQL databases, last 5 minutes" />
       {data.redis.length > 0 && <Stat label="Redis ops/s" value={rate(data.redis.reduce((t, r) => t + (r.ops_per_sec ?? 0), 0))} />}
     </div>
     <Attention findings={databaseFindings(data)} />
+    <div className="obs-chart-grid">
+      <TimeChart title="Load per database" hint="TPS; MySQL queries/s, SQL Server batches/s" series={[...data.pg_tps, ...(data.mysql_qps ?? []), ...(data.mssql_batches ?? [])]} rangeKey={data.range} format={rate} />
+      <BusiestQueries data={data} onOpen={setOpen} />
+    </div>
     <div className="table-wrap ui-analytics-table-shell">
       <table className="ui-analytics-table obs-table obs-db-list">
         <thead><tr><th>Instance</th><th>Engine</th><th>Status</th><th className="num">Connections</th><th className="num">Queries/s</th><th className="num">Average latency</th><th className="num">Cache hit</th><th className="num">Trend</th></tr></thead>

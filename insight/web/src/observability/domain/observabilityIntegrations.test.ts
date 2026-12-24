@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { databaseFindings, kafkaState, queueFindings, rabbitState, sortKafka, sortRabbit } from "./observabilityIntegrations.ts";
+import { busiestStatements, databaseFindings, kafkaState, queueFindings, rabbitState, sortKafka, sortRabbit } from "./observabilityIntegrations.ts";
 
 const queue = { instance: "r", vhost: "/", queue: "orders", ready: 10, unacked: 0, consumers: 2, publish_per_sec: 1, deliver_per_sec: 1, redeliver_per_sec: 0, oldest_age_seconds: 3 };
 assert.deepEqual(queueFindings({ rabbitmq: [queue], kafka: [] }), [], "a healthy queue says nothing");
@@ -42,3 +42,7 @@ console.log("Observability integrations test: PASS");
   assert.deepEqual(sortKafka([g("a", 10, 1), g("b", 5000, 1), g("c", 1, 0)]).map((x) => x.group), ["c", "b", "a"]);
   assert.equal(kafkaState(g("x", 2000, 1)), "warn");
 }
+
+// Busy time is calls x mean, not the slowest or the most called; a statement without both numbers is left out.
+const statement = (query_id: string, calls_per_sec: number | null, mean_ms: number | null) => ({ instance: "db", database: "app", query_id, text: query_id, calls_per_sec, mean_ms, time_share_pct: null, rows_per_call: null });
+assert.deepEqual(busiestStatements([statement("slow", 0.1, 900), statement("often", 400, 1), statement("both", 60, 20), statement("unknown", 5, null)], 2).map((s) => [s.statement.query_id, s.work]), [["both", 1200], ["often", 400]]);

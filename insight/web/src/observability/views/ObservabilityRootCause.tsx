@@ -32,6 +32,8 @@ const BEATS_PER_READ = 6;
 const ROLE_LABEL: Record<NodeRole, string> = { root: "Most likely start", symptom: "Reacting to it", failing: "Also failing", neighbor: "Healthy neighbour" };
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const num = (n: number) => n.toLocaleString("en-GB", { maximumFractionDigits: n < 10 ? 1 : 0 });
+/** A gap between two steps: "+5 min", or "<1 min" with no plus sign in front. */
+const later = (s: number) => (s < 60 ? "<1 min" : `+${lead(s)}`);
 const lead = (s: number) => (s < 60 ? "<1 min" : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} h`);
 
 export function useWidth() {
@@ -80,7 +82,7 @@ function Spark({ values, tone }: { values: number[]; tone: "bad" | "accent" }) {
   return <svg className={`obs-rc-spark is-${tone}`} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
     <defs><linearGradient id={`sp${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="currentColor" stopOpacity=".35" /><stop offset="100%" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
     <path d={`${line} L${w} ${h} L0 ${h} Z`} fill={`url(#sp${id})`} className="obs-rc-spark-fill" />
-    <path d={line} pathLength={1} className="obs-rc-spark-line" />
+    <path d={line} className="obs-rc-spark-line" />
   </svg>;
 }
 
@@ -127,7 +129,7 @@ function SpreadChain({ steps, onPick, graph }: { steps: SpreadStep[]; onPick: (i
       const gap = prev?.t != null && s.t != null ? s.t - prev.t : null;
       const id = s.kind === "root" ? idOf(s.title) : s.kind === "symptom" && s.names?.length === 1 ? idOf(s.names[0]) : undefined;
       return <li key={s.kind} className={`is-${s.kind}`} style={{ ["--i" as string]: i }}>
-        {i > 0 && <span className="obs-rc-chain-link" aria-hidden="true"><i />{gap !== null && gap >= 0 && <small>+{lead(gap)}</small>}</span>}
+        {i > 0 && <span className="obs-rc-chain-link" aria-hidden="true"><i />{gap !== null && gap >= 0 && <small>{later(gap)}</small>}</span>}
         <button type="button" className="obs-rc-chain-step" disabled={!id} onClick={() => id && onPick(id)} title={s.names && s.names.length > 1 ? s.names.join(", ") : undefined}>
           <span className="obs-rc-chain-icon" aria-hidden="true"><Icon name={s.kind === "root" && graph?.root?.kind === "service" ? "service" : STEP_ICON[s.kind]} /></span>
           <span className="obs-rc-chain-text">
@@ -144,15 +146,21 @@ function SpreadChain({ steps, onPick, graph }: { steps: SpreadStep[]; onPick: (i
 // ---------------------------------------------------------------- timeline
 
 const LABEL_W = 96, PAD_R = 14, ANN_H = 26;
-const LANES = [
-  { key: "deploys", label: "Releases", h: 28 },
-  { key: "alerts", label: "Alerts", h: 28 },
-  { key: "errors", label: "Errors", h: 118 },
-  { key: "logs", label: "Error logs", h: 66 },
-] as const;
 const AXIS_H = 20;
-const TOP = LANES.reduce<Record<string, number>>((acc, l, i) => { acc[l.key] = i === 0 ? ANN_H : acc[LANES[i - 1].key] + LANES[i - 1].h; return acc; }, {});
-const LANES_END = ANN_H + LANES.reduce((s, l) => s + l.h, 0);
+/** The lanes of the timeline. Beside the map, on a wide page, the two charts are taller, so the cards end together. */
+function lanesOf(tall: boolean) {
+  const lanes = [
+    { key: "deploys", label: "Releases", h: 28 },
+    { key: "alerts", label: "Alerts", h: 28 },
+    { key: "errors", label: "Errors", h: tall ? 200 : 118 },
+    { key: "logs", label: "Error logs", h: tall ? 104 : 66 },
+  ] as const;
+  const top: Record<string, number> = {};
+  let end = ANN_H;
+  for (const l of lanes) { top[l.key] = end; end += l.h; }
+  return { lanes, top, end };
+}
+const LANE_SETS = { tall: lanesOf(true), low: lanesOf(false) };
 
 export function CorrelationTimeline({ c, rangeKey, focus }: { c: Correlation; rangeKey: string; focus?: string }) {
   const [ref, width] = useWidth();
@@ -160,6 +168,7 @@ export function CorrelationTimeline({ c, rangeKey, focus }: { c: Correlation; ra
   const time = useObsTime();
   const uid = useId().replace(/:/g, "");
   const W = Math.max(320, width);
+  const { lanes: LANES, top: TOP, end: LANES_END } = W >= 520 ? LANE_SETS.tall : LANE_SETS.low;
   const span = Math.max(1, c.to - c.from);
   const plot = W - LABEL_W - PAD_R;
   const x = (t: number) => LABEL_W + ((t - c.from) / span) * plot;
@@ -248,7 +257,7 @@ export function CorrelationTimeline({ c, rangeKey, focus }: { c: Correlation; ra
       {s && <g className="obs-rc-ann">
         <text x={sx - 6} y={13} textAnchor="end" className="obs-rc-ann-text is-release">{short(s.deploy.title, Math.max(8, Math.floor((sx - LABEL_W) / 6.4)))}</text>
         <path d={`M${sx} 20 V${ANN_H - 2} M${sx} 20 H${Math.max(sx + 4, ex)} M${Math.max(sx + 4, ex)} 20 V${ANN_H - 2}`} className="obs-rc-bracket" />
-        <text x={Math.max(sx + 4, ex) + 6} y={13} className="obs-rc-ann-text is-lag">+{lead(s.lead)}{alertX !== null && alertX - ex < 4 ? " · first alert" : ""}</text>
+        <text x={Math.max(sx + 4, ex) + 6} y={13} className="obs-rc-ann-text is-lag">{later(s.lead)}{alertX !== null && alertX - ex < 4 ? " · first alert" : ""}</text>
       </g>}
       {!s && alertX !== null && <text x={alertX + 6} y={13} className="obs-rc-ann-text is-lag">first alert</text>}
       {hovered && <line className="obs-rc-guide" x1={x(hovered.t + c.step / 2)} x2={x(hovered.t + c.step / 2)} y1={ANN_H} y2={LANES_END} />}
