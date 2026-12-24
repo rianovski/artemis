@@ -2,7 +2,8 @@
 // once it has a few rows, filters by what is typed above it. Tables that sort
 // themselves (a heading with aria-sort) keep their own sorting; a table marked
 // data-table-tools="off" is left alone. The rows stay React's: this only moves
-// and hides them, and re-applies after every render.
+// and hides them, and re-applies after every render. On a phone, a table too wide
+// for the screen turns into cards; data-phone="scroll" keeps it a table.
 import { useEffect, useRef, type RefObject } from "react";
 import { cellNumber, compareCells, parseFilter, rowMatches } from "../domain/tableTools.ts";
 
@@ -62,6 +63,41 @@ function apply(table: HTMLTableElement, state: TableState) {
   }
 }
 
+/**
+ * Numbers start biggest first, as people look for the worst; text starts A–Z.
+ * A column is numeric when most of its filled cells read as numbers, so a first
+ * row of "not burning" does not make a time column sort as text.
+ */
+function firstDirection(table: HTMLTableElement, col: number): 1 | -1 {
+  const values = bodyRows(table).map((r) => cellNumber(text(r.cells[col]))).filter((v) => v !== undefined);
+  const numeric = values.filter((v) => typeof v === "number").length;
+  return numeric > 0 && numeric >= values.length / 2 ? -1 : 1;
+}
+
+const cards = new WeakSet<HTMLTableElement>();
+
+/** On a phone, a table that does not fit shows each row as a card of labelled values (obs-phone-cards). */
+function phoneCards(table: HTMLTableElement, head: HTMLTableRowElement) {
+  if (!cards.has(table)) {
+    const wrap = table.closest<HTMLElement>(".table-wrap");
+    if (!wrap || table.dataset.phone === "scroll" || table.classList.contains("obs-phone-cards") || !window.matchMedia("(max-width: 640px)").matches) return;
+    if (table.tHead?.rows.length !== 1 || head.cells.length < 3 || [...head.cells].some((c) => c.colSpan > 1) || table.querySelector("table") || table.parentElement?.closest("table")) return;
+    if (wrap.scrollWidth <= wrap.clientWidth + 4) return;
+    cards.add(table);
+  }
+  // Classes and labels are set again every time: React may have made the rows, or the class name, anew.
+  table.classList.add("obs-phone-cards", "is-auto");
+  table.closest(".table-wrap")?.classList.add("obs-phone-cards-wrap");
+  const labels = [...head.cells].map((c) => (c.textContent ?? "").replace(/[▲▼↑↓↕]/g, "").trim());
+  // A leading "#" column only counts the rows: the next cell is the card's title.
+  table.classList.toggle("is-numbered", labels[0] === "#");
+  for (const row of bodyRows(table)) {
+    if (row.cells.length !== labels.length) continue;
+    // The first cell is the card's title and needs no label.
+    [...row.cells].forEach((cell, i) => { if (i > 0 && labels[i] && cell.dataset.label === undefined) cell.dataset.label = labels[i]; });
+  }
+}
+
 function enhance(table: HTMLTableElement, refresh: () => void) {
   if (table.dataset.tableTools === "off" || table.closest("[data-table-tools='off']")) return;
   const head = headingRow(table);
@@ -82,12 +118,7 @@ function enhance(table: HTMLTableElement, refresh: () => void) {
       // A right-aligned (numeric) heading keeps its text on the column's edge, over the numbers.
       if (th.classList.contains("num")) { arrow.classList.add("is-lead"); th.prepend(arrow); } else th.appendChild(arrow);
       const toggle = () => {
-        // Numbers start biggest first, as people look for the worst; text starts A–Z.
-        // A column is numeric when most of its filled cells read as numbers, so a
-        // first row of "not burning" does not make a time column sort as text.
-        const values = bodyRows(table).map((r) => cellNumber(text(r.cells[i]))).filter((v) => v !== undefined);
-        const numeric = values.filter((v) => typeof v === "number").length;
-        const firstDir: 1 | -1 = numeric > 0 && numeric >= values.length / 2 ? -1 : 1;
+        const firstDir = firstDirection(table, i);
         if (s.col !== i) { s.col = i; s.dir = firstDir; }
         else if (s.dir === firstDir) s.dir = (-firstDir) as 1 | -1;
         else { s.col = -1; s.dir = 0; }
@@ -131,9 +162,24 @@ function enhance(table: HTMLTableElement, refresh: () => void) {
     count.className = "obs-table-count";
     count.setAttribute("aria-live", "polite");
     bar.append(box, count);
+    // Cards have no headings to click: a list of the columns sorts them instead.
+    if ([...head.cells].some((c) => c.classList.contains("obs-th-auto"))) {
+      const sort = document.createElement("select");
+      sort.className = "obs-table-sort";
+      sort.setAttribute("aria-label", "Sort the rows");
+      sort.append(new Option("Sort by…", "-1"), ...[...head.cells].flatMap((c, i) => (c.classList.contains("obs-th-auto") ? [new Option((c.textContent ?? "").replace(/[▲▼↑↓↕]/g, "").trim(), String(i))] : [])));
+      sort.addEventListener("change", () => {
+        const i = Number(sort.value);
+        s.col = i;
+        s.dir = i < 0 ? 0 : firstDirection(table, i);
+        refresh();
+      });
+      bar.append(sort);
+    }
     caption.append(bar);
     table.insertBefore(caption, table.firstChild);
   }
+  phoneCards(table, head);
   apply(table, s);
 }
 

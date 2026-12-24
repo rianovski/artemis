@@ -3392,6 +3392,7 @@ button.obs-svc-sort.is-on .obs-svc-arrow { opacity: 1; color: var(--accent-color
 .obs-table-clear { position: absolute; right: 4px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--text-muted); font-size: 16px; line-height: 1; cursor: pointer; }
 .obs-table-clear:hover { background: var(--bg-hover, var(--bg-secondary)); color: var(--text-primary); }
 .obs-table-clear[hidden] { display: none; }
+.observability .obs-table-sort { display: none; }
 .obs-table-count { font-size: var(--text-xs); color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .obs-table-count.is-narrowed { color: var(--accent-color); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .obs-th-auto-arrow { transition: none; } }
@@ -3493,9 +3494,25 @@ button.obs-svc-sort.is-on .obs-svc-arrow { opacity: 1; color: var(--accent-color
   .observability .obs-phone-cards.obs-phone-cards { display: block; min-width: 0; table-layout: auto; }
   .obs-phone-cards tbody { display: block; }
   .obs-phone-cards thead { display: none; }
+  /* A caption of a table shown as blocks shrinks to its text unless it is a block too. */
+  .obs-phone-cards > caption { display: block; }
+  .obs-phone-cards > caption .obs-table-search { flex: 1 1 0; }
+  .observability .obs-phone-cards > caption .obs-table-sort { display: block; flex: 0 1 132px; width: auto; min-width: 0; min-height: 0; height: 30px; margin: 0; padding: 0 24px 0 8px; font-size: var(--text-xs); }
+  .obs-phone-cards tbody tr[hidden] { display: none; }
+  .obs-phone-cards tbody td[colspan] { grid-column: 1 / -1; }
+  .obs-phone-cards tbody td[data-label]:empty { display: none; }
   .obs-phone-cards tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 12px 14px; border-bottom: 1px solid var(--obs-line); }
   .observability .obs-phone-cards.obs-phone-cards tbody td { display: block; height: auto; overflow: visible; padding: 0; border: 0; background: none; text-align: left; min-width: 0; white-space: normal; }
   .observability .obs-phone-cards.obs-phone-cards tbody td:first-child { grid-column: 1 / -1; position: static; min-width: 0; max-width: none; background: none; }
+  /* The title reaches the card's edges, so its severity stripe and tint do not run through the text. */
+  .observability .obs-phone-cards.obs-phone-cards:not(.obs-svc-table) tbody tr > td:first-child:not([colspan]) { margin: -12px -14px 0; padding: 12px 14px 0; background-image: none; }
+  .observability .obs-phone-cards.is-numbered.is-numbered tbody td:first-child { padding-bottom: 0; font-size: 0; }
+  .observability .obs-phone-cards.is-numbered.is-numbered tbody td:nth-child(2) { grid-column: 1 / -1; }
+  .obs-phone-cards.is-numbered tbody td:nth-child(2)::before { display: none !important; }
+  .obs-phone-cards.is-auto td.num .obs-k8s-bar { margin-left: 0; margin-right: auto; }
+  .observability .obs-phone-cards.is-auto .obs-sparkline-box, .observability .obs-phone-cards.is-auto .obs-sparkline-box .obs-sparkline { display: inline-block; }
+  .obs-phone-cards.is-auto tbody td.wrap-cell { grid-column: 1 / -1; }
+  .observability .obs-phone-cards.is-auto td.num .obs-trend-cell, .observability .obs-phone-cards.is-auto td.num .obs-share { justify-content: flex-start; margin-left: 0; }
   .obs-phone-cards tbody td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: var(--text-xs); color: var(--text-secondary); font-weight: 500; }
   .obs-phone-cards tbody td.num .obs-slo-budget { justify-content: flex-start; }
   .obs-phone-cards tbody td.obs-phone-cards-action, .obs-phone-cards tbody td.obs-phone-cards-wide { grid-column: 1 / -1; }
@@ -3575,7 +3592,7 @@ button.obs-svc-sort.is-on .obs-svc-arrow { opacity: 1; color: var(--accent-color
    Share stays in view at 1440 px; on a phone it keeps room for a readable start. */
 .observability .obs-query-metrics td:first-child { min-width: 260px; max-width: min(560px, 45vw); }
 .observability .obs-query-metrics td.obs-clip-wide { max-width: min(560px, 45vw); }
-@media (max-width: 640px) { .observability .obs-query-metrics td:first-child, .observability .obs-query-metrics td.obs-clip-wide { min-width: 240px; max-width: 280px; } }
+@media (max-width: 640px) { .observability .obs-query-metrics.obs-phone-cards td:first-child { min-width: 0; max-width: none; } .observability .obs-query-metrics.obs-phone-cards td:first-child code { display: -webkit-box; max-width: none; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } }
 .observability .obs-query-metrics th.num, .observability .obs-query-metrics td.num { white-space: nowrap; }
 
 /* Workspaces: on a phone the project table scrolls; "Reports as" (project · cluster)

@@ -41,7 +41,7 @@ export function security(params: URLSearchParams) {
     ],
     runtime_by_type: [{ name: "process", count: 49 }, { name: "file", count: 12 }, { name: "network", count: 7 }], host_events: 18,
     activity: [series("process", 2, r, { spread: 0.8 }), series("network", 0.5, r, { spread: 0.8 })],
-    scanners: { posture_at: iso(now() - 3600), posture_complete: true, vulndb_at: iso(now() - 7200), matched_at: iso(now() - 3500), images: 14, running_images: 11, threat_learning: 0, threat_watching: 9, threat: true },
+    scanners: { posture_at: iso(now() - 3600), posture_complete: true, vulndb_at: iso(now() - 7200), matched_at: iso(now() - 3500), images: 11, running_images: 14, threat_learning: 0, threat_watching: 9, threat: true },
     signals: [
       { key: "t1", namespace: "storefront", workload: "web-frontend", rule: "TD-003", title: "Program run from a temporary directory", severity: "high", count: 2 },
       { key: "t2", namespace: "orders", workload: "orders-api", rule: "TD-004", title: "Network tool run in a container", severity: "medium", count: 2 },
