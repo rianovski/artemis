@@ -311,7 +311,7 @@ export function monitors() {
     monitors: [
       m(1, "Payments error rate", "error_rate", "payments", 5, "critical", 2, [["POST /charge", "critical", 6.8], ["POST /refund", "ok", 0.2]]),
       m(2, "Checkout p95 latency", "latency_p95", "checkout", 1500, "warn", 800, [["POST /checkout/:id/confirm", "warn", 1200]]),
-      m(3, "Pod restarts", "pod_restarts", "", 5, "critical", 2, [["orders/orders-api-6c8d9-x2kfp", "critical", 14]]),
+      m(3, "Pod restarts", "pod_restarts", "", 5, "critical", 2, [["orders/orders-api-6c8d97b5f4-x2kfp", "critical", 14]]),
       m(4, "API gateway availability", "error_rate", "api-gateway", 5, "ok", 2, [["all", "ok", 1.1]]),
       m(5, "Disk filling up", "disk_used", "", 90, "warn", 80, [["node-3:/var/lib", "warn", 81]]),
       m(6, "Messages wait too long", "queue_wait", "", 1800, "warn", 300, [["rabbitmq/email.send", "warn", 477], ["kafka/notifications on order.created", "ok", 94], ["kafka/analytics on order.created", "ok", 2]]),
@@ -319,8 +319,8 @@ export function monitors() {
     events: [
       { monitor_id: 1, monitor: "Payments error rate", group: "POST /charge", from: "ok", to: "critical", value: 6.1, at: iso(now() - 1500) },
       { monitor_id: 2, monitor: "Checkout p95 latency", group: "POST /checkout/:id/confirm", from: "ok", to: "warn", value: 980, at: iso(now() - 1560) },
-      { monitor_id: 3, monitor: "Pod restarts", group: "orders/orders-api-6c8d9-x2kfp", from: "warn", to: "critical", value: 6, at: iso(now() - 3600) },
-      { monitor_id: 3, monitor: "Pod restarts", group: "orders/orders-api-6c8d9-x2kfp", from: "ok", to: "warn", value: 3, at: iso(now() - 6100) },
+      { monitor_id: 3, monitor: "Pod restarts", group: "orders/orders-api-6c8d97b5f4-x2kfp", from: "warn", to: "critical", value: 6, at: iso(now() - 3600) },
+      { monitor_id: 3, monitor: "Pod restarts", group: "orders/orders-api-6c8d97b5f4-x2kfp", from: "ok", to: "warn", value: 3, at: iso(now() - 6100) },
       { monitor_id: 6, monitor: "Messages wait too long", group: "kafka/notifications on order.created", from: "warn", to: "ok", value: 240, at: iso(now() - 28000) },
       { monitor_id: 5, monitor: "Disk filling up", group: "node-3:/var/lib", from: "ok", to: "warn", value: 80.2, at: iso(now() - 34000) },
       { monitor_id: 6, monitor: "Messages wait too long", group: "kafka/notifications on order.created", from: "ok", to: "warn", value: 390, at: iso(now() - 37000) },

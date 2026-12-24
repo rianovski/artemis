@@ -101,7 +101,7 @@ export function notifySettings() {
 
 export function notifyOutbox() {
   const m = (id: number, monitor: string, group: string, severity: string, status: string, age: number) => ({ id, monitor, group, cluster: CLUSTER, project: PROJECT, team: "payments-team", channel: "group", severity, title: `${monitor}: ${group}`, body: `${monitor} is ${severity} for ${group}`, status, attempts: 1, last_error: "", created_at: iso(now() - age), sent_at: status === "sent" ? iso(now() - age + 2) : null });
-  return { messages: [m(1, "Payments error rate", "POST /charge", "critical", "sent", 1500), m(2, "Checkout p95 latency", "POST /checkout/:id/confirm", "warn", "sent", 1400), m(3, "Pod restarts", "orders/orders-api-6c8d9-x2kfp", "critical", "sent", 3600)] };
+  return { messages: [m(1, "Payments error rate", "POST /charge", "critical", "sent", 1500), m(2, "Checkout p95 latency", "POST /checkout/:id/confirm", "warn", "sent", 1400), m(3, "Pod restarts", "orders/orders-api-6c8d97b5f4-x2kfp", "critical", "sent", 3600)] };
 }
 
 export function grants() {

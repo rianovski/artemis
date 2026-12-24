@@ -4584,3 +4584,23 @@ button.obs-metric-tile:hover, button.obs-metric-tile:focus-visible { filter: sat
 .obs-compare-tools > strong { margin-bottom: 9px; }
 .obs-compare-main { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--bg-card); box-shadow: inset 3px 0 0 var(--accent-color); }
 .obs-compare-main code { font-weight: 600; overflow-wrap: anywhere; }
+
+/* Events: a line per subject, in the order things began. */
+.obs-event-tools { display: flex; align-items: center; gap: 12px; }
+.obs-event-first { margin: 8px 0 12px; }
+.obs-event-lane { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr); align-items: center; gap: 14px; }
+.obs-event-lane > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: var(--text-sm); }
+.obs-event-lane > div { position: relative; height: 38px; margin-right: 12px; }
+.obs-event-lane:not(.is-axis) > div::before { content: ""; position: absolute; inset: 50% 0 auto; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--text-secondary) 18%, transparent); transform-origin: left; animation: obs-tag-in .5s cubic-bezier(.2, .8, .3, 1) calc(var(--i) * 60ms) both; }
+.obs-event-lane-tick { position: absolute; inset: 0 auto 0; width: 1px; background: color-mix(in srgb, var(--blue-600) 11%, transparent); }
+.observability .obs-event-lane-mark { position: absolute; top: 50%; display: grid; place-items: center; min-width: 0; min-height: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; padding: 0; border: 3px solid var(--bg-card); border-radius: 50%; background: var(--tone); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent); color: white; font-size: 10px; font-weight: 700; line-height: 1; cursor: pointer; animation: obs-event-pop .35s cubic-bezier(.2, 1.4, .4, 1) calc(200ms + var(--i, 0) * 60ms) both; transition: transform .16s ease; }
+.observability .obs-event-lane-mark.is-bad { width: 24px; height: 24px; margin: -12px 0 0 -12px; }
+.observability .obs-event-lane-mark:hover, .observability .obs-event-lane-mark:focus-visible { transform: scale(1.25); z-index: 1; }
+.obs-event-lane.is-axis > div { height: 18px; }
+.obs-event-lane.is-axis small { position: absolute; transform: translateX(-50%); white-space: nowrap; font-size: 11px; color: var(--text-muted); }
+.obs-event-lane-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; font-size: var(--text-xs); }
+.obs-event-lane-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.obs-event-lane-legend i { width: 9px; height: 9px; border-radius: 50%; }
+@keyframes obs-event-pop { from { transform: scale(0); } }
+@media (max-width: 640px) { .obs-event-lanes .obs-chart-heading, .obs-chart-heading:has(.obs-event-tools) { flex-wrap: wrap; } .obs-event-lane { grid-template-columns: 1fr; gap: 0; } .obs-event-lane > div { margin: 0 12px; height: 30px; } .obs-event-lane.is-axis > span { display: none; } .obs-event-lane.is-axis small:nth-child(even) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .observability .obs-event-lane-mark, .obs-event-lane:not(.is-axis) > div::before { animation: none; transition: none; } }

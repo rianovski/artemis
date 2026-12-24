@@ -107,7 +107,7 @@ assert.equal(rootCauseGraph(null, []), null);
 {
   const map = { nodes: [node("web", "warn"), node("api", "critical"), node("jobs", "warn")], edges: [edge("web", "api", 8)] };
   const issues = [
-    issue("jobs-6c8d9-x2kfp", "warning", -300, { entity: { kind: "pod", name: "jobs-6c8d9-x2kfp" } }), issue("mailer", "critical", 5),
+    issue("jobs-6c8d97b5f4-x2kfp", "warning", -300, { entity: { kind: "pod", name: "jobs-6c8d97b5f4-x2kfp" } }), issue("mailer", "critical", 5),
     issue("api-7d9c5b8f6d-abcde", "warning", -2000, { entity: { kind: "pod", name: "api-7d9c5b8f6d-abcde" } }), issue("api", "critical", 34),
   ];
   const errors = [{ service: "api", message: "x", http_status: "500", count: 60, points: [{ t: T0 + 2 * 60, v: 1 }, { t: T0 + 32 * 60, v: 30 }] }];

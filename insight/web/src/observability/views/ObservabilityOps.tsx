@@ -24,10 +24,11 @@ import type {
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { EmptyState, LimitBar, Stat, bytes, millicores, ms, pct, rps, usePageData, LoadError } from "./observabilityShared.tsx";
 import { formatQuery, matchesQuery, parseQuery, rangeBounds, rangeText, spansDays } from "../domain/observabilityQuery.ts";
-import { FacetPanel, QueryBar, SidePanel, type Facet } from "./observabilityKit.tsx";
+import { FacetPanel, QueryBar, Segmented, SidePanel, type Facet } from "./observabilityKit.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
 import { EntityLink } from "./observabilityEntity.tsx";
 import { NodeMap } from "./NodeMap.tsx";
+import { EventLanes } from "./ObservabilityEventLanes.tsx";
 import { containerProblems } from "../domain/containerIssues.ts";
 import { failureSuperseded, jobFailures, pvcAtRisk, pvcFullIn, pvcShare, sortPvcs } from "../domain/k8sPods.ts";
 import { Paged } from "../components/Pager.tsx";
@@ -216,7 +217,7 @@ function eventFacets(events: ObsEvent[]): Facet[] {
 }
 
 /** Event counts as stacked bars per slice of the range, coloured by kind (Datadog's event timeline). */
-function EventBars({ series, range, hint }: { series: ObsSeries[]; range: string; hint: string }) {
+function EventBars({ series, range, tools }: { series: ObsSeries[]; range: string; tools: JSX.Element }) {
   const rows = useMemo(() => {
     const byTime = new Map<number, Record<string, number>>();
     for (const line of series) for (const p of line.points) {
@@ -234,7 +235,7 @@ function EventBars({ series, range, hint }: { series: ObsSeries[]; range: string
   };
   const colorOf = (name: string) => KIND_COLORS[Object.keys(KIND_LABELS).find((k) => KIND_LABELS[k] === name) ?? name] ?? "var(--neutral-400)";
   return <article className="card obs-chart">
-    <div className="obs-chart-heading"><h3>Events</h3><small className="muted">{hint}</small></div>
+    <div className="obs-chart-heading"><h3>Events</h3>{tools}</div>
     {!rows.length ? <EmptyState kind="no-data" /> : <ResponsiveContainer width="100%" height={150}>
       <BarChart data={rows} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="color-mix(in srgb, var(--blue-600) 13%, transparent)" />
@@ -267,20 +268,23 @@ function eventSeries(events: ObsEvent[], range: string): ObsSeries[] {
 
 export function EventsTab({ api, workspace, range, tick, onOpen }: TabProps & { onOpen?: (service: string) => void }) {
   const { data, error } = usePageData<ObsEvents>(() => api.events(workspace.cluster, workspace.project, range), [api, workspace.cluster, workspace.project, range, tick]);
-  const [state, setState] = useUrlFilter<{ search?: string }>("events", {});
+  const [state, setState] = useUrlFilter<{ search?: string; chart?: "type" }>("events", {});
   const [open, setOpen] = useState<ObsEvent | null>(null);
   const search = state.search ?? "";
   const query = useMemo(() => parseQuery(search), [search]);
-  const setSearch = (next: string) => setState({ search: next || undefined });
+  const setSearch = (next: string) => setState({ ...state, search: next || undefined });
   if (error) return <LoadError message={error} />;
   if (!data) return <Skeleton lines={6} />;
   const shown = data.events.filter((e) => matchesQuery(eventFields(e), query));
   const facets = eventFacets(data.events);
+  const tools = <span className="obs-event-tools"><small className="muted">{shown.length} of {data.events.length} events</small>
+    <Segmented label="Chart" value={state.chart ?? "subject"} onChange={(chart) => setState({ ...state, chart: chart === "type" ? "type" : undefined })} options={[["subject", "What came first"], ["type", "By type"]] as const} /></span>;
   return <div className="obs-explorer">
     <FacetPanel facets={facets} query={query} onChange={(next) => setSearch(formatQuery(next))} />
     <div className="obs-explorer-main">
       <QueryBar value={search} onSubmit={setSearch} facets={Object.fromEntries(facets.map((f) => [f.key, f.values.map((v) => v.value)]))} placeholder="e.g. kind:k8s -namespace:kube-system BackOff" />
-      <EventBars series={eventSeries(shown, data.range)} range={data.range} hint={`${shown.length} of ${data.events.length} events`} />
+      {state.chart === "type" ? <EventBars series={eventSeries(shown, data.range)} range={data.range} tools={tools} />
+        : <EventLanes events={shown} range={data.range} labels={KIND_LABELS} colors={KIND_COLORS} tools={tools} onOpen={setOpen} />}
       {isPending(data) && <p className="muted"><span className="obs-chip" role="status">Reading more…</span> New versions and anomalies are still being read.</p>}
       {!shown.length ? <p className="muted obs-empty">{data.events.length ? "No events match the search." : isPending(data) ? "No events so far." : "No events in this range."}</p> : <Paged rows={shown} reset={search}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell">
         <table className="ui-analytics-table obs-table obs-events">
