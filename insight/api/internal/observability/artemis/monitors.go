@@ -218,6 +218,9 @@ var MonitorTemplates = []MonitorTemplate{
 		expr: func(w Workspace, _ Monitor) string {
 			return pixieInPods(w, fmt.Sprintf(`sum by (cluster, namespace, pod) (avg_over_time(unified_dns_timeouts_30s%s[5m])) / %g`, dnsSelector(w), pixieWindow))
 		}},
+	{Key: "connect_failures", Label: "Connections that are refused or time out", Unit: "per second", GroupedBy: "pod",
+		DefaultWarn: floatPtr(0.1), DefaultCritical: 1, DefaultFor: 10, groupLabels: []string{"namespace", "pod"},
+		expr: func(w Workspace, _ Monitor) string { return connectFailedExpr(w, "namespace, pod") }},
 	{Key: "init_container_waiting", Label: "Init containers waiting", Unit: "count", GroupedBy: "pod",
 		DefaultCritical: 1, DefaultFor: 5, groupLabels: []string{"namespace", "pod"},
 		expr: func(w Workspace, _ Monitor) string {

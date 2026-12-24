@@ -146,6 +146,7 @@ const SUGGESTED: Array<{ template: string; name: string; why: string }> = [
   { template: "host_memory", name: "Host memory", why: "Nodes about to evict pods." },
   { template: "host_disk", name: "Host disk", why: "Nodes running out of disk." },
   { template: "pvc_full", name: "Persistent volume filling up", why: "Databases and queues that will stop writing." },
+  { template: "connect_failures", name: "Connections fail to open", why: "Something refuses or never answers, while the app only looks slow." },
   { template: "host_disk_forecast", name: "Host disk full within a day", why: "Fires from the trend, while there is still time to act." },
   { template: "pvc_forecast", name: "Persistent volume full within a day", why: "A volume growing too fast, long before it is 80% full." },
   { template: "database_down", name: "Database or cache not answering", why: "PostgreSQL, MySQL, SQL Server or Redis out of reach." },

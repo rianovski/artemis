@@ -32,6 +32,12 @@ type observabilityAppChecks interface {
 	AppChecks(ctx context.Context, w artemis.Workspace) ([]artemis.AppCheck, error)
 }
 
+// observabilityConnectFailures is the optional reader of connections that
+// fail to open.
+type observabilityConnectFailures interface {
+	ConnectFailuresOf(ctx context.Context, w artemis.Workspace) (*artemis.ConnectFailures, error)
+}
+
 // healthReadTimeout bounds the whole page: a slow source is reported as not
 // read instead of holding the others back.
 const healthReadTimeout = 25 * time.Second
@@ -166,6 +172,12 @@ func (h *ObservabilityHandler) readHealth(base context.Context, ws artemis.Works
 		page, err := h.metrics.DNSOf(ctx, ws, rng)
 		return func() { in.DNS = page }, err
 	})
+	if connects, ok := h.metrics.(observabilityConnectFailures); ok {
+		part("connections", []string{"connects"}, func() (func(), error) {
+			page, err := connects.ConnectFailuresOf(ctx, ws)
+			return func() { in.Connects = page }, err
+		})
+	}
 	if apps, ok := h.metrics.(observabilityAppChecks); ok {
 		part("apps", []string{"app"}, func() (func(), error) {
 			list, err := apps.AppChecks(ctx, ws)

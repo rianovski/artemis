@@ -238,11 +238,12 @@ export function health(params: URLSearchParams) {
   const issues = [
     {
       id: "h-payments", severity: "critical", entity: { kind: "service", namespace: "orders", name: "payments" }, title: "Errors up 6x on payments", since,
-      sources: ["errors", "latency", "monitor", "deployments"],
+      sources: ["errors", "latency", "monitor", "network", "deployments"],
       signals: [
         { source: "errors", severity: "critical", title: "Error rate 6.8%", detail: "POST /charge fails with 504 from api.stripe.com", since, value: 6.8, change_pct: 540, view: "errors" },
         { source: "latency", severity: "warning", title: "p95 1.48 s", detail: "Up from 420 ms an hour ago", since, value: 1480, change_pct: 252, view: "apm" },
         { source: "monitor", severity: "critical", title: "Payments error rate", detail: "POST /charge at 6.8%, critical from 5%", reason: "error_rate", since, value: 6.8, view: "monitors", ref: "1" },
+        { source: "network", severity: "warning", title: "Cannot connect to an address outside the cluster", detail: "36 connections a minute are refused or time out, over the last 5 minutes", reason: "connect_failing", since, value: 0.6, view: "network" },
       ],
       changes: [{ time: iso(now() - 1800), kind: "deploy", title: "payments v2.14.0 rolled out", detail: "3 of 3 pods on the new image" }],
     },
@@ -280,7 +281,7 @@ export function health(params: URLSearchParams) {
   return {
     workspace: WORKSPACE, range: params.get("range") ?? "1h", generated_at: iso(now()), status: "critical",
     counts: { critical: 1, warning: 6, info: 1 }, issues,
-    sources: [src("errors", "Errors", 9, "services", 2), src("latency", "Latency", 9, "services", 1), src("workloads", "Workloads", 27, "pods", 1), src("databases", "Databases", 4, "instances", 1), src("queue", "Queues", 7, "queues", 1), src("monitor", "Monitors", 6, "monitors", 2), src("app", "Web and mobile apps", 4, "apps", 1), src("volume", "Volumes", 3, "volumes", 1), src("security", "Security", 14, "open signals", 1), src("synthetics", "Checks", 7, "checks", 0)],
+    sources: [src("errors", "Errors", 9, "services", 2), src("latency", "Latency", 9, "services", 1), src("workloads", "Workloads", 27, "pods", 1), src("databases", "Databases", 4, "instances", 1), src("queue", "Queues", 7, "queues", 1), src("monitor", "Monitors", 6, "monitors", 2), src("connects", "Connections", 27, "pods", 1), src("app", "Web and mobile apps", 4, "apps", 1), src("volume", "Volumes", 3, "volumes", 1), src("security", "Security", 14, "open signals", 1), src("synthetics", "Checks", 7, "checks", 0)],
     releases: [{ time: iso(now() - 1800), kind: "deploy", title: "payments v2.14.0", detail: "Rolled out to orders/payments" }],
   };
 }
