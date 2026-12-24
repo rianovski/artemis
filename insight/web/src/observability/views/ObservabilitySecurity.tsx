@@ -7,6 +7,7 @@ import { Paged } from "../components/Pager.tsx";
 import { rangeText } from "../domain/observabilityQuery.ts";
 import { SidePanel, Tabs } from "./observabilityKit.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
+import { DataPathsView } from "./ObservabilityDataPaths.tsx";
 import { NetworkFlowsView } from "./ObservabilityFlows.tsx";
 import { EntityLink, useObsNav } from "./observabilityEntity.tsx";
 import { byRuntime, namesCover, needsNames, programsOf, programsText } from "../domain/securityRuntime.ts";
@@ -651,7 +652,7 @@ export function SecurityTab({ api, workspace, range, tick, teams }: SecurityProp
       <Stat label="Cluster-level findings" value={count(clusterTotal)} note="roles and bindings: owned by the cluster admins" />
     </div>
     {data.scanners && <Scanners s={data.scanners} read={readAt(data.generated_at)} />}
-    <Tabs value={tab} onChange={setTab} label="Security views" tabs={[["overview", "Overview"], ["vulnerabilities", "Vulnerabilities"], ["misconfigurations", "Misconfigurations"], ["threats", "Threats", openSignals.length || undefined], ["decisions", "Decisions"]]} />
+    <Tabs value={tab} onChange={setTab} label="Security views" tabs={[["overview", "Overview"], ["vulnerabilities", "Vulnerabilities"], ["misconfigurations", "Misconfigurations"], ["threats", "Threats", openSignals.length || undefined], ["paths", "Paths to data"], ["decisions", "Decisions"]]} />
     {tab === "overview" && <SecurityOverviewView api={api} workspace={workspace} range={range} tick={tick} version={version} onGo={go} onWorkload={(w) => setSelected(panelTarget(w.namespace, w.workload, w.kind))} />}
     {tab === "vulnerabilities" && <>
       {priorities.error ? <LoadError message={priorities.error} /> : priorities.data ? <FixFirst data={priorities.data} scanned={Boolean(data.scanners?.vulndb_at || data.scanners?.images)} api={api} workspace={workspace} canTriage={data.can_triage} owners={owners} onSaved={saved} /> : <Skeleton lines={4} />}
@@ -659,6 +660,7 @@ export function SecurityTab({ api, workspace, range, tick, teams }: SecurityProp
       {posture}
     </>}
     {tab === "misconfigurations" && posture}
+    {tab === "paths" && <DataPathsView api={api} workspace={workspace} range={range} tick={tick} security={data} onWorkload={(n) => setSelected(panelTarget(n.namespace, n.name, "Deployment"))} />}
     {tab === "threats" && <>
       <div className="obs-section">
         <div className="ui-analytics-section-heading">

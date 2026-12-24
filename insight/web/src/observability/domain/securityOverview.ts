@@ -2,7 +2,7 @@ import type { ObsOverviewAction, ObsOverviewSource, ObsOverviewTotals } from "..
 import type { ObsEntity } from "./observabilityEntity.ts";
 
 /** The Security page's tabs, Overview first. */
-export const SECURITY_TABS = ["overview", "vulnerabilities", "misconfigurations", "threats", "decisions"] as const;
+export const SECURITY_TABS = ["overview", "vulnerabilities", "misconfigurations", "threats", "paths", "decisions"] as const;
 export type SecuritySubTab = (typeof SECURITY_TABS)[number];
 
 /**
