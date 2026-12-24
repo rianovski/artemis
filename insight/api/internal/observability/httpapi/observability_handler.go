@@ -2138,6 +2138,11 @@ func canEditMonitor(caller observabilityCaller) bool {
 	return caller.admin || caller.leader || caller.role == "staff"
 }
 
+// monitorEventsShown: the page draws the monitors' last days from these and
+// treats time before the oldest as unknown when it gets this many (EVENTS_SHOWN
+// in ObservabilityMonitors.tsx).
+const monitorEventsShown = 500
+
 func (h *ObservabilityHandler) monitorList(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
 	if r.Method != http.MethodGet {
 		writeMethodNotAllowed(w, "GET, OPTIONS")
@@ -2157,7 +2162,7 @@ func (h *ObservabilityHandler) monitorList(w http.ResponseWriter, r *http.Reques
 		writeJSONError(w, http.StatusInternalServerError, observabilityUnavailable)
 		return
 	}
-	events, err := h.monitors.MonitorEvents(r.Context(), ws, 50)
+	events, err := h.monitors.MonitorEvents(r.Context(), ws, monitorEventsShown)
 	if err != nil {
 		h.logFailure(r, "monitor events", err)
 		writeJSONError(w, http.StatusInternalServerError, observabilityUnavailable)

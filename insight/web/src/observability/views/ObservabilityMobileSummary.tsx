@@ -122,7 +122,7 @@ export function MobileSummary({ summary, counts, issues, range, attention, onVit
     {attention}
     <Section id="mobile-summary-crash" title="Crash & Error" note="Crash-free sessions per version (the five with most sessions), and failures per step.">
       {crashFree.length || failures.length ? <div className="obs-chart-grid">
-        <TimeChart title="Crash-free sessions" hint="by version" series={crashFree} rangeKey={range} format={(v) => `${v.toFixed(v >= 99.95 ? 0 : 1)}%`} />
+        <TimeChart title="Crash-free sessions" hint="by version, axis zoomed in" zoom series={crashFree} rangeKey={range} format={(v) => `${v.toFixed(v >= 99.95 ? 0 : 1)}%`} />
         <TimeChart title="Crashes, ANRs and errors" hint="per step" series={failures} rangeKey={range} format={(v) => Number.isInteger(v) ? count(v) : v.toFixed(1)} />
       </div> : counts ? <EmptyState kind="no-data" /> : <Skeleton lines={3} />}
     </Section>

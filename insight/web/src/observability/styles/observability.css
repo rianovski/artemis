@@ -4277,3 +4277,38 @@ button.obs-act-seek:hover { background: var(--bg-secondary); }
 
 /* A link that looks like a button is not underlined like one in a sentence. */
 .observability a.btn, .observability a.btn:hover { text-decoration: none; }
+
+/* Monitors: status over time, a lane each. */
+.obs-lanes-grid { display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr) max-content; grid-auto-flow: dense; align-items: center; gap: 8px 14px; }
+.obs-lanes-grid > .obs-link { overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.obs-lanes-grid > .obs-lane, .obs-lanes-grid > .obs-lane-axis { grid-column: 2; }
+.obs-lanes-grid > .obs-lane-share { grid-column: 3; }
+.obs-lane { position: relative; height: 18px; overflow: hidden; border-radius: 5px; background: repeating-linear-gradient(135deg, var(--neutral-100) 0 4px, var(--bg-card) 4px 8px); animation: obs-lane-in 700ms var(--ease-out) both; animation-delay: calc(var(--i) * 50ms); }
+.obs-lane > i { position: absolute; top: 0; bottom: 0; background: var(--neutral-300); }
+.obs-lane > i.is-ok { background: color-mix(in srgb, var(--green-500) 42%, var(--bg-card)); }
+.obs-lane > i.is-warn { background: var(--amber-400); }
+.obs-lane > i.is-critical { background: var(--red-500); }
+.obs-lane > i:hover { filter: brightness(.92); }
+.obs-lane-share { font-size: var(--text-xs); color: var(--text-muted); font-variant-numeric: tabular-nums; text-align: right; }
+.obs-lane-axis { display: flex; justify-content: space-between; font-size: var(--text-xs); color: var(--text-muted); }
+@keyframes obs-lane-in { from { clip-path: inset(0 100% 0 0 round 5px); } to { clip-path: inset(0 0 0 0 round 5px); } }
+@media (max-width: 640px) {
+  .obs-lanes-grid { grid-template-columns: minmax(0, 1fr) max-content; grid-auto-flow: row; gap: 4px 10px; }
+  .obs-lanes-grid > .obs-lane-share { grid-column: 2; }
+  .obs-lanes-grid > .obs-lane, .obs-lanes-grid > .obs-lane-axis { grid-column: 1 / -1; }
+  .obs-lanes-grid > .obs-lane { margin-bottom: 6px; }
+}
+
+/* Dashboards: a card shows its dashboard drawn small. */
+.obs-dash-preview { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr)); gap: 3px; height: 96px; margin: -4px -36px 8px -4px; padding: 6px; overflow: hidden; border-radius: var(--radius-sm); background: var(--bg-secondary); }
+.obs-dash-preview > span { min-width: 0; min-height: 0; overflow: hidden; border-radius: 3px; background: var(--bg-card); box-shadow: 0 1px 2px color-mix(in srgb, var(--blue-600) 12%, transparent); color: var(--blue-500); animation: obs-tile-in 400ms var(--ease-out) both; animation-delay: calc(var(--i) * 35ms); }
+.obs-dash-preview > .is-toplist, .obs-dash-preview > .is-trace_list { color: var(--purple-400); }
+.obs-dash-preview > .is-table, .obs-dash-preview > .is-note, .obs-dash-preview > .is-log_stream { color: var(--neutral-300); }
+.obs-dash-preview svg { display: block; width: 100%; height: 100%; }
+.obs-dash-preview path { fill: none; stroke: currentColor; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.obs-dash-preview path.is-fill { fill: currentColor; stroke: none; opacity: .16; }
+.obs-dash-preview path.is-strong { stroke-width: 2.2; }
+.obs-dash-preview path.is-bars { stroke-width: 4; }
+.obs-dash-preview path.is-dashed { stroke-dasharray: 6 3; }
+.observability .obs-dash-star { display: grid; place-items: center; padding: 0; border-color: transparent; background: color-mix(in srgb, var(--bg-card) 80%, transparent); line-height: 1; }
+@media (prefers-reduced-motion: reduce) { .obs-lane, .obs-dash-preview > span { animation: none; } }
