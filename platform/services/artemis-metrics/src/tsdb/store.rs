@@ -36,17 +36,20 @@ static CONFLICT_LOGGED: std::sync::atomic::AtomicI64 = std::sync::atomic::Atomic
 /// batch: ~24 batches a minute on the hub (2026-12-02); Prometheus refuses
 /// only the sample. With `skip_out_of_order` the first value is kept.
 fn keep_first(
-    points: &mut BTreeMap<i64, u64>,
+    points: &mut Points,
     labels: &[Label],
     time: i64,
     bits: u64,
     limits: &Limits,
 ) -> Result<(), EngineError> {
-    match points.entry(time) {
-        std::collections::btree_map::Entry::Vacant(slot) => {
-            slot.insert(bits);
-        }
-        std::collections::btree_map::Entry::Occupied(slot) if *slot.get() != bits => {
+    // Senders write in time order, most often one sample per series.
+    if points.last().is_none_or(|(last, _)| *last < time) {
+        points.push((time, bits));
+        return Ok(());
+    }
+    match points.binary_search_by_key(&time, |(t, _)| *t) {
+        Err(at) => points.insert(at, (time, bits)),
+        Ok(at) if points[at].1 != bits => {
             if !limits.skip_out_of_order {
                 return Err(EngineError::Conflict);
             }
@@ -56,7 +59,42 @@ fn keep_first(
                 "two values for one sample in a batch; kept the first",
             );
         }
-        std::collections::btree_map::Entry::Occupied(_) => {}
+        Ok(_) => {}
+    }
+    Ok(())
+}
+
+/// Merges the series of a batch that carry the same labels (two scrape
+/// targets relabelled alike) into the first of them.
+fn merge_repeated(series: &mut Vec<PreparedSeries>, limits: &Limits) -> Result<(), EngineError> {
+    let mut order: Vec<(u64, u32)> = series
+        .iter()
+        .enumerate()
+        .map(|(at, one)| (one.hash, at as u32))
+        .collect();
+    order.sort_unstable();
+    let mut merged = false;
+    for same in order.chunk_by(|a, b| a.0 == b.0) {
+        // Different labels may share a hash, so each is compared with all before it.
+        for (n, (_, at)) in same.iter().enumerate().skip(1) {
+            let at = *at as usize;
+            let Some(first) = same[..n]
+                .iter()
+                .map(|(_, first)| *first as usize)
+                .find(|first| series[*first].labels == series[at].labels)
+            else {
+                continue;
+            };
+            merged = true;
+            let labels = std::mem::take(&mut series[at].labels);
+            for (time, bits) in std::mem::take(&mut series[at].points) {
+                keep_first(&mut series[first].points, &labels, time, bits, limits)?;
+            }
+        }
+    }
+    if merged {
+        // Canonical labels always hold the metric's name.
+        series.retain(|one| !one.labels.is_empty());
     }
     Ok(())
 }
@@ -107,7 +145,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     block::{self, Block, BlockError},
-    head::{AppendError, Appended, Head},
+    head::{AppendError, Appended, Head, label_hash},
     wal::{Record, Wal, WalError},
 };
 use crate::engine::{
@@ -174,10 +212,20 @@ struct Tenant {
     ooo_last_write: i64,
 }
 
+/// (time in ms, value bits), sorted by time, one per time.
+type Points = Vec<(i64, u64)>;
+
+struct PreparedSeries {
+    /// `label_hash` of the labels, computed outside the lock.
+    hash: u64,
+    labels: Vec<Label>,
+    points: Points,
+}
+
 /// A write checked and canonicalized outside the engine lock (`Store::prepare`).
 pub struct Prepared {
     tenant: String,
-    canonical: BTreeMap<Vec<Label>, BTreeMap<i64, u64>>,
+    series: Vec<PreparedSeries>,
     metadata: BTreeMap<String, MetricMetadata>,
     min_time: Option<Timestamp>,
 }
@@ -654,7 +702,7 @@ impl Store {
         {
             return Err(EngineError::Limit("batch size"));
         }
-        let mut canonical: BTreeMap<Vec<Label>, BTreeMap<i64, u64>> = BTreeMap::new();
+        let mut prepared: Vec<PreparedSeries> = Vec::with_capacity(batch.series.len());
         let mut raw = 0usize;
         let mut min_time: Option<Timestamp> = None;
         for series in batch.series {
@@ -665,7 +713,7 @@ impl Store {
                 return Err(EngineError::Limit("batch points"));
             }
             let labels = canonical_labels(series.labels)?;
-            let mut points: BTreeMap<i64, u64> = BTreeMap::new();
+            let mut points = Points::with_capacity(series.points.len());
             for point in series.points {
                 let time = point
                     .timestamp
@@ -685,20 +733,13 @@ impl Store {
                     limits,
                 )?;
             }
-            // Two series with the same labels in one request (two scrape
-            // targets relabelled alike) merge here.
-            match canonical.entry(labels) {
-                std::collections::btree_map::Entry::Vacant(slot) => {
-                    slot.insert(points);
-                }
-                std::collections::btree_map::Entry::Occupied(mut slot) => {
-                    let labels = slot.key().clone();
-                    for (time, bits) in points {
-                        keep_first(slot.get_mut(), &labels, time, bits, limits)?;
-                    }
-                }
-            }
+            prepared.push(PreparedSeries {
+                hash: label_hash(&labels),
+                labels,
+                points,
+            });
         }
+        merge_repeated(&mut prepared, limits)?;
         let mut metadata = BTreeMap::new();
         for entry in batch.metadata {
             validate_metadata(&entry)?;
@@ -708,7 +749,7 @@ impl Store {
         }
         Ok(Prepared {
             tenant: batch.tenant,
-            canonical,
+            series: prepared,
             metadata,
             min_time,
         })
@@ -725,7 +766,7 @@ impl Store {
         }
         let Prepared {
             tenant: name,
-            canonical,
+            series,
             metadata,
             min_time,
         } = prepared;
@@ -750,8 +791,14 @@ impl Store {
         let mut ooo_next_id = tenant.ooo.next_id();
         let mut ooo_new_series: Vec<(u32, Vec<Label>)> = vec![];
         let mut ooo_samples: Vec<(u32, i64, f64)> = vec![];
-        for (labels, points) in canonical {
-            let existing = tenant.head.lookup(&labels);
+        samples.reserve(series.iter().map(|one| one.points.len()).sum());
+        for PreparedSeries {
+            hash,
+            labels,
+            points,
+        } in series
+        {
+            let existing = tenant.head.lookup_hashed(hash, &labels);
             let mut pending = vec![];
             let mut late = vec![];
             for (t, bits) in points {
@@ -2009,6 +2056,55 @@ impl Selection {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn repeated_series_merge_even_when_other_labels_share_their_hash() {
+        let label = |value: &str| {
+            vec![Label {
+                name: "__name__".into(),
+                value: value.into(),
+            }]
+        };
+        let one = |hash, name: &str, points: &[(i64, u64)]| PreparedSeries {
+            hash,
+            labels: label(name),
+            points: points.to_vec(),
+        };
+        let limits = Limits {
+            skip_out_of_order: true,
+            ..Limits::default()
+        };
+        let mut series = vec![
+            one(7, "a", &[(10, 1), (30, 3)]),
+            one(7, "b", &[(10, 9)]),
+            one(7, "a", &[(5, 0), (10, 2), (20, 2)]),
+            one(8, "c", &[(1, 1)]),
+            one(7, "b", &[(11, 9)]),
+        ];
+        merge_repeated(&mut series, &limits).unwrap();
+        let kept: Vec<_> = series
+            .iter()
+            .map(|s| (s.labels[0].value.as_str(), s.points.clone()))
+            .collect();
+        assert_eq!(
+            kept,
+            [
+                // The first value of time 10 stays.
+                ("a", vec![(5, 0), (10, 1), (20, 2), (30, 3)]),
+                ("b", vec![(10, 9), (11, 9)]),
+                ("c", vec![(1, 1)]),
+            ]
+        );
+        let mut series = vec![one(7, "a", &[(10, 1)]), one(7, "a", &[(10, 2)])];
+        let strict = Limits {
+            skip_out_of_order: false,
+            ..Limits::default()
+        };
+        assert!(matches!(
+            merge_repeated(&mut series, &strict),
+            Err(EngineError::Conflict)
+        ));
+    }
 
     #[test]
     fn latest_samples_keeps_what_a_latest_choice_needs() {

@@ -7,6 +7,8 @@
   With 32 clients on two CPUs the highest memory fell from 1.3 GB to 0.27 GB and
   p99 from 0.9 to 0.3 s. `artemis_metrics_queries_waiting` shows the queue. A
   cluster's querier has no queue.
+- Metrics: writes take a fifth less CPU per sample, and one connection writes
+  about a fifth more samples a second.
 - Metrics: a querier refuses a malformed duration like any other invalid query.
 
 ## 0.2.214
