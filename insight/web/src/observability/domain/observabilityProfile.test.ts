@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { splitFunctionName, callGraph, collapseGroups, compareProfiles, functionShares, groupOf, hideGroups, profileInsights, libraryOf, libraryShares, parentsOf, sandwich, type FlameData } from "./observabilityProfile.ts";
+import { splitFunctionName, callGraph, collapseGroups, compareProfiles, mainChange, functionShares, groupOf, hideGroups, profileInsights, libraryOf, libraryShares, parentsOf, sandwich, type FlameData } from "./observabilityProfile.ts";
 
 // total > main > work > { entry_SYSCALL > read, parse }, total > gc
 const names = ["total", "main", "work", "entry_SYSCALL_64", "read", "parse", "gc"];
@@ -103,3 +103,9 @@ const hot: FlameData = { names: ["total", "v8::internal::Scavenger::Run", "app"]
 assert.deepEqual(profileInsights(hot, 30).map((i) => [i.key, i.severity]), [["starvation", "high"], ["gc", "high"]]);
 assert.deepEqual(profileInsights(hot, 1).map((i) => i.key), ["gc"]);
 assert.ok(profileInsights(hot, null, 2, 60, 60).some((i) => i.key === "regression"));
+
+const change = (name: string, a: number, b: number) => ({ name, a, b, change: b - a });
+assert.deepEqual(mainChange([change("tls", 10, 70), change("json", 50, 70), change("gc", 40, 30)]), { name: "tls", change: 60, share: 0.75 });
+assert.deepEqual(mainChange([change("tls", 70, 10), change("json", 30, 40)]), { name: "tls", change: -60, share: 1 });
+assert.equal(mainChange([change("tls", 100, 102)]), null, "too small a difference to explain");
+assert.equal(mainChange([]), null);

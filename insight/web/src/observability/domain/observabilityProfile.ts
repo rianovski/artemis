@@ -327,6 +327,15 @@ export function compareProfiles(a: FlameData, aSeconds: number, b: FlameData, bS
   return out.sort((x, y) => Math.abs(y.change) - Math.abs(x.change));
 }
 
+/** The function behind most of the difference: the largest change in the direction the whole profile went, and its share of everything that went that way. Null when A and B hardly differ. */
+export function mainChange(rows: ReadonlyArray<CompareRow>): { name: string; change: number; share: number } | null {
+  const net = rows.reduce((sum, row) => sum + row.change, 0), before = rows.reduce((sum, row) => sum + row.a, 0);
+  if (!before || Math.abs(net) < before * 0.05) return null;
+  const same = rows.filter((row) => Math.sign(row.change) === Math.sign(net));
+  const top = same.reduce((best, row) => (Math.abs(row.change) > Math.abs(best.change) ? row : best));
+  return { name: top.name, change: top.change, share: top.change / same.reduce((sum, row) => sum + row.change, 0) };
+}
+
 // --- Insights ---
 
 export interface ProfileInsight { key: string; title: string; severity: "high" | "medium" | "info"; category: string; detail: string; share?: number }

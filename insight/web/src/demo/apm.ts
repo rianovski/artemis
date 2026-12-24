@@ -1,6 +1,6 @@
 // Demo answers for APM pages beyond the basics: catalog, readiness, discovered
 // services, profiling, endpoints, issues, dependencies, databases and queues.
-import { ENDPOINTS, RANGE_S, endpointRows, latencyBuckets, ISSUES, SERVICES, WORKSPACE, EDGES, hexId, incident, iso, now, rangeOf, round, series, spike, traces } from "./core";
+import { ENDPOINTS, RANGE_S, endpointRows, latencyBuckets, ISSUES, SERVICES, WORKSPACE, EDGES, hexId, hot, incident, iso, now, rangeOf, round, series, spike, traces } from "./core";
 
 const TEAMS: Record<string, string> = { storefront: "web", orders: "payments-team", catalog: "catalog-team", identity: "platform", messaging: "platform" };
 const TIERS: Record<string, string> = { payments: "tier-1", checkout: "tier-1", "api-gateway": "tier-1", "orders-api": "tier-1", "web-frontend": "tier-1" };
@@ -80,9 +80,14 @@ export function profile(params: URLSearchParams) {
   const s = SERVICES.find((x) => x.name === params.get("service")) ?? SERVICES[3];
   const names = FRAMES[s.language] ?? FRAMES.go;
   // A small flame graph: root, then three branches with their own children.
-  const total = 10000;
+  // After payments' CPU rose, one function at the bottom of the main path takes it all.
+  const cut = /^abs:(\d+)-(\d+)$/.exec(params.get("range") ?? "");
+  const more = cut && s.name === "payments" && hot((Number(cut[1]) + Number(cut[2])) / 2) ? 6000 : 0;
+  const total = 10000 + more;
+  // Nanoseconds of CPU in a minute, as the CPU chart shows it.
+  const scale = Math.round((0.1 + s.rps / 300) / (s.name === "payments" ? 1.6 : 1) * 6e6);
   const nodes = [
-    { level: 0, start: 0, total, self: 0, name: 0 },
+    { level: 0, start: 0, total: 10000, self: 0, name: 0 },
     { level: 1, start: 0, total: 9400, self: 100, name: 1 },
     { level: 2, start: 0, total: 9200, self: 200, name: 2 },
     { level: 3, start: 0, total: 8800, self: 300, name: 3 },
@@ -97,7 +102,7 @@ export function profile(params: URLSearchParams) {
     { level: 5, start: 6700, total: 900, self: 900, name: 11 },
     { level: 4, start: 7600, total: 1200, self: 1200, name: 12 },
     { level: 1, start: 9400, total: 600, self: 600, name: 12 },
-  ];
+  ].map((n) => (n.start ? { ...n, start: n.start + more } : { ...n, total: n.total + more, self: n.self + (n.level === 7 ? more : 0) }));
   const self = new Map<number, number>();
   const tot = new Map<number, number>();
   for (const n of nodes) { self.set(n.name, (self.get(n.name) ?? 0) + n.self); tot.set(n.name, Math.max(tot.get(n.name) ?? 0, n.total)); }
@@ -105,7 +110,7 @@ export function profile(params: URLSearchParams) {
     name: names[i], self_pct: round(v / total * 100, 1), total_pct: round((tot.get(i) ?? v) / total * 100, 1), baseline_self_pct: round(v / total * 100 * (i === 7 ? 0.4 : 0.95), 1), self_cores: round(v / total * 0.8, 3),
   }));
   return {
-    workspace: WORKSPACE, range: r.key, generated_at: iso(now()), service: s.name, names, nodes, total, functions,
+    workspace: WORKSPACE, range: r.key, generated_at: iso(now()), service: s.name, names, nodes: nodes.map((n) => ({ ...n, start: n.start * scale, total: n.total * scale, self: n.self * scale })), total: total * scale, functions,
     cpu: [incident(s.name, 0.1 + s.rps / 300, r, s.name === "payments" ? 1.6 : 1)],
     type: { key: params.get("type") || "cpu", label: "CPU", unit: "nanoseconds" }, pods: [0, 1, 2].map((n) => `${s.name}-${hexId(n + 1, 5)}`), hosts: ["node-1", "node-2", "node-3"], seconds: 60, throttle_pct: s.name === "payments" ? 7.5 : 0.4,
   };
