@@ -12,6 +12,12 @@ Releases before 0.21.0 are described in the commit history.
   passwords or keys read by a command (TD-011) and a scan of private addresses
   (TD-012, where network flows are on). Arguments are checked on the machine
   and never sent.
+- New threat rule: a script (PHP, JSP, ASP) the web server itself wrote into a
+  folder it serves (TD-013), on Linux with `ARTEMIS_RUNTIME=native`. The
+  folders are the usual ones and those the nginx, Apache, Tomcat and JBoss
+  settings name; `ARTEMIS_WEB_FOLDERS=/srv/a,/srv/b` adds others and `off`
+  turns the rule off. Only the file's path is sent. Needs a kernel with
+  `openat2` (5.6 or newer); an older one logs a warning and leaves it out.
 - "Shell started by an application" (TD-002) remembers which program started
   which shell. Until now it stayed quiet when the container's entrypoint had
   run the same shell. After the update these pairs are learned for the usual

@@ -235,6 +235,27 @@
     "Isolate it if the program is not the application's own."
    ],
    "benign": "A monitoring or discovery tool, or a service whose many peers were down at once. Close as benign with a suppression."
+  },
+  {
+   "id": "TD-013",
+   "title": "New script in a web folder",
+   "severity": "high",
+   "tactic": "Persistence",
+   "technique_id": "T1505.003",
+   "technique": "Server Software Component: Web Shell",
+   "what": "A PHP, JSP or ASP file appeared in a folder a web server serves, written by the user the web server itself runs as. Linux only. Changes to files that were already there are not seen, nor are folders for caches and compiled templates, and more than 20 new scripts within a minute count as an update.",
+   "why": "Releases are normally copied by another user. A script the web server wrote itself is what an upload form or a hole in the application leaves behind: a web shell, open to whoever knows its address.",
+   "check": [
+    "Open the file on the machine, without requesting it through the web server. Does it pass request parameters on to a command or eval?",
+    "Search the web server's access log for the file's name: who requested it, and what did the same address request just before?",
+    "Read the other signals of the same workload or host: commands run by the web server, files read, new connections."
+   ],
+   "contain": [
+    "Move the file out of the web folder and keep it, with its times, as evidence.",
+    "Stop the web server from running scripts in its upload folders.",
+    "Close the hole it came through and rotate every password and key the application could read."
+   ],
+   "benign": "A content management system that installs a small plugin or updates itself, or a site whose developer uploads as the web server's user."
   }
  ],
  "built_in": [

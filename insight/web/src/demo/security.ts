@@ -204,6 +204,7 @@ const OUTSIDE_2 = "198.51.100.23", ADMIN = "ops@shop.example", AZURE = "azure.de
 const SIGNALS = [
   signal(1, "SD-001", "orders-db", { matches: 6, first: 540, users: ["deploy"], lines: ["op=query_sample datname=orders user=deploy app=psql state=active"] }),
   signal(2, "SH-006", HOST, { matches: 2, first: 780, last: 420, users: ["deploy"], lines: ["pam_unix(sudo:session): session opened for user root(uid=0) by deploy(uid=1001)"] }),
+  signal(16, "TD-013", HOST, { matches: 1, first: 690, last: 690, paths: ["/srv/orders-admin/uploads/inv-8841.php"], lines: ["file=/srv/orders-admin/uploads/inv-8841.php server=/usr/sbin/php-fpm8.2"] }),
   signal(3, "SH-002", HOST, { matches: 1, first: 960, last: 960, users: ["deploy"], ips: [INSIDE], lines: [`Accepted password for deploy from ${INSIDE} port 51544 ssh2`, `Failed password for deploy from ${INSIDE} port 51502 ssh2`] }),
   signal(4, "SH-001", HOST, { matches: 64, first: 1260, last: 970, users: ["admin", "deploy", "root"], ips: [INSIDE], lines: [`Failed password for root from ${INSIDE} port 51382 ssh2`] }),
   signal(12, "SN-001", "web-frontend", { namespace: "storefront", matches: 1, first: 1320, last: 1320, lines: ["storefront/web-frontend opened connections to a private address outside the cluster"] }),
