@@ -124,21 +124,39 @@ export const ENDPOINTS: Record<string, string[]> = {
   notifications: ["POST /send", "consume order.created"],
 };
 
+/**
+ * A service's requests split over its endpoints: the first takes most of them,
+ * and most of the failures, so that together they are the service's own numbers.
+ */
+export function endpointRows(s: DemoService, span: number) {
+  const eps = ENDPOINTS[s.name] ?? ["GET /"], rest = eps.length - 1;
+  return eps.map((name, i) => {
+    const share = !rest ? 1 : i === 0 ? 0.8 : 0.2 * (rest - i + 1) / (rest * (rest + 1) / 2);
+    const error_pct = round(s.err * (!rest ? 1 : i === 0 ? 1.15 : 0.4), 2), p95_ms = Math.round(s.p95 * (i === 0 ? 1.05 : 0.6 - i * 0.1));
+    const requests = Math.round(s.rps * share * span), hotFor = Math.min(span, INCIDENT_S);
+    return { name, rps: round(s.rps * share, 1), error_pct, p95_ms, requests, errors: Math.round(s.rps * share * error_pct / 100 * (hotFor + (span - hotFor) / spike(s))), total_s: Math.round(requests * p95_ms * 0.4 / 1000) };
+  });
+}
+const BUCKETS = [25, 50, 100, 250, 500, 1000, 2500, null];
+/** Requests per latency bucket: few are slower than the p95 it goes with. */
+export const latencyBuckets = (p95: number, requests: number) => {
+  // The median sits at 0.4 of the p95 everywhere in the demo.
+  const below = (ms: number) => 1 / (1 + Math.exp(-3.2 * Math.log(ms / (p95 * 0.4))));
+  return BUCKETS.map((upper_ms, i) => ({ upper_ms, count: Math.round(requests * ((upper_ms === null ? 1 : below(upper_ms)) - (i ? below(BUCKETS[i - 1]!) : 0))) }));
+};
+
 export function serviceDetail(params: URLSearchParams) {
   const s = SERVICES.find((x) => x.name === params.get("service")) ?? SERVICES[0];
   const r = rangeOf(params);
-  const eps = ENDPOINTS[s.name] ?? ["GET /"];
+  const span = RANGE_S[r.key] ?? 3600;
   const dep = (name: string, kind: string) => ({ service: name, kind, rps: round(s.rps * 0.5, 1), error_pct: name === "payments" ? 6.2 : 0.4, p95_ms: name === "payments" ? 1400 : 90 });
   return {
     workspace: WORKSPACE, range: r.key, generated_at: iso(now()), service: header(s),
     requests: [series("requests", s.rps, r)],
     error_pct: [incident("errors", s.err, r, spike(s), 0.4)],
     latency: [incident("p50", s.p95 * 0.4, r, spike(s)), incident("p95", s.p95, r, spike(s)), incident("p99", s.p95 * 1.7, r, spike(s))],
-    endpoints: eps.map((name, i) => ({
-      name, rps: round(s.rps / (i + 1.5), 1), error_pct: round(s.err * (i === 0 ? 1.6 : 0.5), 2), p95_ms: Math.round(s.p95 * (1.2 - i * 0.2)),
-      requests: Math.round(s.rps / (i + 1.5) * (RANGE_S[r.key] ?? 3600)), errors: Math.round(s.rps * s.err / 100 * 60),
-    })),
-    latency_buckets: [25, 50, 100, 250, 500, 1000, 2500, null].map((upper_ms, i) => ({ upper_ms, count: Math.round(4000 * Math.exp(-((i - 3) ** 2) / 3)) })),
+    endpoints: endpointRows(s, span),
+    latency_buckets: latencyBuckets(s.p95, s.rps * span),
     upstream: EDGES.filter(([, t]) => t === s.name).map(([src]) => dep(src, "service")),
     downstream: EDGES.filter(([src]) => src === s.name).map(([, t, k]) => dep(t, k)),
     probes: null, health_checks: null, outgoing_operations: [],
@@ -406,14 +424,14 @@ export function serviceInsights(params: URLSearchParams) {
   const name = params.get("service") ?? "";
   const s = SERVICES.find((x) => x.name === name) ?? SERVICES[0];
   const findings = s.name === "payments" ? [
-    { id: "f1", severity: "critical", kind: "errors", title: "POST /charge fails 6.8% of the time", detail: "504 from api.stripe.com after the 1200 ms client timeout", evidence: "1,842 errors in the last 25 min", target: { type: "endpoint", name: "POST /charge" }, started_at: iso(now() - INCIDENT_S) },
+    { id: "f1", severity: "critical", kind: "errors", title: "POST /charge fails 7.8% of the time", detail: "504 from api.stripe.com after the 1200 ms client timeout", evidence: "1,842 errors in the last 25 min", target: { type: "endpoint", name: "POST /charge" }, started_at: iso(now() - INCIDENT_S) },
     { id: "f2", severity: "warning", kind: "version", title: "Started after v2.14.0", detail: "Error rate went from 0.9% to 6.8% within 5 minutes of the rollout", evidence: "v2.13.2 → v2.14.0", target: { type: "version", name: "v2.14.0" }, started_at: iso(now() - 1800) },
   ] : [];
   const r = rangeOf(params);
   return {
     workspace: WORKSPACE, range: r.key, generated_at: iso(now()), service: s.name, findings, checked: ["errors", "latency", "deployments", "pods"], unavailable: [],
     status_codes: { series: [series("2xx", s.rps * (1 - s.err / 100), r), incident("5xx", s.rps * s.err / 100, r, spike(s), 0.4)], capped: false },
-    top_status_endpoints: s.err > 1 ? [{ endpoint: (ENDPOINTS[s.name] ?? ["GET /"])[0], code: "504", class: "5xx", rps: round(s.rps * s.err / 100, 2), requests: 1842 }] : [],
+    top_status_endpoints: s.err > 1 ? [{ endpoint: (ENDPOINTS[s.name] ?? ["GET /"])[0], code: "504", class: "5xx", rps: round(s.rps * 0.8 * s.err * 1.15 / 100, 2), requests: endpointRows(s, INCIDENT_S)[0].errors }] : [],
     apdex: { score: round(s.p95 > 1000 ? 0.71 : 0.96, 2), satisfied: 9000, tolerating: 600, total: 10000, t_ms: 500, previous: 0.95, series: incident("apdex", s.p95 > 1000 ? 0.71 : 0.96, r, s.p95 > 1000 ? 0.75 : 1, 0.02).points },
   };
 }

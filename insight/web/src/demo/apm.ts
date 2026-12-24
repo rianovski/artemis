@@ -1,6 +1,6 @@
 // Demo answers for APM pages beyond the basics: catalog, readiness, discovered
 // services, profiling, endpoints, issues, dependencies, databases and queues.
-import { ENDPOINTS, ISSUES, SERVICES, WORKSPACE, EDGES, hexId, incident, iso, now, rangeOf, round, series, spike, traces } from "./core";
+import { ENDPOINTS, RANGE_S, endpointRows, latencyBuckets, ISSUES, SERVICES, WORKSPACE, EDGES, hexId, incident, iso, now, rangeOf, round, series, spike, traces } from "./core";
 
 const TEAMS: Record<string, string> = { storefront: "web", orders: "payments-team", catalog: "catalog-team", identity: "platform", messaging: "platform" };
 const TIERS: Record<string, string> = { payments: "tier-1", checkout: "tier-1", "api-gateway": "tier-1", "orders-api": "tier-1", "web-frontend": "tier-1" };
@@ -131,16 +131,17 @@ export function endpoint(params: URLSearchParams) {
   const r = rangeOf(params);
   const s = SERVICES.find((x) => x.name === params.get("service")) ?? SERVICES[3];
   const name = params.get("endpoint") ?? (ENDPOINTS[s.name] ?? ["GET /"])[0];
+  const span = RANGE_S[r.key] ?? 3600, rows = endpointRows(s, span), row = rows.find((x) => x.name === name) ?? rows[0], { rps, error_pct: err, p95_ms: p95 } = row;
   const t = traces(new URLSearchParams(`service=${s.name}`)).traces;
   const calls = EDGES.filter(([src]) => src === s.name).map(([, target]) => ({ name: target === "postgres" ? "INSERT payments" : `POST ${target}`, kind: callKind(target), system: callSystem(target), calls_per_request: target === "postgres" ? 3 : 1, median_ms: target === "api.stripe.com" ? 980 : 12, time_per_request_ms: target === "api.stripe.com" ? 1010 : 30 }));
   return {
-    range: r.key, generated_at: iso(now()), service: s.name, endpoint: name, rps: round(s.rps / 1.5, 1), error_pct: round(s.err * 1.6, 2), p50_ms: Math.round(s.p95 * 0.4), p95_ms: s.p95, p99_ms: Math.round(s.p95 * 1.7),
-    requests: [series("requests", s.rps / 1.5, r)], error_pct_series: [incident("errors", s.err * 1.6, r, spike(s), 0.4)],
-    latency: [incident("p50", s.p95 * 0.4, r, spike(s)), incident("p95", s.p95, r, spike(s)), incident("p99", s.p95 * 1.7, r, spike(s))],
+    range: r.key, generated_at: iso(now()), service: s.name, endpoint: name, rps, error_pct: err, p50_ms: Math.round(p95 * 0.4), p95_ms: p95, p99_ms: Math.round(p95 * 1.7),
+    requests: [series("requests", rps, r)], error_pct_series: [incident("errors", err, r, spike(s), 0.4)],
+    latency: [incident("p50", p95 * 0.4, r, spike(s)), incident("p95", p95, r, spike(s)), incident("p99", p95 * 1.7, r, spike(s))],
     calls, calls_capped: false, traces: t.slice(0, 10), error_traces: t.filter((x) => x.errors).slice(0, 10),
-    latency_buckets: [25, 50, 100, 250, 500, 1000, 2500, null].map((upper_ms, i) => ({ upper_ms, count: Math.round(3000 * Math.exp(-((i - (s.p95 > 1000 ? 5 : 3)) ** 2) / 3)) })),
+    latency_buckets: latencyBuckets(p95, rps * span),
     recent_from: iso(now() - 3600), recent_to: iso(now()), slow_traces: t.slice(0, 5), failing_traces: t.filter((x) => x.errors).slice(0, 5),
-    status_codes: { series: [series("200", s.rps / 1.5, r), incident("504", s.rps * s.err / 150, r, spike(s), 0.4)], codes: [{ code: "200", class: "2xx", rps: round(s.rps / 1.5, 1), requests: 90000 }, { code: "504", class: "5xx", rps: round(s.rps * s.err / 150, 2), requests: 1842 }] },
+    status_codes: { series: [series("200", rps, r), incident("504", rps * err / 100, r, spike(s), 0.4)], codes: [{ code: "200", class: "2xx", rps: round(rps * (1 - err / 100), 1), requests: row.requests - row.errors }, { code: "504", class: "5xx", rps: round(rps * err / 100, 2), requests: row.errors }] },
   };
 }
 

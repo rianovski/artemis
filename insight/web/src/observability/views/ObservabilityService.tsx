@@ -168,6 +168,8 @@ function ResourceName({ name, displayName }: { name: string; displayName?: strin
 function Endpoints({ data, onEndpoint, limit }: { data: ObsServiceDetail; onEndpoint: (name: string) => void; limit?: number }) {
   const ranged = data.endpoints.some((row) => row.requests !== undefined && row.requests !== null);
   const [sort, setSort] = useState<EndpointSort>(ranged ? "total_s" : "rps");
+  // The short list stands beside the error traces: its requests over the range say enough.
+  const short = limit !== undefined && ranged;
   const rows = sortEndpoints(data.endpoints, sort).slice(0, limit ?? data.endpoints.length);
   if (data.pending?.includes("endpoints")) return <Skeleton lines={limit ?? 6} label="Loading resources" />;
   if (!data.endpoints.length) return <EmptyState kind="no-data" what="No requests in this range." />;
@@ -183,7 +185,7 @@ function Endpoints({ data, onEndpoint, limit }: { data: ObsServiceDetail; onEndp
         {head("p95", "p95", ranged ? "95th percentile over the range" : "Last 5 minutes")}
         {ranged && head("errors", "Errors", "Failed requests in the range")}
         {head("error_rate", "Error rate", `${ranged ? "Errors as a share of the range's requests" : "Last 5 minutes"}. Counts requests the service answered with an error; its failed outgoing calls (e.g. a 401 from a peer) are in the Error Inbox, not here.`)}
-        {head("rps", "Req/s now", "Requests/s over the last 5 minutes; the change compares the same 5 minutes one range earlier")}
+        {!short && head("rps", "Req/s now", "Requests/s over the last 5 minutes; the change compares the same 5 minutes one range earlier")}
       </tr></thead>
       <tbody>{rows.map((row) => {
         const rate = endpointErrorRate(row);
@@ -194,7 +196,7 @@ function Endpoints({ data, onEndpoint, limit }: { data: ObsServiceDetail; onEndp
           <td className="num">{bar(row.range_p95_ms ?? row.p95_ms, most.p95)}{ms(row.range_p95_ms ?? row.p95_ms)}</td>
           {ranged && <td className={`num${row.errors ? " is-bad" : ""}`}>{bar(row.errors, most.errors, " is-bad")}{countText(row.errors)}</td>}
           <td className={`num${errorState(rate) ? ` is-${errorState(rate)}` : ""}`}>{rate !== null && rate > 0 && rate < 0.1 ? "< 0.1%" : pct(rate)}</td>
-          <td className="num">{rps(row.rps)}<Change now={row.rps} before={row.prev_rps} neutral /></td>
+          {!short && <td className="num">{rps(row.rps)}<Change now={row.rps} before={row.prev_rps} neutral /></td>}
         </tr>;
       })}</tbody>
     </table>
