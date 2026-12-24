@@ -270,7 +270,7 @@ export function queues(params: URLSearchParams) {
   return {
     workspace: WORKSPACE, range: r.key, generated_at: iso(now()),
     rabbitmq: [
-      { instance: "rabbitmq", vhost: "/", queue: "email.send", ready: 1240, unacked: 40, consumers: 2, publish_per_sec: 12, deliver_per_sec: 9.5, redeliver_per_sec: 0.4, oldest_age_seconds: 380 },
+      { instance: "rabbitmq", vhost: "/", queue: "email.send", ready: 1240, unacked: 40, consumers: 2, publish_per_sec: 3.2, deliver_per_sec: 2.6, redeliver_per_sec: 0.4, oldest_age_seconds: 380 },
       { instance: "rabbitmq", vhost: "/", queue: "invoice.render", ready: 3, unacked: 1, consumers: 4, publish_per_sec: 2.1, deliver_per_sec: 2.1, redeliver_per_sec: 0, oldest_age_seconds: 4 },
       { instance: "rabbitmq", vhost: "/", queue: "refund.process", ready: 0, unacked: 0, consumers: 1, publish_per_sec: 0.3, deliver_per_sec: 0.3, redeliver_per_sec: 0, oldest_age_seconds: 0 },
     ],
@@ -280,7 +280,7 @@ export function queues(params: URLSearchParams) {
       { instance: "kafka", group: "inventory-sync", topic: "stock.changed", lag: 0, members: 2, produce_per_sec: 18, consume_per_sec: 18 },
     ],
     backlog: [incident("email.send", 1240, r, 2.6, 0.1), series("invoice.render", 3, r)],
-    lag: [series("notifications/order.created", 4800, r, { spread: 0.3 }), series("analytics/order.created", 120, r)],
+    lag: [incident("notifications/order.created", 4800, r, 9, 0.05), series("analytics/order.created", 120, r)],
   };
 }
 
