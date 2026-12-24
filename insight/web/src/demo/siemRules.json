@@ -508,6 +508,35 @@
    "built_in": true
   },
   {
+   "id": "SH-007",
+   "title": "Request to a possible web shell on a host",
+   "severity": "high",
+   "tactic": "Persistence",
+   "technique_id": "T1505.003",
+   "technique": "Server Software Component: Web Shell",
+   "what": "A web server on a host answered a request for a script inside an upload or picture folder, for a file named like a known web shell, or with a system command in its parameters.",
+   "why": "A web shell is a small script an attacker leaves on a web server to run commands through the browser. It is how a break-in on one web application turns into a way into the network behind it.",
+   "check": [
+    "Open the file the request names on the server: is it part of the release, and when was it written?",
+    "Read what the server did right after: other signals on it, new programs, new connections.",
+    "List every address that asked for the same file, and what else those addresses asked for."
+   ],
+   "contain": [
+    "Take the server out of traffic and keep a copy of the file, the access log and the disk before cleaning.",
+    "Stop script files from running in upload folders.",
+    "Rotate every password and key the application could read: databases, SAP and other systems it reaches.",
+    "Close the upload or the vulnerability that let the file in before putting the server back."
+   ],
+   "benign": "An application that keeps its own scripts in a folder with one of those names.",
+   "kind": "threshold",
+   "source": "hosts",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "An answered (2xx) request for a script in an upload or picture folder, for a known web shell's name, or with a system command as a parameter",
+   "default_on": true,
+   "built_in": true
+  },
+  {
    "id": "SD-001",
    "title": "New database user active",
    "severity": "medium",
@@ -529,6 +558,114 @@
    "window_minutes": 10,
    "threshold": 1,
    "logic": "A session of a database user not seen on the server in the last 7 days (after 7 days of learning)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SD-002",
+   "title": "Database used to run system commands or write files",
+   "severity": "critical",
+   "tactic": "Execution",
+   "technique_id": "T1059",
+   "technique": "Command and Scripting Interpreter",
+   "what": "A statement on this server runs programs or writes files through the database: xp_cmdshell or OLE automation (SQL Server), COPY … PROGRAM or lo_export (PostgreSQL), INTO OUTFILE or a sys_exec function (MySQL).",
+   "why": "Whoever can do this has left the database and works on the server under it. Applications almost never need it.",
+   "check": [
+    "Read the statement in the samples and find which user ran it (Databases › the server › Activity).",
+    "Check whether SQL Server's xp_cmdshell was switched on recently, and by whom.",
+    "Look at the server's own signals: new programs, new files, new connections."
+   ],
+   "contain": [
+    "Disable the database user and end its sessions.",
+    "Switch xp_cmdshell and OLE automation off, and take pg_execute_server_program or FILE away from the user.",
+    "Treat the server under the database as compromised until its programs and files are checked."
+   ],
+   "benign": "An old maintenance or export job that works this way. Move it off the database, or close as benign with a suppression.",
+   "kind": "threshold",
+   "source": "databases",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "A statement with xp_cmdshell, sp_OACreate, COPY … PROGRAM, lo_export, INTO OUTFILE or sys_exec",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SD-003",
+   "title": "New dump tool reading a database",
+   "severity": "high",
+   "tactic": "Collection",
+   "technique_id": "T1005",
+   "technique": "Data from Local System",
+   "what": "A tool that copies whole databases out (pg_dump, pg_basebackup, mysqldump, bcp and others) opened a session on a server where it had not in the last 7 days.",
+   "why": "Taking everything at once is the fastest way to steal a database, and the usual step before ransomware encrypts it.",
+   "check": [
+    "Read the user and the client address of the session.",
+    "Ask whoever runs this server's backups whether they changed something.",
+    "Look at how much the server sent at that time (Databases › the server)."
+   ],
+   "contain": [
+    "End the session and disable the user it came with.",
+    "Limit which addresses may open sessions with accounts that can read everything."
+   ],
+   "benign": "A new backup job, or a developer copying a test database.",
+   "kind": "new_value",
+   "source": "databases",
+   "window_minutes": 10,
+   "threshold": 1,
+   "logic": "A session of a dump tool not seen on the server in the last 7 days (after 7 days of learning)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SN-001",
+   "title": "Workload reaches the private network for the first time",
+   "severity": "medium",
+   "tactic": "Lateral Movement",
+   "technique_id": "T1021",
+   "technique": "Remote Services",
+   "what": "A workload opened connections to a private address outside the cluster, and had opened none in the last 7 days.",
+   "why": "Behind a cluster sit the systems worth stealing from: on-premise databases, ERP, file servers. An intruder in a web application looks for them next, over connections the application never made before.",
+   "check": [
+    "Was the workload released or reconfigured just before (Deployments)?",
+    "Read the workload's other signals: a shell, a tool or a web shell request before this makes it urgent.",
+    "Find the address in the firewall or VPN log for the same minutes: which system was reached, on which port?"
+   ],
+   "contain": [
+    "Block the workload's egress to private addresses with a network policy.",
+    "Tell the owners of the system it reached, and rotate the credentials the workload holds for it."
+   ],
+   "benign": "A release that added a dependency on a database or service outside the cluster.",
+   "kind": "new_value",
+   "source": "network",
+   "window_minutes": 10,
+   "threshold": 1,
+   "logic": "A connection to a private address outside the cluster from a workload that opened none in the last 7 days (after 7 days of learning)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SN-002",
+   "title": "Workload reaches the internet for the first time",
+   "severity": "low",
+   "tactic": "Command and Control",
+   "technique_id": "T1071",
+   "technique": "Application Layer Protocol",
+   "what": "A workload opened connections to an internet address, and had opened none in the last 7 days.",
+   "why": "A payload has to call home for orders and to send data out; a workload that never used the internet and now does is worth a look.",
+   "check": [
+    "Was the workload released or reconfigured just before (Deployments)?",
+    "Read the workload's other signals for the same hour.",
+    "Compare how much it sent and received (Network › Flows)."
+   ],
+   "contain": [
+    "Block the workload's egress to the internet with a network policy."
+   ],
+   "benign": "A release that calls a new external API, or a library that checks for updates.",
+   "kind": "new_value",
+   "source": "network",
+   "window_minutes": 10,
+   "threshold": 1,
+   "logic": "A connection to an internet address from a workload that opened none in the last 7 days (after 7 days of learning)",
    "default_on": true,
    "built_in": true
   },
@@ -605,6 +742,35 @@
    "window_minutes": 10,
    "threshold": 20,
    "logic": "20 or more requests for well-known secret or admin paths in one workload's access log in 10 minutes (off until a workspace turns it on)",
+   "default_on": false,
+   "built_in": true
+  },
+  {
+   "id": "SA-004",
+   "title": "Request to a possible web shell",
+   "severity": "high",
+   "tactic": "Persistence",
+   "technique_id": "T1505.003",
+   "technique": "Server Software Component: Web Shell",
+   "what": "A workload answered a request for a script inside an upload or picture folder, for a file named like a known web shell, or with a system command in its parameters.",
+   "why": "A web shell is a small script an attacker leaves in a web application to run commands through the browser. It is how a break-in on one application turns into a way into the network behind it.",
+   "check": [
+    "Open the file the request names on the server: is it part of the release, and when was it written?",
+    "Read what the server did right after: other signals on it, new programs, new connections.",
+    "List every address that asked for the same file, and what else those addresses asked for."
+   ],
+   "contain": [
+    "Take the server out of traffic and keep a copy of the file, the access log and the disk before cleaning.",
+    "Stop script files from running in upload folders.",
+    "Rotate every password and key the application could read: databases, SAP and other systems it reaches.",
+    "Close the upload or the vulnerability that let the file in before putting the server back."
+   ],
+   "benign": "An application that keeps its own scripts in a folder with one of those names.",
+   "kind": "threshold",
+   "source": "app_logs",
+   "window_minutes": 5,
+   "threshold": 1,
+   "logic": "An answered (2xx) request for a script in an upload or picture folder, for a known web shell's name, or with a system command as a parameter (off until a workspace turns it on)",
    "default_on": false,
    "built_in": true
   }

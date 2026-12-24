@@ -1,0 +1,171 @@
+package artemis
+
+import (
+	"context"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+// linePatterns are the line filters of a rule's pipeline, as the log store
+// reads them: every |~ must match.
+func linePatterns(t *testing.T, r *SiemDetectionRule) []*regexp.Regexp {
+	t.Helper()
+	out := []*regexp.Regexp{}
+	for _, part := range strings.Split(r.pipeline, " |~ ")[1:] {
+		text, err := strconv.Unquote(part)
+		if err != nil {
+			t.Fatalf("%s: %s: %v", r.ID, part, err)
+		}
+		out = append(out, regexp.MustCompile(text))
+	}
+	return out
+}
+
+func TestSiemIntrusionRulesReadTheRightLines(t *testing.T) {
+	combined := func(request string, status string) string {
+		return `203.0.113.9 - - [24/Dec/2026:10:00:00 +0000] "` + request + ` HTTP/1.1" ` + status + ` 512 "-" "Mozilla/5.0"`
+	}
+	iis := func(path, query, status string) string {
+		return `method=POST path=` + path + ` query="` + query + `" port=443 client_ip=203.0.113.9 user_agent="Mozilla/5.0 (Windows NT 10.0)" status=` + status + ` substatus=0 win32_status=0 duration_ms=12`
+	}
+	webShell := map[string]bool{
+		combined("POST /uploads/2026/x.php", "200"):                       true,
+		combined("GET /app/images/logo.jsp?cmd=whoami", "200"):            true,
+		combined("GET /wso2.php", "200"):                                  true,
+		combined("GET /report?a=1&cmd=cat%20/etc/passwd", "200"):          true,
+		combined("GET /avatar/upload/a.aspx;.jpg", "200"):                 true,
+		iis("/userfiles/a.ashx", "", "200"):                               true,
+		iis("/default.aspx", "cmd=whoami", "200"):                         true,
+		combined("POST /uploads/2026/x.php", "404"):                       false,
+		combined("GET /uploads/2026/photo.png", "200"):                    false,
+		combined("GET /uploads/manual.php.pdf", "200"):                    false,
+		combined("POST /upload.php", "200"):                               false,
+		combined("GET /orders?command=refund&id=7", "200"):                false,
+		combined("GET /search?exec=netflix", "200"):                       false,
+		combined("GET /list?command=lsp", "200"):                          false,
+		iis("/userfiles/a.ashx", "", "500"):                               false,
+		iis("/default.aspx", "id=7", "200"):                               false,
+		`handler GET /uploads/x.php failed with status 200`:               false,
+		`{"path":"/uploads/a.php","status":200}`:                          false,
+		combined("GET /images/view/2026/12/24/banner.webp?v=.php", "200"): false,
+	}
+	statement := func(text string) string {
+		return `level="info" queryid="77" querytext="` + text + `" datname="erp"`
+	}
+	cases := map[string]map[string]bool{
+		"SH-007": webShell,
+		"SA-004": webShell,
+		"SD-002": {
+			statement("EXEC master..xp_cmdshell ?"):                  true,
+			statement("COPY loot FROM PROGRAM $1"):                   true,
+			statement("copy (select * from pay) to  program 'curl'"): true,
+			statement("SELECT * FROM pay INTO OUTFILE ?"):            true,
+			statement("SELECT lo_export($1, $2)"):                    true,
+			statement("COPY orders FROM STDIN"):                      false,
+			statement("SELECT program FROM copy_jobs"):               false,
+			statement("INSERT INTO outfile_log VALUES ($1)"):         false,
+		},
+		"SD-003": {
+			`level="info" datname="erp" user="app" app="pg_dump" client="10.0.0.9:5555" state="active"`: true,
+			`level="info" datname="erp" user="app" app="pg_dumper-ui"`:                                  true,
+			`level="info" datname="erp" user="app" app="orders" state="active"`:                         false,
+			`level="info" queryid="1" querytext="select 'pg_dump'"`:                                     false,
+		},
+	}
+	for id, lines := range cases {
+		r := builtin(t, id)
+		for line, want := range lines {
+			got := true
+			for _, re := range linePatterns(t, r) {
+				got = got && re.MatchString(line)
+			}
+			if got != want {
+				t.Errorf("%s on %s: %v, want %v", id, line, got, want)
+			}
+		}
+	}
+	if m := builtin(t, "SD-003").valuePattern.FindStringSubmatch(`app="pg_dumpall"`); m == nil || m[1] != "pg_dumpall" {
+		t.Fatalf("dump tool read as %v", m)
+	}
+}
+
+// A web application that starts talking to the network behind the cluster is
+// reported once it has been watched for a week, though it never had a
+// connection to compare with.
+func TestSiemFirstPrivateConnectionOfAWorkload(t *testing.T) {
+	flow := func(pod string) Sample {
+		return Sample{Labels: map[string]string{"cluster": "dev", "src_namespace": "shop", "src_pod": "shop/" + pod}, Value: 1}
+	}
+	m := &ruleMetrics{answer: func(q string) []Sample {
+		if strings.Contains(q, `remote_service="unresolved"`) {
+			return []Sample{flow("web-6d9f7b8c5d-abcde"), flow("web-6d9f7b8c5d-fghij")}
+		}
+		return []Sample{flow("web-6d9f7b8c5d-abcde"), flow("api-7c8d9e6f5a-zzzzz")}
+	}}
+	r := builtin(t, "SN-001")
+	win := siemWindow{Start: ruleNow.Add(-10 * time.Minute), End: ruleNow}
+	run := func(seen ruleSeen) siemResult {
+		t.Helper()
+		res, err := (&siemEngine{metrics: m, seen: seen}).evaluate(context.Background(), r, siemScope{}, win)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	week := ruleNow.Add(-8 * 24 * time.Hour)
+	res := run(ruleSeen{"dev/shop/web": {Since: week, Values: map[string]bool{}}})
+	if len(res.Hits) != 1 || res.Hits[0].Workload != "web" || res.Hits[0].Namespace != "shop" || len(res.Hits[0].Users) != 0 ||
+		!strings.Contains(res.Hits[0].Line, "private address outside the cluster") {
+		t.Fatalf("hits %+v", res.Hits)
+	}
+	// Both workloads are remembered as watched, the connection as seen.
+	marks, values := 0, 0
+	for _, s := range res.Seen {
+		if s.Value == "" {
+			marks++
+		} else {
+			values++
+		}
+	}
+	if marks != 2 || values != 1 {
+		t.Fatalf("seen %+v", res.Seen)
+	}
+	if res := run(ruleSeen{"dev/shop/web": {Since: week, Values: map[string]bool{"unresolved": true}}}); len(res.Hits) != 0 {
+		t.Fatalf("a known destination was reported: %+v", res.Hits)
+	}
+	if res := run(ruleSeen{}); len(res.Hits) != 0 || len(res.Seen) != 3 {
+		t.Fatalf("a new workload does not learn first: %+v", res)
+	}
+	if !strings.Contains(m.queries[0], `role="client"`) || !strings.Contains(m.queries[0], "[10m]") {
+		t.Fatalf("query %s", m.queries[0])
+	}
+}
+
+// A host nobody had logged in to for a week still reports its first login.
+func TestSiemQuietHostsAreWatched(t *testing.T) {
+	logs := &ruleLogs{vector: func(q string, _ time.Time) []Sample {
+		if strings.Contains(q, "|") && strings.Contains(q, "session opened") {
+			t.Errorf("the watched read is narrowed: %s", q)
+		}
+		return []Sample{{Labels: map[string]string{"cluster": "vms", "project": "vms", "node": "vm9"}, Value: 4000}}
+	}}
+	e := &siemEngine{logs: logs, seen: ruleSeen{}}
+	first, err := e.learn(context.Background(), builtin(t, "SH-005"), siemScope{}, ruleNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first) != 1 || first[0].Scope != "vms//vm9" || first[0].Value != "" {
+		t.Fatalf("learned %+v", first)
+	}
+	// The next rule over the same source shares the read.
+	n := len(logs.queries)
+	if _, err := e.learn(context.Background(), builtin(t, "SH-006"), siemScope{}, ruleNow); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(logs.queries) - n; got != 7 {
+		t.Fatalf("%d reads, want the 7 days' lines alone", got)
+	}
+}

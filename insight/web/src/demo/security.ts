@@ -205,6 +205,7 @@ const SIGNALS = [
   signal(2, "SH-006", HOST, { matches: 2, first: 780, last: 420, users: ["deploy"], lines: ["pam_unix(sudo:session): session opened for user root(uid=0) by deploy(uid=1001)"] }),
   signal(3, "SH-002", HOST, { matches: 1, first: 960, last: 960, users: ["deploy"], ips: [INSIDE], lines: [`Accepted password for deploy from ${INSIDE} port 51544 ssh2`, `Failed password for deploy from ${INSIDE} port 51502 ssh2`] }),
   signal(4, "SH-001", HOST, { matches: 64, first: 1260, last: 970, users: ["admin", "deploy", "root"], ips: [INSIDE], lines: [`Failed password for root from ${INSIDE} port 51382 ssh2`] }),
+  signal(12, "SN-001", "web-frontend", { namespace: "storefront", matches: 1, first: 1320, last: 1320, lines: ["storefront/web-frontend opened connections to a private address outside the cluster"] }),
   signal(5, "SE-001", "web-frontend", { namespace: "storefront", status: "review", matches: 3, first: 1500, last: 1380, binary: "/tmp/.cache/agent", parent: "/bin/sh" }),
   signal(6, "TD-003", "web-frontend", { namespace: "storefront", matches: 2, first: 1560, last: 1400, binary: "/tmp/.cache/agent", parent: "/bin/sh" }),
   signal(7, "TD-002", "web-frontend", { namespace: "storefront", matches: 9, first: 1620, last: 1380, binary: "/bin/sh", parent: "/usr/local/bin/node" }),

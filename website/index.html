@@ -136,7 +136,7 @@
     <ol class="wrap steps" id="steps">
       <li><h3>They search the web app for a way in</h3><p>Hundreds of requests try secret files, admin pages and injections.</p><h4>What Artemis reports</h4><ul><li data-severity="low">Web scanner probing</li><li data-severity="medium">Attack payloads in web requests</li></ul></li>
       <li><h3>The web app starts a shell</h3><p>One request works. The app runs a command, then a program that was dropped in a temporary folder.</p><h4>What Artemis reports</h4><ul><li data-severity="medium">Shell started by an application</li><li data-severity="high">Program run from a temporary directory</li><li data-severity="high">Several attack techniques on one workload</li></ul></li>
-      <li><h3>They cross into your data centre</h3><p>From the cloud they try passwords on a Linux host until one of them works.</p><h4>What Artemis reports</h4><ul><li data-severity="medium">SSH password guessing on a host</li><li data-severity="high">SSH login after repeated failures</li></ul></li>
+      <li><h3>They cross into your data centre</h3><p>From the cloud they try passwords on a Linux host until one of them works.</p><h4>What Artemis reports</h4><ul><li data-severity="medium">Workload reaches the private network for the first time</li><li data-severity="medium">SSH password guessing on a host</li><li data-severity="high">SSH login after repeated failures</li></ul></li>
       <li><h3>They become root on the next server</h3><p>The stolen account works there too. It takes full control, and a new account keeps the door open.</p><h4>What Artemis reports</h4><ul><li data-severity="low">New account logging in over SSH</li><li data-severity="medium">New account using sudo</li><li data-severity="medium">Local account created or added to an admin group</li></ul></li>
       <li><h3>They reach the database</h3><p>A database user that nobody has seen in the last seven days starts to run queries.</p><h4>What Artemis reports</h4><ul><li data-severity="medium">New database user active</li></ul></li>
     </ol>
@@ -147,14 +147,14 @@
     <p class="fine">This is an example, not a real incident, and we have not tested Artemis against ARTEX itself. Microsoft has <a href="https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/">described how it works and what to watch for</a>.</p>
     <dl class="reasons">
       <div><dt>Close the way in first</dt><dd>Artemis ranks vulnerable images by what attackers already use, how likely an attack is and what the internet can reach. 25 checks find risky Kubernetes settings, such as privileged containers and cluster-wide admin rights.</dd></div>
-      <div><dt>Catch it while it moves</dt><dd>26 built-in rules cover containers, Linux hosts, databases, web requests and changes in Kubernetes rights, each with its MITRE ATT&amp;CK tactic. Add your own rules on logs, Windows events and database sessions.</dd></div>
+      <div><dt>Catch it while it moves</dt><dd>32 built-in rules cover containers, Linux hosts, databases, web requests, network connections and changes in Kubernetes rights, each with its MITRE ATT&amp;CK tactic. Add your own rules on logs, Windows events and database sessions.</dd></div>
       <div><dt>Know what to do next</dt><dd>Every built-in rule says what happened, why it matters, what to check, how to contain it and when it is harmless. Assign the signal, add notes and close it with a reason.</dd></div>
     </dl>
     <div class="card bounds">
       <h3>Know where it stops</h3>
       <ul>
         <li><b>Artemis detects. It does not block.</b> Your team contains the attack, so keep your firewall, endpoint protection and offline backups.</li>
-        <li><b>Rules on web requests start switched off.</b> They read application logs, so each workspace turns them on.</li>
+        <li><b>Rules on a container’s web requests start switched off.</b> They read application logs, so each workspace turns them on.</li>
         <li><b>Some rules learn for seven days</b> before they report what is new on a workload, host or database.</li>
         <li><b>There is no built-in rule yet</b> for Windows sign-ins, cloud identity sign-ins, new files in web folders or reads of secret files.</li>
         <li><b>ERP systems have no module of their own.</b> The agent can watch the Linux server that one runs on.</li>
@@ -266,7 +266,7 @@
           <div><dt>Useful before any code change</dt><dd>The eBPF agent sees HTTP, database, cache and Kafka requests from the kernel.</dd></div>
           <div><dt>Self-hosted, all of it</dt><dd>The agent, the stores and the web app run on infrastructure you control, so your data can stay there.</dd></div>
           <div><dt>Light on memory</dt><dd>5 to 11 times less than Loki, Tempo, Pyroscope and Alloy in <a href="#performance">our tests</a>.</dd></div>
-          <div><dt>Watches for attacks too</dt><dd>26 built-in rules follow an intruder across containers, Linux hosts and databases, in the same app your team already uses.</dd></div>
+          <div><dt>Watches for attacks too</dt><dd>32 built-in rules follow an intruder across containers, Linux hosts and databases, in the same app your team already uses.</dd></div>
           <div><dt>Ready for AI assistants</dt><dd>A built-in MCP server lets them investigate with the access of the person who asks.</dd></div>
           <div><dt>Writes are on disk before they are confirmed</dt><dd>The metric, log and trace stores sync new data to disk first, then answer the sender.</dd></div>
           <div><dt>Open ways in</dt><dd>OpenTelemetry and Prometheus remote write are supported, so your instrumentation is not tied to us.</dd></div>
