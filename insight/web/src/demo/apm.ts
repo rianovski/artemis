@@ -327,6 +327,8 @@ export function monitors() {
       { key: "latency_p95", label: "p95 latency", unit: "ms", grouped_by: "endpoint", service: true, pattern: false, default_warn: 800, default_critical: 1500, default_for_minutes: 5 },
       { key: "pod_restarts", label: "Pod restarts", unit: "", grouped_by: "pod", service: false, pattern: false, default_critical: 5, default_for_minutes: 10 },
       { key: "disk_used", label: "Disk used", unit: "percent", grouped_by: "filesystem", service: false, pattern: false, default_warn: 80, default_critical: 90, default_for_minutes: 15 },
+      { key: "host_disk_forecast", label: "Host disk, as full as it will be in 24 hours", unit: "percent", grouped_by: "host", service: false, pattern: false, default_warn: 95, default_critical: 100, default_for_minutes: 30 },
+      { key: "pvc_forecast", label: "Persistent volume, as full as it will be in 24 hours", unit: "percent", grouped_by: "pvc", service: false, pattern: false, default_warn: 95, default_critical: 100, default_for_minutes: 30 },
       { key: "web_error_sessions", label: "Web sessions with a JavaScript error", unit: "percent", grouped_by: "service", service: true, pattern: false, default_warn: 5, default_critical: 20, default_for_minutes: 5 },
       { key: "web_lcp", label: "Web page load: largest paint (LCP p75)", unit: "ms", grouped_by: "service", service: true, pattern: false, default_warn: 2500, default_critical: 4000, default_for_minutes: 10 },
       { key: "queue_wait", label: "Queue: how long a new message waits", unit: "seconds", grouped_by: "queue", service: false, pattern: false, default_warn: 300, default_critical: 1800, default_for_minutes: 5 },

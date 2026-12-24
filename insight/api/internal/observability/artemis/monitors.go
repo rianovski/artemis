@@ -121,6 +121,9 @@ var MonitorTemplates = []MonitorTemplate{
 			return onHosts(w, fmt.Sprintf("max by (cluster, node) (100 * (1 - node_filesystem_avail_bytes%s / node_filesystem_size_bytes%s))"+
 				" or max by (cluster, node) (100 * (1 - windows_logical_disk_free_bytes%s / windows_logical_disk_size_bytes%s))", fs, fs, win, win))
 		}},
+	{Key: "host_disk_forecast", Label: "Host disk, as full as it will be in 24 hours", Unit: "percent", GroupedBy: "host",
+		DefaultWarn: floatPtr(95), DefaultCritical: 100, DefaultFor: 30, groupLabels: []string{"node"},
+		expr: func(w Workspace, _ Monitor) string { return onHosts(w, hostDiskForecast(w)) }},
 	{Key: "host_memory_pressure", Label: "Host waiting for memory", Unit: "percent", GroupedBy: "host",
 		DefaultWarn: floatPtr(10), DefaultCritical: 25, DefaultFor: 10, groupLabels: []string{"node"},
 		expr: func(w Workspace, _ Monitor) string {
@@ -197,6 +200,9 @@ var MonitorTemplates = []MonitorTemplate{
 			by, sel := "cluster, namespace, persistentvolumeclaim", "{cluster="+quote(w.Cluster)+"}"
 			return inNamespaces(w, fmt.Sprintf("100 * max by (%s) (kubelet_volume_stats_used_bytes%s) / max by (%s) (kubelet_volume_stats_capacity_bytes%s)", by, sel, by, sel))
 		}},
+	{Key: "pvc_forecast", Label: "Persistent volume, as full as it will be in 24 hours", Unit: "percent", GroupedBy: "pvc",
+		DefaultWarn: floatPtr(95), DefaultCritical: 100, DefaultFor: 30, groupLabels: []string{"namespace", "persistentvolumeclaim"},
+		expr: func(w Workspace, _ Monitor) string { return inNamespaces(w, volumeForecast(w)) }},
 	{Key: "pod_restarts", Label: "Pod restarts in 15 minutes", Unit: "count", GroupedBy: "pod",
 		DefaultWarn: floatPtr(1), DefaultCritical: 3, DefaultFor: 0, groupLabels: []string{"namespace", "pod"},
 		expr: func(w Workspace, _ Monitor) string {

@@ -1077,7 +1077,7 @@ export interface ObsNode {
 export interface ObsController { kind: string; namespace: string; name: string; desired: number; ready: number }
 export interface ObsJob { namespace: string; name: string; owner: string; active: number; succeeded: number; failed: number; started: string | null; completed: string | null }
 export interface ObsCronJob { namespace: string; name: string; schedule: string; suspended: boolean; active: number; last_schedule: string | null; last_successful: string | null; next_schedule: string | null }
-export interface ObsPvc { namespace: string; name: string; storage_class: string; phase: string; requested_bytes: number | null; used_bytes?: number | null; capacity_bytes?: number | null }
+export interface ObsPvc { namespace: string; name: string; storage_class: string; phase: string; requested_bytes: number | null; used_bytes?: number | null; capacity_bytes?: number | null; full_days?: number | null }
 export interface ObsPdb { namespace: string; name: string; expected: number; current_healthy: number; desired_healthy: number; disruptions_allowed: number }
 export interface ObsHpa {
   namespace: string; name: string; target_kind: string; target_name: string;

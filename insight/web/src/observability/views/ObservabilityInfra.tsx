@@ -9,7 +9,7 @@ import { useUrlFilter } from "./observabilityUrl.ts";
 import { EntityLink, useObsNav } from "./observabilityEntity.tsx";
 import { HexMap, type HexCell } from "./ObservabilityHexMap.tsx";
 import { HostPanel } from "./ObservabilityHostPanel.tsx";
-import { POD_PILLS, cpuShare, podLines, isNearLimit, memoryShare, pillCounts, podHas, podStatus, PVC_WARN, pvcShare, sortPods, type PodPill, type PodSort, type PodStatus } from "../domain/k8sPods.ts";
+import { POD_PILLS, cpuShare, podLines, isNearLimit, memoryShare, pillCounts, podHas, podStatus, pvcAtRisk, pvcFullIn, pvcShare, sortPods, sortPvcs, type PodPill, type PodSort, type PodStatus } from "../domain/k8sPods.ts";
 import { briefHost } from "../domain/hostPlatform.ts";
 import { Paged } from "../components/Pager.tsx";
 
@@ -271,11 +271,11 @@ export function KubernetesExplorer({ api, workspace, range, tick }: TabProps) {
         <tbody>{k.cronjobs.filter((c) => match(c.name, c.namespace)).map((c) => <tr key={`${c.namespace}/${c.name}`}><td><EntityLink entity={{ kind: "workload", namespace: c.namespace, name: c.name }} /><small className="muted obs-block"><EntityLink entity={{ kind: "namespace", name: c.namespace }} />{c.suspended ? " · suspended" : ""}</small></td>
           <td><code>{c.schedule}</code></td><td>{c.last_successful ? new Date(c.last_successful).toLocaleString("en-GB") : "-"}</td><td>{c.next_schedule ? new Date(c.next_schedule).toLocaleString("en-GB") : "-"}</td></tr>)}</tbody></table></div>}
       {resource === "pvcs" && (!k.pvcs.length ? <EmptyState kind="not-collected" what="No persistent volume claims exist in this workspace's namespaces." /> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table"><thead><tr><th>PVC</th><th>Storage class</th><th>Phase</th><th className="num">Requested</th><th className="num">Used</th><th className="num">Full</th></tr></thead>
-        <tbody>{k.pvcs.filter((p) => match(p.name, p.namespace, p.storage_class)).map((p) => {
+        <tbody>{sortPvcs(k.pvcs.filter((p) => match(p.name, p.namespace, p.storage_class))).map((p) => {
           const share = pvcShare(p);
           return <tr key={`${p.namespace}/${p.name}`}><td><code>{p.name}</code><small className="muted obs-block"><EntityLink entity={{ kind: "namespace", name: p.namespace }} /></small></td>
             <td>{p.storage_class || "-"}</td><td><span className={`obs-chip${p.phase === "Bound" ? "" : " is-warn"}`}>{p.phase}</span></td><td className="num">{bytes(p.requested_bytes)}</td>
-            <td className="num">{p.used_bytes == null ? "-" : bytes(p.used_bytes)}</td><td className={`num${share !== null && share >= PVC_WARN ? " is-warn" : ""}`}>{share === null ? "-" : `${Math.round(share * 100)}%`}</td></tr>;
+            <td className="num">{p.used_bytes == null ? "-" : bytes(p.used_bytes)}</td><td className={`num${pvcAtRisk(p) ? " is-warn" : ""}`}>{share === null ? "-" : `${Math.round(share * 100)}%`}{pvcFullIn(p) && <small className="muted obs-block">{pvcFullIn(p)}</small>}</td></tr>;
         })}</tbody></table></div>)}
       {resource === "pdbs" && (!(k.pdbs ?? []).length ? <EmptyState kind="not-collected" what="No PodDisruptionBudget exists in this workspace's namespaces. Add one to a workload to see it here." /> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table"><thead><tr><th>PDB</th><th>Status</th><th className="num">Healthy</th><th className="num">Wanted healthy</th><th className="num">Pods</th><th className="num">Disruptions allowed</th></tr></thead>
         <tbody>{(k.pdbs ?? []).filter((p) => match(p.name, p.namespace)).map((p) => <tr key={`${p.namespace}/${p.name}`}>

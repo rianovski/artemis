@@ -34,9 +34,9 @@ export function kubernetes(params: URLSearchParams) {
       { namespace: "messaging", name: "digest-email", schedule: "*/15 * * * *", suspended: false, active: 1, last_schedule: iso(now() - 120), last_successful: iso(now() - 1020), next_schedule: iso(now() + 780) },
     ],
     pvcs: [
-      { namespace: "data", name: "data-postgres-0", storage_class: "managed-premium", phase: "Bound", requested_bytes: 100 * GiB, used_bytes: 81 * GiB, capacity_bytes: 100 * GiB },
+      { namespace: "data", name: "data-postgres-0", storage_class: "managed-premium", phase: "Bound", requested_bytes: 100 * GiB, used_bytes: 81 * GiB, capacity_bytes: 100 * GiB, full_days: 24 },
       { namespace: "data", name: "data-redis-0", storage_class: "managed-premium", phase: "Bound", requested_bytes: 10 * GiB, used_bytes: 2 * GiB, capacity_bytes: 10 * GiB },
-      { namespace: "data", name: "data-kafka-0", storage_class: "managed-premium", phase: "Bound", requested_bytes: 200 * GiB, used_bytes: 96 * GiB, capacity_bytes: 200 * GiB },
+      { namespace: "data", name: "data-kafka-0", storage_class: "managed-premium", phase: "Bound", requested_bytes: 200 * GiB, used_bytes: 124 * GiB, capacity_bytes: 200 * GiB, full_days: 1.6 },
     ],
     pdbs: [{ namespace: "orders", name: "payments", expected: 3, current_healthy: 3, desired_healthy: 2, disruptions_allowed: 1 }, { namespace: "orders", name: "orders-api", expected: 3, current_healthy: 2, desired_healthy: 2, disruptions_allowed: 0 }],
     hpas: [
