@@ -281,6 +281,8 @@ type MetricLabels struct {
 	Metric string              `json:"metric"`
 	Labels []string            `json:"labels"`
 	Values map[string][]string `json:"values"`
+	// Counts is how many values each label has; Values stops at maxLabelValues.
+	Counts map[string]int `json:"counts"`
 }
 
 // maxLabelValues keeps the filter pickers short.
@@ -341,7 +343,7 @@ func (s *Service) metricLabelsRead(ctx context.Context, md Metadata, w Workspace
 		if err != nil {
 			return nil, err
 		}
-		out := &MetricLabels{Metric: metric, Labels: []string{}, Values: map[string][]string{}}
+		out := &MetricLabels{Metric: metric, Labels: []string{}, Values: map[string][]string{}, Counts: map[string]int{}}
 		values := map[string]map[string]bool{}
 		for _, sample := range samples {
 			for name, value := range sample.Labels {
@@ -360,6 +362,7 @@ func (s *Service) metricLabelsRead(ctx context.Context, md Metadata, w Workspace
 				out.Values[name] = append(out.Values[name], value)
 			}
 			sort.Strings(out.Values[name])
+			out.Counts[name] = len(out.Values[name])
 			if len(out.Values[name]) > maxLabelValues {
 				out.Values[name] = out.Values[name][:maxLabelValues]
 			}
@@ -371,7 +374,7 @@ func (s *Service) metricLabelsRead(ctx context.Context, md Metadata, w Workspace
 	if err != nil {
 		return nil, err
 	}
-	out := &MetricLabels{Metric: metric, Labels: []string{}, Values: map[string][]string{}}
+	out := &MetricLabels{Metric: metric, Labels: []string{}, Values: map[string][]string{}, Counts: map[string]int{}}
 	for _, name := range names {
 		if !plumbingLabels[name] && labelNamePattern.MatchString(name) && name != "le" {
 			out.Labels = append(out.Labels, name)
@@ -393,6 +396,7 @@ func (s *Service) metricLabelsRead(ctx context.Context, md Metadata, w Workspace
 	for i, name := range out.Labels {
 		v := values[i]
 		sort.Strings(v)
+		out.Counts[name] = len(v)
 		if len(v) > maxLabelValues {
 			v = v[:maxLabelValues]
 		}

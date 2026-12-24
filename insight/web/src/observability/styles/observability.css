@@ -4503,3 +4503,31 @@ button.obs-act-seek:hover { background: var(--bg-secondary); }
 @keyframes obs-budget-grow { from { transform: scaleY(0); } }
 @media (max-width: 640px) { .obs-budget-axis span:nth-child(even) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .obs-budget-area, .obs-budget-bars i { animation: none; } }
+
+/* Metric Inventory: a tile per metric, its area the series it holds. */
+.obs-metric-map { padding: 14px 16px; margin-bottom: var(--obs-gap); }
+.obs-metric-map-says { margin: 8px 0 12px; font-size: var(--text-sm); }
+.obs-metric-map-box { position: relative; height: clamp(230px, 26vw, 320px); }
+.obs-metric-map-group { position: absolute; padding: 0; }
+.observability .obs-metric-tile { position: absolute; container-type: size; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; min-width: 0; min-height: 0; padding: 0; border: 2px solid var(--surface-card, #fff); border-radius: 8px; overflow: hidden; text-align: left; color: var(--text-primary); background: color-mix(in srgb, var(--tone) calc(var(--depth) * .62), white); transition: filter .16s ease, transform .16s ease; animation: obs-tile-in .4s cubic-bezier(.2, .8, .3, 1) both; animation-delay: calc(var(--i) * 22ms); }
+button.obs-metric-tile { cursor: pointer; }
+button.obs-metric-tile:hover, button.obs-metric-tile:focus-visible { filter: saturate(1.25) brightness(.96); z-index: 2; outline: 2px solid var(--tone); outline-offset: -2px; }
+.observability .obs-metric-tile.is-rest { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tone) 14%, white) 0 6px, color-mix(in srgb, var(--tone) 22%, white) 6px 12px); }
+.obs-metric-tile > span { display: block; padding: 8px 10px; }
+.obs-metric-tile b { display: block; font: 600 var(--text-xs)/1.35 var(--font-mono, monospace); overflow-wrap: anywhere; }
+.obs-metric-tile small { display: block; margin-top: 2px; font-size: var(--text-xs); color: var(--text-primary); opacity: .8; }
+@container (max-width: 92px) or (max-height: 40px) { .obs-metric-tile > span { display: none; } }
+@container (max-height: 64px) { .obs-metric-tile b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .obs-metric-tile > span { padding: 5px 8px; } }
+.obs-metric-map-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: var(--text-sm); color: var(--text-secondary); }
+.obs-metric-map-key i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: color-mix(in srgb, var(--tone) 55%, white); }
+.obs-metric-map-key b { color: var(--text-primary); }
+.obs-tag-share-rows { display: grid; gap: 7px; margin: 10px 0 4px; }
+.obs-tag-share-rows > div { display: grid; grid-template-columns: minmax(80px, 160px) 1fr 52px; align-items: center; gap: 10px; }
+.obs-tag-share-rows code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obs-tag-share-rows span { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--text-secondary) 12%, transparent); overflow: hidden; }
+.obs-tag-share-rows i { display: block; height: 100%; min-width: 3px; border-radius: 4px; background: var(--accent-color); transform-origin: left; animation: obs-tag-in .45s ease both; animation-delay: calc(var(--i) * 40ms); }
+.obs-tag-share-rows .is-warn i { background: var(--orange-500, #d97706); }
+.obs-tag-share-rows b { text-align: right; font-variant-numeric: tabular-nums; }
+@keyframes obs-tile-in { from { opacity: 0; transform: scale(.94); } }
+@keyframes obs-tag-in { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .obs-metric-tile, .obs-tag-share-rows i { animation: none; transition: none; } }
