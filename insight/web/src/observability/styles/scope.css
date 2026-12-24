@@ -337,6 +337,8 @@
 .obs-load-ring {--p: 0; width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(var(--blue-500) calc(var(--p) * 1%), color-mix(in srgb, var(--blue-500) 14%, transparent) 0); -webkit-mask: radial-gradient(circle, transparent 5px, #000 5.5px); mask: radial-gradient(circle, transparent 5px, #000 5.5px); transition: background .2s linear;}
 .obs-load.is-on .obs-load-line, .obs-load.is-on .obs-load-chip {opacity: 1; transform: none;}
 .obs-load.is-done .obs-load-line, .obs-load.is-done .obs-load-chip {opacity: 0; transition-delay: .25s;}
+/* On a phone the chip would sit on the page's title and buttons; the line above them says enough. */
+@media (max-width: 640px) { .obs-load .obs-load-chip {display: none;} }
 .obs-load.is-done .obs-load-chip strong {color: var(--green-600, #16a34a);}
 @keyframes obs-load-flow { from { background-position: 0 0; } to { background-position: -200% 0; } }
 
