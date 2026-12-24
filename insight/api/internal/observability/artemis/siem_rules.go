@@ -76,6 +76,7 @@ const (
 	siemNewValue    = "new_value"   // a value not seen there in the last 7 days
 	siemSequence    = "sequence"    // one step, then another from the same place
 	siemCorrelation = "correlation" // an agent detection and a fact about its workload
+	siemVolume      = "volume"      // far more of something than the workload ever had
 	siemDrift       = "drift"       // a configuration check that newly fails
 )
 
@@ -461,6 +462,14 @@ var siemBuiltinRules = []SiemDetectionRule{
 		Benign:  "A release that calls a new external API, or a library that checks for updates."},
 		Kind: siemNewValue, Source: "network", Window: 10, Threshold: 1, DefaultOn: true, valueIs: valueDestination, remote: "external",
 		Logic: "A connection to an internet address from a workload that opened none in the last 7 days (after 7 days of learning)"},
+	{SiemRule: SiemRule{ID: "SN-003", Title: "Workload sends far more data out than ever before", Severity: "high", Tactic: "Exfiltration", TechniqueID: "T1048", Technique: "Exfiltration Over Alternative Protocol",
+		What:    "A workload sent at least 1 GiB out of the cluster in half an hour, and at least five times what it sent in any half hour of the week before.",
+		Why:     "Stolen data has to leave. Whatever way an intruder came in, a database dump or an archive of files shows as a workload that suddenly uploads far more than its work needs.",
+		Check:   []string{"Was an export, a backup or a migration started at that time?", "See where it went and how much is still going (Network › Flows, filtered by the workload).", "Read the workload's and its databases' other signals of the last day: a new database user, a shell, a script in a web folder."},
+		Contain: []string{"Block the workload's egress with a network policy while you look.", "Keep the pod and its logs: they say which files or tables were read.", "Tell whoever is responsible for personal data early: a leak often has a legal deadline."},
+		Benign:  "A first backup to a bucket outside the cluster, a data migration, or a new export."},
+		Kind: siemVolume, Source: "network", Window: 30, Threshold: 1, DefaultOn: true,
+		Logic: "At least 1 GiB sent out of the cluster in 30 minutes by a workload, and 5 times its busiest 30 minutes of the week before (after 7 days of learning)"},
 	{SiemRule: SiemRule{ID: "SC-001", Title: "Azure access that can change everything was granted", Severity: "high", Tactic: "Persistence", TechniqueID: "T1098.003", Technique: "Account Manipulation: Additional Cloud Roles",
 		What:    "Someone was made Owner, Contributor, User Access Administrator or Role Based Access Control Administrator of a resource you monitor, or of the resource group or subscription around it.",
 		Why:     "An intruder with one cloud account gives another one the same power, so that losing the first does not end the visit.",

@@ -174,13 +174,14 @@ export interface ObsSiemSignalDetail { signal: ObsSiemSignal; rule: ObsSiemRule;
 // SIEM phase S1: detection rules over the hub's logs and metrics.
 export interface ObsSiemSource { id: string; label: string; scope: "workload" | "host" | "database" | string; heavy: boolean; custom: boolean }
 export interface ObsSiemDetectionRule extends ObsSiemRule {
-  kind: "threshold" | "new_value" | "sequence" | "correlation" | "drift" | string; source: string; query?: string;
+  kind: "threshold" | "new_value" | "sequence" | "correlation" | "volume" | "drift" | string; source: string; query?: string;
   window_minutes: number; threshold: number; logic: string; default_on: boolean; built_in: boolean;
   cluster?: string; project?: string; created_by?: string; updated_by?: string; updated_at?: string;
 }
 export interface ObsSiemRuleState { rule: string; last_run?: string; last_ok?: string; last_error?: string; failures: number; paused_until?: string; duration_ms: number; signals: number }
 export interface ObsSiemRuleRow extends ObsSiemDetectionRule { source_label: string; enabled: boolean; state?: ObsSiemRuleState; open_signals: number; signals_24h: number }
-export interface ObsSiemRulesPage { workspace: { cluster: string; project: string }; generated_at: string; can_edit: boolean; sources: ObsSiemSource[]; tactics: string[]; windows: number[]; rules: ObsSiemRuleRow[] }
+export interface ObsSiemAgentRuleRow extends ObsSiemRule { open_signals: number; signals_24h: number }
+export interface ObsSiemRulesPage { workspace: { cluster: string; project: string }; generated_at: string; can_edit: boolean; sources: ObsSiemSource[]; tactics: string[]; windows: number[]; rules: ObsSiemRuleRow[]; /** What the agents watch for on their own; an older server leaves it out. */ agent_rules?: ObsSiemAgentRuleRow[] }
 /** What a custom rule is made of: the editor's fields. */
 export interface ObsSiemRuleDraft { id?: string; title: string; severity: string; source: string; query: string; window_minutes: number; threshold: number; tactic: string; technique_id: string; technique: string; what: string }
 export interface ObsSiemRuleTest { range: string; windows: number; signals: number; matches: number; targets: ObsNameCount[]; samples: ObsSiemSample[]; took_ms: number }
