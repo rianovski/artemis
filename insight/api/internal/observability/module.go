@@ -293,7 +293,7 @@ func (m *Module) Run(ctx context.Context) {
 	siem := artemis.NewSiemRunner(m.store, artemis.NewService(&lazyArtemisQuerier{secret: m.env}), logFailure)
 	go RunWithLease(ctx, m.db, monitorLease, "observability monitors", monitors.Run)
 	go RunWithLease(ctx, m.db, siemLease, "observability security signals", siem.Run)
-	if rules := artemis.NewSiemRuleRunner(m.store, artemis.NewService(&lazyArtemisQuerier{secret: m.env}).WithExploits(artemis.NewAdvisoryReader(nil, m.store)), logFailure); rules != nil {
+	if rules := artemis.NewSiemRuleRunner(m.store, artemis.NewService(&lazyArtemisQuerier{secret: m.env}).WithExploits(artemis.NewAdvisoryReader(nil, m.store)), logFailure).WithAzure(m.azure, m.store); rules != nil {
 		go RunWithLease(ctx, m.db, siemRuleLease, "observability detection rules", rules.Run)
 	}
 	history := artemis.NewSecurityHistoryRunner(m.store, artemis.NewService(&lazyArtemisQuerier{secret: m.env}), logFailure)

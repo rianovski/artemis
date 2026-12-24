@@ -67,10 +67,13 @@ assert.equal(ago("2026-11-07T05:00:00Z", Date.parse("2026-11-10T05:00:00Z")), "3
   assert.deepEqual(signalTarget(host), { kind: "host", name: "vm-db1", label: "host" });
   assert.equal(signalTarget(binding).kind, "cluster");
   assert.equal(signalTarget(base).kind, "workload");
+  const azure = { ...base, rule: "SC-002", namespace: "azure.shop", workload: "vm-erp-1" };
+  assert.deepEqual(signalTarget(azure), { kind: "cloud", name: "vm-erp-1", label: "Azure" });
+  assert.equal(signalFields(azure).namespace, "none", "the made-up namespace is not shown");
   const all = [...signals, host, binding];
   const facets2 = siemFacets(all);
   assert.deepEqual(facets2.find((f) => f.key === "source")!.values.map((v) => v.value).sort(), ["Hosts", "Posture change", "Runtime"]);
-  assert.equal(facets2.find((f) => f.key === "namespace")!.labels!.none, "Hosts and cluster");
+  assert.equal(facets2.find((f) => f.key === "namespace")!.labels!.none, "Hosts, cluster and cloud");
   const find = (q: string) => all.filter((s) => matchesQuery(signalFields(s), parseQuery(q))).map((s) => s.id);
   assert.deepEqual(find("203.0.113.9"), [20], "free text reads addresses");
   assert.deepEqual(find("source:Hosts"), [20]);

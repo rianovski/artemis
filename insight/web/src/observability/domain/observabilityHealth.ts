@@ -13,7 +13,7 @@ export interface HealthSignalLike { source: string; severity: string; title: str
 export interface HealthIssueLike { id: string; severity: string; entity: HealthEntityLike; title: string; since?: string; sources: string[]; signals: HealthSignalLike[] }
 export interface HealthSourceLike { key: string; label: string; status: string; checked: number; unit: string; found: number }
 
-export const ENTITY_KIND_LABELS: Record<string, string> = { service: "Service", workload: "Workload", pod: "Pod", node: "Host", volume: "Volume", check: "Synthetic check", workspace: "Workspace", database: "Database" };
+export const ENTITY_KIND_LABELS: Record<string, string> = { service: "Service", workload: "Workload", pod: "Pod", node: "Host", volume: "Volume", check: "Synthetic check", azure: "Azure resource", workspace: "Workspace", database: "Database" };
 
 export const SOURCE_LABELS: Record<string, string> = {
   monitor: "Monitor", error_rate: "Error rate", slo: "SLO", new_error: "New error", anomaly: "Anomaly Radar", workload: "Replicas",

@@ -184,22 +184,23 @@ export function image(params: URLSearchParams) {
 // The rules are the product's own: siemRules.json is SiemRules (agent),
 // siemBuiltinRules, SiemSources and siemTactics of
 // insight/api/internal/observability/artemis as JSON. The signals tell one
-// made-up break-in: from the shop's web app to a Linux host and its database.
+// made-up break-in: from the shop's web app to a Linux host and its database, and from Azure to the ERP server.
 const ruleOf = (id: string) => [...siemCatalog.agent, ...siemCatalog.built_in].find((r) => r.id === id)!;
 const names = (matches: number, ...list: string[]) => list.map((name) => ({ name, count: matches }));
 interface SignalSpec { namespace?: string; status?: string; matches: number; first: number; last?: number; binary?: string; parent?: string; users?: string[]; ips?: string[]; paths?: string[]; lines?: string[] }
 const signal = (id: number, ruleId: string, workload: string, x: SignalSpec) => {
-  const rule = ruleOf(ruleId), status = x.status ?? "open", pod = x.namespace ? `${workload}-${hexId(id, 5)}` : "", node = x.namespace ? "node-4" : workload;
+  const rule = ruleOf(ruleId), status = x.status ?? "open", cloud = ruleId.startsWith("SC-"), pod = x.namespace && !cloud ? `${workload}-${hexId(id, 5)}` : "", node = cloud ? "" : x.namespace ? "node-4" : workload;
   const last = x.last ?? 60;
   return {
     id, cluster: CLUSTER, namespace: x.namespace ?? "", workload, rule: rule.id, title: rule.title, severity: rule.severity, tactic: rule.tactic, technique_id: rule.technique_id, technique: rule.technique,
     status, resolution: status === "closed" ? "benign" : "", assignee: status === "review" ? "demo" : "", suppressed_until: null, first_seen: iso(now() - x.first), last_seen: iso(now() - last), matches: x.matches, suppressed_matches: 0,
-    entities: { pods: pod ? names(x.matches, pod) : [], nodes: names(x.matches, node), binaries: x.binary ? names(x.matches, x.binary) : [], parents: x.parent ? names(x.matches, x.parent) : [], users: names(x.matches, ...(x.users ?? [])), ips: names(x.matches, ...(x.ips ?? [])), paths: names(x.matches, ...(x.paths ?? [])) },
+    entities: { pods: pod ? names(x.matches, pod) : [], nodes: node ? names(x.matches, node) : [], binaries: x.binary ? names(x.matches, x.binary) : [], parents: x.parent ? names(x.matches, x.parent) : [], users: names(x.matches, ...(x.users ?? [])), ips: names(x.matches, ...(x.ips ?? [])), paths: names(x.matches, ...(x.paths ?? [])) },
     samples: (x.lines ?? [""]).map((line, k) => ({ time: iso(now() - last - k * 40), pod, node, binary: x.binary ?? "", parent: x.parent ?? "", line })),
     updated_at: iso(now() - last),
   };
 };
 const OUTSIDE = "203.0.113.45", INSIDE = "10.20.4.17", HOST = "vm-orders-1";
+const OUTSIDE_2 = "198.51.100.23", ADMIN = "ops@shop.example", AZURE = "azure.demo", ERP = "vm-erp-1";
 const SIGNALS = [
   signal(1, "SD-001", "orders-db", { matches: 6, first: 540, users: ["deploy"], lines: ["op=query_sample datname=orders user=deploy app=psql state=active"] }),
   signal(2, "SH-006", HOST, { matches: 2, first: 780, last: 420, users: ["deploy"], lines: ["pam_unix(sudo:session): session opened for user root(uid=0) by deploy(uid=1001)"] }),
@@ -213,6 +214,9 @@ const SIGNALS = [
   signal(9, "SA-003", "web-frontend", { namespace: "storefront", matches: 220, first: 2280, last: 1960, ips: [OUTSIDE], paths: ["/.env", "/.git/config", "/wp-admin"], lines: ['"GET /.env HTTP/1.1" 404', '"GET /.git/config HTTP/1.1" 404'] }),
   signal(10, "TD-004", "orders-api", { namespace: "orders", status: "review", matches: 2, first: 5400, binary: "/usr/bin/curl", parent: "/bin/sh" }),
   signal(11, "TD-001", "catalog", { namespace: "catalog", status: "closed", matches: 3, first: 86400 * 2, last: 86400 * 2 - 600, binary: "/bin/sh", parent: "runc" }),
+  signal(13, "SC-001", ERP, { namespace: AZURE, matches: 1, first: 9000, last: 9000, users: [ADMIN], ips: [OUTSIDE_2], lines: [`event=azure op=microsoft.authorization/roleassignments/write user=${ADMIN} ip=${OUTSIDE_2} role="Owner"`] }),
+  signal(14, "SC-002", ERP, { namespace: AZURE, matches: 2, first: 8400, last: 8280, users: [ADMIN], ips: [OUTSIDE_2], lines: [`event=azure op=microsoft.compute/virtualmachines/runcommand/action user=${ADMIN} ip=${OUTSIDE_2} status=succeeded`] }),
+  signal(15, "SW-004", ERP, { matches: 1, first: 8220, last: 8220, users: ["svc-backup"] }),
 ];
 const openSignals = () => SIGNALS.filter((s) => s.status !== "closed").length;
 
@@ -235,12 +239,16 @@ export function siemPaths(params: URLSearchParams) {
     return { key, kind, namespace, name, severity, from: own[0].first_seen, to: own.map((s) => s.last_seen).sort().at(-1)!, signals: own.map((s) => s.id) };
   };
   const targets = [target("storefront/web-frontend", "workload", "storefront", "web-frontend"), target(`/${HOST}`, "host", "", HOST), target("db:/orders-db", "database", "", "orders-db")];
-  const ids = new Set(targets.flatMap((t) => t.signals));
+  const erp = [target(`${AZURE}/${ERP}`, "cloud", AZURE, ERP), target(`/${ERP}`, "host", "", ERP)];
+  const ids = new Set([...targets, ...erp].flatMap((t) => t.signals));
   return {
     workspace: WORKSPACE, range: rangeOf(params).key, generated_at: iso(now()), alone: new Set(SIGNALS.filter((s) => !ids.has(s.id) && s.status !== "closed").map((s) => `${s.namespace}/${s.workload}`)).size, missing: [], cut: false,
     paths: [{
       severity: ["critical", "high", "medium", "low"].find((x) => targets.some((t) => t.severity === x))!, from: targets[0].from, to: targets[2].to, sources: [OUTSIDE], targets,
       moves: [{ from: targets[0].key, to: targets[1].key, evidence: "node", detail: INSIDE, at: targets[1].from }, { from: targets[1].key, to: targets[2].key, evidence: "account", detail: "deploy", at: targets[2].from }],
+    }, {
+      severity: ["critical", "high", "medium", "low"].find((x) => erp.some((t) => t.severity === x))!, from: erp[0].from, to: erp[1].to, sources: [OUTSIDE_2], targets: erp,
+      moves: [{ from: erp[0].key, to: erp[1].key, evidence: "machine", detail: ERP, at: erp[1].from }],
     }],
     signals: SIGNALS.filter((s) => ids.has(s.id)),
   };

@@ -67,6 +67,10 @@ type siemEngine struct {
 	threatReads map[string][]siemHit
 	// watchedReads are the hosts, servers and workloads heard from, by read.
 	watchedReads map[string][]siemSeenValue
+	// azure is Azure's activity log, azureTargets what the workspaces checked.
+	azure        siemAzureReader
+	azureTargets []siemAzureTarget
+	azureReads   map[string][]AzureActivity
 }
 
 func (e *siemEngine) evaluate(ctx context.Context, r *SiemDetectionRule, scope siemScope, win siemWindow) (siemResult, error) {
@@ -76,6 +80,10 @@ func (e *siemEngine) evaluate(ctx context.Context, r *SiemDetectionRule, scope s
 	)
 	switch r.Kind {
 	case siemThreshold:
+		if r.Source == siemAzureSource {
+			hits, err = e.azureHits(ctx, r, win)
+			break
+		}
 		hits, err = e.threshold(ctx, r, scope, win)
 	case siemNewValue:
 		return e.newValue(ctx, r, scope, win)
@@ -271,6 +279,9 @@ func (e *siemEngine) values(ctx context.Context, r *SiemDetectionRule, scope sie
 	if r.remote != "" {
 		return e.destinations(ctx, r, scope, start, end)
 	}
+	if r.Source == siemAzureSource {
+		return e.azureValues(ctx, r, start, end)
+	}
 	src, _ := siemSourceOf(r.Source)
 	stream, err := r.streamQuery(scope)
 	if err != nil {
@@ -400,7 +411,11 @@ func (e *siemEngine) watched(ctx context.Context, r *SiemDetectionRule, scope si
 	}
 	src, _ := siemSourceOf(r.Source)
 	targets := []siemTarget{}
-	if r.remote != "" {
+	if r.Source == siemAzureSource {
+		for _, t := range e.azureTargets {
+			targets = append(targets, t.target(t.item.Name))
+		}
+	} else if r.remote != "" {
 		var err error
 		if targets, err = e.flowTargets(ctx, scope, start, end); err != nil {
 			return nil, err

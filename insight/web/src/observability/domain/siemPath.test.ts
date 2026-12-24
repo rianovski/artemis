@@ -27,6 +27,8 @@ test("a move leaves from the last signal before it and lands on the one that sho
 
 test("the title and the reason read as sentences", () => {
   assert.equal(pathTitle(path, pathSteps(path, signals)), "web to vm in 20 min");
+  const erp = { ...path, targets: [{ ...target("azure.shop/erp", "erp", 0, [1]), kind: "cloud" as const }, target("/erp", "erp", 4, [2])] };
+  assert.equal(pathTitle(erp, pathSteps(erp, signals)), "Azure to erp in 4 min");
   assert.equal(moveText(path.moves[0], path.targets), "Came from 10.20.4.17, the node web runs on. Other pods on that node share the address.");
   assert.deepEqual([45, 360, 7800, 7200, 97200].map(span), ["45 s", "6 min", "2 h 10 min", "2 h", "1 d 3 h"]);
 });

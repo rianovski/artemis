@@ -205,7 +205,7 @@ func (h *ObservabilityHandler) readHealth(base context.Context, ws artemis.Works
 			if err != nil {
 				return nil, err
 			}
-			signals, err := store.SiemSignalList(ctx, ws.Cluster, list, now.Add(-7*24*time.Hour))
+			signals, err := store.SiemSignalList(ctx, ws.Cluster, artemis.SiemNamespaces(ws, list), now.Add(-7*24*time.Hour))
 			return func() { in.Signals, in.SignalsRead = signals, err == nil }, err
 		})
 	}

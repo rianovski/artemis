@@ -117,7 +117,7 @@ func TestSiemNeedsItsOwnPermission(t *testing.T) {
 	if r := siemRequest(open, http.MethodGet, observabilityPath+"/siem-signals?range=24h&"+ws, ""); r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"TD-003"`) {
 		t.Fatalf("list: %d %s", r.Code, r.Body.String())
 	}
-	if len(store.asked) != 1 || store.asked[0] != "shop-k3s:shop" {
+	if len(store.asked) != 1 || store.asked[0] != "shop-k3s:shop,azure.shop-platform" {
 		t.Fatalf("scope asked: %v", store.asked)
 	}
 	if r := siemRequest(open, http.MethodGet, observabilityPath+"/siem-paths?range=24h&"+ws, ""); r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"TD-003"`) {

@@ -72,6 +72,7 @@ func (h *ObservabilityHandler) siem(w http.ResponseWriter, r *http.Request, call
 		writeJSONError(w, http.StatusBadGateway, observabilityUnavailable)
 		return
 	}
+	namespaces = artemis.SiemNamespaces(ws, namespaces)
 	switch {
 	case sub == "siem-signals" || sub == "siem-paths":
 		rng, ok := artemis.ParseRange(r.URL.Query().Get("range"))
