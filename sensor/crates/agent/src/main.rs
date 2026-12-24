@@ -117,7 +117,8 @@ fn env_or(name: &str, default: &str) -> String {
 
 impl Config {
     fn from_env() -> Result<Config, String> {
-        let cluster = std::env::var("ARTEMIS_CLUSTER").map_err(|_| "ARTEMIS_CLUSTER is required")?;
+        let cluster =
+            std::env::var("ARTEMIS_CLUSTER").map_err(|_| "ARTEMIS_CLUSTER is required")?;
         // A Windows host is always a host install (phase 18.7).
         let vm = cfg!(windows)
             || matches!(
@@ -186,12 +187,18 @@ impl Config {
                 .ok()
                 .or_else(|| vm.then(|| "127.0.0.1".to_string()))
                 .filter(|v| !v.is_empty() && env_or("ARTEMIS_INTAKE", "on") != "off"),
-            intake_grpc: env_or("ARTEMIS_INTAKE_GRPC_PORT", if vm { "4317" } else { "34317" })
-                .parse()
-                .map_err(|_| "ARTEMIS_INTAKE_GRPC_PORT must be a port")?,
-            intake_http: env_or("ARTEMIS_INTAKE_HTTP_PORT", if vm { "4318" } else { "34318" })
-                .parse()
-                .map_err(|_| "ARTEMIS_INTAKE_HTTP_PORT must be a port")?,
+            intake_grpc: env_or(
+                "ARTEMIS_INTAKE_GRPC_PORT",
+                if vm { "4317" } else { "34317" },
+            )
+            .parse()
+            .map_err(|_| "ARTEMIS_INTAKE_GRPC_PORT must be a port")?,
+            intake_http: env_or(
+                "ARTEMIS_INTAKE_HTTP_PORT",
+                if vm { "4318" } else { "34318" },
+            )
+            .parse()
+            .map_err(|_| "ARTEMIS_INTAKE_HTTP_PORT must be a port")?,
             modules: env_or("ARTEMIS_MODULES", ""),
             vm,
             log_files: log_file_list(&env_or(
@@ -293,6 +300,7 @@ fn run(cfg: Config, once: bool) -> Result<(), String> {
                     );
                     if let Ok(mut table) = t.lock() {
                         table.threat = Some(d);
+                        table.host = cfg.node.clone();
                     }
                 }
                 runtime = Some(t)
@@ -644,7 +652,10 @@ fn run(cfg: Config, once: bool) -> Result<(), String> {
                 for (name, v) in [
                     ("artemis_sensor_profiler_samples_total", s.samples),
                     ("artemis_sensor_profiler_lost_samples_total", s.lost),
-                    ("artemis_sensor_profiler_unwind_errors_total", s.unwind_errors),
+                    (
+                        "artemis_sensor_profiler_unwind_errors_total",
+                        s.unwind_errors,
+                    ),
                     ("artemis_sensor_profiler_pushes_total", s.pushed),
                     ("artemis_sensor_profiler_push_errors_total", s.push_errors),
                 ] {
@@ -714,6 +725,12 @@ fn run(cfg: Config, once: bool) -> Result<(), String> {
                 cfg.vm.then_some(cfg.node.as_str()),
                 &mut out,
             );
+            for scan in std::mem::take(&mut flow_state.scans) {
+                let Some(Ok(mut table)) = runtime.as_ref().map(|t| t.lock()) else {
+                    break;
+                };
+                table.scanned(&scan, &all_pods, &host.proc);
+            }
             log::trace("flows remove");
             let snapshot = probe.http.lock().ok().map(|mut http| http.snapshot());
             // On a VM the pods are its Docker containers (agent 0.20.0).

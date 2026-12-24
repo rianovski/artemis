@@ -11,7 +11,7 @@ import (
 )
 
 // SIEM phase S0 (docs/OBSERVABILITY_SIEM_PLAN.md): security signals someone
-// triages. The agents' runtime detections (rules TD-001..009, one log line
+// triages. The agents' runtime detections (rules TD-001..012, one log line
 // per workload, rule and binary in ten minutes) are read once a minute into
 // observability.observability_siem_signals: one signal per rule and workload,
 // joined by every later detection while it is open or under review, or
@@ -96,6 +96,24 @@ var SiemRules = []SiemRule{
 		Check:   []string{"Is this workload a CI runner, operator or deploy job that needs the tool?", "Check what the pod's service account may do."},
 		Contain: []string{"Remove the tool from the image and narrow the service account's RBAC.", "If unexplained, delete the pod and rotate the service account token."},
 		Benign:  "CI runners and deploy jobs. Close as benign with a suppression."},
+	{ID: "TD-010", Title: "Command run by a web server", Severity: "high", Tactic: "Execution", TechniqueID: "T1505.003", Technique: "Server Software Component: Web Shell",
+		What:    "A web server or the application it runs started a command that looks around the machine (id, whoami, uname, ps, netstat), directly or through a shell. On a host, any shell or network tool it starts counts too. This web server had not run that command before.",
+		Why:     "It is what the first minutes of a web shell or a command injection look like: someone types commands through the web application.",
+		Check:   []string{"Read the web server's access log for the same minute: which request ran it, and from which address?", "Look for script files written to its web and upload folders lately.", "Read the other signals of the same workload or host: files read, tools run, new connections."},
+		Contain: []string{"Take the web server out of traffic and keep its access log and files.", "Block the address the requests came from.", "Rotate every password and key the application could read, and tell the owners of the systems it reaches."},
+		Benign:  "An application that calls a system command as part of its work, seen for the first time after a release."},
+	{ID: "TD-011", Title: "File with passwords or keys read by a command", Severity: "high", Tactic: "Credential Access", TechniqueID: "T1552.001", Technique: "Unsecured Credentials: Credentials In Files",
+		What:    "A command such as cat, tar or curl was given a file that holds secrets: /etc/shadow, SSH keys, cloud or Kubernetes credentials, a service account token, a password file. The same command had not read that file here before. The agent never sends which file or its content.",
+		Why:     "Stolen passwords and keys are how an intruder moves from one machine to the next.",
+		Check:   []string{"Which program started the command (the parent)? A web server or a shell nobody owns makes it urgent.", "Find out who was logged in to the machine at that time.", "Look for logins from this machine to others right after."},
+		Contain: []string{"Rotate the credentials this workload or host holds, starting with the ones that open other systems.", "Restrict who can read those files."},
+		Benign:  "A script that reads a service account token or a backup of the machine's settings. Close as benign with a suppression."},
+	{ID: "TD-012", Title: "Network scan of private addresses", Severity: "high", Tactic: "Discovery", TechniqueID: "T1046", Technique: "Network Service Discovery",
+		What:    "One program failed to connect to 20 or more different private addresses or ports within 5 minutes, and had not done so before.",
+		Why:     "An application knows where its databases are. Trying many addresses is how an intruder finds the next system.",
+		Check:   []string{"Which program was it (the binary)? Is it part of the application?", "Read the other signals of the same workload or host just before.", "Look in the firewall log for connections of this machine that did succeed."},
+		Contain: []string{"Restrict where the workload may connect to with a network policy or a firewall rule.", "Isolate it if the program is not the application's own."},
+		Benign:  "A monitoring or discovery tool, or a service whose many peers were down at once. Close as benign with a suppression."},
 }
 
 // siemRuleOf returns the rule's explanation, or a bare one for an unknown id.
@@ -343,7 +361,12 @@ func parseThreatLine(labels map[string]string, entry LogEntry) (siemHit, bool) {
 	if hit.Parent == "-" {
 		hit.Parent = ""
 	}
-	if !ValidLabel(hit.Cluster) || !ValidLabel(hit.Namespace) || !ValidLabel(hit.Workload) || !siemRuleID.MatchString(hit.Rule) {
+	// A host's own detection names no namespace; its workload is the host.
+	host := hit.Namespace == "" && hit.Workload != "" && hit.Workload == hit.Node
+	if host {
+		hit.Project = labels["project"]
+	}
+	if !ValidLabel(hit.Cluster) || !(host || ValidLabel(hit.Namespace)) || !ValidLabel(hit.Workload) || !siemRuleID.MatchString(hit.Rule) {
 		return siemHit{}, false
 	}
 	if _, ok := siemSeverities[hit.Severity]; !ok {

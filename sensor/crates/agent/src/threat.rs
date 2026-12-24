@@ -85,6 +85,24 @@ pub const RULES: &[Rule] = &[
         severity: "medium",
         baselined: true,
     },
+    Rule {
+        id: "TD-010",
+        title: "Command run by a web server",
+        severity: "high",
+        baselined: true,
+    },
+    Rule {
+        id: "TD-011",
+        title: "File with passwords or keys read by a command",
+        severity: "high",
+        baselined: true,
+    },
+    Rule {
+        id: "TD-012",
+        title: "Network scan of private addresses",
+        severity: "high",
+        baselined: true,
+    },
 ];
 
 pub fn rule(id: &str) -> Option<&'static Rule> {
@@ -140,13 +158,81 @@ const MINERS: &[&str] = &[
 const CLUSTER_TOOLS: &[&str] = &["kubectl", "helm", "crictl", "ctr", "docker", "nerdctl"];
 const TEMP_DIRS: &[&str] = &["/tmp/", "/var/tmp/", "/dev/shm/", "/run/user/"];
 
+/// Web servers and what applications run in: a web shell or an injected
+/// command is started by one of them.
+const WEB_SERVERS: &[&str] = &[
+    "nginx", "apache2", "httpd", "lighttpd", "caddy", "php-cgi", "uwsgi", "gunicorn", "java",
+];
+/// Runtimes that serve the web in a container. On a host they mostly run
+/// scripts (Ansible, cron jobs), so there they do not count.
+const WEB_RUNTIMES: &[&str] = &["node", "nodejs", "php", "ruby", "puma", "perl", "dotnet"];
+/// What an intruder types first: who am I, where am I, what else is here.
+const INTRUDER_TOOLS: &[&str] = &[
+    "id", "whoami", "who", "w", "last", "uname", "hostname", "ifconfig", "ip", "netstat", "ss",
+    "arp", "route", "ps", "lsof", "getent", "crontab", "sudo", "su", "passwd", "useradd", "chattr",
+    "base64",
+];
+/// Programs that print or copy a file; their arguments are read here for the
+/// files below and never leave the agent.
+const FILE_READERS: &[&str] = &[
+    "cat", "head", "tail", "less", "more", "cp", "tar", "base64", "xxd", "od", "strings", "grep",
+    "egrep", "awk", "gawk", "mawk", "sed", "dd", "zip", "gzip", "curl", "wget", "nc", "openssl",
+];
+/// Files that hold passwords, keys or tokens, as a part of their path.
+const SECRET_FILES: &[&str] = &[
+    "/etc/shadow",
+    "/etc/gshadow",
+    "/.ssh/id_",
+    "/.aws/credentials",
+    "/.azure/",
+    "/gcloud/credentials.db",
+    "/.kube/config",
+    "/etc/kubernetes/admin.conf",
+    "serviceaccount/token",
+    "/.docker/config.json",
+    "/.git-credentials",
+    "/.pgpass",
+    "/.my.cnf",
+    "/proc/1/environ",
+];
+/// The rules that run on a VM or bare-metal host. Shells, network tools and
+/// new programs are an administrator's daily work there.
+const HOST_RULES: &[&str] = &["TD-003", "TD-007", "TD-008", "TD-010", "TD-011", "TD-012"];
+
 /// Whether the rules read the command line of this binary (by base name).
 pub fn needs_args(name: &str) -> bool {
-    SHELLS.contains(&name)
+    SHELLS.contains(&name) || FILE_READERS.contains(&name)
 }
 
 fn base(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
+}
+
+/// The web server a process that now runs a new binary descends from: the
+/// binary it ran before, or for a shell the one the shell came from, so
+/// `sh -c "id"` counts as the web server's.
+pub fn origin_of(before: &str, before_origin: &str) -> String {
+    let name = base(before);
+    let web = WEB_SERVERS.contains(&name)
+        || WEB_RUNTIMES.contains(&name)
+        || name.starts_with("php-fpm")
+        || name.starts_with("python");
+    if web {
+        before.to_string()
+    } else if SHELLS.contains(&name) {
+        before_origin.to_string()
+    } else {
+        String::new()
+    }
+}
+
+/// The file with secrets an argument names.
+fn secret_file(args: Option<&Vec<String>>) -> Option<&'static str> {
+    let args = args?;
+    SECRET_FILES
+        .iter()
+        .find(|f| args.iter().any(|a| a.contains(**f)))
+        .copied()
 }
 
 /// The CronJob a Job's name says started it. The CronJob controller names
@@ -170,6 +256,24 @@ pub struct Exec<'a> {
     pub parent: &'a str,
     /// The command line's words after the binary, when still readable.
     pub args: Option<Vec<String>>,
+    /// The web server this command came from (`origin_of`), or empty.
+    pub origin: &'a str,
+    /// A process of a VM or bare-metal host, not of a pod: `workload` is the
+    /// host and `HOST_RULES` apply.
+    pub host: bool,
+}
+
+/// What a baselined rule remembers as usual for the workload: the binary, or
+/// for the rules about who ran it or what it read, the two together. Before
+/// 0.24.0 an application that started a shell was not reported when the
+/// container's entrypoint had run the same shell.
+fn usual(id: &str, e: &Exec) -> Option<String> {
+    match id {
+        "TD-002" => Some(format!("{}>{}", e.parent, e.binary)),
+        "TD-010" => Some(format!("{}>{}", e.origin, e.binary)),
+        "TD-011" => secret_file(e.args.as_ref()).map(|f| format!("{}<{f}", e.binary)),
+        _ => None,
+    }
 }
 
 /// The rules an exec matches, before the baseline decides on the baselined ones.
@@ -219,6 +323,25 @@ pub fn matches(e: &Exec) -> Vec<&'static str> {
     if CLUSTER_TOOLS.contains(&name) {
         out.push("TD-009");
     }
+    let origin = base(e.origin);
+    let web = if e.host {
+        WEB_SERVERS.contains(&origin) || origin.starts_with("php-fpm")
+    } else {
+        !origin.is_empty()
+    };
+    // In a container a shell is TD-002's and a network tool TD-004's.
+    if web
+        && (INTRUDER_TOOLS.contains(&name)
+            || e.host && (shell || NETWORK_TOOLS.contains(&name) || CLUSTER_TOOLS.contains(&name)))
+    {
+        out.push("TD-010");
+    }
+    if FILE_READERS.contains(&name) && secret_file(e.args.as_ref()).is_some() {
+        out.push("TD-011");
+    }
+    if e.host {
+        out.retain(|id| HOST_RULES.contains(id));
+    }
     out
 }
 
@@ -229,6 +352,11 @@ struct Learned {
     /// has none: it reads as 0 and is set to the time the file is loaded.
     #[serde(default)]
     last_seen: f64,
+    /// Since when the pairs of `usual` are learned: 0 in a file written
+    /// before 0.24.0, which had none, and set to the time it is loaded.
+    #[serde(default)]
+    pairs_since: f64,
+    /// Binaries, and the pairs of `usual`.
     binaries: BTreeSet<String>,
 }
 
@@ -347,6 +475,10 @@ impl Detector {
                 l.last_seen = now;
                 unseen = true;
             }
+            if l.pairs_since <= 0.0 {
+                l.pairs_since = now;
+                unseen = true;
+            }
             let workload = cronjob_of(&workload)
                 .map(str::to_string)
                 .unwrap_or(workload);
@@ -358,6 +490,7 @@ impl Detector {
                     let have = o.get_mut();
                     have.first_seen = have.first_seen.min(l.first_seen);
                     have.last_seen = have.last_seen.max(l.last_seen);
+                    have.pairs_since = have.pairs_since.min(l.pairs_since);
                     for b in l.binaries {
                         if have.binaries.len() >= MAX_BINARIES {
                             break;
@@ -448,6 +581,16 @@ impl Detector {
 
     /// Runs the rules on one exec at `now` (seconds).
     pub fn exec(&mut self, e: &Exec, now: f64) {
+        self.check(e, matches(e), now);
+    }
+
+    /// A process of `e` that failed to reach many private addresses
+    /// (`flows::Scan`).
+    pub fn scan(&mut self, e: &Exec, now: f64) {
+        self.check(e, vec!["TD-012"], now);
+    }
+
+    fn check(&mut self, e: &Exec, mut fired: Vec<&'static str>, now: f64) {
         if e.workload.is_empty() {
             return;
         }
@@ -469,6 +612,7 @@ impl Detector {
         let learned = self.baseline.entry(key.clone()).or_insert_with(|| Learned {
             first_seen: now,
             last_seen: now,
+            pairs_since: now,
             binaries: BTreeSet::new(),
         });
         if fresh || now - learned.last_seen >= SEEN_WRITE_S {
@@ -476,23 +620,46 @@ impl Detector {
         }
         learned.last_seen = now;
         let learning = now - learned.first_seen < self.learn_s;
-        let known = learned.binaries.contains(e.binary);
-        if !known && learned.binaries.len() < MAX_BINARIES && self.binaries < MAX_TOTAL_BINARIES {
-            learned.binaries.insert(e.binary.to_string());
-            self.binaries += 1;
-            self.dirty = true;
+        // A host is watched from its first process on, but only what a rule
+        // speaks about is remembered: it runs too many programs to learn.
+        if e.host && fired.is_empty() {
+            return;
         }
-        let mut fired = matches(e);
+        let learning_pairs = now - learned.pairs_since < self.learn_s;
+        let mut learn = |what: &str| {
+            let known = learned.binaries.contains(what);
+            if !known && learned.binaries.len() < MAX_BINARIES && self.binaries < MAX_TOTAL_BINARIES
+            {
+                learned.binaries.insert(what.to_string());
+                self.binaries += 1;
+                self.dirty = true;
+            }
+            known
+        };
+        // A scan is not a program the workload started.
+        let scan = fired == ["TD-012"];
+        let known = learn(&if scan {
+            format!("{} scans", e.binary)
+        } else {
+            e.binary.to_string()
+        });
         if !learning && !known && fired.is_empty() {
             fired.push("TD-006");
         }
+        // A baselined rule is quiet while learning and for what the workload
+        // already did.
+        let fired: Vec<&'static str> = fired
+            .into_iter()
+            .filter(|id| {
+                let quiet = match usual(id, e) {
+                    Some(pair) => learn(&pair) || learning_pairs,
+                    None => known || learning,
+                };
+                !quiet || rule(id).is_some_and(|r| !r.baselined)
+            })
+            .collect();
         for id in fired {
             let Some(r) = rule(id) else { continue };
-            // A baselined rule is quiet while learning and for a binary the
-            // workload already ran.
-            if r.baselined && (learning || known) {
-                continue;
-            }
             *self
                 .counts
                 .entry((key.0.clone(), key.1.clone(), r.id))
@@ -595,6 +762,8 @@ mod tests {
             binary,
             parent,
             args: Some(args.iter().map(|s| s.to_string()).collect()),
+            origin: "",
+            host: false,
         }
     }
 
@@ -682,6 +851,123 @@ mod tests {
     }
 
     #[test]
+    fn a_web_servers_commands_are_found_through_its_shell() {
+        // PHP runs `sh -c "id"`: the shell, then id in the shell's place.
+        let origin = origin_of("/usr/sbin/php-fpm8.2", "");
+        assert_eq!(origin, "/usr/sbin/php-fpm8.2");
+        let origin = origin_of("/bin/sh", &origin);
+        assert_eq!(origin, "/usr/sbin/php-fpm8.2");
+        let id = |host| Exec {
+            origin: &origin,
+            host,
+            ..exec("/usr/bin/id", "/bin/sh", &[])
+        };
+        assert_eq!(matches(&id(false)), vec!["TD-010"]);
+        assert_eq!(matches(&id(true)), vec!["TD-010"]);
+        // An entrypoint's shell, and a program in between, are not it.
+        assert_eq!(origin_of("/bin/sh", ""), "");
+        assert_eq!(origin_of("/app/worker", "/usr/sbin/nginx"), "");
+        assert!(matches(&exec("/usr/bin/id", "/bin/sh", &[])).is_empty());
+    }
+
+    #[test]
+    fn a_host_reports_its_web_server_but_not_its_administrators() {
+        let on_host = |binary, parent, origin| Exec {
+            namespace: "",
+            workload: "vm-1",
+            pod: "",
+            origin,
+            host: true,
+            ..exec(binary, parent, &[])
+        };
+        assert!(matches(&on_host("/bin/bash", "/usr/sbin/sshd", "")).is_empty());
+        assert!(matches(&on_host("/usr/bin/curl", "/bin/bash", "")).is_empty());
+        assert!(matches(&on_host("/usr/bin/id", "/bin/sh", "/usr/bin/python3")).is_empty());
+        for tool in ["/bin/sh", "/usr/bin/curl", "/usr/bin/whoami"] {
+            let e = on_host(tool, "/usr/sbin/httpd", "/usr/sbin/httpd");
+            assert_eq!(matches(&e), vec!["TD-010"], "{tool}");
+        }
+        // Watched since its first process, not since its first odd one.
+        let mut d = Detector::new(100.0);
+        d.exec(&on_host("/bin/bash", "/usr/sbin/sshd", ""), 0.0);
+        let shell = on_host("/bin/sh", "/usr/sbin/httpd", "/usr/sbin/httpd");
+        d.exec(&shell, 200.0);
+        let found = d.drain();
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            found[0].line(),
+            "event=threat rule=TD-010 severity=high binary=/bin/sh parent=/usr/sbin/httpd namespace= workload=vm-1 pod="
+        );
+        d.exec(&shell, 5000.0);
+        d.exec(&on_host("/opt/new", "/bin/bash", ""), 5000.0);
+        assert!(d.drain().is_empty(), "known, and new programs are not told");
+    }
+
+    #[test]
+    fn a_shell_from_the_application_is_found_although_the_entrypoint_ran_it() {
+        let mut d = Detector::new(100.0);
+        d.exec(&exec("/bin/sh", "runc", &["/entrypoint.sh"]), 0.0);
+        d.exec(&exec("/bin/sh", "/usr/bin/java", &["-c", "id"]), 200.0);
+        assert_eq!(
+            d.drain().iter().map(|s| s.rule).collect::<Vec<_>>(),
+            vec!["TD-002"]
+        );
+    }
+
+    #[test]
+    fn a_secret_file_is_found_in_the_arguments_and_never_sent() {
+        let token = "/var/run/secrets/kubernetes.io/serviceaccount/token";
+        assert_eq!(
+            matches(&exec("/bin/cat", "/bin/sh", &[token])),
+            vec!["TD-011"]
+        );
+        assert!(matches(&exec("/bin/cat", "/bin/sh", &["/etc/hosts"])).is_empty());
+        assert!(needs_args("cat") && !needs_args("node"));
+        let mut d = Detector::new(100.0);
+        d.exec(&exec("/bin/cat", "/bin/sh", &[token]), 0.0);
+        d.exec(&exec("/bin/cat", "/bin/sh", &[token]), 200.0);
+        assert!(d.drain().is_empty(), "the workload always reads its token");
+        d.exec(&exec("/bin/cat", "/bin/sh", &["/etc/shadow"]), 200.0);
+        let found = d.drain();
+        assert_eq!(found[0].rule, "TD-011");
+        assert!(!found[0].line().contains("shadow"));
+    }
+
+    #[test]
+    fn a_scan_is_reported_once_per_program_that_never_scanned() {
+        let mut d = Detector::new(100.0);
+        d.exec(&exec("/app/server", "runc", &[]), 0.0);
+        d.scan(&exec("/app/server", "", &[]), 200.0);
+        let found = d.drain();
+        assert_eq!(
+            (found.len(), found[0].rule, found[0].severity),
+            (1, "TD-012", "high")
+        );
+        d.scan(&exec("/app/server", "", &[]), 2000.0);
+        assert!(d.drain().is_empty(), "usual by now");
+    }
+
+    #[test]
+    fn a_baseline_without_pairs_learns_them_before_it_speaks() {
+        let dir = std::env::temp_dir().join(format!("artemis-threat-pairs-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("baseline.json");
+        std::fs::write(
+            &path,
+            r#"[["shop","web",{"first_seen":1.0,"last_seen":900.0,"binaries":["/bin/sh"]}]]"#,
+        )
+        .unwrap();
+        let mut d = Detector::new(100.0);
+        d.persist(&path, 1000.0);
+        let shell = exec("/bin/sh", "/usr/bin/java", &["-c", "x"]);
+        d.exec(&shell, 1010.0);
+        assert!(d.drain().is_empty(), "an upgrade is not a wave of signals");
+        d.exec(&exec("/bin/sh", "/usr/sbin/nginx", &["-c", "x"]), 1200.0);
+        assert_eq!(d.drain().len(), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn the_baseline_survives_a_restart() {
         let dir = std::env::temp_dir().join(format!("artemis-threat-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
@@ -705,6 +991,8 @@ mod tests {
             binary,
             parent: "/app/server",
             args: None,
+            origin: "",
+            host: false,
         }
     }
 

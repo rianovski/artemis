@@ -886,16 +886,18 @@ impl Collector {
                 .push((now, line));
         }
         if self.cfg.vm {
-            let mut lines: Vec<_> = by_pod.into_values().flatten().collect();
-            if lines.is_empty() {
-                return Vec::new();
-            }
-            lines.sort();
-            return vec![Stream {
-                labels: self.vm_labels("tetragon"),
-                attrs: file_attrs(TETRAGON_FILE),
-                lines,
-            }];
+            return [("tetragon", by_pod), ("artemis-threat", threat)]
+                .into_iter()
+                .filter_map(|(source, by_pod)| {
+                    let mut lines: Vec<_> = by_pod.into_values().flatten().collect();
+                    lines.sort();
+                    (!lines.is_empty()).then(|| Stream {
+                        labels: self.vm_labels(source),
+                        attrs: file_attrs(TETRAGON_FILE),
+                        lines,
+                    })
+                })
+                .collect();
         }
         let stream = |source: &str, namespace: String, pod: String, lines| Stream {
             labels: vec![

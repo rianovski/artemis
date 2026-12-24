@@ -174,6 +174,67 @@
     "If unexplained, delete the pod and rotate the service account token."
    ],
    "benign": "CI runners and deploy jobs. Close as benign with a suppression."
+  },
+  {
+   "id": "TD-010",
+   "title": "Command run by a web server",
+   "severity": "high",
+   "tactic": "Execution",
+   "technique_id": "T1505.003",
+   "technique": "Server Software Component: Web Shell",
+   "what": "A web server or the application it runs started a command that looks around the machine (id, whoami, uname, ps, netstat), directly or through a shell. On a host, any shell or network tool it starts counts too. This web server had not run that command before.",
+   "why": "It is what the first minutes of a web shell or a command injection look like: someone types commands through the web application.",
+   "check": [
+    "Read the web server's access log for the same minute: which request ran it, and from which address?",
+    "Look for script files written to its web and upload folders lately.",
+    "Read the other signals of the same workload or host: files read, tools run, new connections."
+   ],
+   "contain": [
+    "Take the web server out of traffic and keep its access log and files.",
+    "Block the address the requests came from.",
+    "Rotate every password and key the application could read, and tell the owners of the systems it reaches."
+   ],
+   "benign": "An application that calls a system command as part of its work, seen for the first time after a release."
+  },
+  {
+   "id": "TD-011",
+   "title": "File with passwords or keys read by a command",
+   "severity": "high",
+   "tactic": "Credential Access",
+   "technique_id": "T1552.001",
+   "technique": "Unsecured Credentials: Credentials In Files",
+   "what": "A command such as cat, tar or curl was given a file that holds secrets: /etc/shadow, SSH keys, cloud or Kubernetes credentials, a service account token, a password file. The same command had not read that file here before. The agent never sends which file or its content.",
+   "why": "Stolen passwords and keys are how an intruder moves from one machine to the next.",
+   "check": [
+    "Which program started the command (the parent)? A web server or a shell nobody owns makes it urgent.",
+    "Find out who was logged in to the machine at that time.",
+    "Look for logins from this machine to others right after."
+   ],
+   "contain": [
+    "Rotate the credentials this workload or host holds, starting with the ones that open other systems.",
+    "Restrict who can read those files."
+   ],
+   "benign": "A script that reads a service account token or a backup of the machine's settings. Close as benign with a suppression."
+  },
+  {
+   "id": "TD-012",
+   "title": "Network scan of private addresses",
+   "severity": "high",
+   "tactic": "Discovery",
+   "technique_id": "T1046",
+   "technique": "Network Service Discovery",
+   "what": "One program failed to connect to 20 or more different private addresses or ports within 5 minutes, and had not done so before.",
+   "why": "An application knows where its databases are. Trying many addresses is how an intruder finds the next system.",
+   "check": [
+    "Which program was it (the binary)? Is it part of the application?",
+    "Read the other signals of the same workload or host just before.",
+    "Look in the firewall log for connections of this machine that did succeed."
+   ],
+   "contain": [
+    "Restrict where the workload may connect to with a network policy or a firewall rule.",
+    "Isolate it if the program is not the application's own."
+   ],
+   "benign": "A monitoring or discovery tool, or a service whose many peers were down at once. Close as benign with a suppression."
   }
  ],
  "built_in": [

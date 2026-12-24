@@ -211,14 +211,14 @@ func TestSiemTrendDrawsAnEarlierAnswerAsItWas(t *testing.T) {
 }
 
 // Cluster-wide objects and hosts have signals too: a workspace without pods
-// has no agents' detections to miss, but rules may have found something.
-func TestSiemTrendWithoutNamespacesHasTheRulesAlone(t *testing.T) {
+// reads the detections of the cluster's hosts alone, and what rules found.
+func TestSiemTrendWithoutNamespacesHasHostsAndRules(t *testing.T) {
 	now := utc("12-23 11:05:00")
 	r, _ := ParseRange("24h")
 	logs := &trendLogs{}
 	rules := &ruleCounts{SiemRuleCounts: SiemRuleCounts{Series: []NamedSeries{{Name: "high", Points: []Point{{T: utc("12-23 02:48:00").Unix(), V: 1}}}}}}
 	got := NewService(logs).WithClock(func() time.Time { return now }).SiemTrend(context.Background(), demo, r, nil, rules)
-	if logs.reads != 0 || len(got.Series) != 1 || len(got.Missing) != 0 {
+	if logs.reads != 1 || len(got.Series) != 1 || len(got.Missing) != 0 {
 		t.Fatalf("%d reads, %+v", logs.reads, got)
 	}
 }

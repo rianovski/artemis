@@ -23,8 +23,15 @@ func TestParseThreatLineReadsTheAgentsLine(t *testing.T) {
 	if !ok || spaced.Binary != "/opt/my app/sh" || spaced.Parent != "" {
 		t.Fatalf("a path with a space or an empty parent: %+v %v", spaced, ok)
 	}
+	// A host's own detection: no namespace, the host as the workload.
+	onHost := map[string]string{"cluster": "vms", "node": "vm-1", "project": "erp", "source": "artemis-threat"}
+	host, ok := parseThreatLine(onHost, LogEntry{Time: at, Line: "event=threat rule=TD-010 severity=high binary=/usr/bin/whoami parent=/bin/sh namespace= workload=vm-1 pod="})
+	if !ok || host.Namespace != "" || host.Workload != "vm-1" || host.Project != "erp" || host.Pod != "" {
+		t.Fatalf("a host's detection: %+v %v", host, ok)
+	}
 	for _, line := range []string{
 		"level=info msg=hello",
+		"event=threat rule=TD-010 severity=high binary=/bin/sh parent=- namespace= workload=b pod=",
 		"event=threat rule=TD-001 severity=urgent binary=/bin/sh parent=- namespace=a workload=b pod=c",
 		"event=threat rule=td1 severity=high binary=/bin/sh parent=- namespace=a workload=b pod=c",
 		"event=threat rule=TD-001 severity=high binary=/bin/sh parent=- namespace=a\"}b workload=b pod=c",

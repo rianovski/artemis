@@ -236,6 +236,51 @@ struct Pair {
 #[derive(Default)]
 pub struct State {
     last: HashMap<u64, Totals>,
+    /// Private addresses each pod or host process failed to connect to
+    /// lately, and when.
+    failed: HashMap<String, HashMap<(IpAddr, u16), u64>>,
+    /// Scans found since they were last taken.
+    pub scans: Vec<Scan>,
+}
+
+/// A pod or host process that failed to connect to `SCAN_TARGETS` different
+/// private addresses and ports within `SCAN_WINDOW_S`: it looks for what
+/// answers. An application that lost its database retries one or two.
+#[derive(Debug, PartialEq)]
+pub struct Scan {
+    /// `namespace/pod`, or `<host>/<process>` on a VM.
+    pub local: String,
+    pub tgid: u32,
+}
+
+const SCAN_TARGETS: usize = 20;
+const SCAN_WINDOW_S: u64 = 300;
+/// Sources kept at once.
+const SCAN_SOURCES: usize = 2048;
+
+impl State {
+    fn connect_failed(&mut self, local: &str, tgid: u32, to: (IpAddr, u16), now_s: u64) {
+        if !self.failed.contains_key(local) && self.failed.len() >= SCAN_SOURCES {
+            return;
+        }
+        let targets = self.failed.entry(local.to_string()).or_default();
+        targets.insert(to, now_s);
+        targets.retain(|_, at| now_s.saturating_sub(*at) < SCAN_WINDOW_S);
+        if targets.len() >= SCAN_TARGETS {
+            self.failed.remove(local);
+            self.scans.push(Scan {
+                local: local.to_string(),
+                tgid,
+            });
+        }
+    }
+
+    fn forget_failed(&mut self, now_s: u64) {
+        self.failed.retain(|_, targets| {
+            targets.retain(|_, at| now_s.saturating_sub(*at) < SCAN_WINDOW_S);
+            !targets.is_empty()
+        });
+    }
 }
 
 /// The pod a process belongs to, from its cgroup path (`…pod<uid>…`).
@@ -317,6 +362,8 @@ pub fn fold_on(
     let mut closed = Vec::new();
     let mut done = std::collections::HashSet::new();
     let mut seen = std::collections::HashSet::new();
+    let now_s = crate::logs::now_ns() / 1_000_000_000;
+    state.forget_failed(now_s);
     for (key, f) in entries {
         seen.insert(*key);
         let prev = state
@@ -394,6 +441,9 @@ pub fn fold_on(
             _ if f.lport < f.rport => "server",
             _ => "client",
         };
+        if role == "client" && now.connect_failed > prev.connect_failed && private(&remote) {
+            state.connect_failed(&local, f.tgid, (remote, f.rport), now_s);
+        }
         let pair = pairs
             .entry((local, remote_pod, remote_service, role))
             .or_default();
@@ -1266,6 +1316,51 @@ mod tests {
         assert_eq!(ips.services[&ip], "app/orders");
         assert!(!ips.services.contains_key(&"10.42.0.2".parse().unwrap()));
         assert_eq!(ips.services[&"10.43.0.1".parse().unwrap()], "app/orders");
+    }
+
+    #[test]
+    fn many_failed_private_addresses_are_a_scan() {
+        let root = std::env::temp_dir().join(format!("artemis-scan-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("42")).unwrap();
+        std::fs::write(
+            root.join("42/cgroup"),
+            "0::/kubepods/pod3a6c2aeb-d466-4370-a663-2269b141d744/c1\n",
+        )
+        .unwrap();
+        let pod = Pod {
+            namespace: "app".into(),
+            name: "orders-1".into(),
+            cgroup_uid: "3a6c2aeb-d466-4370-a663-2269b141d744".into(),
+            ..Default::default()
+        };
+        let failed = |n: u8, to: [u8; 4]| {
+            let f = RawFlow {
+                connect_failed: 1,
+                closed_ns: 9,
+                ..flow(42, to, 0, 1)
+            };
+            (u64::from(n), f)
+        };
+        let run = |entries: &[(u64, RawFlow)]| {
+            let mut state = State::default();
+            let pods = std::slice::from_ref(&pod);
+            let (ips, mut out) = (IpMap::default(), Out::default());
+            fold(entries, &mut state, &ips, pods, &root, 30, &mut out);
+            state.scans
+        };
+        let sweep: Vec<_> = (0..25).map(|n| failed(n, [10, 9, 0, n + 1])).collect();
+        let found = run(&sweep);
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            (found[0].local.as_str(), found[0].tgid),
+            ("app/orders-1", 42)
+        );
+        // One dead database retried, and public addresses, are not a scan.
+        let retries: Vec<_> = (0..40).map(|n| failed(n, [10, 9, 0, 1])).collect();
+        assert!(run(&retries).is_empty());
+        let public: Vec<_> = (0..40).map(|n| failed(n, [8, 8, 8, n + 1])).collect();
+        assert!(run(&public).is_empty());
+        std::fs::remove_dir_all(root).ok();
     }
 
     #[test]

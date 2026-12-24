@@ -716,7 +716,7 @@ func spread(r *SiemDetectionRule, all []siemHit, win siemWindow) []siemHit {
 func (e *siemEngine) onRiskyWorkload(ctx context.Context, r *SiemDetectionRule, all []siemHit, win siemWindow) ([]siemHit, error) {
 	byWorkload := map[siemKey][]siemHit{}
 	for _, h := range all {
-		if h.At.After(win.Start) && siemSeverities[h.Severity] <= siemSeverities["high"] {
+		if h.Namespace != "" && h.At.After(win.Start) && siemSeverities[h.Severity] <= siemSeverities["high"] {
 			k := siemKey{h.Cluster, h.Namespace, h.Workload, ""}
 			byWorkload[k] = append(byWorkload[k], h)
 		}
