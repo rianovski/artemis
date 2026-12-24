@@ -298,7 +298,7 @@ export function watchdog() {
 export function monitors() {
   const m = (id: number, name: string, template: string, service: string, critical: number, status: string, warn: number | null, groups: Array<[string, string, number]>) => ({
     id, name, template, service, pattern: "", warn, critical, for_minutes: 5, enabled: true, created_by: "demo", updated_by: "demo", updated_at: iso(now() - 86400 * 4),
-    evaluated_at: iso(now() - 30), evaluation_failed: false, status, groups: groups.map(([group, st, value]) => ({ group, status: st, value, since: iso(now() - (st === "ok" ? 86400 : 1500)) })),
+    evaluated_at: iso(now() - 30), evaluation_failed: false, status, groups: groups.map(([group, st, value]) => ({ group, status: st, value, since: iso(now() - (st === "ok" ? 86400 * 9 : 1500)) })),
   });
   return {
     monitors: [
@@ -311,15 +311,20 @@ export function monitors() {
     ],
     events: [
       { monitor_id: 1, monitor: "Payments error rate", group: "POST /charge", from: "ok", to: "critical", value: 6.1, at: iso(now() - 1500) },
-      { monitor_id: 2, monitor: "Checkout p95 latency", group: "POST /checkout/:id/confirm", from: "ok", to: "warn", value: 980, at: iso(now() - 1400) },
+      { monitor_id: 2, monitor: "Checkout p95 latency", group: "POST /checkout/:id/confirm", from: "ok", to: "warn", value: 980, at: iso(now() - 1560) },
       { monitor_id: 3, monitor: "Pod restarts", group: "orders/orders-api-6c8d9-x2kfp", from: "warn", to: "critical", value: 6, at: iso(now() - 3600) },
-      { monitor_id: 5, monitor: "Disk filling up", group: "node-3:/var/lib", from: "ok", to: "warn", value: 80.2, at: iso(now() - 86400) },
+      { monitor_id: 3, monitor: "Pod restarts", group: "orders/orders-api-6c8d9-x2kfp", from: "ok", to: "warn", value: 3, at: iso(now() - 6100) },
+      { monitor_id: 6, monitor: "Kafka consumer lag", group: "notifications/order.created", from: "warn", to: "ok", value: 4700, at: iso(now() - 28000) },
+      { monitor_id: 5, monitor: "Disk filling up", group: "node-3:/var/lib", from: "ok", to: "warn", value: 80.2, at: iso(now() - 34000) },
+      { monitor_id: 6, monitor: "Kafka consumer lag", group: "notifications/order.created", from: "ok", to: "warn", value: 5600, at: iso(now() - 37000) },
+      { monitor_id: 2, monitor: "Checkout p95 latency", group: "POST /checkout/:id/confirm", from: "critical", to: "ok", value: 410, at: iso(now() - 61000) },
+      { monitor_id: 2, monitor: "Checkout p95 latency", group: "POST /checkout/:id/confirm", from: "ok", to: "critical", value: 1720, at: iso(now() - 64000) },
     ],
     templates: [
-      { key: "error_rate", label: "Error rate", unit: "%", grouped_by: "endpoint", service: true, pattern: false, default_warn: 2, default_critical: 5, default_for_minutes: 5 },
+      { key: "error_rate", label: "Error rate", unit: "percent", grouped_by: "endpoint", service: true, pattern: false, default_warn: 2, default_critical: 5, default_for_minutes: 5 },
       { key: "latency_p95", label: "p95 latency", unit: "ms", grouped_by: "endpoint", service: true, pattern: false, default_warn: 800, default_critical: 1500, default_for_minutes: 5 },
       { key: "pod_restarts", label: "Pod restarts", unit: "", grouped_by: "pod", service: false, pattern: false, default_critical: 5, default_for_minutes: 10 },
-      { key: "disk_used", label: "Disk used", unit: "%", grouped_by: "filesystem", service: false, pattern: false, default_warn: 80, default_critical: 90, default_for_minutes: 15 },
+      { key: "disk_used", label: "Disk used", unit: "percent", grouped_by: "filesystem", service: false, pattern: false, default_warn: 80, default_critical: 90, default_for_minutes: 15 },
       { key: "queue_lag", label: "Consumer lag", unit: "", grouped_by: "group", service: false, pattern: false, default_warn: 5000, default_critical: 10000, default_for_minutes: 10 },
     ],
     can_edit: false,

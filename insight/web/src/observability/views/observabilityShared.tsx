@@ -193,11 +193,13 @@ function ValueTick(props: unknown) {
   return <text x={x} y={y} dy="0.32em" textAnchor="end" fill="var(--text-muted)" fontSize={11}>{tickFormatter ? tickFormatter(payload.value) : String(payload.value)}</text>;
 }
 
-export function TimeChart({ title, hint, series, rangeKey, format, unit, bands, forecast, markers, compare, colorOf, thresholds, integer, totals }: { integer?: boolean; title: string; hint?: string; series: ObsSeries[]; rangeKey: string; format: (value: number) => string; unit?: string; bands?: ObsBand[]; forecast?: ObsSeries[]; markers?: ChartMarker[]; compare?: ChartCompare;
+export function TimeChart({ title, hint, series, rangeKey, format, unit, bands, forecast, markers, compare, colorOf, thresholds, integer, totals, zoom }: { integer?: boolean; title: string; hint?: string; series: ObsSeries[]; rangeKey: string; format: (value: number) => string; unit?: string; bands?: ObsBand[]; forecast?: ObsSeries[]; markers?: ChartMarker[]; compare?: ChartCompare;
   /** A colour that carries meaning (a vital's rating) instead of the name's identity colour. */
   colorOf?: (name: string) => string | undefined; thresholds?: ChartThreshold[];
   /** Each point counts what happened in its own step: the legend adds them up instead of averaging them. */
-  totals?: boolean }) {
+  totals?: boolean;
+  /** For a share that stays near 100%: the axis spans the values, not 0 to 100, so a dip of a point shows. */
+  zoom?: boolean }) {
   const answer = useMemo(() => chartRows(series, bands, forecast, compare), [series, bands, forecast, compare]);
   const label = timeLabel(rangeKey);
   // The value axis is as wide as its longest label ("2.79 GiB", "3000m"):
@@ -219,6 +221,12 @@ export function TimeChart({ title, hint, series, rangeKey, format, unit, bands, 
     }
     return any && !(bands ?? []).some((b) => b.points.some((p) => p.hi > 0)) && !(thresholds ?? []).length;
   }, [series, forecast, compare, bands, thresholds]);
+  const zoomed = useMemo((): [number, number] => {
+    const values = series.flatMap((line) => line.points.map((p) => p.v)).filter((v) => Number.isFinite(v));
+    const low = Math.min(...values, 100), high = Math.max(...values, low);
+    const room = Math.max((high - low) * 0.25, 0.1);
+    return [Math.max(0, Math.floor((low - room) * 10) / 10), Math.min(100, Math.ceil((high + room) * 10) / 10)];
+  }, [series]);
   // A name keeps its colour on every chart (Datadog keeps a service's colour).
   const colors = useMemo(() => {
     const assigned = assignColors(series.map((line) => line.name), SERIES_COLORS);
@@ -306,7 +314,7 @@ export function TimeChart({ title, hint, series, rangeKey, format, unit, bands, 
             <stop offset="0%" stopColor={colors.get(line.name)} stopOpacity={series.length === 1 ? 0.28 : 0.16} /><stop offset="100%" stopColor={colors.get(line.name)} stopOpacity={0} /></linearGradient>)}</defs>
           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="color-mix(in srgb, var(--blue-600) 13%, transparent)" />
           <XAxis dataKey="t" type="number" domain={xDomain} scale="time" ticks={xTicks} tickFormatter={label} axisLine={false} tickLine={false} tick={{ fill: "var(--text-muted)", fontSize: 11 }} minTickGap={36} />
-          <YAxis width={axisWidth} axisLine={false} tickLine={false} allowDecimals={!integer} {...(flat ? { domain: [0, 1], ticks: [0] } : {})} tick={ValueTick} tickFormatter={(value: number) => `${format(value)}${unit ?? ""}`} />
+          <YAxis width={axisWidth} axisLine={false} tickLine={false} allowDecimals={!integer} {...(flat ? { domain: [0, 1], ticks: [0] } : zoom ? { domain: zoomed } : {})} tick={ValueTick} tickFormatter={(value: number) => `${format(value)}${unit ?? ""}`} />
           <Tooltip wrapperStyle={{ zIndex: 5, outline: "none" }} content={(props) => <TimeTooltip active={props.active} payload={props.payload as readonly TooltipEntry[] | undefined} label={props.label} timeLabel={label} format={format} />} />
           {bands?.map((band) => <Area key={bandKey(band.name)} type="monotone" dataKey={bandKey(band.name)} stroke="none" fill={colors.get(band.name)} fillOpacity={0.14} isAnimationActive={false} connectNulls legendType="none" />)}
           {forecast?.map((line) => <Line key={forecastKey(line.name)} type="linear" dataKey={forecastKey(line.name)} stroke={colors.get(line.name)} strokeWidth={1.5} strokeDasharray="5 4" dot={false} isAnimationActive={false} connectNulls legendType="none" />)}

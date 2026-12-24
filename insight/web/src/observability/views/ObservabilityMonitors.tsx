@@ -3,8 +3,10 @@ import { explainMonitor } from "../domain/observabilityExplain.ts";
 import { ExplainCard } from "./observabilityErrorParts.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { Skeleton } from "../components/Skeleton.tsx";
-import type { ObsMonitor, ObsMonitorInput, ObsMonitorStatus, ObsMonitorTemplate, ObservabilityApi, ObsWorkspace } from "../api/observability.ts";
+import type { ObsMonitor, ObsMonitorEvent, ObsMonitorInput, ObsMonitorStatus, ObsMonitorTemplate, ObservabilityApi, ObsWorkspace } from "../api/observability.ts";
 import { EmptyCard, Stat, usePageData, LoadError } from "./observabilityShared.tsx";
+import { monitorLanes, troubleShare } from "../domain/monitorHistory.ts";
+import { Segmented } from "./observabilityKit.tsx";
 import { NotifySection } from "./ObservabilityNotify.tsx";
 import { Paged } from "../components/Pager.tsx";
 
@@ -23,6 +25,36 @@ function withUnit(unit: string, value: number): string {
   if (unit === "MB") return `${text} MB`;
   if (unit === "times") return `${text}×`;
   return text;
+}
+
+const LANE_SPANS = [["1", "24 hours"], ["7", "7 days"], ["30", "30 days"]] as const;
+/** What the server sends at most (monitorEventsShown): with that many, older time is unknown. */
+const EVENTS_SHOWN = 500;
+
+/** Each monitor's status over time as a coloured lane: what was wrong together, and for how long. */
+function MonitorLanes({ monitors, events, onOpen }: { monitors: ObsMonitor[]; events: ObsMonitorEvent[]; onOpen: (id: number) => void }) {
+  const [days, setDays] = useState<(typeof LANE_SPANS)[number][0]>("1");
+  const to = Date.now() / 1000, from = to - Number(days) * 86400;
+  const oldest = events.length >= EVENTS_SHOWN ? Math.min(...events.map((e) => Date.parse(e.at) / 1000)) : -Infinity;
+  const lanes = monitorLanes(monitors, events, Math.max(from, oldest), to)
+    .sort((a, b) => (troubleShare(b) ?? -1) - (troubleShare(a) ?? -1) || a.name.localeCompare(b.name));
+  if (!lanes.length) return null;
+  const at = (t: number) => `${((t - from) / (to - from)) * 100}%`;
+  const label = (t: number) => new Date(t * 1000).toLocaleString("en-GB", days === "1" ? { hour: "2-digit", minute: "2-digit" } : { day: "2-digit", month: "short" });
+  return <section className="card obs-lanes">
+    <div className="obs-chart-heading"><h3>Status over time</h3><Segmented label="Time shown" value={days} onChange={setDays} options={LANE_SPANS} /></div>
+    <div className="obs-lanes-grid">
+      {lanes.map((lane, i) => { const share = troubleShare(lane);
+        return <Fragment key={lane.id}>
+          <button type="button" className="obs-link" onClick={() => onOpen(lane.id)}>{lane.name}</button>
+          <span className="obs-lane-share">{share === null ? "-" : share === 0 ? "all OK" : `${share < 0.01 ? "<1" : Math.round(share * 100)}% in trouble`}</span>
+          <div className="obs-lane" style={{ ["--i" as string]: i }} role="img" aria-label={`${lane.name}: ${lane.changes} status changes, ${share === null ? "no history" : `${Math.round(share * 100)}% of the time warning or critical`}`}>
+            {lane.spans.map((s) => <i key={s.from} className={`is-${s.status}`} style={{ left: at(s.from), width: `calc(${((s.to - s.from) / (to - from)) * 100}% + .5px)` }} title={`${STATUS_LABEL[s.status]}: ${clock(new Date(s.from * 1000).toISOString())} to ${s.to >= to ? "now" : clock(new Date(s.to * 1000).toISOString())}`} />)}
+          </div>
+        </Fragment>; })}
+      <div className="obs-lane-axis" aria-hidden="true">{[0, 1, 2, 3].map((k) => <span key={k}>{label(from + ((to - from) * k) / 4)}</span>)}<span>now</span></div>
+    </div>
+  </section>;
 }
 
 function Status({ status }: { status: ObsMonitorStatus }) {
@@ -184,6 +216,7 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
         <Stat label="No data" value={String(firing("no_data"))} />
         <Stat label="OK" value={String(firing("ok"))} />
       </div>
+      <MonitorLanes monitors={monitors} events={events} onOpen={setOpen} />
       <div className="table-wrap ui-analytics-table-shell obs-phone-cards-wrap">
         <table className="ui-analytics-table obs-table obs-phone-cards">
           <thead><tr><th>Status</th><th>Monitor</th><th>Watching</th><th className="num">Warn</th><th className="num">Critical</th><th className="num">Lasting</th><th className="num">Affected</th><th>Checked</th></tr></thead>

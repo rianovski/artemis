@@ -106,7 +106,7 @@ export function rum(params: URLSearchParams) {
   return {
     failed_total: 412, workspace: { cluster: CLUSTER, project: PROJECT }, range: r.key, generated_at: iso(now()), apps: ["shop-web", "admin-portal"],
     vitals: [{ name: "LCP", p75: 2380, unit: "ms", rating: "good" }, { name: "INP", p75: 240, unit: "ms", rating: "needs-improvement" }, { name: "CLS", p75: 0.04, unit: "", rating: "good" }, { name: "FCP", p75: 1320, unit: "ms", rating: "good" }, { name: "TTFB", p75: 610, unit: "ms", rating: "needs-improvement" }],
-    counts: [{ name: "view", count: 48200 }, { name: "action", count: 91000 }, { name: "error", count: 640 }, { name: "resource", count: 210000 }, { name: "long_task", count: 3900 }],
+    counts: [{ name: "view", count: 48200 }, { name: "action", count: 91000 }, { name: "exception", count: 420 }, { name: "resource", count: 210000 }, { name: "long_task", count: 3900 }],
     activity: [series("views", 800, r), incident("errors", 11, r, 2.5, 0.4)],
     exceptions: events.filter((e) => e.kind === "error"), failed_requests: events.filter((e) => e.kind === "resource"),
     sessions: [series("sessions", 140, r)], page_views: [series("page views", 800, r)],

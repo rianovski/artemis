@@ -110,6 +110,26 @@ function WidgetBody(props: TabProps & { widget: ObsWidget; onTrace: (id: string)
 
 // --- Grid ---
 
+/** What a widget's preview tile draws, on a 40 by 20 field. */
+const PREVIEW_SHAPES: Record<ObsWidgetType, JSX.Element> = {
+  line: <><path className="is-fill" d="M2 14 L10 9 L18 12 L26 5 L38 8 V20 H2 Z" /><path d="M2 14 L10 9 L18 12 L26 5 L38 8" /></>,
+  stat: <><path className="is-strong" d="M9 6 V14 M15 6 H20 V14 H15 Z M26 6 H31 V10 H26 V14 H31" /></>,
+  toplist: <path className="is-bars" d="M4 5 H34 M4 10 H25 M4 15 H15" />,
+  table: <path d="M4 5 H36 M4 10 H36 M4 15 H36 M15 4 V16" />,
+  note: <path d="M4 6 H30 M4 10 H34 M4 14 H20" />,
+  log_stream: <path className="is-dashed" d="M4 5 H36 M4 10 H30 M4 15 H34" />,
+  trace_list: <path className="is-bars" d="M4 5 H20 M12 10 H30 M24 15 H36" />,
+};
+
+/** A dashboard drawn small: its first rows, each widget in its place. */
+function DashboardPreview({ widgets }: { widgets: ObsWidget[] }) {
+  const placed = widgets.slice(0, 8).filter((w) => (w.y ?? 0) < 8);
+  return <span className="obs-dash-preview" aria-hidden="true">
+    {placed.map((w, i) => <span key={i} className={`is-${w.type}`} style={{ gridColumn: `${(w.x ?? 0) + 1} / span ${w.w ?? 6}`, gridRow: `${(w.y ?? 0) + 1} / span ${w.h ?? 3}`, ["--i" as string]: i }}>
+      <svg viewBox="0 0 40 20" preserveAspectRatio="none">{PREVIEW_SHAPES[w.type]}</svg></span>)}
+  </span>;
+}
+
 function Grid({ widgets, editing, onMove, render, onEdit, onRemove }: {
   widgets: ObsWidget[]; editing: boolean; onMove: (index: number, next: ObsWidget) => void; render: (w: ObsWidget, i: number) => JSX.Element;
   onEdit?: (index: number) => void; onRemove?: (index: number) => void;
@@ -299,12 +319,12 @@ export function DashboardsTab({ api, workspace, range, tick, showToast, onTrace 
     return <button type="button" className={`obs-star obs-dash-star${on ? " is-on" : ""}`} aria-pressed={on} aria-label={on ? `Favourites: ${name}, remove` : `Favourites: ${name}`} onClick={() => toggleFavourite(id)}>{on ? "★" : "☆"}</button>;
   };
   const ownCard = (d: ObsDashboard) => <div key={d.id} className="card obs-dash-card">
-    <button type="button" className="obs-dash-open" onClick={() => setState({ id: d.id })}><span className="obs-dash-mark" aria-hidden="true"><Icon name="chart" /></span><strong>{d.name}</strong>
-      <small className="muted">{d.widgets.length} widget{d.variables?.length ? ` · ${d.variables.map((v) => `$${v.name}`).join(" ")}` : ""} · {d.created_by || "unknown"}</small></button>
+    <button type="button" className="obs-dash-open" onClick={() => setState({ id: d.id })}><DashboardPreview widgets={d.widgets} /><strong>{d.name}</strong>
+      <small className="muted">{d.widgets.length} widget{d.widgets.length === 1 ? "" : "s"}{d.variables?.length ? ` · ${d.variables.map((v) => `$${v.name}`).join(" ")}` : ""} · {d.created_by || "unknown"}</small></button>
     {star(d.id, d.name)}
   </div>;
   const presetCard = (p: (typeof presets)[number]) => <div key={p.key} className="card obs-dash-card">
-    <button type="button" className="obs-dash-open" onClick={() => setState({ preset: p.key })}><span className="obs-dash-mark is-preset" aria-hidden="true"><Icon name="grid" /></span><strong>{p.name}</strong><small className="muted">{p.widgets.length} widgets · built-in</small></button>
+    <button type="button" className="obs-dash-open" onClick={() => setState({ preset: p.key })}><DashboardPreview widgets={p.widgets} /><strong>{p.name}</strong><small className="muted">{p.widgets.length} widgets · built-in</small></button>
     {star(p.key, p.name)}
   </div>;
   return <div className="obs-page">
