@@ -87,8 +87,8 @@ export function SloTab({ api, workspace, range, tick }: Props) {
           </div>
           <span className="obs-k8s-count muted">{rows.length === kindRows.length ? `${rows.length} services` : `${rows.length} of ${kindRows.length} services`}</span>
         </div>
-        <div className="table-wrap ui-analytics-table-shell obs-phone-cards-wrap"><table className="ui-analytics-table obs-table obs-k8s-pods obs-phone-cards">
-          <thead><tr><th>Service</th><th>Status</th><th className="num">Burn 1h / 6h</th><th className="num" title="When a budget runs out at the 6-hour burn rate (the 1-hour rate when there is no 6-hour one)">Runs out in</th><th className="num">Availability</th><th className="num">Availability budget</th><th className="num">Latency</th><th className="num">Latency budget</th>{custom && <th>Own target</th>}<th><span className="sr-only">Details</span></th></tr></thead>
+        <div className="table-wrap ui-analytics-table-shell obs-phone-cards-wrap"><table className="ui-analytics-table obs-table obs-k8s-pods obs-phone-cards" data-own-filter="">
+          <thead><tr><th>Service</th><th>Status</th><th className="num">Burn 1h / 6h</th><th className="num" title="When a budget runs out at the 6-hour burn rate (the 1-hour rate when there is no 6-hour one)">Runs out in</th><th className="num">Availability</th><th className="num" title="Availability budget left in the window">Budget left</th><th className="num">Latency</th><th className="num" title="Latency budget left in the window">Budget left</th>{custom && <th>Own target</th>}<th><span className="sr-only">Details</span></th></tr></thead>
           <tbody>{!rows.length && <tr><td colSpan={custom ? 10 : 9} className="muted obs-empty">No service matches this filter.</td></tr>}{rows.map((r) => {
             // Which budget runs out first, named: a breached service can still have one left to lose.
             const out = ([[r.exhaust_hours, "availability"], [r.latency_exhaust_hours, "latency"]] as const).filter((x): x is readonly [number, "availability" | "latency"] => x[0] !== null).sort((a, b) => a[0] - b[0]);

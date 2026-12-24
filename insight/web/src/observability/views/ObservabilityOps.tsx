@@ -101,10 +101,10 @@ export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
     </div>}
 
     <div className="obs-section">
-      <div className="ui-analytics-section-heading"><div><h3>Node</h3><p className="muted">Nodes this workspace's pods run on; "requested" = the CPU/memory requests of the workspace's pods on that node.</p></div></div>
+      <div className="ui-analytics-section-heading"><div><h3>Nodes</h3><p className="muted">Nodes this workspace's pods run on; "requested" = the CPU/memory requests of the workspace's pods on that node.</p></div></div>
       <div className="table-wrap ui-analytics-table-shell">
         <table className="ui-analytics-table obs-table">
-          <thead><tr><th>Node</th><th>Status</th><th>Role</th><th>Version</th><th className="num">CPU requested</th><th className="num">Memory requested</th><th className="num">Pod</th></tr></thead>
+          <thead><tr><th>Node</th><th>Status</th><th>Role</th><th>Version</th><th className="num">CPU requested</th><th className="num">Memory requested</th><th className="num">Pods</th></tr></thead>
           <tbody>{data.nodes.map((n) => <tr key={n.node}>
             <td><EntityLink entity={{ kind: "node", name: n.node }} /><small className="muted obs-block">{n.os}</small></td>
             <td><span className={`obs-chip${n.ready ? "" : " is-bad"}`}>{n.ready ? "Ready" : "NotReady"}</span>
@@ -121,7 +121,7 @@ export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
     </div>
 
       <div className="obs-section">
-        <div className="ui-analytics-section-heading"><div><h3>StatefulSet & DaemonSet</h3><p className="muted">Those short of replicas first.</p></div></div>
+        <div className="ui-analytics-section-heading"><div><h3>Workloads</h3><p className="muted">Deployments, StatefulSets and DaemonSets. Those short of replicas first.</p></div></div>
         {!data.controllers.length ? <p className="muted obs-empty">None.</p> : <><div className="table-wrap ui-analytics-table-shell">
           <table className="ui-analytics-table obs-table">
             <thead><tr><th>Type</th><th>Namespace</th><th>Name</th><th className="num">Ready</th></tr></thead>
@@ -133,7 +133,7 @@ export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
         </div>{clippedControllers.toggle}</>}
       </div>
       <div className="obs-section">
-        <div className="ui-analytics-section-heading"><div><h3>PersistentVolumeClaim</h3><p className="muted">Requested size; the agent does not send disk usage yet.</p></div></div>
+        <div className="ui-analytics-section-heading"><div><h3>PersistentVolumeClaims</h3><p className="muted">Requested size; the agent does not send disk usage yet.</p></div></div>
         {!data.pvcs.length ? <p className="muted obs-empty">None.</p> : <><div className="table-wrap ui-analytics-table-shell">
           <table className="ui-analytics-table obs-table">
             <thead><tr><th>Namespace</th><th>Name</th><th>Storage class</th><th>Phase</th><th className="num">Size</th></tr></thead>
@@ -148,7 +148,7 @@ export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
 
     <div className="obs-columns">
       <div className="obs-section">
-        <div className="ui-analytics-section-heading"><div><h3>CronJob</h3></div></div>
+        <div className="ui-analytics-section-heading"><div><h3>CronJobs</h3></div></div>
         {!data.cronjobs.length ? <p className="muted obs-empty">None.</p> : <div className="table-wrap ui-analytics-table-shell">
           <table className="ui-analytics-table obs-table">
             <thead><tr><th>Name</th><th>Schedule</th><th>Last success</th><th>Next</th></tr></thead>
@@ -162,7 +162,7 @@ export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
         </div>}
       </div>
       <div className="obs-section">
-        <div className="ui-analytics-section-heading"><div><h3>Job</h3></div></div>
+        <div className="ui-analytics-section-heading"><div><h3>Jobs</h3></div></div>
         {!data.jobs.length ? <p className="muted obs-empty">None.</p> : <div className="table-wrap ui-analytics-table-shell">
           <table className="ui-analytics-table obs-table">
             <thead><tr><th>Name</th><th>Started</th><th>Finished</th><th>Result</th></tr></thead>
@@ -245,7 +245,7 @@ function EventBars({ series, range, hint }: { series: ObsSeries[]; range: string
   };
   const colorOf = (name: string) => KIND_COLORS[Object.keys(KIND_LABELS).find((k) => KIND_LABELS[k] === name) ?? name] ?? "var(--neutral-400)";
   return <article className="card obs-chart">
-    <div className="obs-chart-heading"><h3>Event</h3><small className="muted">{hint}</small></div>
+    <div className="obs-chart-heading"><h3>Events</h3><small className="muted">{hint}</small></div>
     {!rows.length ? <EmptyState kind="no-data" /> : <ResponsiveContainer width="100%" height={150}>
       <BarChart data={rows} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="color-mix(in srgb, var(--blue-600) 13%, transparent)" />

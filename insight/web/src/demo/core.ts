@@ -241,7 +241,7 @@ export function health(params: URLSearchParams) {
   return {
     workspace: WORKSPACE, range: params.get("range") ?? "1h", generated_at: iso(now()), status: "critical",
     counts: { critical: 1, warning: 3, info: 1 }, issues,
-    sources: [src("errors", "Errors", 9, "services", 2), src("latency", "Latency", 9, "services", 1), src("workloads", "Workloads", 27, "pods", 1), src("databases", "Databases", 1, "instances", 1), src("security", "Security", 14, "open signals", 1), src("synthetics", "Checks", 7, "checks", 0)],
+    sources: [src("errors", "Errors", 9, "services", 2), src("latency", "Latency", 9, "services", 1), src("workloads", "Workloads", 27, "pods", 1), src("databases", "Databases", 4, "instances", 1), src("security", "Security", 14, "open signals", 1), src("synthetics", "Checks", 7, "checks", 0)],
     releases: [{ time: iso(now() - 1800), kind: "deploy", title: "payments v2.14.0", detail: "Rolled out to orders/payments" }],
   };
 }
@@ -355,14 +355,15 @@ export function slos(params: URLSearchParams) {
   const rows = SERVICES.map((s) => {
     const avail = round(1 - s.err * (s.name === "payments" ? 0.004 : 0.0015), 5);
     const left = round(Math.max(-0.4, 1 - (1 - avail) / 0.005), 3);
-    const status = left < 0 ? "breached" : left < 0.25 ? "burning" : left < 0.6 ? "warning" : "ok";
+    const slowLeft = s.p95 > 500 ? -0.2 : 0.7;
+    const status = Math.min(left, slowLeft) <= 0 ? "breached" : left < 0.25 ? "warning" : "ok";
     return {
       service: s.name, kind: "application",
       target: { service: s.name, availability_target: 0.995, latency_target: 0.99, latency_threshold_ms: 500, window_days: 7, custom: false },
-      availability_7d: avail, latency_7d: s.p95 > 500 ? 0.978 : 0.996, availability_budget_left: left, latency_budget_left: s.p95 > 500 ? -0.2 : 0.7,
+      availability_7d: avail, latency_7d: s.p95 > 500 ? 0.978 : 0.996, availability_budget_left: left, latency_budget_left: slowLeft,
       burn_1h: round(s.err / 0.5 * (s.name === "payments" ? 1 : 0.3), 2), burn_6h: round(s.err / 0.5 * 0.4, 2), slow_burn_1h: s.p95 > 500 ? 3.1 : 0.4, slow_burn_6h: s.p95 > 500 ? 1.4 : 0.3,
       requests: Math.round(s.rps * 604800), bad_requests: Math.round(s.rps * 604800 * (1 - avail)), allowed_bad: Math.round(s.rps * 604800 * 0.005),
-      exhaust_hours: status === "burning" ? 18 : null, latency_exhaust_hours: null, status,
+      exhaust_hours: null, latency_exhaust_hours: null, status,
     };
   });
   return {

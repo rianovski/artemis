@@ -130,7 +130,9 @@ function enhance(table: HTMLTableElement, refresh: () => void) {
   }
   // A table that sorts itself was built as a list with its own search above it.
   const ownList = [...head.cells].some((c) => (c.hasAttribute("aria-sort") && !c.classList.contains("obs-th-auto")) || c.querySelector(".obs-th-sort"));
-  if (!ownList && rows.length >= FILTER_FROM_ROWS && !table.querySelector(":scope > caption")) {
+  // A table its page marks (data-own-filter, on it or around it) has its own search too; on a phone it still gets the sort list.
+  const ownFilter = table.closest("[data-own-filter]") !== null;
+  if (!ownList && !(ownFilter && !window.matchMedia("(max-width: 640px)").matches) && rows.length >= FILTER_FROM_ROWS && !table.querySelector(":scope > caption")) {
     const caption = document.createElement("caption");
     caption.className = "obs-table-tools";
     const bar = document.createElement("div");
@@ -161,7 +163,7 @@ function enhance(table: HTMLTableElement, refresh: () => void) {
     const count = document.createElement("span");
     count.className = "obs-table-count";
     count.setAttribute("aria-live", "polite");
-    bar.append(box, count);
+    if (ownFilter) bar.append(count); else bar.append(box, count);
     // Cards have no headings to click: a list of the columns sorts them instead.
     if ([...head.cells].some((c) => c.classList.contains("obs-th-auto"))) {
       const sort = document.createElement("select");

@@ -462,7 +462,7 @@ export function Sparkline({ points, color = "var(--blue-500)", label }: { points
   return <span className="obs-sparkline-box" title={`${label ? `${label}: ` : ""}now ${number(values[values.length - 1].v)}, low ${number(min)}, high ${number(max)}`}><svg className="obs-sparkline" viewBox={`0 0 ${w} ${h}`} width={w} height={h} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} preserveAspectRatio="none">
     <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity={0.32} /><stop offset="100%" stopColor={color} stopOpacity={0} /></linearGradient></defs>
     <polygon className="obs-sparkline-fill" points={`0,${h} ${line} ${w},${h}`} fill={`url(#${gradient})`} />
-    <polyline className="obs-sparkline-line" points={line} fill="none" stroke={color} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" pathLength={1} />
+    <polyline className="obs-sparkline-line" points={line} fill="none" stroke={color} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
   </svg><span className="obs-sparkline-now" style={{ top: `calc(${(y(values[values.length - 1].v) / h) * 100}% - 2px)`, background: color }} aria-hidden="true" /></span>;
 }
 
