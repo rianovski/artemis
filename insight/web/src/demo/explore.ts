@@ -109,7 +109,19 @@ function rumEvent(i: number) {
 export function rum(params: URLSearchParams) {
   const r = rangeOf(params);
   const events = Array.from({ length: 30 }, (_, i) => rumEvent(i));
+  const times = (count: number, from: number) => Array.from({ length: 24 }, (_, i) => ({ t: now() - (r.to - r.from) + (i * (r.to - r.from)) / 24, v: i / 24 < from ? 0 : Math.round((count / (24 * (1 - from))) * (0.8 + ((i * 7) % 5) / 10)) }));
+  const problem = (kind: string, name: string, status: number | undefined, sessions: number, count: number, from: number, pages: Array<[string, number]>, browsers: Array<[string, number]>, k: number) => ({
+    kind, app: "shop-web", name, status, sessions, count, first_seen: iso(now() - (r.to - r.from) * (1 - from)), last_seen: iso(now() - k * 41), points: times(count, from), trace_id: hexId(k + 600, 32), session: hexId(k % 9 + 40, 16),
+    pages: pages.map(([page, n]) => ({ name: page, count: n })), browsers: browsers.map(([browser, n]) => ({ name: browser, count: n })),
+  });
   return {
+    problems: [
+      problem("request", "POST /api/checkout", 502, 318, 371, 0.6, [["/checkout", 352], ["/cart", 19]], [["Chrome 131", 141], ["Safari 18", 70], ["Edge 131", 47]], 1),
+      problem("exception", "TypeError: Cannot read properties of undefined (reading 'total')", undefined, 288, 331, 0.6, [["/checkout/confirm", 214], ["/checkout", 117]], [["Chrome 131", 126], ["Safari 18", 64], ["Edge 131", 42]], 2),
+      problem("exception", "ReferenceError: Can't find variable: structuredClone", undefined, 57, 74, 0, [["/product/:id", 48], ["/search", 26]], [["Safari 18", 54], ["Chrome 131", 3]], 4),
+      problem("request", "GET /images/banner-winter.webp", 404, 38, 41, 0, [["/", 41]], [["Chrome 131", 17], ["Safari 18", 9]], 7),
+      problem("exception", "ResizeObserver loop completed with undelivered notifications.", undefined, 12, 15, 0, [["/product/:id", 9], ["/", 6]], [["Chrome 131", 7], ["Edge 131", 5]], 9),
+    ], problems_since: iso(now() - (r.to - r.from)),
     failed_total: 412, workspace: { cluster: CLUSTER, project: PROJECT }, range: r.key, generated_at: iso(now()), apps: ["shop-web", "admin-portal"],
     vitals: [{ name: "LCP", p75: 2380, unit: "ms", rating: "good" }, { name: "INP", p75: 240, unit: "ms", rating: "needs-improvement" }, { name: "CLS", p75: 0.04, unit: "", rating: "good" }, { name: "FCP", p75: 1320, unit: "ms", rating: "good" }, { name: "TTFB", p75: 610, unit: "ms", rating: "needs-improvement" }],
     counts: [{ name: "view", count: 48200 }, { name: "action", count: 91000 }, { name: "exception", count: 420 }, { name: "resource", count: 210000 }, { name: "long_task", count: 3900 }],

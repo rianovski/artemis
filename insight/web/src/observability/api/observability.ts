@@ -603,7 +603,18 @@ export interface ObsDatabaseInstance {
   active_by_wait: ObsSeries[];
   tps: ObsSeries[];
 }
+/** One JavaScript error or failing request, however often it happened. */
+export interface ObsRumProblem {
+  kind: "exception" | "request"; app: string; name: string; status?: number; count: number;
+  /** Visitors it hit; 0 when no line named a session. */
+  sessions: number; first_seen: string; last_seen: string;
+  /** Events per page and sessions per browser, the three largest. */
+  pages: Array<{ name: string; count: number }>; browsers: Array<{ name: string; count: number }>;
+  points: ObsPoint[]; trace_id?: string; session?: string;
+}
 export interface ObsRum {
+  /** Absent on an older API. Grouped from the lines since problems_since. */
+  problems?: ObsRumProblem[]; problems_since?: string;
   /** Every failed browser request in the range; failed_requests lists the latest 50. Absent on an older API. */
   failed_total?: number;
   /** Parts still being read: apps, exceptions, failed, pages, sessions, vitals. */
