@@ -88,7 +88,7 @@ export function NotifySection({ api, showToast }: { api: ObservabilityApi; showT
   return <section className="obs-notify" aria-label="Notifications">
     <div className="obs-section-head"><h3>Notifications</h3><span className="muted">Teams messages for monitors that turn warning, critical or normal</span></div>
     <div className="obs-notify-switch">
-      <span className={`obs-chip ${enabled ? "is-warn" : ""}`}>{enabled ? "On" : "Off"}</span>
+      <span className={`obs-chip ${enabled ? "is-ok" : ""}`}>{enabled ? "On" : "Off"}</span>
       <div>
         <strong>{enabled ? "Notifications are on" : "Notifications are off"}</strong>
         <small className="muted obs-block">{enabled ? "Messages go out only while the server setting is also enabled." : "Nothing is sent. Messages are recorded as held so you can see what would have gone out."}</small>

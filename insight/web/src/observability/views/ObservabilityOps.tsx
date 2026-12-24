@@ -209,7 +209,7 @@ export function KubernetesTab({ api, workspace, range, tick }: TabProps) {
 // whole (at most 300), so facets, search and the count chart work on the page:
 // the search syntax is the explorers' (`kind:restart -namespace:kube-system oom`).
 
-const KIND_LABELS: Record<string, string> = { deploy: "Deploy", restart: "Restart", terminated: "Container terminated", synthetic_down: "Uptime Checks failed", synthetic_up: "Uptime Checks recovered", anomaly: "Anomaly Radar", k8s: "Kubernetes" };
+const KIND_LABELS: Record<string, string> = { deploy: "Deploy", restart: "Restart", terminated: "Container terminated", synthetic_down: "Uptime check failed", synthetic_up: "Uptime check recovered", anomaly: "Anomaly", k8s: "Kubernetes" };
 const SEVERITY_LABELS: Record<string, string> = { bad: "Critical", warn: "Warning", info: "Info", ok: "Recovered" };
 
 const KIND_COLORS: Record<string, string> = { deploy: "var(--blue-500)", restart: "var(--amber-500)", terminated: "var(--red-500)", synthetic_down: "var(--red-400)", synthetic_up: "var(--green-500)", anomaly: "var(--purple-500)", k8s: "var(--neutral-500)" };

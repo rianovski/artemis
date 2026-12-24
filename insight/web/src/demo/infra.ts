@@ -120,7 +120,7 @@ export function podDetail(params: URLSearchParams) {
   const w = workloads(params);
   const p = w.pods.find((x) => x.pod === params.get("pod")) ?? w.pods[0];
   const crash = Boolean(p.reason);
-  const ev = events(params).events.filter((e) => !e.pod || e.pod === p.pod).slice(0, 4);
+  const ev = events(params).events.filter((e) => e.pod === p.pod).slice(0, 4);
   return {
     workspace: WORKSPACE, range: r.key, generated_at: iso(now()), namespace: p.namespace, pod: p.pod, node: p.node, phase: p.phase, reason: crash ? "CrashLoopBackOff" : "", qos: "Burstable", ready: !crash,
     owner_kind: "ReplicaSet", owner_name: `${p.owner}-6c8d9`, workload: p.owner, workload_kind: "Deployment", service_account: p.owner, created_at: iso(now() - 86400 * 2), started_at: iso(now() - (crash ? 600 : 86400 * 2)),

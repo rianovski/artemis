@@ -307,18 +307,21 @@ export function trace(params: URLSearchParams) {
 }
 
 export function events(params: URLSearchParams) {
-  const ev = (age: number, kind: string, severity: string, title: string, detail: string, service: string, reason: string, pod?: string) =>
-    ({ time: iso(now() - age), kind, severity, title, detail, service, namespace: SERVICES.find((x) => x.name === service)?.namespace ?? "orders", reason, ...(pod ? { pod, object_kind: "Pod" } : {}) });
+  const ev = (age: number, kind: string, severity: string, title: string, detail: string, service: string, reason = "", pod = "") =>
+    ({ time: iso(now() - age), kind, severity, title, detail, service, ...(service || kind === "synthetic_down" ? {} : { namespace: "orders" }), reason, ...(pod ? { pod, object_kind: "Pod" } : {}) });
   return {
     workspace: WORKSPACE, range: params.get("range") ?? "1h", generated_at: iso(now()),
+    // Newest first, with the server's own kinds, severities and wording
+    // (api/internal/observability/artemis/events.go).
     events: [
-      ev(1800, "deploy", "info", "payments v2.14.0", "New version seen in traces and pod images", "payments", "Deployed"),
-      ev(1795, "k8s", "info", "Scaled up replica set payments-5f7c9 to 3", "Deployment payments", "payments", "ScalingReplicaSet"),
-      ev(1500, "anomaly", "critical", "Errors up 6x on payments", "POST /charge fails with 504 from api.stripe.com", "payments", "ErrorSpike"),
-      ev(1450, "anomaly", "warning", "Errors up on checkout", "502 on POST /checkout/:id/confirm", "checkout", "ErrorSpike"),
-      ev(900, "k8s", "warning", "Back-off restarting failed container", "orders-api-6c8d9-x2kfp", "orders-api", "BackOff", "orders-api-6c8d9-x2kfp"),
-      ev(600, "restart", "warning", "Container OOMKilled", "Memory limit 512 MiB reached", "orders-api", "OOMKilled", "orders-api-6c8d9-x2kfp"),
-      ev(300, "synthetic", "warning", "Check \"checkout API\" failing from 1 of 3 locations", "HTTP 504 after 1.2 s", "checkout", "CheckFailed"),
+      ev(300, "synthetic_down", "bad", "checkout-api failed", "synthetic check failing", ""),
+      ev(600, "terminated", "bad", "orders-api-6c8d9-x2kfp OOMKilled", "container orders-api · orders", "", "OOMKilled", "orders-api-6c8d9-x2kfp"),
+      ev(600, "restart", "warn", "orders-api-6c8d9-x2kfp restart 3×", "container orders-api · orders", "", "", "orders-api-6c8d9-x2kfp"),
+      ev(900, "k8s", "warn", "Pod orders-api-6c8d9-x2kfp BackOff", "Back-off restarting failed container (4×)", "", "BackOff", "orders-api-6c8d9-x2kfp"),
+      ev(1450, "anomaly", "warn", "checkout: unusual errors", "+240% against the 24-hour average", "checkout", "errors"),
+      ev(1500, "anomaly", "warn", "payments: unusual errors", "+610% against the 24-hour average", "payments", "errors"),
+      ev(1795, "k8s", "info", "Deployment payments ScalingReplicaSet", "Scaled up replica set payments-5f7c9 to 3", "", "ScalingReplicaSet"),
+      ev(1800, "deploy", "info", "payments v2.14.0 started serving", "new version seen in traces", "payments"),
     ],
   };
 }

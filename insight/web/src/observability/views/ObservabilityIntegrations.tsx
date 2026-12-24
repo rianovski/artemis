@@ -115,7 +115,7 @@ function CheckPanel({ probe, data, onClose }: { probe: ObsProbe; data: ObsSynthe
     <div className="obs-page">
       <p className="obs-web-agent-row"><CheckTypeIcon module={probe.module} />{MODULE_LABELS[probe.module] ?? probe.module} <code className="obs-clip">{probe.target}</code></p>
       <div className="card-grid obs-stats">
-        <Stat label="Status" value={probe.up === null ? "no data" : probe.up ? "up" : "down"} state={probe.up === false ? "bad" : undefined} note={siteSummary(probe) || undefined} />
+        <Stat label="Status" value={probe.up === null ? "No data" : probe.up ? "Up" : "Down"} state={probe.up === false ? "bad" : undefined} note={siteSummary(probe) || undefined} />
         <Stat label="Uptime" value={pct(probe.uptime_pct)} note={span} state={probe.uptime_pct !== null && probe.uptime_pct < 99 ? "warn" : undefined} />
         <Stat label="Duration p95" value={ms(stats.p95)} note={stats.p50 !== null ? `p50 ${ms(stats.p50)} · max ${ms(stats.max)}` : undefined} />
         <Stat label="Failed stretches" value={String(outages.length)} note={outages.length ? `about ${lasted(downFor)} in all` : undefined} state={outages.length ? "warn" : undefined} />
@@ -124,7 +124,7 @@ function CheckPanel({ probe, data, onClose }: { probe: ObsProbe; data: ObsSynthe
       {probe.locations.length > 0 && <section className="obs-section"><h3>Sites</h3>
         <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
           <thead><tr><th>Site</th><th>Status</th><th className="num">Duration</th></tr></thead>
-          <tbody>{probe.locations.map((l) => <tr key={l.location}><td>{l.location.toUpperCase()}</td><td><span className={`obs-chip ${l.up ? "is-ok" : "is-bad"}`}>{l.up ? "up" : "down"}</span></td><td className="num">{ms(l.duration_ms)}</td></tr>)}</tbody>
+          <tbody>{probe.locations.map((l) => <tr key={l.location}><td>{l.location.toUpperCase()}</td><td><span className={`obs-chip ${l.up ? "is-ok" : "is-bad"}`}>{l.up ? "Up" : "Down"}</span></td><td className="num">{ms(l.duration_ms)}</td></tr>)}</tbody>
         </table></div>
       </section>}
       <div className="obs-chart-grid">
@@ -237,7 +237,7 @@ export function SyntheticsTab({ api, workspace, range, tick, isAdmin = false, sh
             {why.map((line) => <small key={line} className="obs-check-why">{line}</small>)}
             {isAdmin && probe.import && <button type="button" className="btn btn-secondary obs-inline-action" onClick={(e) => { e.stopPropagation(); setDialog({ check: { ...probe.import!, cluster: workspace.cluster, project: workspace.project }, from: probe.source_name ? `Gatus ${probe.source_name}` : "a connected Gatus" }); }}>Import</button>}
           </td>
-          <td data-label="Status"><span className={`obs-chip${probe.up === false ? " is-bad" : probe.up ? " is-ok" : ""}`}>{probe.up === null ? "no data" : probe.up ? "up" : "down"}</span>{where && <small className="obs-check-why">{where}</small>}</td>
+          <td data-label="Status"><span className={`obs-chip${probe.up === false ? " is-bad" : probe.up ? " is-ok" : ""}`}>{probe.up === null ? "No data" : probe.up ? "Up" : "Down"}</span>{where && <small className="obs-check-why">{where}</small>}</td>
           {sites && <td data-label="Sites"><span className="obs-site-list">{probe.locations.map((l) => <span key={l.location} className="obs-web-agent-row" title={`${l.location.toUpperCase()}: ${l.up ? "up" : "down"}${l.duration_ms !== null ? `, ${ms(l.duration_ms)}` : ""}`}><span className={`obs-health-dot is-${l.up ? "ok" : "bad"}`} aria-hidden="true" />{l.location.toUpperCase()}<span className="obs-sr-only">{l.up ? " up" : " down"}</span></span>)}</span></td>}
           <td data-label="Uptime" className={`num${probe.uptime_pct !== null && probe.uptime_pct < 99 ? " is-warn" : ""}`}><span className="obs-trend-cell"><UptimeBar points={points.success} />{pct(probe.uptime_pct)}</span></td>
           <td data-label="Duration" className="num"><span className="obs-trend-cell"><Sparkline points={points.duration} />{ms(probe.duration_ms)}</span></td>
@@ -329,7 +329,7 @@ export function DatabasesTab({ api, workspace, range, tick, onOpenAzure, isAdmin
         <tbody>{rows.map((row) => <tr key={row.key} className={`obs-row-open obs-event-row is-${row.up ? "ok" : "bad"}`} onClick={() => setOpen(row.key)}>
           <td><button type="button" className="obs-link" onClick={(e) => { e.stopPropagation(); setOpen(row.key); }}>{row.instance}</button><small className="muted obs-block">{row.namespace || "-"}</small></td>
           <td><span className="obs-web-agent-row"><EngineLogo engine={row.engine} />{row.engine}</span></td>
-          <td><span className={`obs-chip${row.up ? " is-ok" : " is-bad"}`}>{row.up ? "up" : "down"}</span></td>
+          <td><span className={`obs-chip${row.up ? " is-ok" : " is-bad"}`}>{row.up ? "Up" : "Down"}</span></td>
           <td className="num">{row.connections}</td>
           <td className="num">{rate(row.load)}</td>
           <td className={`num${row.latency !== null && row.latency > 200 ? " is-warn" : ""}`}>{latencyText(row.latency)}</td>
