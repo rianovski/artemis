@@ -102,6 +102,7 @@ type SiemDetectionRule struct {
 	valueIs      string         // new value: what it names, "" (a user), valueProgram or valueDestination
 	remote       string         // new value on "network": the flows' remote_service that counts as reaching the value
 	lookback     time.Duration  // correlation and sequence: how far back a window looks
+	login        loginLines     // sequence: how the source writes logins
 	controls     []string       // drift: the posture checks
 	clusterWide  bool           // drift: cluster-wide objects instead of workloads
 }
@@ -149,6 +150,18 @@ var webShellSteps = struct{ check, contain []string }{
 		"Rotate every password and key the application could read: databases, SAP and other systems it reaches.",
 		"Close the upload or the vulnerability that let the file in before putting the server back."},
 }
+
+// loginLines read logins out of a source's lines: ok matches a successful
+// one, failed a refused one, user and from their group 1.
+type loginLines struct{ ok, failed, user, from *regexp.Regexp }
+
+var (
+	sshLogins = loginLines{ok: sshSuccess, failed: sshFailure, user: sshUser, from: sshFrom}
+	// The agent's lines for the Windows Security log (0.24.0).
+	windowsLogins = loginLines{ok: regexp.MustCompile(`^event=login `), failed: regexp.MustCompile(`^event=login_failed `),
+		user: windowsUser, from: regexp.MustCompile(` ip=(\S+)`)}
+	windowsUser = regexp.MustCompile(` user="?([^" ]+)`)
+)
 
 // siemBuiltinRules are the rules every cluster runs (application-log rules
 // only where a workspace turns them on). Thresholds were checked against a
@@ -225,7 +238,7 @@ var siemBuiltinRules = []SiemDetectionRule{
 		Check:   []string{"Ask the account's owner whether they logged in from that address.", "Read what the session did (shell history, sudo, new files)."},
 		Contain: []string{"Lock the account and change its password.", "Block the address."},
 		Benign:  "A person who mistyped their password several times."},
-		Kind: siemSequence, Source: "hosts", Window: 5, Threshold: 5, lookback: 30 * time.Minute, DefaultOn: true,
+		Kind: siemSequence, Source: "hosts", Window: 5, Threshold: 5, lookback: 30 * time.Minute, DefaultOn: true, login: sshLogins,
 		pipeline: ` |~ "(?i)(failed (password|publickey) for .*from \\S+ port \\d+|invalid user .*from \\S+ port \\d+|accepted (password|publickey|keyboard-interactive)\\S* for \\S+ from \\S+ port \\d+)"`,
 		Logic:    "5 or more failed SSH logins from one address, then a successful login from it, within 30 minutes"},
 	{SiemRule: SiemRule{ID: "SH-003", Title: "Root logged in over SSH", Severity: "medium", Tactic: "Initial Access", TechniqueID: "T1078.003", Technique: "Local Accounts",
@@ -274,6 +287,64 @@ var siemBuiltinRules = []SiemDetectionRule{
 		Benign:  "An application that keeps its own scripts in a folder with one of those names."},
 		Kind: siemThreshold, Source: "hosts", Window: 5, Threshold: 1, DefaultOn: true, pipeline: " |~ " + quote(webShellRequest),
 		Logic: "An answered (2xx) request for a script in an upload or picture folder, for a known web shell's name, or with a system command as a parameter"},
+	{SiemRule: SiemRule{ID: "SW-001", Title: "Password guessing on a Windows host", Severity: "medium", Tactic: "Credential Access", TechniqueID: "T1110", Technique: "Brute Force",
+		What:    "Twenty or more failed logins on one Windows host within 10 minutes.",
+		Why:     "Someone is trying passwords. Inside a private network that is rarely background noise: it is often an intruder moving on from another machine.",
+		Check:   []string{"Read the addresses and user names in the samples: one user from many addresses, or many users from one?", "Open the machine the attempts come from and read its signals."},
+		Contain: []string{"Block the addresses, and isolate the machine they belong to if it is one of yours.", "Allow Remote Desktop only through a gateway with a second factor."},
+		Benign:  "A service or scheduled task with an expired password."},
+		Kind: siemThreshold, Source: "windows", Window: 10, Threshold: 20, DefaultOn: true, pipeline: ` |= "event=login_failed"`,
+		Logic: "20 or more failed logins on one Windows host in 10 minutes (agent 0.24.0 or newer)"},
+	{SiemRule: SiemRule{ID: "SW-002", Title: "Remote Desktop login after repeated failures", Severity: "high", Tactic: "Credential Access", TechniqueID: "T1110.001", Technique: "Password Guessing",
+		What:    "An address that failed to log in to a Windows host five or more times then opened a Remote Desktop session there within 30 minutes.",
+		Why:     "A guessed password looks exactly like this.",
+		Check:   []string{"Ask the account's owner whether they logged in from that address.", "Read what the session did: new services, new accounts, antivirus switched off."},
+		Contain: []string{"Sign the session out, lock the account and change its password.", "Block the address."},
+		Benign:  "A person who mistyped their password several times."},
+		Kind: siemSequence, Source: "windows", Window: 5, Threshold: 5, lookback: 30 * time.Minute, DefaultOn: true, login: windowsLogins,
+		pipeline: ` |~ "^event=login(_failed)? "`,
+		Logic:    "5 or more failed logins from one address, then a Remote Desktop session from it, within 30 minutes (agent 0.24.0 or newer)"},
+	{SiemRule: SiemRule{ID: "SW-003", Title: "New account over Remote Desktop", Severity: "low", Tactic: "Lateral Movement", TechniqueID: "T1021.001", Technique: "Remote Desktop Protocol",
+		What:    "An account opened a Remote Desktop session on a host where it had not in the last 7 days.",
+		Why:     "Stolen credentials are often used on hosts their owner never touches.",
+		Check:   []string{"Ask the account's owner whether they logged in to this host."},
+		Contain: []string{"Sign the session out and lock the account if its owner did not log in."},
+		Benign:  "A new administrator, or someone covering for a colleague."},
+		Kind: siemNewValue, Source: "windows", Window: 10, Threshold: 1, DefaultOn: true, pipeline: ` |~ "^event=login "`, valuePattern: windowsUser,
+		Logic: "A Remote Desktop session of an account not seen on the host in the last 7 days (after 7 days of learning, agent 0.24.0 or newer)"},
+	{SiemRule: SiemRule{ID: "SW-004", Title: "Windows account created or made an administrator", Severity: "medium", Tactic: "Persistence", TechniqueID: "T1136", Technique: "Create Account",
+		What:    "An account was created on a Windows host or in its domain, or one was added to Administrators, Remote Desktop Users, or Domain, Schema or Enterprise Admins.",
+		Why:     "A new account, or more rights for an old one, is a way back in that survives password changes.",
+		Check:   []string{"Find who did it (the by field in the samples) and whether they meant to.", "On a domain controller, check the same account on every other host."},
+		Contain: []string{"Disable the account or take it out of the group if nobody owns the change.", "Treat the account that made the change as stolen."},
+		Benign:  "An administrator adding a colleague or a service account."},
+		Kind: siemThreshold, Source: "windows", Window: 5, Threshold: 1, DefaultOn: true, pipeline: ` |~ "^event=(account_created|admin_added) "`,
+		Logic: "An account created, or added to a group of administrators or Remote Desktop users (agent 0.24.0 or newer)"},
+	{SiemRule: SiemRule{ID: "SW-005", Title: "Windows service that runs a command", Severity: "high", Tactic: "Lateral Movement", TechniqueID: "T1569.002", Technique: "System Services: Service Execution",
+		What:    "A service was installed that starts a command line or PowerShell, or a program in a temporary or public folder, an administrative share or PsExec's place.",
+		Why:     "Tools that run commands on another machine, PsExec and its imitators, do it by installing such a service. Ransomware spreads this way.",
+		Check:   []string{"Read the path in the samples: what does the service start?", "Find the machine and account it came from: network logins on this host just before.", "Look for the same service on other hosts."},
+		Contain: []string{"Isolate the host, then stop and delete the service.", "Change the password of the administrator account that was used."},
+		Benign:  "An administrator using PsExec, or a deployment tool. Agree on which hosts may, and suppress those."},
+		Kind: siemThreshold, Source: "windows", Window: 5, Threshold: 1, DefaultOn: true,
+		pipeline: ` |= "event=service_installed" |~ ` + quote(`(?i)(%comspec%|\bcmd(\.exe)?\\*"? +/|powershell|\bpwsh\b|psexesvc|\\temp\\|\\tmp\\|\\users\\+public\\|\\perflogs\\|admin\$|\\\\127\.0\.0\.1)`),
+		Logic:    "A new service whose program is a command line, PowerShell or PsExec, or lies in a temporary folder, a public folder or an administrative share (agent 0.24.0 or newer)"},
+	{SiemRule: SiemRule{ID: "SW-006", Title: "Windows log cleared or antivirus switched off", Severity: "high", Tactic: "Defense Evasion", TechniqueID: "T1562.001", Technique: "Impair Defenses: Disable or Modify Tools",
+		What:    "The Security or System event log was cleared, or Microsoft Defender's real-time protection was switched off.",
+		Why:     "Nobody needs to do this in daily work. Intruders do it to hide what they did, and right before they encrypt files.",
+		Check:   []string{"Who was logged in to the host at that time?", "Read the host's other signals of the last hours: Artemis still has the lines that were cleared."},
+		Contain: []string{"Isolate the host from the network now, and keep it running for evidence.", "Switch protection back on, and lock it with tamper protection."},
+		Benign:  "Another antivirus product being installed, or a host being rebuilt."},
+		Kind: siemThreshold, Source: "windows", Window: 5, Threshold: 1, DefaultOn: true, pipeline: ` |~ "^event=(log_cleared|antivirus_off) "`,
+		Logic: "An event log cleared, or Defender's real-time protection off (agent 0.24.0 or newer)"},
+	{SiemRule: SiemRule{ID: "SW-007", Title: "Malware found on a Windows host", Severity: "high", Tactic: "Execution", TechniqueID: "T1204.002", Technique: "User Execution: Malicious File",
+		What:    "Microsoft Defender found malware on a host. The samples name the threat, the file and the program that touched it.",
+		Why:     "Defender may have stopped this file, but something brought it there, and the next one may not be known.",
+		Check:   []string{"Which program wrote or ran the file? A web server's (w3wp.exe) means a break-in through a web application.", "Did Defender remove it, or only report it?", "Look for the same file and threat on other hosts."},
+		Contain: []string{"Isolate the host until you know how the file arrived.", "Change the passwords of accounts used on it."},
+		Benign:  "A test file, or an administrator's tool that Defender treats as unwanted."},
+		Kind: siemThreshold, Source: "windows", Window: 5, Threshold: 1, DefaultOn: true, pipeline: ` |~ "^event=malware_found "`,
+		Logic: "A detection by Microsoft Defender (agent 0.24.0 or newer)"},
 	{SiemRule: SiemRule{ID: "SD-001", Title: "New database user active", Severity: "medium", Tactic: "Persistence", TechniqueID: "T1078", Technique: "Valid Accounts",
 		What:    "A database user that had no session on this server in the last 7 days is running queries.",
 		Why:     "A user created by an attacker, or credentials used from somewhere new, show up as a new name in the server's sessions.",

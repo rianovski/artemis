@@ -161,6 +161,7 @@ pub fn run() -> Result<(), String> {
             &cfg.state_dir,
             list("ARTEMIS_EVENT_CHANNELS", "Application,System"),
             env_or("ARTEMIS_EVENT_LEVEL", "3").parse().unwrap_or(3),
+            env_or("ARTEMIS_SECURITY_EVENTS", "on") != "off",
         )
     });
     let log_stats = Arc::new(Mutex::new(logs::Stats {

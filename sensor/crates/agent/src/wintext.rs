@@ -208,9 +208,182 @@ pub fn data_line(e: &Event) -> String {
     }
 }
 
+/// The channels whose security events are sent, whatever their level: a
+/// failed logon and a new service are "information" to Windows. Each has the
+/// XPath condition that picks them. Of the successful logons only Remote
+/// Desktop's (type 10) are read: a domain controller has thousands of others.
+pub const SECURITY_WATCHES: &[(&str, &str)] = &[
+    (
+        "Security",
+        "(System[EventID=1102 or EventID=4625 or EventID=4720 or EventID=4728 or EventID=4732 or EventID=4740 or EventID=4756] or (System[EventID=4624] and EventData[Data[@Name='LogonType']='10']))",
+    ),
+    ("System", "System[EventID=104 or EventID=7045]"),
+    (
+        "Microsoft-Windows-Windows Defender/Operational",
+        "System[EventID=1116 or EventID=5001]",
+    ),
+];
+
+/// The records of a watch after `last`.
+pub fn watch_query(condition: &str, last: u64) -> String {
+    format!("*[System[EventRecordID > {last}] and {condition}]")
+}
+
+/// Whether a group's SID stands for control over the machine or the domain:
+/// Administrators, Remote Desktop Users, and Domain, Schema and Enterprise
+/// Admins. Group names are translated, SIDs are not.
+fn admin_group(sid: &str) -> bool {
+    sid == "S-1-5-32-544"
+        || sid == "S-1-5-32-555"
+        || sid.starts_with("S-1-5-21-") && ["-512", "-518", "-519"].iter().any(|r| sid.ends_with(r))
+}
+
+/// A security event as one line with the same fields in every language, or
+/// None for one nobody needs (a computer's own account).
+pub fn security_line(e: &Event) -> Option<String> {
+    let get = |name: &str| {
+        e.data
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.as_str())
+            .filter(|v| !v.is_empty() && *v != "-")
+    };
+    let user = get("TargetUserName");
+    let ip = get("IpAddress").map(|v| v.strip_prefix("::ffff:").unwrap_or(v));
+    let by = get("SubjectUserName");
+    let (event, fields): (&str, Vec<(&str, Option<&str>)>) = match e.event_id {
+        4624 | 4625 => {
+            if user.is_none_or(|u| u.ends_with('$')) {
+                return None;
+            }
+            let event = if e.event_id == 4625 {
+                "login_failed"
+            } else {
+                "login"
+            };
+            let fields = vec![
+                ("user", user),
+                ("domain", get("TargetDomainName")),
+                ("ip", ip),
+                ("logon_type", get("LogonType")),
+                ("from_host", get("WorkstationName")),
+            ];
+            (event, fields)
+        }
+        4740 => ("account_locked", vec![("user", user)]),
+        4720 => ("account_created", vec![("user", user), ("by", by)]),
+        4728 | 4732 | 4756 => {
+            let event = if get("TargetSid").is_some_and(admin_group) {
+                "admin_added"
+            } else {
+                "group_member_added"
+            };
+            let member = get("MemberName").or(get("MemberSid"));
+            (event, vec![("member", member), ("group", user), ("by", by)])
+        }
+        7045 => (
+            "service_installed",
+            vec![
+                ("service", get("ServiceName")),
+                ("path", get("ImagePath")),
+                ("account", get("AccountName")),
+            ],
+        ),
+        104 | 1102 => ("log_cleared", vec![("log", get("Channel"))]),
+        1116 => (
+            "malware_found",
+            vec![
+                ("threat", get("Threat Name")),
+                ("file", get("Path")),
+                ("process", get("Process Name")),
+            ],
+        ),
+        5001 => ("antivirus_off", vec![]),
+        _ => return None,
+    };
+    let mut out = format!("event={event} event_id={}", e.event_id);
+    for (key, value) in fields {
+        if let Some(value) = value {
+            crate::iis::logfmt_pair(&mut out, key, value);
+        }
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn security_events_read_the_same_in_every_language() {
+        let line = |event_id, data: &[(&str, &str)]| {
+            security_line(&Event {
+                channel: "Security".into(),
+                record_id: 1,
+                provider: "Microsoft-Windows-Security-Auditing".into(),
+                event_id,
+                level: 0,
+                time_ns: 0,
+                data: data
+                    .iter()
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .collect(),
+            })
+        };
+        assert_eq!(
+            line(
+                4625,
+                &[
+                    ("SubjectUserName", "-"),
+                    ("TargetUserName", "sapadm"),
+                    ("TargetDomainName", "CORP"),
+                    ("LogonType", "3"),
+                    ("IpAddress", "::ffff:10.20.4.17"),
+                    ("WorkstationName", "-"),
+                ],
+            )
+            .as_deref(),
+            Some("event=login_failed event_id=4625 user=sapadm domain=CORP ip=10.20.4.17 logon_type=3")
+        );
+        assert_eq!(line(4625, &[("TargetUserName", "WEB01$")]), None);
+        let member = |sid| {
+            line(
+                4732,
+                &[
+                    ("MemberSid", "S-1-5-21-1-2-3-1105"),
+                    ("TargetUserName", "Administratoren"),
+                    ("TargetSid", sid),
+                    ("SubjectUserName", "rian"),
+                ],
+            )
+            .unwrap()
+        };
+        assert!(member("S-1-5-32-544").starts_with("event=admin_added event_id=4732 member=S-1-5-21-1-2-3-1105 group=Administratoren by=rian"));
+        assert!(member("S-1-5-21-1-2-3-512").starts_with("event=admin_added"));
+        assert!(member("S-1-5-21-1-2-3-1512").starts_with("event=group_member_added"));
+        assert_eq!(
+            line(
+                7045,
+                &[
+                    ("ServiceName", "PSEXESVC"),
+                    ("ImagePath", r"%SystemRoot%\PSEXESVC.exe"),
+                ],
+            )
+            .as_deref(),
+            Some(
+                r#"event=service_installed event_id=7045 service=PSEXESVC path="%SystemRoot%\\PSEXESVC.exe""#
+            )
+        );
+        assert_eq!(
+            line(1102, &[]).as_deref(),
+            Some("event=log_cleared event_id=1102")
+        );
+        assert_eq!(line(4688, &[]), None);
+        assert_eq!(
+            watch_query("System[EventID=7045]", 9),
+            "*[System[EventRecordID > 9] and System[EventID=7045]]"
+        );
+    }
 
     fn vars(name: &str) -> Option<String> {
         (name.eq_ignore_ascii_case("SystemDrive")).then(|| "C:".to_string())

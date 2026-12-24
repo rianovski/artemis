@@ -503,9 +503,9 @@ func (e *siemEngine) learn(ctx context.Context, r *SiemDetectionRule, scope siem
 	return out, nil
 }
 
-// --- Sequence: SSH login after repeated failures ---
+// --- Sequence: a login after repeated failures ---
 
-type sshEvent struct {
+type loginEvent struct {
 	at       time.Time
 	ok       bool
 	ip, user string
@@ -525,24 +525,22 @@ func (e *siemEngine) loginAfterFailures(ctx context.Context, r *SiemDetectionRul
 	if err != nil {
 		return nil, err
 	}
-	byFrom := map[string][]sshEvent{}
+	byFrom := map[string][]loginEvent{}
 	for _, l := range linesOf(streams, 0) {
 		t, ok := src.targetOf(l.Labels)
 		if !ok {
 			continue
 		}
-		ev := sshEvent{at: l.Time, line: l, target: t}
-		if m := sshSuccess.FindStringSubmatch(l.Line); m != nil {
-			ev.ok, ev.user, ev.ip = true, m[2], m[3]
-		} else if sshFailure.MatchString(l.Line) {
-			if m := sshFrom.FindStringSubmatch(l.Line); m != nil {
-				ev.ip = m[1]
-			}
-			if m := sshUser.FindStringSubmatch(l.Line); m != nil {
-				ev.user = m[1]
-			}
-		} else {
+		ev := loginEvent{at: l.Time, line: l, target: t}
+		ev.ok = r.login.ok.MatchString(l.Line)
+		if !ev.ok && !r.login.failed.MatchString(l.Line) {
 			continue
+		}
+		if m := r.login.from.FindStringSubmatch(l.Line); m != nil {
+			ev.ip = m[1]
+		}
+		if m := r.login.user.FindStringSubmatch(l.Line); m != nil {
+			ev.user = m[1]
 		}
 		if ev.ip == "" {
 			continue

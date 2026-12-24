@@ -2,6 +2,10 @@
 //! from the last record sent (kept with the log positions), at the chosen
 //! level and above. The message is formatted from the publisher's own text;
 //! when that fails the event's data values are sent instead.
+//!
+//! Security events (`wintext::SECURITY_WATCHES`) are read beside them at any
+//! level and sent as `event=…` lines with fixed fields, for the detection
+//! rules of Artemis Insight.
 
 use super::{from_wide_buf, wide};
 use crate::logs::EventEntry;
@@ -26,41 +30,66 @@ impl Drop for Handle {
     }
 }
 
+/// What is read of a channel, and the name its position is kept under.
+struct Watch {
+    channel: String,
+    position: String,
+    /// The XPath condition of a security watch; else levels up to `level`.
+    condition: Option<&'static str>,
+}
+
 /// Starts the reader; `level` is the highest level sent (3 = warning).
+/// `security` adds the security events.
 pub fn start(
     state_dir: &std::path::Path,
     channels: Vec<String>,
     level: u8,
+    security: bool,
 ) -> Receiver<EventEntry> {
     let (tx, rx) = sync_channel(10_000);
     let mut positions = crate::logs::event_positions(state_dir);
+    let mut watches: Vec<Watch> = channels
+        .into_iter()
+        .map(|c| Watch {
+            position: c.clone(),
+            channel: c,
+            condition: None,
+        })
+        .collect();
+    if security {
+        watches.extend(wintext::SECURITY_WATCHES.iter().map(|(c, q)| Watch {
+            channel: c.to_string(),
+            position: format!("{c}#security"),
+            condition: Some(q),
+        }));
+    }
     let spawned = std::thread::Builder::new()
         .name("eventlog".into())
         .spawn(move || {
             let mut publishers: HashMap<String, Handle> = HashMap::new();
             let mut warned: HashMap<String, bool> = HashMap::new();
             loop {
-                for channel in &channels {
-                    let last = match positions.get(channel) {
+                for watch in &watches {
+                    let last = match positions.get(&watch.position) {
                         Some(n) => *n,
                         None => {
                             // First run: start at the newest record.
-                            let newest = newest_record(channel).unwrap_or(0);
-                            positions.insert(channel.clone(), newest);
+                            let newest = newest_record(&watch.channel).unwrap_or(0);
+                            positions.insert(watch.position.clone(), newest);
                             newest
                         }
                     };
-                    match read(channel, last, level, &tx, &mut publishers) {
+                    match read(watch, last, level, &tx, &mut publishers) {
                         Ok(Some(n)) => {
-                            positions.insert(channel.clone(), n);
-                            warned.remove(channel);
+                            positions.insert(watch.position.clone(), n);
+                            warned.remove(&watch.position);
                         }
                         Ok(None) => {}
                         Err(e) => {
-                            if !warned.insert(channel.clone(), true).unwrap_or(false) {
+                            if !warned.insert(watch.position.clone(), true).unwrap_or(false) {
                                 crate::log::warn(
                                     "reading the event log failed",
-                                    &[("channel", channel), ("err", &e)],
+                                    &[("channel", &watch.position), ("err", &e)],
                                 );
                             }
                         }
@@ -200,17 +229,21 @@ fn format_message(
 
 /// Sends the records after `last`; returns the newest record read.
 fn read(
-    channel: &str,
+    watch: &Watch,
     last: u64,
     level: u8,
     tx: &SyncSender<EventEntry>,
     publishers: &mut HashMap<String, Handle>,
 ) -> Result<Option<u64>, String> {
+    let channel = watch.channel.as_str();
     let levels: Vec<String> = (1..=level.max(1)).map(|l| format!("Level={l}")).collect();
-    let xpath = format!(
-        "*[System[({}) and EventRecordID > {last}]]",
-        levels.join(" or ")
-    );
+    let xpath = match watch.condition {
+        Some(condition) => wintext::watch_query(condition, last),
+        None => format!(
+            "*[System[({}) and EventRecordID > {last}]]",
+            levels.join(" or ")
+        ),
+    };
     let results = query(channel, &xpath, EvtQueryForwardDirection)?;
     let mut newest = None;
     loop {
@@ -223,10 +256,17 @@ fn read(
                 continue;
             };
             newest = Some(e.record_id);
-            let mut message = format_message(publishers, &e.provider, &event)
-                .map(|m| m.trim().replace("\r\n", "\n"))
-                .filter(|m| !m.is_empty())
-                .unwrap_or_else(|| wintext::data_line(&e));
+            let mut message = if watch.condition.is_some() {
+                let Some(line) = wintext::security_line(&e) else {
+                    continue;
+                };
+                line
+            } else {
+                format_message(publishers, &e.provider, &event)
+                    .map(|m| m.trim().replace("\r\n", "\n"))
+                    .filter(|m| !m.is_empty())
+                    .unwrap_or_else(|| wintext::data_line(&e))
+            };
             if message.len() > MAX_MESSAGE {
                 let mut cut = MAX_MESSAGE;
                 while !message.is_char_boundary(cut) {
@@ -241,6 +281,7 @@ fn read(
                     e.channel.clone()
                 },
                 record_id: e.record_id,
+                position: watch.position.clone(),
                 provider: e.provider.clone(),
                 level: wintext::level_name(e.level),
                 event_id: e.event_id,
