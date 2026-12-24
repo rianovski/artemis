@@ -1572,6 +1572,10 @@ type RUM struct {
 	Systems    []NameCount   `json:"systems"`
 	// FailedTotal counts every failed request in the range; Failed lists the latest 50.
 	FailedTotal float64 `json:"failed_total"`
+	// Problems groups the same error or failing request (rum_problems.go),
+	// from the lines since ProblemsSince.
+	Problems      []RumProblem `json:"problems"`
+	ProblemsSince time.Time    `json:"problems_since"`
 	// Pending names the parts still being read: apps, exceptions, failed,
 	// pages, sessions, vitals.
 	Pending []string `json:"pending,omitempty"`
@@ -1755,12 +1759,12 @@ func (s *Service) rumRead(ctx context.Context, w Workspace, r Range) (*RUM, erro
 			return func() { apps = got }, err
 		}),
 		part("exceptions", func() (func(), error) {
-			got, err := s.lt.LokiStreams(ctx, base+` | kind="exception"`, start, end, 50)
+			got, err := s.lt.LokiStreams(ctx, base+` | kind="exception"`, start, end, rumProblemLines)
 			return func() { exceptions = got }, err
 		}),
 		part("failed", func() (func(), error) {
 			// Any request the browser saw fail (fetch, XHR, a document), as the explorer counts them.
-			got, err := s.lt.LokiStreams(ctx, base+` | kind="event" | logfmt | event_data_http_response_status_code >= 400 or event_data_responseStatus >= 400`, start, end, 50)
+			got, err := s.lt.LokiStreams(ctx, base+` | kind="event" | logfmt | event_data_http_response_status_code >= 400 or event_data_responseStatus >= 400`, start, end, rumProblemLines)
 			return func() { fail = got }, err
 		}),
 	}
@@ -1904,6 +1908,8 @@ func (s *Service) rumFrom(w Workspace, r Range, end time.Time, in rumReads) *RUM
 	}
 	for _, list := range []*[]RumEvent{&out.Exceptions, &out.Failed} {
 		sort.SliceStable(*list, func(i, j int) bool { return (*list)[i].Time.After((*list)[j].Time) })
+		*list = (*list)[:min(len(*list), rumEventsListed)]
 	}
+	out.Problems, out.ProblemsSince = rumProblems(in.exceptions, in.fail, end.Add(-r.Duration), end)
 	return out
 }

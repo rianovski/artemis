@@ -16,6 +16,7 @@ import type {
 import { Stat, TimeChart, ms, usePageData, LoadError } from "./observabilityShared.tsx";
 import { RumSetup } from "./ObservabilitySetupGuide.tsx";
 import { GlobeMark } from "./mobileBrand.tsx";
+import { RumProblems } from "./ObservabilityRumProblems.tsx";
 import { BrowserLogo, SystemLogo } from "./webBrand.tsx";
 import { VITAL_SCALES, vitalPosition } from "../domain/webVitals.ts";
 import { EntityLink } from "./observabilityEntity.tsx";
@@ -143,13 +144,14 @@ function VitalMeter({ vital }: { vital: ObsVital }) {
 }
 
 function RumTable({ title, hint, rows, total, onTrace }: { title: string; hint: string; rows: ObsRumEvent[]; total?: number; onTrace: (id: string) => void }) {
+  const [all, setAll] = useState(false);
   const cut = total !== undefined && total > rows.length;
   return <div className="obs-section">
     <div className="ui-analytics-section-heading"><div><h3>{title}{cut && <small className="muted"> · latest {rows.length} of {Math.round(total).toLocaleString("en-GB")}</small>}</h3><p className="muted">{hint}</p></div></div>
     {!rows.length ? <p className="muted obs-empty">None in this range.</p> : <div className="table-wrap ui-analytics-table-shell">
       <table className="ui-analytics-table obs-table obs-rum-events">
         <thead><tr><th>Time</th><th>Application</th><th>Event</th><th>Page</th><th>Session</th><th>Trace</th></tr></thead>
-        <tbody>{rows.map((row, index) => <tr key={`${row.time}-${index}`}>
+        <tbody>{(all ? rows : rows.slice(0, 10)).map((row, index) => <tr key={`${row.time}-${index}`}>
           <td className="obs-nowrap">{clock(row.time)}</td>
           <td>{row.app}{(row.browser || row.os) && <span className="obs-web-agent">{row.browser && <span title={row.browser}><BrowserLogo name={row.browser} size={13} /></span>}{row.os && <span title={row.os}><SystemLogo name={row.os} size={13} /></span>}</span>}</td>
           <td className="obs-rum-event"><code title={row.message || undefined}>{row.message || "-"}</code>{row.status && !(row.message ?? "").includes(String(row.status)) ? <span className={`obs-web-status${row.status >= 500 ? " is-bad" : " is-warn"}`}>{row.status}</span> : null}</td>
@@ -159,6 +161,7 @@ function RumTable({ title, hint, rows, total, onTrace }: { title: string; hint: 
         </tr>)}</tbody>
       </table>
     </div>}
+    {rows.length > 10 && <button type="button" className="btn btn-secondary obs-more" onClick={() => setAll(!all)}>{all ? "Show less" : `Show all ${rows.length}`}</button>}
   </div>;
 }
 
@@ -216,6 +219,7 @@ export function RumTab({ api, workspace, range, tick, onTrace, onExplorer }: Tab
       <Stat label="JavaScript errors" value={Math.round(errors).toLocaleString("en-GB")} note={span} state={errors ? "warn" : undefined} />
       {reading("failed") ? <Stat label="Failed requests" value="…" note={still} /> : <Stat label="Failed requests" value={Math.round(failedTotal).toLocaleString("en-GB")} note={data.failed_total === undefined ? "max. 50 latest" : "fetch, XHR and documents, 4xx/5xx"} state={failedTotal ? "warn" : undefined} />}
     </div>
+    {!reading("failed") && !reading("exceptions") && <RumProblems data={data} visitors={sessions} total={errors + failedTotal} onTrace={onTrace} />}
     {data.vitals.length > 0 && <section className="obs-web-vitals" aria-label="Web Vitals at p75">
       <h3>Web Vitals <small className="muted">75th percentile · empty when browsers sent none in this range</small></h3>
       {reading("vitals") ? <Skeleton lines={3} label="Loading Web Vitals" /> : <div className="obs-web-vital-grid">{data.vitals.map((vital) => <VitalMeter key={vital.name} vital={vital} />)}</div>}

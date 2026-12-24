@@ -4549,3 +4549,23 @@ button.obs-metric-tile:hover, button.obs-metric-tile:focus-visible { filter: sat
 @container (max-width: 54px) { .obs-host-shares-bar span { display: none; } }
 @media (max-width: 640px) { .obs-host-shares-rows > div { grid-template-columns: 1fr auto; gap: 4px 12px; } .obs-host-shares-track { grid-column: 1 / -1; grid-row: 2; } }
 @media (prefers-reduced-motion: reduce) { .obs-host-shares-bar { animation: none; transition: none; } }
+
+/* Web Apps: what breaks for visitors. */
+.obs-rum-problems { padding: 14px 16px; }
+.obs-rum-problems ol { list-style: none; margin: 4px 0 0; padding: 0; }
+.obs-rum-problems li { display: grid; grid-template-columns: 32px minmax(0, 1fr) 110px 130px 150px; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--border-subtle, color-mix(in srgb, var(--text-secondary) 16%, transparent)); --tone: var(--amber-500); }
+.obs-rum-problems li:first-child { border-top: 0; }
+.obs-rum-problems li.is-bad { --tone: var(--red-500); }
+.obs-rum-problem-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: var(--tone); background: color-mix(in srgb, var(--tone) 13%, transparent); }
+.obs-rum-problem-what code { overflow-wrap: anywhere; font-weight: 600; }
+.obs-rum-problem-what small { display: block; margin-top: 3px; }
+.obs-rum-problem-bar { display: block; height: 4px; margin-top: 7px; border-radius: 2px; background: color-mix(in srgb, var(--text-secondary) 9%, transparent); }
+.obs-rum-problem-bar i { display: block; height: 100%; border-radius: 2px; background: var(--tone); transform-origin: left; animation: obs-tag-in .6s cubic-bezier(.2, .8, .3, 1) both; }
+.obs-rum-problems .obs-spark > span { background: var(--tone); }
+.obs-rum-problem-count { text-align: right; font-variant-numeric: tabular-nums; }
+.obs-rum-problem-count strong, .obs-rum-problem-count small { display: block; }
+.obs-rum-problem-open { display: flex; justify-content: flex-end; gap: 6px; }
+.obs-rum-problems-note { margin: 8px 0 0; font-size: var(--text-sm); }
+@media (max-width: 900px) { .obs-rum-problems li { grid-template-columns: 32px minmax(0, 1fr) auto; } .obs-rum-problems li .obs-spark { grid-column: 2; } .obs-rum-problem-count { grid-column: 3; grid-row: 1; } .obs-rum-problem-open { grid-column: 3; } }
+@media (max-width: 640px) { .obs-rum-problems li { grid-template-columns: 32px minmax(0, 1fr); gap: 8px 12px; } .obs-rum-problems li > :nth-child(n + 3) { grid-column: 2; grid-row: auto; text-align: left; justify-content: flex-start; } }
+@media (prefers-reduced-motion: reduce) { .obs-rum-problem-bar i { animation: none; } }
