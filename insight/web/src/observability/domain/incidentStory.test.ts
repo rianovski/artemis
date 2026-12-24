@@ -60,6 +60,6 @@ assert.match(report, /arif noted: Rolled back/);
 assert.match(report, /Calls time out\.\n\nOne order in twelve\./);
 
 // Marks a minute apart are one in the worst tone; one half an hour later stands alone.
-const near = incidentStory(incident, w, [event(-40, "k8s", "warning", "a"), event(-39, "k8s", "critical", "b"), event(-10, "k8s", "warning", "c")], []).filter((s) => s.lane === "trouble");
+const near = incidentStory(incident, w, [event(-40, "k8s", "warn", "a"), event(-39, "k8s", "bad", "b"), event(-10, "k8s", "warn", "c")], []).filter((s) => s.lane === "trouble");
 assert.deepEqual(storyMarks(near, w).map((m) => m.map((s) => s.title)), [["a", "b"], ["c"]]);
 assert.equal(worstTone(storyMarks(near, w)[0]!), "bad");
