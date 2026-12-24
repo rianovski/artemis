@@ -27,10 +27,10 @@ interface TabProps { api: ObservabilityApi; workspace: ObsWorkspace; range: stri
 function compact(value: number | null | undefined): string {
   if (value === null || value === undefined) return "N/A";
   const abs = Math.abs(value);
-  if (abs >= 1e9) return `${(value / 1e9).toFixed(2)}G`;
-  if (abs >= 1e6) return `${(value / 1e6).toFixed(2)}M`;
-  if (abs >= 1e3) return `${(value / 1e3).toFixed(1)}K`;
-  if (abs >= 1 || abs === 0) return value.toFixed(2);
+  if (abs >= 1e9) return `${Number((value / 1e9).toFixed(2))}G`;
+  if (abs >= 1e6) return `${Number((value / 1e6).toFixed(2))}M`;
+  if (abs >= 1e3) return `${Number((value / 1e3).toFixed(1))}K`;
+  if (abs >= 1 || abs === 0) return String(Number(value.toFixed(abs >= 100 ? 0 : abs >= 10 ? 1 : 2)));
   return value.toPrecision(3);
 }
 

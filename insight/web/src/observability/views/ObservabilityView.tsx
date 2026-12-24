@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
+import { rate as perSecond } from "../domain/rate.ts";
 import { Icon } from "../components/Icon.tsx";
 import type { TeamDto } from "../api/roster.ts";
 import {
@@ -646,7 +647,7 @@ function OverviewTab({ api, workspace, range, tick, onOpen, onTab }: { api: Obse
     </div>
     {/* Charts only when there is something to draw: an empty chart beside a full table reads as a contradiction. */}
     {(traffic.length > 0 || errors.length > 0) && <div className="obs-chart-grid">
-      <TimeChart title="Requests/s per service" series={traffic} rangeKey={data.range} format={(value) => value.toFixed(2)} />
+      <TimeChart title="Requests/s per service" series={traffic} rangeKey={data.range} format={perSecond} />
       <TimeChart title="Error rate per service" series={errors} rangeKey={data.range} format={(value) => `${value.toFixed(1)}%`} />
     </div>}
   </div>;

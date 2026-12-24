@@ -44,11 +44,15 @@ export interface Correlation {
   alerts: TimelineEvent[];
   /** What the logs lane counts: error lines when the volume is split by level, else every line. */
   logsLabel: "error log lines" | "log lines";
-  /** First alert of a critical or warning issue. */
+  /** First alert of a critical or warning issue of the story, one that began in the window when there is one. */
   firstAlert: TimelineEvent | null;
   /** First bucket where errors climb clear of their own baseline. */
   errorOnset: number | null;
-  /** The release shipped last before the trouble started, within SUSPECT_WINDOW. */
+  /** When the trouble started: the first alert or the error climb, whichever came first. */
+  began: number | null;
+  /** The trouble was already there when the window opened, so `began` is only the window's start. */
+  before: boolean;
+  /** The release shipped last before the trouble started, within SUSPECT_WINDOW; one of the story's services goes first. */
   suspect: { deploy: TimelineEvent; lead: number; start: number } | null;
 }
 
@@ -69,12 +73,20 @@ export function onset(values: number[]): number | null {
   return null;
 }
 
+/** Whether an issue on `entity` or a release called `name` is about one of these services; a pod counts as its workload's. */
+function about(names: ReadonlyArray<string> | undefined, name: string | undefined): boolean {
+  const n = (name ?? "").toLowerCase();
+  return Boolean(n) && (names ?? []).some((s) => { const own = s.toLowerCase(); return own !== "" && (n === own || n.startsWith(`${own}-`) || n.startsWith(`${own} `)); });
+}
+
 export function correlate(input: {
   from: number; to: number;
   releases: ChangeLike[]; issues: IssueLike[];
   errors?: ErrorGroupLike[] | null; logVolume?: SeriesLike[] | null;
   /** Only this service's errors and alerts (a node picked on the map). */
   focus?: { name: string; namespace?: string } | null;
+  /** The services the trouble runs through (storyOf). An alert or release elsewhere starts the story only when none of these has one. */
+  story?: ReadonlyArray<string>;
 }): Correlation {
   const { from, to, focus } = input;
   const step = bucketStep(from, to);
@@ -105,26 +117,37 @@ export function correlate(input: {
   for (const i of issues) for (const c of i.changes) if (c.kind === "deploy") addDeploy(c, i.entity.name);
 
   const alerts: TimelineEvent[] = [];
+  const old = new Set<TimelineEvent>();
   for (const i of issues) {
     const t = i.since ? sec(i.since) : NaN;
-    if (Number.isFinite(t)) alerts.push({ t: Math.max(t, from), title: i.title, severity: i.severity, who: i.entity.name });
+    if (!Number.isFinite(t)) continue;
+    const alert = { t: Math.max(t, from), title: i.title, severity: i.severity, who: i.entity.name };
+    if (t < from) old.add(alert);
+    alerts.push(alert);
   }
   alerts.sort((a, b) => a.t - b.t);
   const deployList = [...deploys.values()].sort((a, b) => a.t - b.t);
 
   const rank = { critical: 0, warning: 1, info: 2 };
-  const firstAlert = alerts.filter((a) => a.severity !== "info").sort((a, b) => a.t - b.t || rank[a.severity!] - rank[b.severity!])[0] ?? null;
   const at = onset(buckets.map((b) => b.errors));
   const errorOnset = at === null || at === 0 ? null : buckets[at].t;
+  // A pod that has been restarting for days is on every page. It is not when
+  // today's errors began, unless nothing else says when they did.
+  const real = alerts.filter((a) => a.severity !== "info").sort((a, b) => a.t - b.t || rank[a.severity!] - rank[b.severity!]);
+  const ours = real.filter((a) => about(input.story, a.who));
+  const pool = ours.length ? ours : real;
+  const firstAlert = pool.find((a) => !old.has(a)) ?? (errorOnset === null ? pool[0] : undefined) ?? null;
+  const before = firstAlert !== null && old.has(firstAlert);
   const trouble = [firstAlert?.t, errorOnset].filter((t): t is number => t != null);
   const begin = trouble.length ? Math.min(...trouble) : null;
   let suspect: Correlation["suspect"] = null;
   if (begin !== null) {
     // The error bucket that marks the onset can start just before the release inside it.
-    const deploy = [...deployList].reverse().find((d) => d.t <= begin + step && begin - d.t <= SUSPECT_WINDOW);
+    const near = [...deployList].reverse().filter((d) => d.t <= begin + step && begin - d.t <= SUSPECT_WINDOW);
+    const deploy = near.find((d) => about(input.story, d.who) || about(input.story, d.title)) ?? near[0];
     if (deploy) suspect = { deploy, lead: Math.max(0, begin - deploy.t), start: begin };
   }
-  return { from, to, step, buckets, deploys: deployList, alerts, logsLabel: byLevel.length ? "error log lines" : "log lines", firstAlert, errorOnset, suspect };
+  return { from, to, step, buckets, deploys: deployList, alerts, logsLabel: byLevel.length ? "error log lines" : "log lines", firstAlert, errorOnset, began: begin, before, suspect };
 }
 
 // ------------------------------------------------------------------- graph
@@ -219,8 +242,12 @@ export function rootCauseGraph(map: { nodes: MapNodeLike[]; edges: MapEdgeLike[]
   for (const id of busy) { if (chosen.size >= limit + 2) break; chosen.add(id); }
 
   const role = (id: string): NodeRole => id === rootId ? "root" : symptoms.has(id) ? "symptom" : suspects.has(id) ? "failing" : "neighbor";
+  // A failing dependency has no error group of its own either: what its
+  // failing callers log about it is the evidence, the worst of them first.
+  const callerOf = (id: string) => edges.filter((e) => e.target === id && failing.has(e.source) && (e.error_pct ?? 0) >= FAILING_EDGE && info.get(e.source)!.diagnosis?.side === "a dependency")
+    .sort((a, b) => (b.error_pct ?? 0) - (a.error_pct ?? 0))[0]?.source;
   const blame = (id: string): CauseNode["blamedBy"] => {
-    const by = blamed.get(id);
+    const by = blamed.get(id) ?? (id === rootId && !info.get(id)!.diagnosis ? callerOf(id) : undefined);
     if (!by) return undefined;
     const e = edges.find((x) => x.source === by && x.target === id);
     return { name: byId.get(by)!.name, error_pct: e?.error_pct ?? null, diagnosis: info.get(by)?.diagnosis };
@@ -230,6 +257,13 @@ export function rootCauseGraph(map: { nodes: MapNodeLike[]; edges: MapEdgeLike[]
     .map((e) => ({ ...e, failing: (e.error_pct ?? 0) >= FAILING_EDGE || (suspects.has(e.source) && suspects.has(e.target)) }));
   const root = nodes.find((n) => n.role === "root") ?? null;
   return { nodes, edges: nodeEdges, root, reason: root ? reasonFor(root, blamed.get(rootId) ? byId.get(blamed.get(rootId)!) : undefined, symptoms.size, nodeEdges) : "", hidden };
+}
+
+/** The services the trouble runs through: where it most likely starts, who reacts to it, and who points at it. */
+export function storyOf(graph: CauseGraph | null): string[] {
+  if (!graph?.root) return [];
+  const names = graph.nodes.filter((n) => n.role === "root" || n.role === "symptom").map((n) => n.name);
+  return [...new Set([...names, ...(graph.root.blamedBy ? [graph.root.blamedBy.name] : [])])];
 }
 
 function reasonFor(root: CauseNode, blamer: MapNodeLike | undefined, symptoms: number, edges: CauseEdge[]): string {

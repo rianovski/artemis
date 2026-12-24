@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { explainEvent } from "../domain/observabilityExplain.ts";
+import { rate as perSecond } from "../domain/rate.ts";
 import { ExplainCard } from "./observabilityErrorParts.tsx";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObservabilityApi, ObsContainerDetail, ObsEvent, ObsLogs, ObsNetwork, ObsNetworkFlows, ObsPodDetail, ObsSecurityWorkload, ObsTraces, ObsWorkspace } from "../api/observability.ts";
@@ -188,16 +189,16 @@ function PodNetwork({ api, workspace, range, pod, namespace, data }: Props & { d
   };
   return <>
     <div className="card-grid obs-stats">
-      <Stat label="HTTP served" value={http?.http_rps == null ? "-" : `${http.http_rps.toFixed(2)}/s`} note={http?.http_mean_ms == null ? "no HTTP seen" : `mean ${ms(http.http_mean_ms)}`} />
+      <Stat label="HTTP served" value={http?.http_rps == null ? "-" : `${perSecond(http.http_rps)}/s`} note={http?.http_mean_ms == null ? "no HTTP seen" : `mean ${ms(http.http_mean_ms)}`} />
       <Stat label="HTTP errors" value={http?.http_error_pct == null ? "-" : pct(http.http_error_pct)} state={(http?.http_error_pct ?? 0) > 5 ? "bad" : undefined} />
       <Stat label="Received" value={rate(http?.rx_bytes_per_sec ?? null)} note={data.host_network ? "node's traffic (host network)" : undefined} />
       <Stat label="Sent" value={rate(http?.tx_bytes_per_sec ?? null)} />
     </div>
     {data.dns && <div className="card-grid obs-stats">
-      <Stat label="DNS queries" value={data.dns.requests_per_sec == null ? "-" : `${data.dns.requests_per_sec.toFixed(2)}/s`} note={data.dns.mean_latency_ms == null ? undefined : `mean ${data.dns.mean_latency_ms < 1 ? `${data.dns.mean_latency_ms.toFixed(2)} ms` : ms(data.dns.mean_latency_ms)}`} />
+      <Stat label="DNS queries" value={data.dns.requests_per_sec == null ? "-" : `${perSecond(data.dns.requests_per_sec)}/s`} note={data.dns.mean_latency_ms == null ? undefined : `mean ${data.dns.mean_latency_ms < 1 ? `${data.dns.mean_latency_ms.toFixed(2)} ms` : ms(data.dns.mean_latency_ms)}`} />
       <Stat label="DNS failures" value={data.dns.error_pct == null ? "-" : pct(data.dns.error_pct)} note="SERVFAIL, REFUSED, FORMERR, NOTIMP" state={(data.dns.error_pct ?? 0) >= 5 ? "bad" : undefined} />
       <Stat label="DNS not found" value={data.dns.nxdomain_pct == null ? "-" : pct(data.dns.nxdomain_pct)} note="NXDOMAIN, often a search-domain artefact" />
-      <Stat label="DNS no answer" value={data.dns.timeouts_per_sec == null ? "-" : `${data.dns.timeouts_per_sec.toFixed(2)}/s`} state={(data.dns.timeouts_per_sec ?? 0) > 0 ? "warn" : undefined} />
+      <Stat label="DNS no answer" value={data.dns.timeouts_per_sec == null ? "-" : `${perSecond(data.dns.timeouts_per_sec)}/s`} state={(data.dns.timeouts_per_sec ?? 0) > 0 ? "warn" : undefined} />
     </div>}
     <section className="obs-section"><h4>Who it talks to ({mine.length})</h4>
       {!flows.data ? <Skeleton lines={3} /> : !flows.data.available ? <EmptyState kind="not-collected" what="Connection flows need the flows exporter running next to the agent in this cluster." /> : !mine.length

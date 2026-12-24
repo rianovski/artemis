@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObsBlockingSession, ObsDatabaseInstance, ObservabilityApi, ObsStatement, ObsWorkspace } from "../api/observability.ts";
+import { rate } from "../domain/rate.ts";
 import { Stat, TimeChart, bytes, fixed, ms, pct, usePageData, LoadError } from "./observabilityShared.tsx";
 import { rangeText } from "../domain/observabilityQuery.ts";
 import { formatSql } from "../domain/observabilitySql.ts";
@@ -132,7 +133,7 @@ export function DatabaseInstanceView({ api, workspace, range, tick = 0, instance
             <td className="num">{t.live_rows === null ? "-" : Math.round(t.live_rows).toLocaleString("en-GB")}</td>
             {vacuum && <><td className={`num${(t.dead_pct ?? 0) > 20 ? " is-warn" : ""}`}>{t.dead_rows === null ? "-" : Math.round(t.dead_rows).toLocaleString("en-GB")} <small className="muted">{pct(t.dead_pct)}</small></td>
             <td>{ago(vacuumed, now)}</td>
-            <td className={`num${seqHeavy ? " is-warn" : ""}`} title={seqHeavy ? "Mostly sequential scans on a large table: a missing index?" : undefined}>{fixed(t.seq_scans_per_sec, 2)} / {fixed(t.idx_scans_per_sec, 2)}</td></>}
+            <td className={`num${seqHeavy ? " is-warn" : ""}`} title={seqHeavy ? "Mostly sequential scans on a large table: a missing index?" : undefined}>{rate(t.seq_scans_per_sec)} / {rate(t.idx_scans_per_sec)}</td></>}
           </tr>;
         })}</tbody>
       </table></div>}

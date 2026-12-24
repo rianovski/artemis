@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObservabilityApi, ObsPlanNode, ObsQueryDetail, ObsQueryMatch, ObsQueryMetric, ObsQueryMetrics, ObsStatement, ObsWorkspace } from "../api/observability.ts";
+import { rate } from "../domain/rate.ts";
 import { EmptyState, Sparkline, Stat, TimeChart, fixed, ms, pct, usePageData, LoadError } from "./observabilityShared.tsx";
 import { FacetPanel, QueryBar, SidePanel, type Facet } from "./observabilityKit.tsx";
 import { formatQuery, matchesQuery, parseQuery } from "../domain/observabilityQuery.ts";
@@ -78,11 +79,11 @@ function PlanSection({ data }: { data: ObsQueryDetail }) {
 
 /** Datadog's per-query charts, from pg_stat_statements (MySQL: statement digests, SQL Server: query statistics). */
 const QUERY_CHARTS: Array<[string, string, (v: number) => string]> = [
-  ["calls_per_sec", "Calls/s", (v) => v.toFixed(2)],
+  ["calls_per_sec", "Calls/s", rate],
   ["mean_ms", "Average latency", (v) => ms(v)],
-  ["time_ms_per_sec", "Time busy (ms/s)", (v) => v.toFixed(1)],
+  ["time_ms_per_sec", "Time busy (ms/s)", rate],
   ["rows_per_call", "Rows per call", (v) => (v < 10 ? v.toFixed(2) : v.toFixed(1))],
-  ["block_read_ms_per_sec", "Disk read time (ms/s)", (v) => v.toFixed(2)],
+  ["block_read_ms_per_sec", "Disk read time (ms/s)", rate],
 ];
 
 export function QueryPanel({ api, workspace, range, statement, onClose }: { api: ObservabilityApi; workspace: ObsWorkspace; range: string; statement: ObsStatement; onClose: () => void }) {
@@ -99,7 +100,7 @@ export function QueryPanel({ api, workspace, range, statement, onClose }: { api:
       <div className="card-grid obs-stats">
         <Stat label="Time share" value={pct(statement.time_share_pct)} />
         <Stat label="Average" value={ms(statement.mean_ms)} />
-        <Stat label="Calls/s" value={fixed(statement.calls_per_sec, 3)} />
+        <Stat label="Calls/s" value={rate(statement.calls_per_sec)} />
         <Stat label="Sample p50 / p95" value={`${ms(p(0.5))} / ${ms(p(0.95))}`} note={`${durations.length} samples`} />
       </div>
       {error ? <LoadError message={error} /> : !data ? <Skeleton lines={6} /> : <>
@@ -153,7 +154,7 @@ export function QueryMatchLink({ api, workspace, traceId, spanId }: { api: Obser
     <small className="muted">{data.traced ? "Database Monitoring · seen by the database for this span" : data.exact ? "Database Monitoring" : `Database Monitoring, by operation and table (${data.queries.length} candidate${data.queries.length === 1 ? "" : "s"})`}{data.project && <> · monitored in project <strong>{data.project}</strong></>}</small>
     <ul>{data.queries.map((q) => <li key={`${q.instance}/${q.database}/${q.query_id}`}>
       <button type="button" className="obs-link obs-clip" title={q.text} onClick={() => setOpen(q)}><code>{q.text ? q.text.replace(/\s+/g, " ").trim() : `#${q.query_id}`}</code></button>
-      <small className="muted">{q.instance} · {q.database} · {ms(q.mean_ms)} average · {fixed(q.calls_per_sec, 2)} calls/s</small>
+      <small className="muted">{q.instance} · {q.database} · {ms(q.mean_ms)} average · {rate(q.calls_per_sec)} calls/s</small>
     </li>)}</ul>
     {open && (data.project
       // Another project's query: its services and traces do not open from this one, so they are not links.
@@ -226,9 +227,9 @@ export function QueryMetricsTab({ api, workspace, range, tick }: { api: Observab
             return <tr key={`${q.instance}/${q.database}/${q.query_id}`} className="obs-row-open" tabIndex={0} aria-label={`Open query ${shown.sql.slice(0, 80) || q.query_id}`}
               onClick={() => setOpen(q)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(q); } }}>
             <td className="obs-clip obs-clip-wide" title={q.text || q.query_id}><code>{shown.sql || `query #${q.query_id}`}</code><small className="muted obs-block">{shown.service ? `${shown.service} · ` : ""}{q.database} · {q.instance}</small></td>
-            <td className="num"><span className="obs-trend-cell"><Sparkline points={q.trend} color="var(--purple-500)" />{q.time_ms_per_sec === null ? "-" : `${fixed(q.time_ms_per_sec, 2)} ms/s`}</span></td>
+            <td className="num"><span className="obs-trend-cell"><Sparkline points={q.trend} color="var(--purple-500)" />{q.time_ms_per_sec === null ? "-" : `${rate(q.time_ms_per_sec)} ms/s`}</span></td>
             <td className="num">{q.mean_ms !== null && q.mean_ms < 1 ? `${q.mean_ms.toFixed(3)} ms` : ms(q.mean_ms)}</td>
-            <td className="num">{fixed(q.calls_per_sec, 3)}</td>
+            <td className="num">{rate(q.calls_per_sec)}</td>
             <td className="num">{fixed(q.rows_per_call, 1)}</td>
             <ChangeCell points={q.trend} />
             <td className="num"><span className="obs-share obs-query-share"><span className="obs-preview-share" aria-hidden="true"><span style={{ width: `${Math.min(100, Math.max(0, q.time_share_pct ?? 0))}%` }} /></span><small>{pct(q.time_share_pct)}</small></span></td>

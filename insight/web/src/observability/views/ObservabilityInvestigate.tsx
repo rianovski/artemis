@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
+import { rate as perSecond } from "../domain/rate.ts";
 import type {
   ObservabilityApi,
   ObsEndpointDetail,
@@ -152,7 +153,7 @@ export function EndpointPage({ api, workspace, service, endpoint, range, tick, o
       <Stat label="p99" value={ms(data.p99_ms)} />
     </div>
     <div className="obs-chart-grid is-three">
-      <TimeChart title="Requests/s" series={data.requests} rangeKey={data.range} format={(v) => v.toFixed(2)} compare={chartCompare(compare, "requests")} />
+      <TimeChart title="Requests/s" series={data.requests} rangeKey={data.range} format={perSecond} compare={chartCompare(compare, "requests")} />
       <TimeChart title="Error rate" series={data.error_pct_series} rangeKey={data.range} format={(v) => `${v.toFixed(1)}%`} compare={chartCompare(compare, "error_pct")} />
       <TimeChart title="Latency" hint="p50 · p95 · p99" series={data.latency} rangeKey={data.range} format={(v) => ms(v)} compare={chartCompare(compare, "latency")} />
     </div>
@@ -206,7 +207,7 @@ export function UniversalServicesTab({ api, workspace, range, tick, onOpen }: Ta
       <Stat label={azure ? "App Services" : "Workloads with HTTP"} value={String(data.services.length)} />
       {!azure && <Stat label="Without traces" value={String(data.untraced)} note="seen only on the network" state={data.untraced ? "warn" : undefined} />}
     </div>
-    {data.pending?.includes("requests") ? <Skeleton lines={5} label="Loading requests per workload" /> : data.unavailable?.includes("requests") ? <p className="muted">Requests per workload could not be read right now. It tries again at the next refresh.</p> : <TimeChart title="Requests/s per workload" series={data.requests} rangeKey={data.range} format={(v) => v.toFixed(2)} />}
+    {data.pending?.includes("requests") ? <Skeleton lines={5} label="Loading requests per workload" /> : data.unavailable?.includes("requests") ? <p className="muted">Requests per workload could not be read right now. It tries again at the next refresh.</p> : <TimeChart title="Requests/s per workload" series={data.requests} rangeKey={data.range} format={perSecond} />}
     <div className="obs-filter-bar obs-host-filter">
       <input type="search" className="obs-filter" aria-label="Filter workloads" placeholder="Filter by workload or namespace" value={f.q ?? ""} onChange={(e) => setF({ ...f, q: e.target.value || undefined })} />
       <div className="obs-state-pills" role="group" aria-label="Show">
