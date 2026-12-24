@@ -19,6 +19,8 @@ import { readLogLine } from "../domain/observabilityLogLine.ts";
 import { Spark } from "./ObservabilityApm.tsx";
 import type { ObservedIncident } from "../domain/observedIncident.ts";
 import { FlowMap } from "./ObservabilityFlowMap.tsx";
+import { TraceScatter } from "./ObservabilityTraceScatter.tsx";
+import { inBox, type ScatterBox } from "../domain/traceScatter.ts";
 import { EntityLink } from "./observabilityEntity.tsx";
 import { TraceView, useConnectedTrace } from "./ObservabilityTrace.tsx";
 import { joinedSummary, plainTraceId } from "../domain/observabilityStitch.ts";
@@ -210,10 +212,15 @@ function TraceList({ api, workspace, range, tick, search, onTrace }: TabProps & 
   // secret-store call) filled the newest list; unless searched for, it is folded away.
   const strays = useMemo(() => search.trim() ? 0 : all.filter(isStray).length, [all, search]);
   const hideStray = strays > 0 && strays < all.length && !showStray;
-  const rows = useMemo(() => (hideStray ? all.filter((t) => !isStray(t)) : [...all]).sort((a, b) => dir * (sort === "start" ? a.start.localeCompare(b.start) : a[sort] - b[sort])), [all, hideStray, sort, dir]);
+  const drawn = useMemo(() => (hideStray ? all.filter((t) => !isStray(t)) : all), [all, hideStray]);
+  // The box drawn in the chart belongs to one search over one range.
+  const boxFor = `${workspace.cluster}|${workspace.project}|${range}|${search}`;
+  const [picked, setPicked] = useState<{ key: string; box: ScatterBox } | null>(null);
+  const box = picked?.key === boxFor ? picked.box : null;
+  const rows = useMemo(() => (box ? drawn.filter((t) => inBox(t, box)) : [...drawn]).sort((a, b) => dir * (sort === "start" ? a.start.localeCompare(b.start) : a[sort] - b[sort])), [drawn, box, sort, dir]);
   // As many rows as reach the end of the facets; the rest are on the next pages.
   const fill = useFillRows(rows.length);
-  const { page: shownRows, pager } = usePaged(rows, `${search}|${polls}|${showStray}|${sort}|${dir}|${range}`, fill.size);
+  const { page: shownRows, pager } = usePaged(rows, `${search}|${polls}|${showStray}|${sort}|${dir}|${range}|${box ? JSON.stringify(box) : ""}`, fill.size);
   const legend = useMemo(() => {
     const sums = new Map<string, number>();
     for (const t of flow.data?.traces ?? []) for (const s of t.services) sums.set(s.service, (sums.get(s.service) ?? 0) + s.self_ms);
@@ -230,6 +237,7 @@ function TraceList({ api, workspace, range, tick, search, onTrace }: TabProps & 
   const onSort = (id: TraceSort) => { if (id === sort) setDir(dir > 0 ? -1 : 1); else { setSort(id); setDir(-1); } };
   return <>
     {flow.data && allCapturedAlone(rows.map((t) => costs.get(t.trace_id)?.spans ?? data.traces.find((x) => x.trace_id === t.trace_id)?.spans)) && <div className="obs-callout" role="note">{ALONE_NOTE}</div>}
+    <TraceScatter traces={drawn} range={range} box={box} onBox={(next) => setPicked(next ? { key: boxFor, box: next } : null)} onTrace={onTrace} />
     <section ref={fill.ref} className={`card obs-trace-card${stale ? " is-stale" : ""}`} aria-label="Traces" aria-busy={stale}>
       <header>
         <h3>Traces</h3>

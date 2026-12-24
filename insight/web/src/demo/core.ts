@@ -312,14 +312,15 @@ export function traces(params: URLSearchParams) {
   const want = params.get("service");
   const onlyErrors = params.get("errors") === "1";
   const list = [];
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 120; i++) {
+    const at = now() - i * 29.5;
     const s = SERVICES[i % SERVICES.length];
     if (want && s.name !== want) continue;
-    const failing = s.name === "payments" || (s.name === "checkout" && i % 2 === 0);
+    const failing = hot(at) && (s.name === "payments" || (s.name === "checkout" && i % 2 === 0));
     if (onlyErrors && !failing) continue;
     list.push({
       trace_id: hexId(i + 101, 32), root_service: i % 3 ? "api-gateway" : "web-frontend", root_name: (ENDPOINTS[s.name] ?? ["GET /"])[0],
-      start: iso(now() - i * 47), duration_ms: Math.round(s.p95 * (0.6 + (i % 5) * 0.15)), matched_spans: 1, spans: 6 + (i % 9), errors: failing ? 2 : 0,
+      start: iso(at), duration_ms: Math.round((s.p95 / (hot(at) ? 1 : spike(s))) * (0.35 + ((i * 7) % 11) * 0.09)), matched_spans: 1, spans: 6 + (i % 9), errors: failing ? 2 : 0,
       span_name: (ENDPOINTS[s.name] ?? ["GET /"])[0], status: failing ? "504" : "200",
     });
   }
