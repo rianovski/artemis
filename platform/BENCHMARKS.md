@@ -69,7 +69,9 @@ do not prove maximum throughput or a general Artemis performance advantage.
 A [query latency run](benchmarks/results/phase3-queries-linux-x86_64-20261224/README.md)
 measures the deployed mode (TSDB store, VictoriaMetrics dialect) with one-hour
 dashboard queries over 8,000 series, before and after a rewrite of the query
-path, against VictoriaMetrics v1.155.0.
+path, against VictoriaMetrics v1.155.0. Later runs of the same day measure
+[many clients](benchmarks/results/phase3-load-linux-x86_64-20261224/README.md) and
+[writes](benchmarks/results/phase3-writes-linux-x86_64-20261224/README.md).
 
 A [Phase 3 codec experiment](benchmarks/results/phase3-codecs-linux-arm64-20261104/README.md)
 now measures raw/LZ4/Zstandard encoding/decoding and payload sizes in five

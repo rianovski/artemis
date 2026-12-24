@@ -1,0 +1,279 @@
+{
+  "settings": {
+    "series": "8000",
+    "points": "280",
+    "clients": "1",
+    "seconds": "0.5",
+    "runs": "3",
+    "server_cpus": "0,1",
+    "client_cpus": "2,3",
+    "dialect": "victoriametrics"
+  },
+  "binaries": {
+    "before": "1acdcfd3e1cd57c0eb447241156c8b4add970126138154702a0930099c750805",
+    "after": "8b3fafb3a3f2d6b2e62a980bdc28b75e3778cd1fc8348c9bf71df9bd5b4c446d",
+    "victoria": "aca3c49816db88c0e48012772fcf2a94eb66aaccd925b35d397b8b6f7f40fb43"
+  },
+  "raw": [
+    {
+      "run": 0,
+      "engine": "before",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 287392,
+        "cpu_us_per_sample": 2.317,
+        "write_p50_ms": 1.688,
+        "write_p99_ms": 3.194,
+        "rss_peak_bytes": 48009216,
+        "rss_after_bytes": 46993408,
+        "disk_bytes": 9293824
+      },
+      "1 clients": {
+        "queries_per_second": 104.0,
+        "p50_ms": 6.04,
+        "p99_ms": 22.3,
+        "failed": 0,
+        "cpu_ms_per_query": 14.808,
+        "rss_peak_bytes": 117514240
+      }
+    },
+    {
+      "run": 0,
+      "engine": "after",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 345321,
+        "cpu_us_per_sample": 1.817,
+        "write_p50_ms": 1.396,
+        "write_p99_ms": 2.843,
+        "rss_peak_bytes": 50290688,
+        "rss_after_bytes": 47902720,
+        "disk_bytes": 9605120
+      },
+      "1 clients": {
+        "queries_per_second": 106.0,
+        "p50_ms": 6.96,
+        "p99_ms": 22.38,
+        "failed": 0,
+        "cpu_ms_per_query": 14.528,
+        "rss_peak_bytes": 121667584
+      }
+    },
+    {
+      "run": 0,
+      "engine": "victoria",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 777293,
+        "cpu_us_per_sample": 1.433,
+        "write_p50_ms": 0.604,
+        "write_p99_ms": 1.074,
+        "rss_peak_bytes": 161071104,
+        "rss_after_bytes": 160993280,
+        "disk_bytes": 20480
+      },
+      "1 clients": {
+        "queries_per_second": 96.0,
+        "p50_ms": 8.11,
+        "p99_ms": 25.95,
+        "failed": 0,
+        "cpu_ms_per_query": 14.583,
+        "rss_peak_bytes": 72400896
+      }
+    },
+    {
+      "run": 1,
+      "engine": "victoria",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 723022,
+        "cpu_us_per_sample": 1.527,
+        "write_p50_ms": 0.656,
+        "write_p99_ms": 1.145,
+        "rss_peak_bytes": 157122560,
+        "rss_after_bytes": 154927104,
+        "disk_bytes": 20480
+      },
+      "1 clients": {
+        "queries_per_second": 98.0,
+        "p50_ms": 6.44,
+        "p99_ms": 24.29,
+        "failed": 0,
+        "cpu_ms_per_query": 14.286,
+        "rss_peak_bytes": 67497984
+      }
+    },
+    {
+      "run": 1,
+      "engine": "after",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 340052,
+        "cpu_us_per_sample": 1.813,
+        "write_p50_ms": 1.418,
+        "write_p99_ms": 2.893,
+        "rss_peak_bytes": 55590912,
+        "rss_after_bytes": 51494912,
+        "disk_bytes": 9601024
+      },
+      "1 clients": {
+        "queries_per_second": 108.0,
+        "p50_ms": 7.06,
+        "p99_ms": 24.51,
+        "failed": 0,
+        "cpu_ms_per_query": 14.63,
+        "rss_peak_bytes": 121647104
+      }
+    },
+    {
+      "run": 1,
+      "engine": "before",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 308373,
+        "cpu_us_per_sample": 2.246,
+        "write_p50_ms": 1.589,
+        "write_p99_ms": 2.626,
+        "rss_peak_bytes": 46530560,
+        "rss_after_bytes": 44990464,
+        "disk_bytes": 9289728
+      },
+      "1 clients": {
+        "queries_per_second": 106.0,
+        "p50_ms": 6.1,
+        "p99_ms": 22.6,
+        "failed": 0,
+        "cpu_ms_per_query": 14.34,
+        "rss_peak_bytes": 128245760
+      }
+    },
+    {
+      "run": 2,
+      "engine": "before",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 289408,
+        "cpu_us_per_sample": 2.33,
+        "write_p50_ms": 1.666,
+        "write_p99_ms": 3.319,
+        "rss_peak_bytes": 48930816,
+        "rss_after_bytes": 48930816,
+        "disk_bytes": 9289728
+      },
+      "1 clients": {
+        "queries_per_second": 108.0,
+        "p50_ms": 5.93,
+        "p99_ms": 22.91,
+        "failed": 0,
+        "cpu_ms_per_query": 14.074,
+        "rss_peak_bytes": 121368576
+      }
+    },
+    {
+      "run": 2,
+      "engine": "after",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 363454,
+        "cpu_us_per_sample": 1.634,
+        "write_p50_ms": 1.319,
+        "write_p99_ms": 2.714,
+        "rss_peak_bytes": 48357376,
+        "rss_after_bytes": 46538752,
+        "disk_bytes": 9601024
+      },
+      "1 clients": {
+        "queries_per_second": 116.0,
+        "p50_ms": 5.3,
+        "p99_ms": 20.29,
+        "failed": 0,
+        "cpu_ms_per_query": 13.448,
+        "rss_peak_bytes": 127705088
+      }
+    },
+    {
+      "run": 2,
+      "engine": "victoria",
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 782187,
+        "cpu_us_per_sample": 1.433,
+        "write_p50_ms": 0.596,
+        "write_p99_ms": 1.096,
+        "rss_peak_bytes": 164147200,
+        "rss_after_bytes": 164036608,
+        "disk_bytes": 20480
+      },
+      "1 clients": {
+        "queries_per_second": 112.0,
+        "p50_ms": 4.19,
+        "p99_ms": 22.19,
+        "failed": 0,
+        "cpu_ms_per_query": 12.857,
+        "rss_peak_bytes": 75259904
+      }
+    }
+  ],
+  "median": {
+    "before": {
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 289408,
+        "cpu_us_per_sample": 2.317,
+        "write_p50_ms": 1.666,
+        "write_p99_ms": 3.194,
+        "rss_peak_bytes": 48009216,
+        "rss_after_bytes": 46993408,
+        "disk_bytes": 9289728
+      },
+      "1 clients": {
+        "queries_per_second": 106.0,
+        "p50_ms": 6.04,
+        "p99_ms": 22.6,
+        "failed": 0,
+        "cpu_ms_per_query": 14.34,
+        "rss_peak_bytes": 121368576
+      }
+    },
+    "after": {
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 345321,
+        "cpu_us_per_sample": 1.813,
+        "write_p50_ms": 1.396,
+        "write_p99_ms": 2.843,
+        "rss_peak_bytes": 50290688,
+        "rss_after_bytes": 47902720,
+        "disk_bytes": 9601024
+      },
+      "1 clients": {
+        "queries_per_second": 108.0,
+        "p50_ms": 6.96,
+        "p99_ms": 22.38,
+        "failed": 0,
+        "cpu_ms_per_query": 14.528,
+        "rss_peak_bytes": 121667584
+      }
+    },
+    "victoria": {
+      "write": {
+        "samples": 2240000,
+        "samples_per_second": 777293,
+        "cpu_us_per_sample": 1.433,
+        "write_p50_ms": 0.604,
+        "write_p99_ms": 1.096,
+        "rss_peak_bytes": 161071104,
+        "rss_after_bytes": 160993280,
+        "disk_bytes": 20480
+      },
+      "1 clients": {
+        "queries_per_second": 98.0,
+        "p50_ms": 6.44,
+        "p99_ms": 24.29,
+        "failed": 0,
+        "cpu_ms_per_query": 14.286,
+        "rss_peak_bytes": 72400896
+      }
+    }
+  }
+}

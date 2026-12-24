@@ -16,6 +16,7 @@ use std::{
 };
 
 use artemis_protocol::remote_write::Label;
+use zstd::bulk::Compressor;
 
 const MAX_FRAME: usize = 64 << 20;
 /// The kind byte of a frame that holds a sealed record (`artemis_vault`). A
@@ -111,8 +112,18 @@ impl Cursor<'_> {
     }
 }
 
+fn compressor() -> std::io::Result<Compressor<'static>> {
+    Compressor::new(1)
+}
+
 impl Record {
     pub fn encode(&self) -> Vec<u8> {
+        self.encode_with(&mut compressor().expect("zstd in memory"))
+    }
+
+    /// `encode` with a compressor to reuse: setting one up cost more than
+    /// compressing a small write.
+    fn encode_with(&self, zstd: &mut Compressor<'static>) -> Vec<u8> {
         let mut out = vec![];
         match self {
             Self::Series { tenant, id, labels } => {
@@ -135,7 +146,7 @@ impl Record {
                     put_varint(&mut raw, t - base);
                     raw.extend_from_slice(&v.to_bits().to_le_bytes());
                 }
-                let packed = zstd::bulk::compress(&raw, 1).expect("zstd in memory");
+                let packed = zstd.compress(&raw).expect("zstd in memory");
                 put_uvarint(&mut out, raw.len() as u64);
                 out.extend_from_slice(&packed);
             }
@@ -413,6 +424,7 @@ pub struct Wal {
     /// token, and what `SyncHandle::sync` makes durable.
     written: u64,
     sync: SyncHandle,
+    zstd: Compressor<'static>,
 }
 
 /// Group commit for deferred appends (`Wal::append_deferred`). Writers append
@@ -545,6 +557,7 @@ impl Wal {
             bytes,
             written: 0,
             sync,
+            zstd: compressor()?,
         })
     }
 
@@ -577,7 +590,7 @@ impl Wal {
             self.cut()?;
         }
         for record in records {
-            let framed = segment_frame(&record.encode())?;
+            let framed = segment_frame(&record.encode_with(&mut self.zstd))?;
             if framed.len() > MAX_FRAME {
                 return Err(WalError::Corrupt("record too large"));
             }

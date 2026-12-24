@@ -5,7 +5,7 @@
 
 use std::{
     collections::{HashMap, HashSet},
-    hash::{Hash, Hasher},
+    hash::{BuildHasher, Hash, Hasher},
     sync::Arc,
 };
 
@@ -133,20 +133,43 @@ pub struct Head {
     /// slot; boxed, an empty slot costs 8 bytes instead of a whole series.
     series: Vec<Option<Box<HeadSeries>>>,
     live: usize,
-    by_hash: HashMap<u64, Bucket>,
+    by_hash: ByHash,
     postings: HashMap<(u32, u32), Vec<u32>>,
     values: HashMap<u32, HashSet<u32>>,
     samples: u64,
 }
 
-fn label_hash(labels: &[Label]) -> u64 {
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+/// One random seed per process; the hashes are never stored.
+static LABEL_HASH: std::sync::LazyLock<foldhash::fast::RandomState> =
+    std::sync::LazyLock::new(foldhash::fast::RandomState::default);
+
+/// The hash `Head` finds a series by.
+pub fn label_hash(labels: &[Label]) -> u64 {
+    let mut hasher = LABEL_HASH.build_hasher();
     for label in labels {
         label.name.hash(&mut hasher);
         label.value.hash(&mut hasher);
     }
     hasher.finish()
 }
+
+/// `by_hash`'s keys are hashes already.
+#[derive(Default, Clone, Copy)]
+pub struct Hashed(u64);
+
+impl Hasher for Hashed {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, _: &[u8]) {
+        unreachable!("only u64 keys")
+    }
+    fn write_u64(&mut self, hash: u64) {
+        self.0 = hash;
+    }
+}
+
+type ByHash = HashMap<u64, Bucket, std::hash::BuildHasherDefault<Hashed>>;
 
 impl Head {
     pub fn new() -> Self {
@@ -217,6 +240,11 @@ impl Head {
     /// The id of an existing series with exactly these canonical labels.
     pub fn lookup(&self, labels: &[Label]) -> Option<u32> {
         self.find(label_hash(labels), labels)
+    }
+
+    /// `lookup` with the labels' `label_hash` at hand.
+    pub fn lookup_hashed(&self, hash: u64, labels: &[Label]) -> Option<u32> {
+        self.find(hash, labels)
     }
 
     /// The id the next new series will get.
@@ -677,7 +705,7 @@ impl Head {
 
     fn rebuild(&mut self) {
         let mut symbols = Symbols::default();
-        let mut by_hash: HashMap<u64, Bucket> = HashMap::new();
+        let mut by_hash = ByHash::default();
         let mut postings: HashMap<(u32, u32), Vec<u32>> = HashMap::new();
         let mut values: HashMap<u32, HashSet<u32>> = HashMap::new();
         let mut live = 0;
