@@ -982,6 +982,8 @@ export interface ObsRiskyWorkload {
   workload: string;
   kind: string;
   score: number;
+  /** What the score is made of, exposure included. */
+  parts: { known_exploited: number; fixable: number; checks: number; signals: number; overdue: number };
   reasons: string[];
   exposed: string;
   known_exploited: number;

@@ -160,6 +160,9 @@ func TestRiskyWorkloadsWeighExposure(t *testing.T) {
 	if api.Workload != "api" || api.Score != 66 || api.Exposed != ExposedInternet || api.KnownExploited != 1 || api.Reasons[1] != "Reachable from the internet" {
 		t.Errorf("api = %+v", api)
 	}
+	if want := (RiskParts{KnownExploited: 45, Fixable: 6, Checks: 15}); api.Parts != want {
+		t.Errorf("api parts = %+v, want %+v", api.Parts, want)
+	}
 	// batch: 30 KEV + 4 fixable + 8 critical check + 3 overdue = 45.
 	if batch.Workload != "batch" || batch.Score != 45 || batch.Overdue != 1 {
 		t.Errorf("batch = %+v", batch)

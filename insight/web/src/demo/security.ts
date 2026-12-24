@@ -106,6 +106,24 @@ export function securityTrend(params: URLSearchParams) {
   };
 }
 
+/** Weighed as the API weighs them (riskyWorkloads in security_overview.go). */
+function riskiest() {
+  const many = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+  return SERVICES.map((s, i) => {
+    const vulns = VULNS.filter((v) => v.services.includes(s.name));
+    const open = SIGNALS.filter((x) => x.workload === s.name && x.status !== "closed");
+    const urgent = open.filter((x) => x.severity === "high" || x.severity === "critical").length;
+    const kev = vulns.filter((v) => v.kev).length, fixable = vulns.filter((v) => v.severity === "critical").length, checks = failing(s.name, i).filter((c) => c.severity === "high").length, overdue = fixable;
+    const exposed = s.namespace === "storefront" ? "internet" : "", weight = exposed ? 1.5 : 1;
+    const parts = { known_exploited: 30 * kev * weight, fixable: 4 * fixable * weight, checks: 2 * checks * weight, signals: (25 * Math.min(urgent, 3) + 5 * Math.min(open.length - urgent, 3)) * weight, overdue: 3 * overdue * weight };
+    return { namespace: s.namespace, workload: s.name, kind: "Deployment", score: Object.values(parts).reduce((a, b) => a + b, 0), parts, exposed, known_exploited: kev, fixable, misconfigurations: sev(0, checks, 2, 1), signals: open.length, overdue,
+      reasons: [kev && many(kev, "known exploited CVE"), exposed && "Reachable from the internet", open.length && many(open.length, "open signal"), fixable && `${many(fixable, "critical CVE")} with a fix`, checks && many(checks, "critical or high check"), overdue && many(overdue, "overdue finding")].filter(Boolean) };
+  }).filter((w) => w.score > 0).sort((a, b) => b.score - a.score);
+}
+
+/** A count per day over the last 30 days. */
+const whole = (name: string, base: number, spread: number) => { const to = Math.floor(now() / 86400) * 86400, all = series(name, base, { from: to - 86400 * 30, to, step: 86400 }, { spread }); return { ...all, points: all.points.map((p) => ({ ...p, v: Math.round(p.v) })) }; };
+
 export function securityOverview(params: URLSearchParams) {
   const r = rangeOf(params);
   return {
@@ -122,8 +140,8 @@ export function securityOverview(params: URLSearchParams) {
       { kind: "overdue", severity: "critical", title: "CVE-2024-45337 overdue by 25 days", detail: "golang.org/x/crypto in payments, api-gateway, inventory", target: "CVE-2024-45337", view: "vulnerabilities", reasons: ["Past the 15-day policy"] },
     ],
     more_actions: 6,
-    workloads: SERVICES.slice(0, 6).map((s, i) => ({ namespace: s.namespace, workload: s.name, kind: "Deployment", score: 90 - i * 12, reasons: i === 0 ? ["Internet-facing", "Known exploited"] : ["Fixable high"], exposed: s.namespace === "storefront" ? "internet" : "", known_exploited: i < 2 ? 1 : 0, fixable: 3 - (i % 3), misconfigurations: sev(0, 1, 2, 1), signals: SIGNALS.filter((x) => x.workload === s.name && x.status !== "closed").length, overdue: i < 3 ? 1 : 0 })),
-    trend: { vulnerabilities: [series("critical", 3, r, { spread: 0.05 }), series("high", 11, r, { spread: 0.05 })], misconfigurations: [series("high", 6, r, { spread: 0.03 })], detections: [series("signals", 1, r, { spread: 0.8 })] },
+    workloads: riskiest(),
+    trend: { vulnerabilities: [whole("critical", 3, 0.5), whole("high", 11, 0.25)], misconfigurations: [whole("high", 6, 0.3)], detections: [whole("high", 2, 1), whole("medium", 4, 1)] },
     missing: [], can_triage: false, can_siem: true,
   };
 }

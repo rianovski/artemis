@@ -172,7 +172,7 @@ function RunsIn({ workloads }: { workloads: ObsImagePlacement[] }) {
   </>;
 }
 
-const reasonTone = (reason: string) => (reason.startsWith("Known exploited") || reason === "Used by ransomware" ? " is-bad" : reason.startsWith("EPSS") ? " is-warn" : "");
+const reasonTone = (reason: string) => (/known exploited/i.test(reason) || reason === "Used by ransomware" ? " is-bad" : reason.startsWith("EPSS") ? " is-warn" : "");
 
 const shortDigest = (id: string) => id.replace(/^sha256:/, "").slice(0, 12);
 
@@ -482,6 +482,16 @@ const NO_COUNTS = { critical: 0, high: 0, medium: 0, low: 0 };
 /** A workload's security panel opened from a name alone: it reads its own findings. */
 const panelTarget = (namespace: string, workload: string, kind: string): ObsWorkloadFindings => ({ namespace, workload, kind, containers: [], vulnerabilities: NO_COUNTS, misconfigurations: NO_COUNTS });
 
+const RISK_PARTS: ReadonlyArray<readonly [keyof ObsRiskyWorkload["parts"], string]> = [["known_exploited", "Known exploited"], ["signals", "Open signals"], ["fixable", "Critical with a fix"], ["checks", "Failed checks"], ["overdue", "Past the fix window"]];
+
+/** A workload's risk against the riskiest one, split by what it comes from. */
+function RiskBar({ w, top }: { w: ObsRiskyWorkload; top: number }) {
+  const parts = RISK_PARTS.filter(([k]) => w.parts[k] > 0);
+  const text = parts.map(([k, label]) => `${label} ${Math.round(w.parts[k])}`).join(" · ");
+  return <span className="obs-risk" title={text}><b>{Math.round(w.score)}</b>
+    <span className="obs-risk-track" role="img" aria-label={text}>{parts.map(([k]) => <i key={k} className={`is-${k}`} style={{ width: `${(w.parts[k] / top) * 100}%` }} />)}</span></span>;
+}
+
 /** Security › Overview: what to do first, the riskiest workloads and the last 30 days. */
 function SecurityOverviewView({ api, workspace, range, tick, version, onGo, onWorkload }: { api: ObservabilityApi; workspace: ObsWorkspace; range: string; tick: number; version: number; onGo: (go: ActionGo) => void; onWorkload: (w: ObsRiskyWorkload) => void }) {
   const { data, error } = usePageData<ObsSecurityOverview>(() => api.securityOverview(workspace.cluster, workspace.project, range), [api, workspace.cluster, workspace.project, range, tick, version]);
@@ -511,12 +521,14 @@ function SecurityOverviewView({ api, workspace, range, tick, version, onGo, onWo
       {data.more_actions > 0 && <p className="muted obs-block">{count(data.more_actions)} more in the tabs above.</p>}
     </div>
     <div className="obs-section">
-      <div className="ui-analytics-section-heading"><div><h3>Riskiest workloads</h3><p className="muted">Weighed by known exploited and fixable critical vulnerabilities, failed checks, open signals and findings past their fix window; a workload reached from outside weighs more. Open one for what to fix.</p></div></div>
+      <div className="ui-analytics-section-heading"><div><h3>Riskiest workloads</h3><p className="muted">Weighed by known exploited and fixable critical vulnerabilities, failed checks, open signals and findings past their fix window; a workload reached from outside weighs more. Open one for what to fix.</p>
+        {data.workloads.length > 0 && <p className="obs-risk-key">{RISK_PARTS.filter(([k]) => data.workloads.some((w) => w.parts[k] > 0)).map(([k, label]) => <span key={k}><i className={`is-${k}`} aria-hidden="true" />{label}</span>)}</p>}</div></div>
       {!data.workloads.length ? <p className="muted obs-empty">No workload carries a known exploited vulnerability, a critical finding or an open signal.</p> : <div className="table-wrap ui-analytics-table-shell">
-        <table className="ui-analytics-table obs-table">
-          <thead><tr><th>Workload</th><th>Why it ranks here</th></tr></thead>
+        <table className="ui-analytics-table obs-table obs-risk-table" data-own-filter="">
+          <thead><tr><th>Workload</th><th>Risk</th><th>Why it ranks here</th></tr></thead>
           <tbody>{data.workloads.map((w) => <tr key={`${w.namespace}/${w.kind}/${w.workload}`} className="obs-row-open" tabIndex={0} onClick={() => onWorkload(w)} onKeyDown={(e) => { if (e.key === "Enter") onWorkload(w); }}>
             <td><strong>{w.workload}</strong><small className="muted obs-block">{w.namespace} · {w.kind}</small></td>
+            <td data-sort={w.score}><RiskBar w={w} top={data.workloads[0]!.score} /></td>
             <td><span className="obs-reasons">{w.reasons.map((r) => <span key={r} className={`obs-chip${reasonTone(r)}`}>{r}</span>)}</span></td>
           </tr>)}</tbody>
         </table>
