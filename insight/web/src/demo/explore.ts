@@ -5,22 +5,28 @@ import { CLUSTER, PROJECT, SERVICES, hexId, incident, iso, now, rangeOf, round, 
 // --- metrics ---
 
 const METRICS: Array<[string, "counter" | "gauge" | "histogram", string]> = [
-  ["http_server_requests_total", "counter", "service"], ["http_server_duration_seconds", "histogram", "service"], ["http_client_duration_seconds", "histogram", "service"],
+  ["http_server_requests_total", "counter", "apm"], ["http_server_duration_seconds", "histogram", "apm"], ["http_client_duration_seconds", "histogram", "apm"],
   ["container_cpu_usage_seconds_total", "counter", "pod"], ["container_memory_working_set_bytes", "gauge", "pod"], ["kube_pod_container_status_restarts_total", "counter", "pod"],
-  ["node_cpu_seconds_total", "counter", "host"], ["node_memory_MemAvailable_bytes", "gauge", "host"], ["node_filesystem_avail_bytes", "gauge", "host"],
-  ["pg_stat_database_xact_commit", "counter", "database"], ["redis_commands_processed_total", "counter", "database"], ["kafka_consumergroup_lag", "gauge", "queue"],
-  ["checkout_orders_total", "counter", "custom"], ["payments_amount_usd_total", "counter", "custom"], ["cart_items", "histogram", "custom"],
+  ["node_cpu_seconds_total", "counter", "node"], ["node_memory_MemAvailable_bytes", "gauge", "node"], ["node_filesystem_avail_bytes", "gauge", "node"],
+  ["pg_stat_database_xact_commit", "counter", "project"], ["redis_commands_processed_total", "counter", "project"], ["kafka_consumergroup_lag", "gauge", "project"],
+  ["checkout_orders_total", "counter", "project"], ["payments_amount_usd_total", "counter", "project"], ["cart_items", "histogram", "project"],
 ];
 
+/** Histograms weigh most, one series per bucket, as they do in real life. */
+const SERIES: Record<string, number> = { http_server_duration_seconds: 4680, http_client_duration_seconds: 2910, http_server_requests_total: 412, container_cpu_usage_seconds_total: 216, container_memory_working_set_bytes: 216,
+  kube_pod_container_status_restarts_total: 81, node_cpu_seconds_total: 256, node_filesystem_avail_bytes: 44, node_memory_MemAvailable_bytes: 4, pg_stat_database_xact_commit: 12, redis_commands_processed_total: 38,
+  kafka_consumergroup_lag: 72, checkout_orders_total: 96, payments_amount_usd_total: 1840, cart_items: 330 };
+
 export function metricsCatalog() {
-  return { metrics: METRICS.map(([name, kind, scope], i) => ({ name, kind, scope, series: 40 + i * 37, last_seen: iso(now() - 15) })) };
+  return { metrics: METRICS.map(([name, kind, scope], i) => ({ name, kind, scope, series: SERIES[name] ?? 40, last_seen: iso(now() - 15) })) };
 }
 
 export function metricLabels(params: URLSearchParams) {
   const metric = params.get("metric") ?? METRICS[0][0];
   return {
     metric, labels: ["service", "namespace", "pod", "status_code", "route"],
-    values: { service: SERVICES.map((s) => s.name), namespace: [...new Set(SERVICES.map((s) => s.namespace))], status_code: ["200", "201", "404", "500", "504"], route: ["/charge", "/checkout", "/orders", "/products"], pod: [] },
+    values: { service: SERVICES.map((s) => s.name), namespace: [...new Set(SERVICES.map((s) => s.namespace))], status_code: ["200", "201", "404", "500", "504"], route: ["/charge", "/checkout", "/orders", "/products"], pod: SERVICES.map((s, i) => `${s.name}-${hexId(i + 900, 5)}`) },
+    counts: { service: SERVICES.length, namespace: 5, status_code: 5, route: 4, pod: 27 },
   };
 }
 

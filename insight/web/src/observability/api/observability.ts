@@ -1157,7 +1157,7 @@ export interface ObsCatalog { services: ObsCatalogService[]; tiers: string[]; ca
 
 export interface ObsMetricInfo { name: string; kind: "counter" | "gauge" | "histogram"; scope: string; series?: number; last_seen?: string | null }
 export interface ObsMetricCatalog { metrics: ObsMetricInfo[] }
-export interface ObsMetricLabels { metric: string; labels: string[]; values: Record<string, string[]> }
+export interface ObsMetricLabels { metric: string; labels: string[]; values: Record<string, string[]>; /** How many values each tag has; values itself stops at 200. */ counts?: Record<string, number> }
 export interface ObsMetricFilter { label: string; op: "=" | "!=" | "=~" | "!~"; value: string }
 export interface ObsMetricQuery {
   metric: string;

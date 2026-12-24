@@ -177,6 +177,11 @@ func TestMetricLabelsUseTheWorkspaceJoin(t *testing.T) {
 		if contains(got.Labels, "instance") || !contains(got.Values["pod"], "owned-pod") || contains(got.Values["pod"], "a") {
 			t.Fatalf("labels were taken from unjoined metadata: %+v", got)
 		}
+		for _, label := range got.Labels {
+			if got.Counts[label] != len(got.Values[label]) {
+				t.Errorf("%s counts %d values, has %d", label, got.Counts[label], len(got.Values[label]))
+			}
+		}
 	}
 	for _, query := range f.asked {
 		if !strings.Contains(query, `project="shop-platform"`) {

@@ -13,6 +13,7 @@ import type {
 import { EmptyState, EmptyCard, TimeChart, usePageData, LoadError } from "./observabilityShared.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
 import { SavedViewsBar } from "./ObservabilityInvestigate.tsx";
+import { MetricMap, TagShare } from "./ObservabilityMetricMap.tsx";
 import { FacetPanel, QueryBar, SidePanel, type Facet } from "./observabilityKit.tsx";
 import { formatQuery, matchesQuery, parseQuery } from "../domain/observabilityQuery.ts";
 import { EntityLink } from "./observabilityEntity.tsx";
@@ -268,6 +269,7 @@ export function MetricsSummaryTab({ api, workspace, tick, onExplore }: Omit<TabP
     <FacetPanel facets={facets} query={query} onChange={(next) => setState({ ...state, search: formatQuery(next) || undefined })} />
     <div className="obs-explorer-main">
       <QueryBar value={search} onSubmit={(next) => setState({ ...state, search: next || undefined })} facets={Object.fromEntries(facets.map((f) => [f.key, f.values.map((v) => v.value)]))} placeholder="e.g. http_server kind:histogram -scope:node" />
+      <MetricMap metrics={rows} labels={SCOPE_LABELS} onOpen={setOpen} />
       <p className="muted">{rows.length.toLocaleString("en-GB")} of {data.metrics.length.toLocaleString("en-GB")} metrics. Series = how many tag combinations are active now.</p>
       <div className="table-wrap ui-analytics-table-shell">
         <table className="ui-analytics-table obs-table">
@@ -296,6 +298,7 @@ function MetricPanel({ api, workspace, metric, onClose, onExplore }: { api: Obse
     header={<div><small className="muted">{metric.kind} · {SCOPE_LABELS[metric.scope] ?? metric.scope} · {(metric.series ?? 0).toLocaleString("en-GB")} series · last seen {lastSeen(metric.last_seen)}</small><h3 className="obs-panel-title"><code>{metric.name}</code></h3></div>}
     actions={<button type="button" className="btn btn-primary" onClick={onExplore}>Open in Explorer</button>}>
     {error ? <LoadError message={error} /> : !data ? <Skeleton lines={5} /> : <div className="obs-page">
+      <TagShare data={data} series={metric.series ?? 0} histogram={metric.kind === "histogram"} />
       <h4 className="obs-subhead">Tag ({data.labels.length})</h4>
       {!data.labels.length ? <p className="muted">This metric has no tags besides the workspace filter.</p> : <dl className="obs-kv">
         {data.labels.map((label) => <Fragment key={label}><dt><code>{label}</code></dt><dd className="obs-break">{(data.values[label] ?? []).slice(0, 12).join(", ") || "-"}{(data.values[label]?.length ?? 0) > 12 ? ` (+${data.values[label].length - 12})` : ""}</dd></Fragment>)}
