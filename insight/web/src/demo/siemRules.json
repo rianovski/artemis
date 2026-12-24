@@ -1069,6 +1069,114 @@
    "built_in": true
   },
   {
+   "id": "SC-006",
+   "title": "Azure account got in after repeated refusals",
+   "severity": "high",
+   "tactic": "Credential Access",
+   "technique_id": "T1110",
+   "technique": "Brute Force",
+   "what": "An account signed in to Azure from an address where it had just been refused 5 times or more: a wrong password, a locked account, or a second factor that was denied or not answered.",
+   "why": "It is how a guessed password looks, and how someone looks who approves a prompt on their phone to make it stop.",
+   "check": [
+    "Ask the person whether it was them, by phone and not by mail.",
+    "Look at the address and the country in the samples.",
+    "Read what the account did in Azure since: roles, keys, commands on machines."
+   ],
+   "contain": [
+    "Revoke the account's sessions and reset its password.",
+    "Ask for a second factor that shows a number to type, or a passkey."
+   ],
+   "benign": "Someone back from leave who had forgotten their password.",
+   "kind": "threshold",
+   "source": "azure_signins",
+   "window_minutes": 15,
+   "threshold": 1,
+   "logic": "5 or more refusals and then a sign-in to Azure, same account and address, in 15 minutes (needs Entra ID's sign-in log in a Log Analytics workspace that Artemis's Azure account can read)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SC-007",
+   "title": "Azure sign-in from a new country",
+   "severity": "medium",
+   "tactic": "Initial Access",
+   "technique_id": "T1078.004",
+   "technique": "Valid Accounts: Cloud Accounts",
+   "what": "Someone, or an application with its own secret, signed in to Azure from a country nobody had signed in from in the last 7 days.",
+   "why": "A stolen password or secret is used from where the thief is, not from where your people and pipelines are.",
+   "check": [
+    "Ask the person whether they are travelling or use a VPN.",
+    "For an application, find where its secret is kept and which of your systems runs in that country.",
+    "Read what the account did in Azure since."
+   ],
+   "contain": [
+    "Revoke the account's sessions, or replace the application's secret.",
+    "Limit sign-ins to Azure to known countries with a Conditional Access policy."
+   ],
+   "benign": "A colleague on a trip, a new VPN exit, or a build service that moved to another region.",
+   "kind": "new_value",
+   "source": "azure_signins",
+   "window_minutes": 15,
+   "threshold": 1,
+   "logic": "A sign-in to Azure from a country not seen in the last 7 days, after 7 days of learning (needs Entra ID's sign-in log in a Log Analytics workspace that Artemis's Azure account can read)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SC-008",
+   "title": "Risky sign-in to Azure went through",
+   "severity": "high",
+   "tactic": "Initial Access",
+   "technique_id": "T1078.004",
+   "technique": "Valid Accounts: Cloud Accounts",
+   "what": "Entra ID rated a sign-in to Azure as medium or high risk, and nothing stopped it.",
+   "why": "Microsoft knows addresses and stolen passwords that you cannot see. A risky sign-in to the console that controls your servers should not just pass.",
+   "check": [
+    "Open the sign-in in Entra ID and read which risk was found.",
+    "Ask the person whether it was them.",
+    "Read what the account did in Azure since."
+   ],
+   "contain": [
+    "Confirm the user as compromised in Entra ID, which ends its sessions, and reset its password.",
+    "Block risky sign-ins to Azure with a Conditional Access policy."
+   ],
+   "benign": "A colleague on a new device behind an anonymous VPN.",
+   "kind": "threshold",
+   "source": "azure_signins",
+   "window_minutes": 15,
+   "threshold": 1,
+   "logic": "A sign-in to Azure that Entra ID gave medium or high risk; it rates them with a P2 licence only (needs Entra ID's sign-in log in a Log Analytics workspace that Artemis's Azure account can read)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
+   "id": "SC-009",
+   "title": "Azure sign-in approved with a device code by a new account",
+   "severity": "medium",
+   "tactic": "Credential Access",
+   "technique_id": "T1528",
+   "technique": "Steal Application Access Token",
+   "what": "An account that had not done so in the last 7 days signed in to Azure by typing a code on Microsoft's page, which approves a program running somewhere else.",
+   "why": "Attackers send people such a code in a chat or mail. The password and second factor are typed on the real page, and the attacker's program receives the access.",
+   "check": [
+    "Ask the person whether they started the sign-in themselves, and on which machine.",
+    "Compare the address in the samples with where that machine is.",
+    "Read what the account did in Azure since."
+   ],
+   "contain": [
+    "Revoke the account's sessions; a new password alone does not end them.",
+    "Block the device code flow with a Conditional Access policy for everyone who does not need it."
+   ],
+   "benign": "An engineer using the Azure command line on a server without a browser.",
+   "kind": "new_value",
+   "source": "azure_signins",
+   "window_minutes": 15,
+   "threshold": 1,
+   "logic": "A device code sign-in to Azure by an account that had none in the last 7 days, after 7 days of learning (needs Entra ID's sign-in log in a Log Analytics workspace that Artemis's Azure account can read)",
+   "default_on": true,
+   "built_in": true
+  },
+  {
    "id": "SA-001",
    "title": "Burst of failed logins in an application",
    "severity": "medium",

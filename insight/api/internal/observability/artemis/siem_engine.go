@@ -73,6 +73,9 @@ type siemEngine struct {
 	azure        siemAzureReader
 	azureTargets []siemAzureTarget
 	azureReads   map[string][]AzureActivity
+	// signIns is Entra ID's sign-in log.
+	signIns     siemSignInReader
+	signInReads map[string][]AzureSignIn
 }
 
 func (e *siemEngine) evaluate(ctx context.Context, r *SiemDetectionRule, scope siemScope, win siemWindow) (siemResult, error) {
@@ -82,7 +85,7 @@ func (e *siemEngine) evaluate(ctx context.Context, r *SiemDetectionRule, scope s
 	)
 	switch r.Kind {
 	case siemThreshold:
-		if r.Source == siemAzureSource {
+		if siemReadsAzure(r.Source) {
 			hits, err = e.azureHits(ctx, r, win)
 			break
 		}
@@ -290,6 +293,9 @@ func (e *siemEngine) values(ctx context.Context, r *SiemDetectionRule, scope sie
 	if r.Source == siemAzureSource {
 		return e.azureValues(ctx, r, start, end)
 	}
+	if r.Source == siemSignInSource {
+		return e.signInValues(ctx, r, start, end)
+	}
 	src, _ := siemSourceOf(r.Source)
 	stream, err := r.streamQuery(scope)
 	if err != nil {
@@ -433,6 +439,8 @@ func (e *siemEngine) watched(ctx context.Context, r *SiemDetectionRule, scope si
 		for _, t := range e.azureTargets {
 			targets = append(targets, t.target(t.item.Name))
 		}
+	} else if r.Source == siemSignInSource {
+		targets = e.signInTargets()
 	} else if r.remote != "" {
 		var err error
 		if targets, err = e.flowTargets(ctx, scope, start, end); err != nil {

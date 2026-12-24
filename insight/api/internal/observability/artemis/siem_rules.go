@@ -46,6 +46,7 @@ var siemSources = []SiemSource{
 	{ID: "posture", Label: "Configuration checks", Scope: "workload"},
 	{ID: "network", Label: "Network connections", Scope: "workload"},
 	{ID: siemAzureSource, Label: "Azure activity log", Scope: "cloud"},
+	{ID: siemSignInSource, Label: "Azure sign-ins", Scope: "cloud"},
 }
 
 func siemSourceOf(id string) (SiemSource, bool) {
@@ -100,7 +101,7 @@ type SiemDetectionRule struct {
 	pipeline     string         // a LogQL pipeline, used as is
 	valueField   string         // new value: a logfmt field of the line
 	valuePattern *regexp.Regexp // new value: group 1 of a line
-	valueIs      string         // new value: what it names, "" (a user), valueProgram or valueDestination
+	valueIs      string         // new value: what it names, "" (a user), valueProgram, valueCountry or valueDestination
 	remote       string         // new value on "network": the flows' remote_service that counts as reaching the value
 	lookback     time.Duration  // correlation and sequence: how far back a window looks
 	login        loginLines     // sequence: how the source writes logins
@@ -125,6 +126,7 @@ var (
 // What a new-value rule's value names, when it is not a user.
 const (
 	valueProgram     = "program"
+	valueCountry     = "country"
 	valueDestination = "destination"
 )
 
@@ -429,6 +431,38 @@ var siemBuiltinRules = []SiemDetectionRule{
 		Benign:  "Logs moved to another workspace to save cost, or a resource being taken down."},
 		Kind: siemThreshold, Source: siemAzureSource, Window: 15, Threshold: 1, DefaultOn: true,
 		Logic: "A diagnostic setting, activity log alert, Log Analytics workspace or flow log deleted"},
+	{SiemRule: SiemRule{ID: "SC-006", Title: "Azure account got in after repeated refusals", Severity: "high", Tactic: "Credential Access", TechniqueID: "T1110", Technique: "Brute Force",
+		What:    "An account signed in to Azure from an address where it had just been refused 5 times or more: a wrong password, a locked account, or a second factor that was denied or not answered.",
+		Why:     "It is how a guessed password looks, and how someone looks who approves a prompt on their phone to make it stop.",
+		Check:   []string{"Ask the person whether it was them, by phone and not by mail.", "Look at the address and the country in the samples.", "Read what the account did in Azure since: roles, keys, commands on machines."},
+		Contain: []string{"Revoke the account's sessions and reset its password.", "Ask for a second factor that shows a number to type, or a passkey."},
+		Benign:  "Someone back from leave who had forgotten their password."},
+		Kind: siemThreshold, Source: siemSignInSource, Window: 15, Threshold: 1, DefaultOn: true,
+		Logic: "5 or more refusals and then a sign-in to Azure, same account and address, in 15 minutes (needs Entra ID's sign-in log in a Log Analytics workspace that Artemis's Azure account can read)"},
+	{SiemRule: SiemRule{ID: "SC-007", Title: "Azure sign-in from a new country", Severity: "medium", Tactic: "Initial Access", TechniqueID: "T1078.004", Technique: "Valid Accounts: Cloud Accounts",
+		What:    "Someone, or an application with its own secret, signed in to Azure from a country nobody had signed in from in the last 7 days.",
+		Why:     "A stolen password or secret is used from where the thief is, not from where your people and pipelines are.",
+		Check:   []string{"Ask the person whether they are travelling or use a VPN.", "For an application, find where its secret is kept and which of your systems runs in that country.", "Read what the account did in Azure since."},
+		Contain: []string{"Revoke the account's sessions, or replace the application's secret.", "Limit sign-ins to Azure to known countries with a Conditional Access policy."},
+		Benign:  "A colleague on a trip, a new VPN exit, or a build service that moved to another region."},
+		Kind: siemNewValue, Source: siemSignInSource, Window: 15, Threshold: 1, DefaultOn: true, valueIs: valueCountry,
+		Logic: "A sign-in to Azure from a country not seen in the last 7 days, after 7 days of learning (needs Entra ID's sign-in log in a Log Analytics workspace that Artemis's Azure account can read)"},
+	{SiemRule: SiemRule{ID: "SC-008", Title: "Risky sign-in to Azure went through", Severity: "high", Tactic: "Initial Access", TechniqueID: "T1078.004", Technique: "Valid Accounts: Cloud Accounts",
+		What:    "Entra ID rated a sign-in to Azure as medium or high risk, and nothing stopped it.",
+		Why:     "Microsoft knows addresses and stolen passwords that you cannot see. A risky sign-in to the console that controls your servers should not just pass.",
+		Check:   []string{"Open the sign-in in Entra ID and read which risk was found.", "Ask the person whether it was them.", "Read what the account did in Azure since."},
+		Contain: []string{"Confirm the user as compromised in Entra ID, which ends its sessions, and reset its password.", "Block risky sign-ins to Azure with a Conditional Access policy."},
+		Benign:  "A colleague on a new device behind an anonymous VPN."},
+		Kind: siemThreshold, Source: siemSignInSource, Window: 15, Threshold: 1, DefaultOn: true,
+		Logic: "A sign-in to Azure that Entra ID gave medium or high risk; it rates them with a P2 licence only (needs Entra ID's sign-in log in a Log Analytics workspace that Artemis's Azure account can read)"},
+	{SiemRule: SiemRule{ID: "SC-009", Title: "Azure sign-in approved with a device code by a new account", Severity: "medium", Tactic: "Credential Access", TechniqueID: "T1528", Technique: "Steal Application Access Token",
+		What:    "An account that had not done so in the last 7 days signed in to Azure by typing a code on Microsoft's page, which approves a program running somewhere else.",
+		Why:     "Attackers send people such a code in a chat or mail. The password and second factor are typed on the real page, and the attacker's program receives the access.",
+		Check:   []string{"Ask the person whether they started the sign-in themselves, and on which machine.", "Compare the address in the samples with where that machine is.", "Read what the account did in Azure since."},
+		Contain: []string{"Revoke the account's sessions; a new password alone does not end them.", "Block the device code flow with a Conditional Access policy for everyone who does not need it."},
+		Benign:  "An engineer using the Azure command line on a server without a browser."},
+		Kind: siemNewValue, Source: siemSignInSource, Window: 15, Threshold: 1, DefaultOn: true,
+		Logic: "A device code sign-in to Azure by an account that had none in the last 7 days, after 7 days of learning (needs Entra ID's sign-in log in a Log Analytics workspace that Artemis's Azure account can read)"},
 	{SiemRule: SiemRule{ID: "SA-001", Title: "Burst of failed logins in an application", Severity: "medium", Tactic: "Credential Access", TechniqueID: "T1110", Technique: "Brute Force",
 		What:    "An application logged 50 or more failed logins within 10 minutes.",
 		Why:     "Password guessing or credential stuffing against the application's own login.",

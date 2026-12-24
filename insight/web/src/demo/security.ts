@@ -215,6 +215,7 @@ const SIGNALS = [
   signal(9, "SA-003", "web-frontend", { namespace: "storefront", matches: 220, first: 2280, last: 1960, ips: [OUTSIDE], paths: ["/.env", "/.git/config", "/wp-admin"], lines: ['"GET /.env HTTP/1.1" 404', '"GET /.git/config HTTP/1.1" 404'] }),
   signal(10, "TD-004", "orders-api", { namespace: "orders", status: "review", matches: 2, first: 5400, binary: "/usr/bin/curl", parent: "/bin/sh" }),
   signal(11, "TD-001", "catalog", { namespace: "catalog", status: "closed", matches: 3, first: 86400 * 2, last: 86400 * 2 - 600, binary: "/bin/sh", parent: "runc" }),
+  signal(17, "SC-007", "Azure sign-in", { namespace: AZURE, matches: 1, first: 9300, last: 9300, users: [ADMIN], ips: [OUTSIDE_2], lines: [`event=azure_signin user=${ADMIN} ip=${OUTSIDE_2} country=NL status=succeeded`] }),
   signal(13, "SC-001", ERP, { namespace: AZURE, matches: 1, first: 9000, last: 9000, users: [ADMIN], ips: [OUTSIDE_2], lines: [`event=azure op=microsoft.authorization/roleassignments/write user=${ADMIN} ip=${OUTSIDE_2} role="Owner"`] }),
   signal(14, "SC-002", ERP, { namespace: AZURE, matches: 2, first: 8400, last: 8280, users: [ADMIN], ips: [OUTSIDE_2], lines: [`event=azure op=microsoft.compute/virtualmachines/runcommand/action user=${ADMIN} ip=${OUTSIDE_2} status=succeeded`] }),
   signal(15, "SW-004", ERP, { matches: 1, first: 8220, last: 8220, users: ["svc-backup"] }),
@@ -240,7 +241,7 @@ export function siemPaths(params: URLSearchParams) {
     return { key, kind, namespace, name, severity, from: own[0].first_seen, to: own.map((s) => s.last_seen).sort().at(-1)!, signals: own.map((s) => s.id) };
   };
   const targets = [target("storefront/web-frontend", "workload", "storefront", "web-frontend"), target(`/${HOST}`, "host", "", HOST), target("db:/orders-db", "database", "", "orders-db")];
-  const erp = [target(`${AZURE}/${ERP}`, "cloud", AZURE, ERP), target(`/${ERP}`, "host", "", ERP)];
+  const erp = [target(`${AZURE}/Azure sign-in`, "cloud", AZURE, "Azure sign-in"), target(`${AZURE}/${ERP}`, "cloud", AZURE, ERP), target(`/${ERP}`, "host", "", ERP)];
   const ids = new Set([...targets, ...erp].flatMap((t) => t.signals));
   return {
     workspace: WORKSPACE, range: rangeOf(params).key, generated_at: iso(now()), alone: new Set(SIGNALS.filter((s) => !ids.has(s.id) && s.status !== "closed").map((s) => `${s.namespace}/${s.workload}`)).size, missing: [], cut: false,
@@ -248,8 +249,8 @@ export function siemPaths(params: URLSearchParams) {
       severity: ["critical", "high", "medium", "low"].find((x) => targets.some((t) => t.severity === x))!, from: targets[0].from, to: targets[2].to, sources: [OUTSIDE], targets,
       moves: [{ from: targets[0].key, to: targets[1].key, evidence: "node", detail: INSIDE, at: targets[1].from }, { from: targets[1].key, to: targets[2].key, evidence: "login", detail: HOST_IP, at: targets[2].from }],
     }, {
-      severity: ["critical", "high", "medium", "low"].find((x) => erp.some((t) => t.severity === x))!, from: erp[0].from, to: erp[1].to, sources: [OUTSIDE_2], targets: erp,
-      moves: [{ from: erp[0].key, to: erp[1].key, evidence: "machine", detail: ERP, at: erp[1].from }],
+      severity: ["critical", "high", "medium", "low"].find((x) => erp.some((t) => t.severity === x))!, from: erp[0].from, to: erp[2].to, sources: [OUTSIDE_2], targets: erp,
+      moves: [{ from: erp[0].key, to: erp[1].key, evidence: "source", detail: OUTSIDE_2, at: erp[1].from }, { from: erp[1].key, to: erp[2].key, evidence: "machine", detail: ERP, at: erp[2].from }],
     }],
     signals: SIGNALS.filter((s) => ids.has(s.id)),
   };

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -12,8 +13,27 @@ import (
 // signal is about an Azure resource some workspace checked under Integrations
 // › Azure, or the resource group or subscription around it.
 
-// siemAzureSource is the source id of the activity log.
-const siemAzureSource = "azure"
+const (
+	// siemAzureSource is the source id of the activity log, siemSignInSource
+	// that of Entra ID's sign-in log.
+	siemAzureSource  = "azure"
+	siemSignInSource = "azure_signins"
+	// siemSignInTarget names what a sign-in signal is about: signing in is to
+	// all of Azure, not to one resource.
+	siemSignInTarget = "Azure sign-in"
+	// siemSignInFailures: an account that got in after this many refusals.
+	siemSignInFailures = 5
+)
+
+func siemReadsAzure(source string) bool {
+	return source == siemAzureSource || source == siemSignInSource
+}
+
+// siemSignInReader is Entra ID's sign-in log, where a workspace holds one.
+type siemSignInReader interface {
+	SignInsReady(ctx context.Context) (bool, error)
+	SignIns(ctx context.Context, start, end time.Time) ([]AzureSignIn, error)
+}
 
 // siemAzureReader is the activity log and who checked what.
 type siemAzureReader interface {
@@ -175,9 +195,104 @@ func (e *siemEngine) azureValues(ctx context.Context, r *SiemDetectionRule, star
 	return out, nil
 }
 
+// signInSays is what a rule tells about a sign-in; "" when it does not
+// concern the rule.
+func signInSays(rule string, s AzureSignIn) string {
+	switch {
+	case rule == "SC-006" && s.Failures >= siemSignInFailures:
+		return fmt.Sprintf("failures=%d", s.Failures)
+	case rule == "SC-007" && azureCountry.MatchString(s.Country):
+		return "status=succeeded"
+	case rule == "SC-008" && (s.Risk == "medium" || s.Risk == "high"):
+		return "risk=" + s.Risk
+	case rule == "SC-009" && s.DeviceCode:
+		return "flow=device_code"
+	}
+	return ""
+}
+
+var azureCountry = regexp.MustCompile(`^[A-Z]{2}$`)
+
+// signInTargets are the projects with a checked resource: each is told about
+// sign-ins to the Azure its resources stand in.
+func (e *siemEngine) signInTargets() []siemTarget {
+	out := []siemTarget{}
+	for _, t := range e.azureTargets {
+		target := t.target(siemSignInTarget)
+		if ValidLabel(target.Cluster) && ValidLabel(target.Project) && !slices.Contains(out, target) {
+			out = append(out, target)
+		}
+	}
+	return out
+}
+
+// signInValues are the rule's sign-ins in (start, end], one per project and
+// account, or per country for the rule about new ones.
+func (e *siemEngine) signInValues(ctx context.Context, r *SiemDetectionRule, start, end time.Time) ([]siemValue, error) {
+	if e.signIns == nil {
+		return nil, nil
+	}
+	key := start.Format(time.RFC3339Nano) + "|" + end.Format(time.RFC3339Nano)
+	list, ok := e.signInReads[key]
+	if !ok {
+		var err error
+		rctx, cancel := context.WithTimeout(ctx, 2*siemReadTimeout)
+		list, err = e.signIns.SignIns(rctx, start, end)
+		cancel()
+		if err != nil {
+			return nil, fmt.Errorf("azure sign-ins: %w", err)
+		}
+		if e.signInReads == nil {
+			e.signInReads = map[string][]AzureSignIn{}
+		}
+		e.signInReads[key] = list
+	}
+	targets := e.signInTargets()
+	out, index := []siemValue{}, map[string]int{}
+	for _, s := range list {
+		says := signInSays(r.ID, s)
+		if says == "" {
+			continue
+		}
+		account := strings.ReplaceAll(s.Account, " ", "-")
+		if !azureCaller.MatchString(account) {
+			account = "unknown"
+		}
+		line := "event=azure_signin user=" + account
+		if s.App {
+			line += " kind=application"
+		}
+		if s.IP != "" {
+			line += " ip=" + s.IP
+		}
+		if azureCountry.MatchString(s.Country) {
+			line += " country=" + s.Country
+		}
+		value := account
+		if r.valueIs == valueCountry {
+			value = s.Country
+		}
+		for _, target := range targets {
+			key := target.scopeKey() + "\x00" + value
+			if i, ok := index[key]; ok {
+				out[i].count += float64(s.Count)
+				continue
+			}
+			index[key] = len(out)
+			out = append(out, siemValue{target: target, scope: target.scopeKey(), value: value, count: float64(s.Count),
+				line: siemLine{LogEntry: LogEntry{Time: s.At, Line: line + " " + says}}})
+		}
+	}
+	return out, nil
+}
+
 // azureHits: every operation the rule looks for is worth a signal.
 func (e *siemEngine) azureHits(ctx context.Context, r *SiemDetectionRule, win siemWindow) ([]siemHit, error) {
-	values, err := e.azureValues(ctx, r, win.Start, win.End)
+	read := e.azureValues
+	if r.Source == siemSignInSource {
+		read = e.signInValues
+	}
+	values, err := read(ctx, r, win.Start, win.End)
 	if err != nil {
 		return nil, err
 	}
@@ -223,10 +338,11 @@ func azureTargetsOf(ctx context.Context, store azureSelectionReader, projects []
 	return out, nil
 }
 
-// WithAzure lets the runner read Azure's activity log.
+// WithAzure lets the runner read Azure's activity log, and Entra ID's sign-in
+// log where a Log Analytics workspace holds it.
 func (r *SiemRuleRunner) WithAzure(m *AzureMonitor, store azureSelectionReader) *SiemRuleRunner {
 	if r != nil && m != nil && store != nil {
-		r.azure, r.azureChecks = m, store
+		r.azure, r.azureChecks, r.signIns = m, store, NewAzureLogs(m)
 	}
 	return r
 }

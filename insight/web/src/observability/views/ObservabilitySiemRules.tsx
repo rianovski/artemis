@@ -155,6 +155,7 @@ function RulePanel({ rule: r, canEdit, api, workspace, onEdit, onDeleted, onClos
           <dt>Here</dt><dd>{r.enabled ? "On" : "Off"}{r.built_in && !r.default_on && <span className="muted"> · off unless a workspace turns it on</span>}</dd>
           <dt>Last 24 h</dt><dd>{count(r.signals_24h)} signals · {count(r.open_signals)} open</dd>
           {r.state?.last_run && <><dt>Last run</dt><dd>{when(r.state.last_run)} <span className="muted">({ago(r.state.last_run)} ago{r.state.duration_ms ? `, ${(r.state.duration_ms / 1000).toFixed(1)} s` : ""})</span></dd></>}
+          {!r.state?.last_run && r.enabled && <><dt>Last run</dt><dd>Not yet <span className="muted">(there is nothing from its source to read)</span></dd></>}
           {health.detail && health.tone !== "ok" && <><dt>Status</dt><dd className="obs-break">{health.detail}</dd></>}
           {!r.built_in && r.updated_by && r.updated_at && <><dt>Changed</dt><dd>{when(r.updated_at)} by {r.updated_by}</dd></>}
         </dl>
