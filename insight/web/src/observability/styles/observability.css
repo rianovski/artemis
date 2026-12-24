@@ -3250,6 +3250,12 @@ button.obs-svc-sort.is-on .obs-svc-arrow { opacity: 1; color: var(--accent-color
 .obs-deploy-version { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
 .obs-deploy-version code { overflow-wrap: anywhere; }
 .obs-deploy-version small { flex-basis: 100%; }
+.obs-deploy-verdict { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-left: auto; font-variant-numeric: tabular-nums; }
+.obs-deploy-delta { white-space: nowrap; }
+.obs-deploy-delta .is-up { color: var(--red-600); }
+.obs-deploy-lane.is-steady li { padding-block: 7px; }
+.obs-deploy-lane.is-steady li.is-current .obs-deploy-track > span { background: color-mix(in srgb, var(--accent-color) 45%, transparent); }
+.obs-deploy-lane.is-steady code { color: var(--text-muted); }
 .obs-deploy-axis { display: grid; grid-template-columns: minmax(150px, 1.2fr) minmax(140px, 2fr) repeat(3, minmax(80px, .7fr)); gap: 12px; padding: 0 15px; font-size: var(--text-xs); color: var(--text-muted); }
 .obs-deploy-axis > span:nth-child(n+3) { text-align: right; }
 .obs-deploy-ticks { position: relative; height: 1.4em; }
@@ -3267,7 +3273,7 @@ button.obs-svc-sort.is-on .obs-svc-arrow { opacity: 1; color: var(--accent-color
 .obs-deploy-num small { font-size: var(--text-xs); }
 .obs-deploy-num small.is-up { color: var(--red-600, var(--red-500)); font-weight: 600; }
 .obs-deploy-num small.is-down { color: var(--green-600, var(--green-500)); font-weight: 600; }
-@media (max-width: 760px) { .obs-deploy-axis { display: none; } .obs-deploy-lane li { grid-template-columns: 1fr 1fr 1fr; } .obs-deploy-version, .obs-deploy-track { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .obs-deploy-axis { display: none; } .obs-deploy-lane li { grid-template-columns: 1fr 1fr 1fr; } .obs-deploy-version, .obs-deploy-track { grid-column: 1 / -1; } .obs-deploy-num { align-self: start; align-items: flex-start; } .obs-deploy-num::before { content: attr(data-label); color: var(--text-muted); font-size: var(--text-xs); } .obs-deploy-verdict { margin-left: 0; } }
 @media (prefers-reduced-motion: reduce) { .obs-deploy-lane { animation: none; } }
 
 /* Mobile session list: who, where and whether there is a replay, at a glance. */

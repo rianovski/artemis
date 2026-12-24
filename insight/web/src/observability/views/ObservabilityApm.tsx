@@ -14,7 +14,7 @@ import { HostPanel, HostStats } from "./ObservabilityInfra.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
 import { EntityLink, useObsNav } from "./observabilityEntity.tsx";
 import { Badge, InfoTip, Segmented } from "./observabilityKit.tsx";
-import { deployLanes } from "../domain/deployLanes.ts";
+import { deployLanes, deployVerdict, isSteady, type DeployVerdict, type VersionStep } from "../domain/deployLanes.ts";
 import { rangeBounds } from "../domain/observabilityQuery.ts";
 import { processTracer, sortProcesses, type ProcessSort } from "../domain/processList.ts";
 import { groupHosts, hostHealth, sortHosts, type HostHealth, type HostSort } from "../domain/hostList.ts";
@@ -248,6 +248,13 @@ export function ProcessesTab({ api, workspace, tick }: TabProps) {
 
 const signed = (v: number, unit: string, digits = 1) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(digits)}${unit}`;
 
+/** The last deploy against the version it replaced, as before and after. */
+function Verdict({ verdict: { version, before, worse, errors, p95 } }: { verdict: DeployVerdict }) {
+  const side = (label: string, pair: [number, number] | null, format: (v: number) => string) => pair &&
+    <span className="obs-deploy-delta"><span className="muted">{label}</span> {format(pair[0])} <span aria-label="to">→</span> <strong className={worse && pair[1] > pair[0] ? "is-up" : undefined}>{format(pair[1])}</strong></span>;
+  return <span className="obs-deploy-verdict" title={`${version} against ${before}`}>{side("Errors", errors, pct)}{side("p95", p95, ms)}</span>;
+}
+
 /** One lane per service: each version with its change against the one it replaced and a bar for when it ran in the range. */
 function DeployLanes({ data }: { data: ObsDeployments }) {
   const generated = Date.parse(data.generated_at) || Date.now();
@@ -263,26 +270,35 @@ function DeployLanes({ data }: { data: ObsDeployments }) {
     const quiet = toMs - (Date.parse(v.last_seen) || toMs) > 10 * 60_000;
     return quiet ? `First seen ${start}, no spans since ${clock(v.last_seen)}` : `First seen ${start}, still sending spans`;
   };
+  const steady = lanes.filter(isSteady);
+  const row = (v: VersionStep, current: boolean, named: boolean) => <li key={`${v.service}/${v.version}`} className={`${v.regressed ? "is-regressed" : ""}${current ? " is-current" : ""}`}>
+    <span className="obs-deploy-version">{named ? <><EntityLink entity={{ kind: "service", name: v.service }} className="obs-service-tag" /><code>{v.version}</code></>
+      : <><code>{v.version}</code>{v.deployed && <Badge tone="info">new</Badge>}<small className="muted">{v.deployed ? clock(v.first_seen) : "before this range"}</small></>}</span>
+    <span className="obs-deploy-track" role="img" aria-label={ran(v)} title={ran(v)}><span style={{ left: `${v.from}%`, width: `${Math.max(1, v.to - v.from)}%` }} /></span>
+    <span className="obs-deploy-num" data-label="Requests">{v.requests === null ? "-" : Math.round(v.requests).toLocaleString("en-GB")}</span>
+    <span data-label="Errors" className={`obs-deploy-num${v.error_pct !== null && v.error_pct >= 5 ? " is-bad" : v.error_pct !== null && v.error_pct >= 1 ? " is-warn" : ""}`}>{pct(v.error_pct)}
+      {v.errorDelta !== null && <small className={v.errorDelta >= 1 ? "is-up" : v.errorDelta <= -1 ? "is-down" : "muted"}>{signed(v.errorDelta, " pt")}</small>}</span>
+    <span className="obs-deploy-num" data-label="p95">{ms(v.p95_ms)}
+      {v.p95Delta !== null && <small className={v.p95Delta > 0 && v.regressed ? "is-up" : v.p95Delta < 0 ? "is-down" : "muted"}>{signed(v.p95Delta, " ms", 0)}</small>}</span>
+  </li>;
   return <div className="obs-deploy-lanes">
     <div className="obs-deploy-axis" aria-hidden="true">
       <span />
       <span className="obs-deploy-ticks">{ticks.map((t) => <span key={t.p} style={{ left: `${t.p}%` }}>{t.text}</span>)}</span>
       <span>Requests</span><span>Errors</span><span>p95</span>
     </div>
-    {lanes.map((lane) => <section key={lane.service} className={`obs-deploy-lane${lane.regressed ? " is-regressed" : ""}`}>
-    <header><EntityLink entity={{ kind: "service", name: lane.service }} className="obs-service-tag" />
-      <span className="muted">{lane.versions.length} {lane.versions.length === 1 ? "version" : "versions"}</span>
-      {lane.regressed && <span className="obs-chip is-warn">got worse after a deploy</span>}</header>
-    <ol>{lane.versions.map((v, i) => <li key={v.version} className={`${v.regressed ? "is-regressed" : ""}${i === 0 ? " is-current" : ""}`}>
-      <span className="obs-deploy-version"><code>{v.version}</code>{v.deployed && <Badge tone="info">new</Badge>}<small className="muted">{v.deployed ? clock(v.first_seen) : "before this range"}</small></span>
-      <span className="obs-deploy-track" role="img" aria-label={ran(v)} title={ran(v)}><span style={{ left: `${v.from}%`, width: `${Math.max(1, v.to - v.from)}%` }} /></span>
-      <span className="obs-deploy-num">{v.requests === null ? "-" : Math.round(v.requests).toLocaleString("en-GB")}<small className="muted">requests</small></span>
-      <span className={`obs-deploy-num${v.error_pct !== null && v.error_pct >= 5 ? " is-bad" : v.error_pct !== null && v.error_pct >= 1 ? " is-warn" : ""}`}>{pct(v.error_pct)}
-        {v.errorDelta !== null && <small className={v.errorDelta >= 1 ? "is-up" : v.errorDelta <= -1 ? "is-down" : "muted"}>{signed(v.errorDelta, " pt")}</small>}</span>
-      <span className="obs-deploy-num">{ms(v.p95_ms)}
-        {v.p95Delta !== null && <small className={v.p95Delta > 0 && v.regressed ? "is-up" : v.p95Delta < 0 ? "is-down" : "muted"}>{signed(v.p95Delta, " ms", 0)}</small>}</span>
-    </li>)}</ol>
-  </section>)}</div>;
+    {lanes.filter((l) => !isSteady(l)).map((lane) => { const verdict = deployVerdict(lane); return <section key={lane.service} className={`obs-deploy-lane${lane.regressed ? " is-regressed" : ""}`}>
+      <header><EntityLink entity={{ kind: "service", name: lane.service }} className="obs-service-tag" />
+        <span className="muted">{lane.versions.length} {lane.versions.length === 1 ? "version" : "versions"}</span>
+        {lane.regressed && <span className="obs-chip is-warn">got worse after a deploy</span>}
+        {verdict && <Verdict verdict={verdict} />}</header>
+      <ol>{lane.versions.map((v, i) => row(v, i === 0, false))}</ol>
+    </section>; })}
+    {steady.length > 0 && <section className="obs-deploy-lane is-steady">
+      <header><strong>No new version in this range</strong><span className="muted">{steady.length} {steady.length === 1 ? "service" : "services"}, busiest first</span></header>
+      <ol>{steady.map((lane) => row(lane.versions[0]!, true, true))}</ol>
+    </section>}
+  </div>;
 }
 
 export function DeploymentsTab({ api, workspace, range, tick }: TabProps) {
@@ -292,11 +308,13 @@ export function DeploymentsTab({ api, workspace, range, tick }: TabProps) {
   if (!data) return <Skeleton lines={6} />;
   if (!data.versions.length) return <p className="muted obs-empty">No service sent traces in this range.</p>;
   const deployed = data.versions.filter((v) => v.deployed);
+  const worse = deployLanes(data.versions, 0, 1).filter((l) => l.regressed);
   const latest = deployed.reduce<typeof deployed[number] | null>((top, v) => (!top || v.first_seen > top.first_seen ? v : top), null);
   const versionNote = "A version is the service.version its spans carry when the app sends one, otherwise its container image: the image tag, or a short digest when the image has no tag.";
   return <div className="obs-page">
     <div className="card-grid obs-stats">
       <Stat label="Deploys in range" value={String(deployed.length)} note="versions first seen" />
+      <Stat label="Worse after a deploy" value={String(worse.length)} note={worse.length ? worse.map((l) => l.service).join(", ") : "errors and p95 held"} state={worse.length ? "warn" : undefined} />
       <Stat label="Serving traffic" value={String(data.versions.filter((v) => (v.requests ?? 0) > 0).length)} note={`of ${data.versions.length} versions seen`} />
       <Stat label="Versions with errors" value={String(data.versions.filter((v) => (v.error_pct ?? 0) >= 1).length)} note="1% of requests or more"
         state={data.versions.some((v) => (v.error_pct ?? 0) >= 5) ? "bad" : data.versions.some((v) => (v.error_pct ?? 0) >= 1) ? "warn" : undefined} />
