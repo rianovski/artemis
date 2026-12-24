@@ -138,6 +138,8 @@ const SUGGESTED: Array<{ template: string; name: string; why: string }> = [
   { template: "endpoint_error_rate", name: "Endpoint error rate", why: "One route failing while the service as a whole looks fine." },
   { template: "service_apdex", name: "Apdex below target", why: "Services where too many requests are slow." },
   { template: "faulty_deployment", name: "Deployment that got worse", why: "A new version with more errors or slower requests." },
+  { template: "web_error_sessions", name: "Web app failing in the browser", why: "Visitors hitting JavaScript errors no server sees." },
+  { template: "web_lcp", name: "Web pages load slowly", why: "What people wait for, not what the server measures." },
   { template: "pod_restarts", name: "Pods restarting", why: "Crash loops and out-of-memory kills." },
   { template: "container_oom_kills", name: "Processes killed for memory", why: "Workers killed inside containers that keep running." },
   { template: "host_memory", name: "Host memory", why: "Nodes about to evict pods." },
