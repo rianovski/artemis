@@ -1407,7 +1407,7 @@ export interface ObsNotebook { id: number; title: string; cells: ObsNotebookCell
 export interface ObsNotebookSummary { id: number; title: string; cells: number; created_by: string; updated_by: string; updated_at: string }
 
 // Home (phase 14.0): what needs attention in a workspace, one issue per entity.
-export interface ObsHealthEntity { kind: "service" | "workload" | "pod" | "node" | "volume" | "check" | "azure" | "workspace"; namespace?: string; name: string }
+export interface ObsHealthEntity { kind: "service" | "workload" | "pod" | "node" | "volume" | "check" | "azure" | "workspace" | "database" | "queue"; namespace?: string; name: string }
 export interface ObsHealthSignal { source: string; severity: "critical" | "warning" | "info"; title: string; detail: string; reason?: string; since?: string; value?: number; change_pct?: number; view: string; ref?: string }
 export interface ObsHealthChange { time: string; kind: string; title: string; detail: string; reason?: string }
 export interface ObsHealthIssue { id: string; severity: "critical" | "warning" | "info"; entity: ObsHealthEntity; title: string; since?: string; sources: string[]; signals: ObsHealthSignal[]; changes: ObsHealthChange[] }

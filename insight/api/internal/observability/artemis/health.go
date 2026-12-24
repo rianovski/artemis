@@ -138,6 +138,7 @@ type HealthInputs struct {
 	Synthetics  *Synthetics
 	Events      *Events
 	Databases   *Databases
+	Queues      *Queues
 	DNS         *DNS
 	// Deploys is the latest deployments, judged (phase 15.5).
 	Deploys *DeploymentChecks
@@ -374,6 +375,14 @@ func (b *healthBuilder) agentSources(out *Health, source func(key, label, unit s
 			instances, found = b.databases()
 		}
 		source("database", "Databases", "instances", true, instances, found)
+	}
+	// Queues are listed once the workspace has some.
+	if in.Queues != nil && len(in.Queues.RabbitMQ)+len(in.Queues.Kafka) > 0 || in.Pending["queue"] {
+		queues, found := 0, 0
+		if in.Queues != nil {
+			queues, found = b.queues()
+		}
+		source("queue", "Queues", "queues", true, queues, found)
 	}
 	// DNS appears only once the agent sends it; before that it is not a source.
 	if (in.DNS != nil && in.DNS.Available) || in.Pending["dns"] {

@@ -13,11 +13,11 @@ export interface HealthSignalLike { source: string; severity: string; title: str
 export interface HealthIssueLike { id: string; severity: string; entity: HealthEntityLike; title: string; since?: string; sources: string[]; signals: HealthSignalLike[] }
 export interface HealthSourceLike { key: string; label: string; status: string; checked: number; unit: string; found: number }
 
-export const ENTITY_KIND_LABELS: Record<string, string> = { service: "Service", workload: "Workload", pod: "Pod", node: "Host", volume: "Volume", check: "Synthetic check", azure: "Azure resource", workspace: "Workspace", database: "Database" };
+export const ENTITY_KIND_LABELS: Record<string, string> = { service: "Service", workload: "Workload", pod: "Pod", node: "Host", volume: "Volume", check: "Synthetic check", azure: "Azure resource", workspace: "Workspace", database: "Database", queue: "Queue" };
 
 export const SOURCE_LABELS: Record<string, string> = {
   monitor: "Monitor", error_rate: "Error rate", slo: "SLO", new_error: "New error", anomaly: "Anomaly Radar", workload: "Replicas",
-  container: "Container", deployment: "Deployment", network: "Network", node: "Node", volume: "Volume", host: "Host", synthetic: "Uptime Checks", security: "Security signal", database: "Database",
+  container: "Container", deployment: "Deployment", network: "Network", node: "Node", volume: "Volume", host: "Host", synthetic: "Uptime Checks", security: "Security signal", database: "Database", queue: "Queue",
 };
 
 /** What an issue's name opens. A volume opens its namespace; a check has no panel. */
@@ -142,6 +142,31 @@ function explainFaultyDeployment(s: HealthSignalLike, e: HealthEntityLike): Expl
       { text: "Roll back to the version before it if users are affected, then fix it and deploy again." }] };
 }
 
+/** A queue nobody reads, one whose readers take nothing, or a backlog that keeps growing. */
+function explainQueue(s: HealthSignalLike, e: HealthEntityLike): Explanation | null {
+  const kafka = e.name.includes(" on ");
+  const page: Step = { text: "Compare what arrives with what is read, and since when the backlog grows.", go: { view: "queues" }, label: "Queue" };
+  const base = { severity: s.severity === "critical" ? "bad" as const : "warn" as const, evidence: s.detail || s.title };
+  switch (s.reason) {
+    case "queue_unread": return { ...base, title: kafka ? "No member reads the topic" : "Nobody reads the queue",
+      meaning: "Messages keep arriving and nothing takes them, so the work they stand for does not happen until a consumer is back.",
+      causes: ["The consuming service is down, crashing or scaled to zero.", kafka ? "Its members lost the connection to Kafka, or their credentials were changed." : "It lost its connection to RabbitMQ, or its credentials were changed.",
+        kafka ? "The group is no longer used and only its offsets are left: delete it then." : "The queue is no longer used, but something still publishes to it."],
+      steps: [{ text: "Check that the consuming service runs: its pods, restarts and last logs.", go: { view: "workloads" }, label: "Containers" },
+        { text: "Look for connection or sign-in errors to the broker in its logs.", go: { view: "logs" }, label: "Logs" }, page] };
+    case "queue_stuck": return { ...base, title: "Consumers are connected but read nothing",
+      meaning: "The readers hold their connection and still take no message, so they hang or wait on something. Restarting them often helps for a while and hides the cause.",
+      causes: ["Every worker waits on a slow or blocked call: a database lock, an HTTP call without a timeout.", kafka ? "The group keeps rebalancing, or one bad message is retried forever." : "Consumers reached their prefetch limit with messages they never acknowledge."],
+      steps: [{ text: "Open the consumer's traces and find the call it waits in.", go: { view: "traces" }, label: "Traces" }, { text: "Check the database it writes to for blocked sessions.", go: { view: "databases" }, label: "Database" }, page] };
+    case "queue_behind": return { ...base, title: "Backlog keeps growing",
+      meaning: "More arrives than is read, so every new message waits longer than the one before, and whatever depends on it is late.",
+      causes: ["Each message takes longer to process than before: a slower database or dependency, or a new version.", "More messages arrive than usual.", kafka ? "Too few members, or fewer partitions than members can share." : "Too few consumers, or a prefetch limit that is too low."],
+      steps: [page, { text: "Check whether the consumer's own calls got slower.", go: { view: "traces" }, label: "Traces" }, { text: "Look for a release of the consumer at the time it started.", go: { view: "deployments" }, label: "Deployments" },
+        { text: kafka ? "Add members, up to the topic's partition count." : "Add consumers or raise their prefetch." }] };
+    default: return null;
+  }
+}
+
 /** Why one signal fired and what to check, from the rules the other pages use. */
 export function explainSignal(s: HealthSignalLike, e: HealthEntityLike): Explanation | null {
   const reason = s.reason ?? "";
@@ -199,6 +224,7 @@ export function explainSignal(s: HealthSignalLike, e: HealthEntityLike): Explana
     }
     case "network":
       return reason === "dns_failing" ? explainDnsFailing(s, e) : null;
+    case "queue": return explainQueue(s, e);
     case "database":
     {
       const x = reason === "pg_long_transaction" ? explainMonitor("pg_long_transaction", [{ group: e.name, status }]) : null;

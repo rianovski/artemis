@@ -64,6 +64,9 @@ func (m *healthMetrics) Databases(_ context.Context, w artemis.Workspace, _ arte
 	}
 	return &artemis.Databases{Workspace: w}, m.fail("databases")
 }
+func (m *healthMetrics) Queues(_ context.Context, w artemis.Workspace, _ artemis.Range) (*artemis.Queues, error) {
+	return &artemis.Queues{Workspace: w}, m.fail("queues")
+}
 func (m *healthMetrics) SLOs(_ context.Context, w artemis.Workspace, _ artemis.Range) (*artemis.SLOs, error) {
 	return &artemis.SLOs{Workspace: w}, m.fail("slos")
 }

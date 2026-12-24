@@ -196,3 +196,13 @@ const signal = (over: object) => ({ source: "monitor", severity: "critical", tit
   assert.equal(readingPercent({ pending: true }), 0);
 }
 
+
+{ // queues: every reason the server sends has its own explanation
+  const queue = { kind: "queue", name: "email.send" };
+  for (const reason of ["queue_unread", "queue_stuck", "queue_behind"]) {
+    const x = explainSignal(signal({ source: "queue", reason, detail: "1,240 wait" }), queue);
+    assert.equal(x?.evidence, "1,240 wait");
+    assert.ok(x!.steps.some((st) => "go" in st && st.go && "view" in st.go && st.go.view === "queues"), reason);
+  }
+  assert.match(explainSignal(signal({ source: "queue", reason: "queue_behind" }), { kind: "queue", name: "stock on orders" })!.steps.at(-1)!.text, /partition/);
+}
