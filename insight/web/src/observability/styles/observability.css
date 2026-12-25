@@ -4830,3 +4830,10 @@ td > .obs-pattern-change { margin-right: 8px; }
 .observability .obs-spread-pods > button:is(:hover, :focus-visible) { transform: scale(1.2); opacity: 1; }
 @media (max-width: 640px) { .observability .obs-spread-pods > button { width: 24px; height: 24px; } }
 @media (prefers-reduced-motion: reduce) { .obs-spread li { animation: none; } .observability .obs-spread-pods > button { transition: none; } }
+
+/* Azure: what needs a look over every type, above the tabs */
+.obs-azure-looks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.obs-azure-looks > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding-left: 12px; border-left: 3px solid var(--neutral-300); }
+.obs-azure-looks > li.is-bad { border-color: var(--red-500); }
+.obs-azure-looks > li.is-warn { border-color: var(--amber-500); }
+.obs-azure-looks > li > span { flex-basis: 100%; }

@@ -4,8 +4,9 @@
 // from Azure Monitor every minute, per resource type; a resource opens its charts.
 import { useEffect, useMemo, useState } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
-import type { ObsAzure, ObsAzureColumn, ObsAzureCost, ObsAzureDetail, ObsAzureEndpoints, ObsAzureKind, ObsAzureKindCost, ObsAzureResource, ObsAzureUnit, ObservabilityApi } from "../api/observability.ts";
+import type { ObsAzure, ObsAzureCost, ObsAzureDetail, ObsAzureEndpoints, ObsAzureKind, ObsAzureKindCost, ObsAzureResource, ObsAzureUnit, ObservabilityApi } from "../api/observability.ts";
 import { setupLink } from "../domain/observabilitySetupCatalog.ts";
+import { azureReasons, azureTone, azureTroubles, failedShare, fullTone, resourceTone, worstResources, type AzureTone } from "../domain/azureTrouble.ts";
 import { SidePanel, Tabs } from "./observabilityKit.tsx";
 import { RankList } from "./ObservabilityTelemetry.tsx";
 import { urlParams, useUrlFilter, writeUrl } from "./observabilityUrl.ts";
@@ -34,16 +35,9 @@ function formatUnit(unit: ObsAzureUnit, value: number | null | undefined): strin
   }
 }
 
-/** Busy and unhealthy values stand out, as on Hosts. */
-function state(column: ObsAzureColumn, value: number | null | undefined): "" | " is-warn" | " is-bad" {
-  if (value === null || value === undefined) return "";
-  if (column.unit === "ratio") return value < 0.5 ? " is-bad" : "";
-  if (column.key === "unhealthy" || column.key === "failed" || column.key === "deadlocks") return value > 0 ? " is-warn" : "";
-  if (column.unit !== "percent") return "";
-  const availability = ["availability", "vip", "dip"].includes(column.key);
-  if (availability) return value < 99 ? " is-bad" : value < 99.9 ? " is-warn" : "";
-  return value >= 90 ? " is-bad" : value >= 75 ? " is-warn" : "";
-}
+/** A tone as a cell's class: only trouble is coloured. */
+const toneClass = (tone: AzureTone) => (tone === "bad" ? " is-bad" : tone === "warn" ? " is-warn" : "");
+const statTone = (tone: AzureTone) => (tone === "bad" || tone === "warn" ? tone : undefined);
 
 /** The managed databases Azure reports, in the order Integrations › Databases lists them. */
 const DATABASE_KINDS = ["postgres", "mysql", "sql", "redis", "cosmos"];
@@ -55,20 +49,6 @@ function CostCell({ cost }: { cost?: ObsAzureKindCost }) {
   const change = costChange(cost);
   return <td className="num">{usd(cost.recent)}{change && <small className="muted obs-block">{change}</small>}</td>;
 }
-
-/** A resource's worst column: bad wins over warn. */
-function worst(kind: ObsAzureKind, r: ObsAzureResource): "" | " is-warn" | " is-bad" {
-  let out: "" | " is-warn" | " is-bad" = "";
-  for (const c of kind.columns) {
-    const s = state(c, r.values[c.key]);
-    if (s === " is-bad") return s;
-    if (s) out = s;
-  }
-  return out;
-}
-
-/** Storage that fills soon stands out: within 30 days is bad, within 90 a warning. */
-const fullState = (days: number | undefined): "" | " is-warn" | " is-bad" => days === undefined ? "" : days <= 30 ? " is-bad" : days <= 90 ? " is-warn" : "";
 
 function fullIn(days: number | undefined): string {
   if (days === undefined) return "-";
@@ -87,11 +67,15 @@ function costChange(cost: ObsAzureKindCost): string {
 }
 
 /** Why a resource needs a look, worst first. */
-function attentionReasons(kind: ObsAzureKind, r: ObsAzureResource): string[] {
-  const reasons = kind.columns.filter((c) => state(c, r.values[c.key])).sort((a, b) => (state(a, r.values[a.key]) === " is-bad" ? 0 : 1) - (state(b, r.values[b.key]) === " is-bad" ? 0 : 1))
-    .map((c) => `${c.label} ${formatUnit(c.unit, r.values[c.key])}`);
-  if (fullState(r.storage_days_left)) reasons.unshift(`Storage full in ${fullIn(r.storage_days_left)}`);
-  return reasons;
+function reasonsText(kind: ObsAzureKind, r: ObsAzureResource): string[] {
+  return azureReasons(kind, r).map(({ column: c }) => {
+    if (!c) return `storage full in ${fullIn(r.storage_days_left).toLowerCase()}`;
+    const share = failedShare(c.key, r.values), value = formatUnit(c.unit, r.values[c.key]);
+    if (share !== null) return c.key === "http5xx" ? `${pct(share)} of requests answer 5xx` : `${pct(share)} of requests fail`;
+    if (c.unit === "ratio") return "not available";
+    if (c.key === "response") return `answers in ${value} on average`;
+    return `${c.label} ${value}`;
+  });
 }
 
 /** The workspace a page reads Azure for. */
@@ -106,13 +90,13 @@ export function CloudDatabases({ api, workspace, tick, onOpen, isAdmin }: { api:
   if (error || !data) return null;
   const kinds = DATABASE_KINDS.map((key) => data.kinds.find((k) => k.key === key)).filter((k): k is ObsAzureKind => Boolean(k && k.count > 0));
   if (!kinds.length) return null;
-  const attention = kinds.flatMap((kind) => data.resources.filter((r) => r.kind === kind.key).map((r) => ({ kind, r, level: worst(kind, r) === " is-bad" || fullState(r.storage_days_left) === " is-bad" ? 0 : 1, reasons: attentionReasons(kind, r) })))
+  const attention = kinds.flatMap((kind) => data.resources.filter((r) => r.kind === kind.key).map((r) => ({ kind, r, level: resourceTone(kind, r) === "bad" ? 0 : 1, reasons: reasonsText(kind, r) })))
     .filter((row) => row.reasons.length)
     .sort((a, b) => a.level - b.level || (a.r.storage_days_left ?? Infinity) - (b.r.storage_days_left ?? Infinity) || a.r.name.localeCompare(b.r.name));
   const rows = kinds.map((kind) => {
     const resources = data.resources.filter((r) => r.kind === kind.key);
-    const states = resources.map((r) => worst(kind, r));
-    return { kind, bad: states.filter((s) => s === " is-bad").length, warn: states.filter((s) => s === " is-warn").length,
+    const states = resources.map((r) => resourceTone(kind, r));
+    return { kind, bad: states.filter((s) => s === "bad").length, warn: states.filter((s) => s === "warn").length,
       subscriptions: new Set(resources.map((r) => r.subscription).filter(Boolean)).size };
   });
   const total = kinds.reduce((sum, kind) => sum + kind.count, 0);
@@ -153,6 +137,31 @@ export function CloudDatabases({ api, workspace, tick, onOpen, isAdmin }: { api:
 
 const FULL_SORT = "storage_days_left";
 
+const NAME_SORT = "name";
+const LOOKS_SHOWN = 5;
+
+/** Every monitored resource as a square under its type, and in words what is wrong with the worst. */
+function AzureOverview({ kinds, resources, current, onKind, onOpen }: { kinds: ObsAzureKind[]; resources: ObsAzureResource[]; current: string; onKind: (key: string) => void; onOpen: (r: ObsAzureResource) => void }) {
+  const troubles = useMemo(() => azureTroubles(kinds, resources), [kinds, resources]);
+  const bad = troubles.filter((t) => t.tone === "bad").length;
+  return <section className="card obs-spread obs-azure-overview">
+    <div className="obs-chart-heading"><h3>{troubles.length ? `${troubles.length.toLocaleString("en-GB")} of ${resources.length.toLocaleString("en-GB")} resources need a look` : `All ${resources.length.toLocaleString("en-GB")} resources look fine`}</h3><small className="muted">one square per resource</small></div>
+    {troubles.length > 0 && <ol className="obs-azure-looks">{troubles.slice(0, LOOKS_SHOWN).map((t) => <li key={t.resource.id} className={`is-${t.tone}`}>
+      <button type="button" className="obs-link" onClick={() => onOpen(t.resource)}>{t.resource.name}</button> <small className="muted">{t.kind.label}</small>
+      <span>{reasonsText(t.kind, t.resource).join(", ")}</span></li>)}
+      {troubles.length > LOOKS_SHOWN && <li className="muted">and {troubles.length - LOOKS_SHOWN} more{bad > LOOKS_SHOWN ? `, ${bad - LOOKS_SHOWN} of them as bad` : ""}; each type lists its worst first</li>}</ol>}
+    <ul>{kinds.map((k, i) => { const own = worstResources(k, resources.filter((r) => r.kind === k.key)), need = own.filter((r) => ["bad", "warn"].includes(resourceTone(k, r))).length, tone = own.length ? resourceTone(k, own[0]) : "idle";
+      return <li key={k.key} className={need ? `is-${tone}` : undefined} style={{ ["--i" as string]: i }}>
+        <div><button type="button" className="obs-link" aria-pressed={current === k.key} onClick={() => onKind(k.key)}>{k.label}</button></div>
+        <div className="obs-spread-pods">{own.slice(0, SQUARES).map((r) => { const say = reasonsText(k, r).join(", ") || (resourceTone(k, r) === "idle" ? "no reading yet" : "fine");
+          return <button key={r.id} type="button" className={`is-${resourceTone(k, r)}`} title={`${r.name}: ${say}`} aria-label={`Open ${r.name}, ${say}`} onClick={() => onOpen(r)} />; })}{own.length > SQUARES && <small className="muted">+{own.length - SQUARES}</small>}</div>
+        <small className={need ? "" : "muted"}>{need ? `${need} of ${own.length} need a look` : `${own.length} fine`}</small>
+      </li>; })}</ul>
+  </section>;
+}
+/** Past this many squares a type says how many more there are. */
+const SQUARES = 60;
+
 /** A checked resource Azure has not answered for yet. */
 const waiting = (r: ObsAzureResource) => Object.values(r.values).every((v) => v === null || v === undefined);
 
@@ -177,7 +186,8 @@ export function AzureTab({ api, workspace, range, tick, initialKind, isAdmin }: 
     const needle = (filter.q ?? "").trim().toLowerCase();
     const found = data.resources.filter((r) => r.kind === kind.key && (!filter.sub || r.subscription === filter.sub)
       && (!needle || [r.name, r.resource_group, r.subscription].some((v) => v.toLowerCase().includes(needle))));
-    // The highest first, and what reports nothing last; the name otherwise.
+    // Trouble first unless a column or the name is asked for; the highest first, what reports nothing last.
+    if (!filter.sort) return worstResources(kind, found);
     if (filter.sort === FULL_SORT) return [...found].sort((a, b) => (a.storage_days_left ?? Infinity) - (b.storage_days_left ?? Infinity));
     if (filter.sort && kind.columns.some((c) => c.key === filter.sort)) {
       const column = filter.sort;
@@ -198,6 +208,7 @@ export function AzureTab({ api, workspace, range, tick, initialKind, isAdmin }: 
   const kindCost = cost?.kinds.find((c) => c.kind === kind.key);
   const change = kindCost ? costChange(kindCost) : "";
   return <div className="obs-page">
+    <AzureOverview kinds={kinds} resources={data.resources} current={kind.key} onKind={(key) => setFilter({ ...filter, kind: key })} onOpen={(r) => { setFilter({ ...filter, kind: r.kind }); setOpen(r); }} />
     <Tabs value={kind.key} onChange={(key) => setFilter({ ...filter, kind: key })} label="Azure resource type" tabs={kinds.map((k) => [k.key, k.label, k.count] as const)} />
     <div className="obs-filter-bar">
       <label><span>Subscription</span>
@@ -208,7 +219,8 @@ export function AzureTab({ api, workspace, range, tick, initialKind, isAdmin }: 
       </label>
       <label><span>Sort by</span>
         <select aria-label="Sort by" value={filter.sort ?? ""} onChange={(e) => setFilter({ ...filter, sort: e.target.value || undefined })}>
-          <option value="">Name</option>
+          <option value="">Needs a look first</option>
+          <option value={NAME_SORT}>Name</option>
           {kind.columns.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
           {hasStorage && <option value={FULL_SORT}>Storage full soonest</option>}
         </select>
@@ -223,12 +235,12 @@ export function AzureTab({ api, workspace, range, tick, initialKind, isAdmin }: 
       <div className="table-wrap ui-analytics-table-shell">
         <table className="ui-analytics-table obs-table obs-azure" data-own-filter="">
           <thead><tr><th>Name</th><th>Subscription</th>{kind.columns.map((c) => <th key={c.key} className="num">{c.label}</th>)}{hasStorage && <th className="num">Storage full in</th>}</tr></thead>
-          <tbody>{rows.map((r) => <tr key={r.id}>
+          <tbody>{rows.map((r) => { const tone = resourceTone(kind, r); return <tr key={r.id} className={tone === "bad" || tone === "warn" ? `obs-event-row is-${tone}` : undefined}>
             <td><button type="button" className="obs-link" onClick={() => setOpen(r)}>{r.name}</button><small className="muted obs-block">{r.resource_group}{waiting(r) ? " · waiting for first data" : ""}</small></td>
             <td>{r.subscription || "-"}</td>
-            {kind.columns.map((c) => <td key={c.key} className={`num${state(c, r.values[c.key])}`}>{formatUnit(c.unit, r.values[c.key])}</td>)}
-            {hasStorage && <td className={`num${fullState(r.storage_days_left)}`}>{fullIn(r.storage_days_left)}</td>}
-          </tr>)}</tbody>
+            {kind.columns.map((c) => { const share = failedShare(c.key, r.values); return <td key={c.key} className={`num${toneClass(azureTone(c, r.values))}`}>{formatUnit(c.unit, r.values[c.key])}{share !== null && share > 0 && <small className="muted obs-block">{pct(share)}</small>}</td>; })}
+            {hasStorage && <td className={`num${toneClass(fullTone(r.storage_days_left))}`}>{fullIn(r.storage_days_left)}</td>}
+          </tr>; })}</tbody>
         </table>
       </div>}
     <p className="muted">From Azure Monitor every minute, about two minutes behind. {rows.length.toLocaleString("en-GB")} of {kind.count.toLocaleString("en-GB")} {kind.count === 1 ? "resource" : "resources"}.{hasStorage ? " Storage full in follows the last seven days' growth." : ""}{kindCost ? ` Cost runs through ${cost?.through}.` : ""}{isAdmin ? <> <a className="obs-link" href={setupLink("azure", workspace)}>Change what is monitored</a>.</> : null}</p>
@@ -274,10 +286,10 @@ function AzurePanel({ api, workspace, resource, label, range, tick, onClose }: {
       {error ? <LoadError message={error} /> : !data ? <Skeleton lines={6} /> : <>
         <div className="card-grid obs-stats">
           {data.columns.filter((c) => !c.detail).map((c) => {
-            const s = state(c, data.resource.values[c.key]);
-            return <Stat key={c.key} label={c.label} value={formatUnit(c.unit, data.resource.values[c.key])} state={s === " is-bad" ? "bad" : s === " is-warn" ? "warn" : undefined} />;
+            const share = failedShare(c.key, data.resource.values);
+            return <Stat key={c.key} label={c.label} value={formatUnit(c.unit, data.resource.values[c.key])} note={share ? `${pct(share)} of requests` : undefined} state={statTone(azureTone(c, data.resource.values))} />;
           })}
-          {resource.storage_days_left !== undefined && <Stat label="Storage full in" value={fullIn(resource.storage_days_left)} note="at the last seven days' growth" state={fullState(resource.storage_days_left) === " is-bad" ? "bad" : fullState(resource.storage_days_left) === " is-warn" ? "warn" : undefined} />}
+          {resource.storage_days_left !== undefined && <Stat label="Storage full in" value={fullIn(resource.storage_days_left)} note="at the last seven days' growth" state={statTone(fullTone(resource.storage_days_left))} />}
         </div>
         <div className="obs-chart-grid">
           {data.columns.filter((c) => !c.detail).map((c) => <TimeChart key={c.key} title={c.label} series={data.series[c.key] ?? []} rangeKey={data.range} format={(value) => formatUnit(c.unit, value)} />)}

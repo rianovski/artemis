@@ -1,6 +1,6 @@
 // Demo answers for Security, SIEM and Azure.
 import siemCatalog from "./siemRules.json";
-import { CLUSTER, SERVICES, WORKSPACE, hexId, iso, now, rangeOf, round, series } from "./core";
+import { CLUSTER, SERVICES, WORKSPACE, hexId, incident, iso, now, rangeOf, round, series } from "./core";
 
 const sev = (critical: number, high: number, medium: number, low: number) => ({ critical, high, medium, low });
 const IMAGE = (s: string) => `registry.example.com/${s}:${s === "payments" ? "v2.14.0" : "v1.8.3"}`;
@@ -307,18 +307,27 @@ export function siemRuleTest() {
 
 // --- Azure ---
 
+const azCol = (key: string, label: string, unit: string) => ({ key, label, unit });
+// The columns the server sends for each type (azure.go).
 const AZ_KINDS = [
-  { key: "app_service", label: "App Service", columns: [{ key: "requests", label: "Requests/s", unit: "per_second" }, { key: "http5xx", label: "5xx/s", unit: "per_second" }, { key: "response_ms", label: "Response time", unit: "ms" }, { key: "cpu", label: "CPU", unit: "percent" }] },
-  { key: "sql", label: "SQL Database", columns: [{ key: "dtu", label: "DTU", unit: "percent" }, { key: "storage", label: "Storage", unit: "percent" }, { key: "deadlocks", label: "Deadlocks", unit: "count" }] },
-  { key: "storage", label: "Storage account", columns: [{ key: "used", label: "Used", unit: "bytes" }, { key: "transactions", label: "Transactions/s", unit: "per_second" }, { key: "latency", label: "E2E latency", unit: "ms" }] },
-  { key: "redis", label: "Cache for Redis", columns: [{ key: "load", label: "Server load", unit: "percent" }, { key: "memory", label: "Memory", unit: "percent" }, { key: "hits", label: "Hit ratio", unit: "percent" }] },
+  { key: "appservice", label: "App Services", columns: [azCol("requests", "Requests", "per_second"), azCol("http5xx", "5xx", "per_second"), azCol("http4xx", "4xx", "per_second"), azCol("response", "Response time", "seconds"), azCol("memory", "Memory", "bytes"), azCol("cpu", "CPU time", "cores")] },
+  { key: "appplan", label: "App Service plans", columns: [azCol("cpu", "CPU", "percent"), azCol("memory", "Memory", "percent"), azCol("http_queue", "HTTP queue", "count")] },
+  { key: "sql", label: "SQL databases", columns: [azCol("cpu", "CPU", "percent"), azCol("storage", "Storage", "percent"), azCol("workers", "Workers", "percent"), azCol("sessions", "Sessions", "percent"), azCol("failed", "Failed connections", "per_second"), azCol("deadlocks", "Deadlocks", "per_second")] },
+  { key: "redis", label: "Redis caches", columns: [azCol("cpu", "CPU", "percent"), azCol("memory", "Memory", "percent"), azCol("load", "Server load", "percent"), azCol("clients", "Clients", "count")] },
+  { key: "vm", label: "Virtual machines", columns: [azCol("cpu", "CPU", "percent"), azCol("memory_free", "Free memory", "bytes"), azCol("net_in", "Network in", "bytes_per_second"), azCol("net_out", "Network out", "bytes_per_second"), azCol("available", "Available", "ratio")] },
+  { key: "keyvault", label: "Key vaults", columns: [azCol("availability", "Availability", "percent"), azCol("latency", "API latency", "ms"), azCol("saturation", "Saturation", "percent")] },
 ];
-const AZ_RES = [
-  { id: "az-1", kind: "app_service", name: "shop-admin-portal", values: { requests: 12, http5xx: 0.1, response_ms: 240, cpu: 31 } },
-  { id: "az-2", kind: "app_service", name: "shop-webhooks", values: { requests: 4, http5xx: 0.4, response_ms: 610, cpu: 18 } },
-  { id: "az-3", kind: "sql", name: "shop-reporting", values: { dtu: 72, storage: 64, deadlocks: 0 } },
-  { id: "az-4", kind: "storage", name: "shopassets", values: { used: 820e9, transactions: 140, latency: 18 }, storage_days_left: 140 },
-  { id: "az-5", kind: "redis", name: "shop-sessions", values: { load: 22, memory: 58, hits: 97 } },
+const AZ_RES: Array<{ id: string; kind: string; name: string; values: Record<string, number>; storage_days_left?: number; grew?: Record<string, number> }> = [
+  { id: "az-1", kind: "appservice", name: "shop-admin-portal", values: { requests: 12, http5xx: 0.02, http4xx: 0.3, response: 0.24, memory: 640e6, cpu: 0.31 } },
+  { id: "az-2", kind: "appservice", name: "shop-webhooks", values: { requests: 4, http5xx: 0.48, http4xx: 0.1, response: 1.42, memory: 910e6, cpu: 0.18 }, grew: { http5xx: 30, response: 4 } },
+  { id: "az-6", kind: "appservice", name: "shop-partner-api", values: { requests: 7.5, http5xx: 0, http4xx: 0.2, response: 0.31, memory: 480e6, cpu: 0.12 } },
+  { id: "az-7", kind: "appplan", name: "plan-shop-prod", values: { cpu: 46, memory: 78, http_queue: 0 } },
+  { id: "az-3", kind: "sql", name: "shop-reporting", values: { cpu: 72, storage: 64, workers: 12, sessions: 4, failed: 0, deadlocks: 0 }, storage_days_left: 41 },
+  { id: "az-8", kind: "sql", name: "shop-billing", values: { cpu: 18, storage: 31, workers: 3, sessions: 2, failed: 0, deadlocks: 0 }, storage_days_left: 700 },
+  { id: "az-5", kind: "redis", name: "shop-sessions", values: { cpu: 14, memory: 58, load: 22, clients: 180 } },
+  { id: "az-4", kind: "vm", name: "vm-batch-01", values: { cpu: 38, memory_free: 5.2e9, net_in: 420e3, net_out: 310e3, available: 1 } },
+  { id: "az-9", kind: "vm", name: "vm-batch-02", values: { cpu: 41, memory_free: 4.7e9, net_in: 380e3, net_out: 290e3, available: 1 } },
+  { id: "az-10", kind: "keyvault", name: "kv-shop-prod", values: { availability: 100, latency: 21, saturation: 2 } },
 ];
 export function azure() {
   return {
@@ -328,13 +337,13 @@ export function azure() {
   };
 }
 export function azureCost() {
-  return { through: iso(now() - 86400).slice(0, 10), kinds: [{ kind: "app_service", recent: 412.5, previous: 398.1 }, { kind: "sql", recent: 620, previous: 540.2 }, { kind: "storage", recent: 88.3, previous: 85 }, { kind: "redis", recent: 150, previous: 150 }].map((k) => ({ ...k, subscriptions: [{ name: "Shop Production", cost: k.recent }] })) };
+  return { through: iso(now() - 86400).slice(0, 10), kinds: [{ kind: "appplan", recent: 412.5, previous: 398.1 }, { kind: "sql", recent: 620, previous: 540.2 }, { kind: "vm", recent: 288.3, previous: 285 }, { kind: "redis", recent: 150, previous: 150 }].map((k) => ({ ...k, subscriptions: [{ name: "Shop Production", cost: k.recent }] })) };
 }
 export function azureResource(params: URLSearchParams) {
   const r = rangeOf(params);
   const res = AZ_RES.find((x) => x.id === params.get("id")) ?? AZ_RES[0];
   const kind = AZ_KINDS.find((k) => k.key === res.kind)!;
-  return { range: r.key, resource: { ...res, resource_group: "rg-shop-prod", subscription: "Shop Production" }, columns: kind.columns, series: Object.fromEntries(Object.entries(res.values).map(([k, v]) => [k, [series(k, v, r)]])) };
+  return { range: r.key, resource: { ...res, resource_group: "rg-shop-prod", subscription: "Shop Production" }, columns: kind.columns, series: Object.fromEntries(Object.entries(res.values).map(([k, v]) => [k, [res.grew?.[k] ? incident(res.name, v, r, res.grew[k]) : series(res.name, v, r, ["available", "availability"].includes(k) ? { spread: 0 } : {})]])) };
 }
 export function azureEndpoints() {
   return { range: "1h", source: "insights", endpoints: [["GET", "/admin/orders"], ["POST", "/admin/refunds"], ["GET", "/admin/reports"]].map(([method, route], i) => ({ method, route, requests: 9000 / (i + 1) | 0, rps: round(2.5 / (i + 1), 2), error_pct: i === 1 ? 1.4 : 0.1, p50_ms: 120 + i * 60, p95_ms: 380 + i * 200, p99_ms: 800 + i * 300 })) };
