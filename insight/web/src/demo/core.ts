@@ -81,7 +81,7 @@ export function serviceMap(params: URLSearchParams) {
   const nodes = [
     ...SERVICES.map((s) => ({
       id: s.name, name: s.name, system: "", namespace: s.namespace, kind: "service",
-      health: s.err > 5 ? "critical" : s.err > 2 ? "warn" : "ok", rps: s.rps, error_pct: s.err, p95_ms: s.p95,
+      health: s.err >= 5 ? "critical" : s.err >= 1 ? "warn" : "ok", rps: s.rps, error_pct: s.err, p95_ms: s.p95,
     })),
     { id: "postgres", name: "postgres", system: "postgresql", kind: "database", health: "warn", rps: 210, error_pct: 0.2, p95_ms: 38 },
     { id: "redis", name: "redis", system: "redis", kind: "cache", health: "ok", rps: 420, error_pct: 0, p95_ms: 2 },

@@ -4761,3 +4761,23 @@ td > .obs-pattern-change { margin-right: 8px; }
 .obs-spread-key i { flex: none; display: inline-block; }
 @keyframes obs-spread-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .obs-spread-card, .obs-spread u, .obs-spread-pair b { animation: none; } }
+
+/* A pod beside the others of its workload. */
+.obs-siblings { padding: 14px 16px; }
+.obs-siblings-says { margin: 8px 0 12px; padding-left: 10px; border-left: 3px solid var(--green-500); font-size: var(--text-sm); }
+.obs-siblings-says.is-warn { border-color: var(--amber-500); }
+.obs-siblings-says.is-bad { border-color: var(--red-500); }
+.obs-siblings-rows { display: grid; font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.obs-siblings-rows > div { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 56px; align-items: center; gap: 16px; padding: 7px 8px; border-radius: var(--radius-sm); }
+.obs-siblings-rows > .is-head { padding-block: 2px; color: var(--text-secondary); }
+.obs-siblings-rows > .is-self { background: var(--accent-tint); }
+.obs-siblings-rows span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.obs-siblings-rows .obs-health-dot { margin-right: 8px; }
+.obs-siblings-rows small.obs-block { margin-left: 16px; }
+.obs-siblings-rows span:last-child { text-align: right; }
+.obs-siblings-rows span:last-child.is-warn { color: var(--amber-700, var(--amber-500)); font-weight: 600; }
+.obs-siblings-rows i { display: block; height: 6px; margin-bottom: 3px; border-radius: var(--radius-bar); background: var(--bg-secondary); overflow: hidden; }
+.obs-siblings-rows b { display: block; height: 100%; border-radius: inherit; background: var(--blue-500); animation: obs-risk-in .5s ease-out; }
+.obs-siblings-rows b.is-memory { background: var(--green-500); }
+@media (max-width: 640px) { .obs-siblings-rows > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 52px; gap: 4px 12px; } .obs-siblings-rows span:first-child { grid-column: 1 / -1; } .obs-siblings-rows > .is-head span:first-child { display: none; } }
+@media (prefers-reduced-motion: reduce) { .obs-siblings-rows b { animation: none; } }
