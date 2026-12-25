@@ -220,18 +220,18 @@ export function databases(params: URLSearchParams) {
   };
 }
 
-const STATEMENTS = [
-  { instance: "postgres-orders", database: "orders", query_id: "q-8812", text: "UPDATE orders SET status = $1, updated_at = now() WHERE id = $2", calls_per_sec: 64, mean_ms: 18.4, time_share_pct: 33, rows_per_call: 1, time_ms_per_sec: 1178 },
+const STATEMENTS: Array<{ instance: string; database: string; query_id: string; text: string; calls_per_sec: number; mean_ms: number; time_share_pct: number; rows_per_call: number; time_ms_per_sec: number; grew?: number }> = [
+  { instance: "postgres-orders", database: "orders", query_id: "q-8812", text: "UPDATE orders SET status = $1, updated_at = now() WHERE id = $2", calls_per_sec: 64, mean_ms: 18.4, time_share_pct: 33, rows_per_call: 1, time_ms_per_sec: 1178, grew: 3.1 },
   { instance: "postgres-orders", database: "orders", query_id: "q-1204", text: "SELECT * FROM order_items WHERE order_id = $1", calls_per_sec: 410, mean_ms: 1.1, time_share_pct: 13, rows_per_call: 4.2, time_ms_per_sec: 451 },
   { instance: "postgres-orders", database: "payments", query_id: "q-5531", text: "INSERT INTO payments (order_id, amount, currency, provider_ref) VALUES ($1, $2, $3, $4)", calls_per_sec: 31, mean_ms: 6.2, time_share_pct: 5, rows_per_call: 1, time_ms_per_sec: 192 },
   { instance: "postgres-orders", database: "orders", query_id: "q-7720", text: "SELECT id, status, total FROM orders WHERE customer_id = $1 ORDER BY created_at DESC LIMIT $2", calls_per_sec: 88, mean_ms: 9.7, time_share_pct: 24, rows_per_call: 20, time_ms_per_sec: 854 },
   { instance: "postgres-users", database: "users", query_id: "q-3390", text: "SELECT * FROM users WHERE id = $1", calls_per_sec: 290, mean_ms: 0.6, time_share_pct: 5, rows_per_call: 1, time_ms_per_sec: 174 },
-  { instance: "postgres-orders", database: "payments", query_id: "q-6045", text: "SELECT * FROM payments WHERE order_id = $1 FOR UPDATE", calls_per_sec: 31, mean_ms: 22.8, time_share_pct: 20, rows_per_call: 1, time_ms_per_sec: 707 },
+  { instance: "postgres-orders", database: "payments", query_id: "q-6045", text: "SELECT * FROM payments WHERE order_id = $1 FOR UPDATE", calls_per_sec: 31, mean_ms: 22.8, time_share_pct: 20, rows_per_call: 1, time_ms_per_sec: 707, grew: 2.4 },
 ];
 
 export function dbQueries(params: URLSearchParams) {
   const r = rangeOf(params);
-  return { workspace: WORKSPACE, range: r.key, generated_at: iso(now()), truncated: false, queries: STATEMENTS.map((q) => ({ ...q, trend: series(q.query_id, q.time_ms_per_sec, r).points })) };
+  return { workspace: WORKSPACE, range: r.key, generated_at: iso(now()), truncated: false, queries: STATEMENTS.map((q) => ({ ...q, trend: (q.grew ? incident(q.query_id, q.time_ms_per_sec, r, q.grew) : series(q.query_id, q.time_ms_per_sec, r)).points })) };
 }
 
 export function dbQuery(params: URLSearchParams) {
@@ -243,7 +243,8 @@ export function dbQuery(params: URLSearchParams) {
     samples: Array.from({ length: 12 }, (_, i) => ({ time: iso(now() - i * 140), database: q.database, user: "orders_app", state: i % 4 ? "active" : "idle in transaction", duration_ms: round(q.mean_ms * (0.5 + (i % 5) * 0.4), 1), wait_event: i % 3 ? "" : "Lock:transactionid", trace_id: hexId(i + 300, 32), span_id: hexId(i + 900, 16) })),
     waits: [{ name: "Lock:transactionid", count: 410 }, { name: "IO:DataFileRead", count: 120 }, { name: "CPU", count: 380 }], wait_unit: "ms",
     plan, plan_time: iso(now() - 600), services: [{ name: "orders-api", count: 800 }, { name: "checkout", count: 120 }], commented_service: "orders-api",
-    metrics: [series("calls/s", q.calls_per_sec, r), series("mean ms", q.mean_ms, r)],
+    // A query that grew got slower, not busier: it waits for a lock.
+    metrics: [series("calls_per_sec", q.calls_per_sec, r), incident("mean_ms", q.mean_ms, r, q.grew ?? 1), incident("time_ms_per_sec", q.time_ms_per_sec, r, q.grew ?? 1), series("rows_per_call", q.rows_per_call, r, { spread: 0 })],
     plans: [{ signature: "a1f3", first_seen: iso(now() - 86400 * 20), last_seen: iso(now()), count: 9100, cost: 8.3, plan }],
   };
 }
