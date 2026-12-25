@@ -60,6 +60,8 @@ export const header = (s: DemoService) => ({
   slo_error_ratio_1h: round(s.err / 100, 4), slo_slow_ratio_1h: round(s.p95 > 1000 ? 0.08 : 0.01, 4),
   traced: true, outbound_rps: round(s.rps * 0.6, 1), language: s.language, kind: s.kind ?? "application",
 });
+/** Like Kubernetes' own random parts: one per ReplicaSet, one per pod, and no vowels in either. */
+export const kubeHash = (seed: number, len: number) => [...hexId(seed, len)].map((c) => "bc2d456789fghjkm"[parseInt(c, 16)]).join("");
 export function hexId(seed: number, len: number) {
   let out = "";
   let x = seed * 2654435761;
@@ -293,7 +295,7 @@ export function workloads(params: URLSearchParams) {
   const pods = SERVICES.flatMap((s, i) => [0, 1, 2].map((n) => {
     const crash = s.name === "orders-api" && n === 2;
     return {
-      namespace: s.namespace, pod: crash ? "orders-api-6c8d97b5f4-x2kfp" : `${s.name}-${hexId(i * 3 + n + 1, 9).slice(0, 5)}-${hexId(i + n * 11 + 3, 5)}`,
+      namespace: s.namespace, pod: crash ? "orders-api-6c8d97b5f4-x2kfp" : `${s.name}-${s.name === "orders-api" ? "6c8d97b5f4" : kubeHash(i + 1, 10)}-${kubeHash(i + n * 11 + 3, 5)}`,
       phase: crash ? "Running" : "Running", cpu_cores: round(0.05 + (s.rps / 600) * (1 + 0.2 * n), 3), cpu_limit_cores: 1,
       memory_bytes: (crash ? 498 : 180 + i * 20) * 1048576, memory_limit_bytes: 512 * 1048576, restarts: crash ? 14 : 0,
       node: `node-${(i + n) % 4 + 1}`, owner: s.name, owner_kind: "Deployment", images: [`registry.example.com/${s.name}:${s.name === "payments" ? "v2.14.0" : "v1.8.3"}`],
