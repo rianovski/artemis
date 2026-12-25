@@ -345,8 +345,10 @@ export function trace(params: URLSearchParams) {
     span(7, "2", "orders-api", "POST /orders", 1595, 0, false),
   ].filter((s) => s.duration_ms > 0);
   const depth = new Map<string, number>();
+  // A span's own time: what its children do not cover.
+  const own = spans.map((s) => Math.max(0, s.duration_ms - spans.filter((c) => c.parent_id === s.id).reduce((sum, c) => sum + c.duration_ms, 0)));
   for (const s of spans) { const d = s.parent_id ? (depth.get(s.parent_id) ?? 0) + 1 : 0; depth.set(s.id, d); s.depth = d; }
-  return { trace_id: id, start: iso(now() - 120), duration_ms: 1630, spans, hidden_spans: 0, logs: logs(new URLSearchParams("level=error")).lines.slice(0, 3).map((l) => ({ ...l, trace_id: id })) };
+  return { trace_id: id, start: iso(now() - 120), duration_ms: 1630, spans: spans.map((s, k) => ({ ...s, self_ms: own[k] })), hidden_spans: 0, logs: logs(new URLSearchParams("level=error")).lines.slice(0, 3).map((l) => ({ ...l, trace_id: id })) };
 }
 
 export function events(params: URLSearchParams) {
@@ -463,6 +465,8 @@ export function serviceInsights(params: URLSearchParams) {
   const findings = s.name === "payments" ? [
     { id: "f1", severity: "critical", kind: "errors", title: "POST /charge fails 7.8% of the time", detail: "504 from api.stripe.com after the 1200 ms client timeout", evidence: "1,842 errors in the last 25 min", target: { type: "endpoint", name: "POST /charge" }, started_at: iso(now() - INCIDENT_S) },
     { id: "f2", severity: "warning", kind: "version", title: "Started after v2.14.0", detail: "Error rate went from 0.9% to 6.8% within 5 minutes of the rollout", evidence: "v2.13.2 → v2.14.0", target: { type: "version", name: "v2.14.0" }, started_at: iso(now() - 1800) },
+  ] : s.name === "checkout" ? [
+    { id: "f3", severity: "warning", kind: "dependency", title: "POST /checkout/:id/confirm fails when payments does", detail: "It answers 502 when payments returns 504", evidence: "911 errors in the last 25 min", target: { type: "service", name: "payments" }, started_at: iso(now() - INCIDENT_S) },
   ] : [];
   const r = rangeOf(params);
   return {

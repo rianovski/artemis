@@ -117,7 +117,7 @@ export function ServicePreviewPanel({ api, workspace, range, service, teams, onC
         <h3>What needs attention {findings && findings.length > 0 && <span className="obs-tab-count">{findings.length}</span>}</h3>
         {insights.error ? <EmptyState kind="no-data" what="This could not be read right now." />
           : !insights.data || (checking && !findings!.length) ? <Skeleton lines={2} />
-          : !findings!.length ? <p className="muted">Nothing needs attention in this range.</p>
+          : !findings!.length ? <p className="muted">{(row.error_pct ?? 0) >= 1 ? `Nothing changed in this range, but ${pct(row.error_pct)} of its requests fail. Open its traces to see which.` : "Nothing needs attention in this range."}</p>
           : <ul className="obs-preview-findings">{topFindings(findings, 2).map((f) => <li key={f.id} className={`is-${f.severity}`}>
             <Badge tone={f.severity === "critical" ? "bad" : f.severity === "warning" ? "warn" : "info"}>{f.severity === "info" ? "Note" : f.severity === "critical" ? "Critical" : "Warning"}</Badge>
             <div><strong>{f.title}</strong><p className="muted">{f.detail}</p></div>

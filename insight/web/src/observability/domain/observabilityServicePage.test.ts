@@ -11,6 +11,9 @@ assert.equal(serviceHealth([finding("a", "info")], 1, 0).label, "Healthy");
 assert.equal(serviceHealth([], 0.4, 0).label, "Healthy");
 assert.equal(serviceHealth([], 0, 0).label, "No traffic");
 assert.equal(serviceHealth([], null, null).label, "No traffic");
+// No change found, but it keeps failing: never healthy beside an amber error rate.
+assert.equal(serviceHealth([], 1, 2.4).label, "Warning");
+assert.equal(serviceHealth([], 1, 8).label, "Critical");
 // Without findings the error rate stands in; loading is not a verdict.
 assert.equal(serviceHealth(null, 1, 7).label, "Critical");
 assert.equal(serviceHealth(null, 1, 2).label, "Warning");
