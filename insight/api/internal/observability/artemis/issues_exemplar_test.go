@@ -86,3 +86,24 @@ func TestIssueSummarySkipsTheCount(t *testing.T) {
 		t.Fatalf("summary = %+v", got)
 	}
 }
+
+// The traffic an issue is held against counts every request to its operation,
+// not only the failed ones, broken down the same way.
+func TestIssueTrafficCountsEveryRequest(t *testing.T) {
+	f := &fakeLogsTraces{metrics: []Series{
+		{Labels: map[string]string{"resource.service.version": "2"}, Points: []Point{{T: 100, V: 30}, {T: 160, V: 20}}},
+		{Labels: map[string]string{"resource.service.version": "1"}, Points: []Point{{T: 100, V: 50}}},
+	}}
+	s := NewService(f)
+	r, _ := ParseRange("1h")
+	got, err := s.IssueTrafficOf(context.Background(), demo, r, IssueRef{Service: "orders", Operation: "GET /orders", Message: "boom", HTTPStatus: "500"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Counted != 100 || got.Breakdowns[0].Key != "version" || len(got.Breakdowns[0].Values) != 2 || got.Breakdowns[0].Values[0].Count != 50 {
+		t.Fatalf("traffic = %+v", got)
+	}
+	if len(f.traceQL) != 1 || strings.Contains(f.traceQL[0], "status") || strings.Contains(f.traceQL[0], "boom") {
+		t.Fatalf("query = %q", f.traceQL)
+	}
+}

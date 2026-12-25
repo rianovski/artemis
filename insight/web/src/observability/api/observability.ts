@@ -658,9 +658,13 @@ export interface ObsIssueDetail {
   samples: ObsTraceSummary[]; exception_type: string; exception_message: string; stacktrace: string; sample_trace_id: string; log_exception?: string; log_stack?: string; log_trace_id?: string;
   /** The commit and repository the failing service ran (phase 17.0). */
   source?: ObsSourceRef;
+  /** How many errors the breakdowns were counted from; an older server leaves it out. */
+  counted?: number;
   /** An answer without the count, timeline and breakdowns (part=summary). */
   partial?: boolean;
 }
+/** Every request to an issue's operation, failed or not, broken down as the issue is. */
+export interface ObsIssueTraffic { counted: number; breakdowns: ObsIssueDetail["breakdowns"] }
 /** Phase 17.0: the code a span ran, from its resource's `vcs.*`. */
 export interface ObsSourceRef { repository: string; commit: string;
   /** A trace that ran it: the server only reads code a trace of the workspace names. */
@@ -1560,6 +1564,8 @@ export interface ObservabilityApi {
   logFacets(cluster: string, project: string, range: string, search: string): Promise<ObsFacets>;
   /** part "summary": the samples and stack only (partial), answered before the count is read. */
   issue(cluster: string, project: string, range: string, issue: ObsIssue, part?: "summary"): Promise<{ detail: ObsIssueDetail; state: { status: ObsIssueStatus; updated_by: string; updated_at: string }; can_edit: boolean }>;
+  /** Every request to the issue's operation; an older server answers without `traffic`. */
+  issueTraffic(cluster: string, project: string, range: string, issue: ObsIssue): Promise<{ traffic?: ObsIssueTraffic }>;
   setIssueStatus(cluster: string, project: string, id: string, status: ObsIssueStatus): Promise<void>;
   incidents(cluster: string, project: string): Promise<{ incidents: ObsIncident[]; can_edit: boolean }>;
   openIncident(cluster: string, project: string, draft: ObsIncidentDraft): Promise<{ incident: ObsIncident; can_edit: boolean }>;
@@ -1739,6 +1745,7 @@ export const observabilityApi: ObservabilityApi = {
   traceFacets: (cluster, project, range, search) => apiRequest<ObsFacets>(`${BASE}/trace-facets?${query({ cluster, project, range, ...defined({ search }) })}`),
   logFacets: (cluster, project, range, search) => apiRequest<ObsFacets>(`${BASE}/log-facets?${query({ cluster, project, range, ...defined({ search }) })}`),
   issue: (cluster, project, range, issue, part) => apiRequest(`${BASE}/issue?${query({ cluster, project, range, service: issue.service, operation: issue.operation, message: issue.message, status: issue.http_status, ...defined({ part }) })}`),
+  issueTraffic: (cluster, project, range, issue) => apiRequest<{ traffic?: ObsIssueTraffic }>(`${BASE}/issue?${query({ cluster, project, range, service: issue.service, operation: issue.operation, message: issue.message, status: issue.http_status, part: "traffic" })}`),
   source: (cluster, project, ref, frame) => apiRequest<ObsSourceAnswer>(`${BASE}/source?${query({ cluster, project, repository: ref.repository, commit: ref.commit, file: frame.file, fn: frame.fn, line: String(frame.line ?? 0), ...defined({ trace_id: ref.trace_id }) })}`),
   incidents: (cluster, project) => apiRequest(`${BASE}/incidents?${query({ cluster, project })}`),
   openIncident: (cluster, project, draft) => apiRequest(`${BASE}/incident?${query({ cluster, project })}`, { method: "POST", body: JSON.stringify(draft) }),
