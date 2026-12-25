@@ -10,6 +10,7 @@ import { formatSql } from "../domain/observabilitySql.ts";
 import { DetectedCard } from "./ObservabilityDetected.tsx";
 import { EntityLink, ObsNavContext } from "./observabilityEntity.tsx";
 import { splitSqlComment, trendRatio, whySlow } from "../domain/dbmWhySlow.ts";
+import { QueryLoad } from "./ObservabilityQueryLoad.tsx";
 import { Paged } from "../components/Pager.tsx";
 
 // Observability phase 10.6: Database Monitoring's query page — the
@@ -105,7 +106,7 @@ export function QueryPanel({ api, workspace, range, statement, onClose }: { api:
       </div>
       {error ? <LoadError message={error} /> : !data ? <Skeleton lines={6} /> : <>
         {(data.metrics?.length ?? 0) > 0 && <div className="obs-chart-grid">
-          {QUERY_CHARTS.map(([name, title, format]) => <TimeChart key={name} title={title} series={(data.metrics ?? []).filter((m) => m.name === name).map((m) => ({ ...m, name: title }))} rangeKey={data.range} format={format} />)}
+          {QUERY_CHARTS.filter(([name]) => name !== "block_read_ms_per_sec" || data.metrics?.some((m) => m.name === name)).map(([name, title, format]) => <TimeChart key={name} title={title} series={(data.metrics ?? []).filter((m) => m.name === name).map((m) => ({ ...m, name: title }))} rangeKey={data.range} format={format} />)}
         </div>}
         <WhySlowSection data={data} />
         <section className="obs-section"><h3>Run by</h3>
@@ -218,6 +219,7 @@ export function QueryMetricsTab({ api, workspace, range, tick }: { api: Observab
     <FacetPanel facets={facets} query={query} onChange={(next) => setState({ ...state, search: formatQuery(next) || undefined })} />
     <div className="obs-explorer-main">
       <QueryBar value={search} onSubmit={(next) => setState({ ...state, search: next || undefined })} facets={Object.fromEntries(facets.map((f) => [f.key, f.values.map((v) => v.value)]))} placeholder="e.g. database:inventory_db UPDATE" />
+      <QueryLoad queries={rows} rangeKey={data.range} onOpen={setOpen} />
       <p className="muted">{rows.length} of {data.queries.length} queries{data.truncated ? " (top 200 by time)" : ""}. Total time = milliseconds per second the database spent on the query.</p>
       <Paged rows={rows} reset={JSON.stringify(state)}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell">
         <table className="ui-analytics-table obs-table obs-query-metrics">
