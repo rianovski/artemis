@@ -284,6 +284,10 @@ button.obs-map-open:hover strong { text-decoration: underline; }
 .modal-card.obs-incident-dialog > p { margin: 0; }
 /* The card scrolls as a whole; a form inside must not clip its own last fields and buttons. */
 .modal-card.obs-incident-dialog > form { overflow: visible; flex: none; }
+.obs-monitor-chart { display: grid; gap: 10px; min-width: 0; margin-bottom: var(--obs-gap, 16px); }
+.obs-monitor-chart-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.obs-monitor-chart-head > p { margin: 0; flex: 1 1 280px; max-width: 78ch; text-wrap: pretty; overflow-wrap: anywhere; }
+.obs-monitor-chart-note { margin: 0 0 12px; }
 .obs-monitor-actions { margin-bottom: 12px; }
 .obs-azure-cost { display: grid; gap: 12px; min-width: 0; }
 @media (min-width: 900px) { .obs-azure-cost { grid-template-columns: minmax(200px, 1fr) minmax(0, 3fr); } }

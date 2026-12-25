@@ -123,6 +123,7 @@ var ObservabilityRoutes = []string{
 	observabilityPath + "/saved-views",
 	observabilityPath + "/monitors",
 	observabilityPath + "/monitor",
+	observabilityPath + "/monitor-history",
 	observabilityPath + "/notebooks",
 	observabilityPath + "/notebook",
 	observabilityPath + "/incidents",
@@ -229,6 +230,11 @@ type ObservabilityMetrics interface {
 // metrics source can read traces (artemis.Service does).
 type serviceDirectory interface {
 	ServiceDirectory(ctx context.Context, w artemis.Workspace, r artemis.Range) (*artemis.Overview, error)
+}
+
+// observabilityMonitorHistory reads what a monitor would have read over a range.
+type observabilityMonitorHistory interface {
+	MonitorHistoryOf(ctx context.Context, w artemis.Workspace, r artemis.Range, m artemis.Monitor) (*artemis.MonitorHistory, error)
 }
 
 // ObservabilityFindingStates keeps decisions about security findings and
@@ -450,6 +456,7 @@ type ObservabilityGrants interface {
 //	PUT|DELETE /api/v1/observability/saved-views?cluster&project[&id]   {page, name, state, shared}
 //	GET /api/v1/observability/monitors?cluster&project
 //	PUT|DELETE /api/v1/observability/monitor?cluster&project[&id]
+//	GET /api/v1/observability/monitor-history?cluster&project&range&template[&service&pattern]   what a monitor would have read
 //	GET /api/v1/observability/notebooks?cluster&project
 //	GET|PUT|DELETE /api/v1/observability/notebook?cluster&project[&id]
 //	GET /api/v1/observability/incidents?cluster&project                       the workspace's incidents, open first
@@ -825,7 +832,7 @@ func (h *ObservabilityHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	case "overview", "service", "workloads", "map", "synthetics", "databases", "queues", "logs", "traces", "spans", "trace-flow", "trace", "rum", "rum-explorer", "mobile", "mobile-counts", "mobile-facets", "mobile-issues", "mobile-issue", "mobile-summary", "mobile-vital", "mobile-explorer", "mobile-replay", "mobile-replay-data", "web-replay", "web-replay-data",
 		"errors", "error-samples", "hosts", "processes", "profiling", "profile", "deployments", "slos", "slo-budget", "security", "security-overview", "security-workload", "security-priorities", "security-trend", "security-cluster", "security-programs", "security-checks", "security-check", "security-decisions", "vulnerability", "image", "advisory", "pod-detail", "service-links", "service-insights", "host-detail", "network", "kubernetes", "events", "watchdog",
 		"metrics-catalog", "metrics-labels", "dashboards", "log-patterns", "log-analytics", "trace-analytics",
-		"endpoint", "endpoint-breakdown", "service-calls", "usm", "notebooks", "span-percentile", "pod", "trace-facets", "log-facets", "issue", "source", "db-query", "db-queries", "db-instance", "db-query-match", "network-flows", "dns", "azure-endpoints":
+		"endpoint", "endpoint-breakdown", "service-calls", "usm", "notebooks", "span-percentile", "pod", "trace-facets", "log-facets", "issue", "source", "db-query", "db-queries", "db-instance", "db-query-match", "network-flows", "dns", "azure-endpoints", "monitor-history":
 		h.page(w, r, caller, sub)
 	default:
 		writeJSONError(w, http.StatusNotFound, "not found")
@@ -1529,6 +1536,18 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 		body, err = h.metrics.NetworkFlowsOf(r.Context(), want, rng)
 	case "dns":
 		body, err = h.metrics.DNSOf(r.Context(), want, rng)
+	case "monitor-history":
+		reader, ok := h.metrics.(observabilityMonitorHistory)
+		if !ok {
+			writeJSONError(w, http.StatusNotFound, "not found")
+			return
+		}
+		body, err = reader.MonitorHistoryOf(r.Context(), want, rng, artemis.Monitor{Template: query.Get("template"),
+			Service: strings.TrimSpace(query.Get("service")), Pattern: strings.TrimSpace(query.Get("pattern"))})
+		if errors.Is(err, artemis.ErrInvalidMonitor) {
+			writeJSONError(w, http.StatusBadRequest, "invalid monitor")
+			return
+		}
 	case "db-queries":
 		body, err = h.metrics.QueryMetricsOf(r.Context(), want, rng)
 	case "db-query-match":

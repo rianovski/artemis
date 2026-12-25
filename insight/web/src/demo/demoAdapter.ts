@@ -25,7 +25,7 @@ const OBSERVABILITY: Record<string, (p: Params) => unknown> = {
   traces: core.traces, trace: core.trace, spans: core.spans, "trace-flow": core.traceFlow, "trace-facets": () => core.facets("traces"), "trace-analytics": apm.traceAnalytics,
   deployments: core.deployments, slos: core.slos, "slo-budget": core.sloBudget, "service-insights": core.serviceInsights, "service-links": core.serviceLinks, "service-calls": apm.serviceCalls,
   endpoint: apm.endpoint, "endpoint-breakdown": apm.endpointBreakdown, issue: apm.issue, source: apm.source, "span-percentile": apm.spanPercentile,
-  catalog: apm.catalog, scorecards: apm.scorecards, usm: apm.usm, profiling: apm.profiling, profile: apm.profile, watchdog: apm.watchdog, monitors: apm.monitors,
+  catalog: apm.catalog, scorecards: apm.scorecards, usm: apm.usm, profiling: apm.profiling, profile: apm.profile, watchdog: apm.watchdog, monitors: apm.monitors, "monitor-history": apm.monitorHistory,
   databases: apm.databases, "db-queries": apm.dbQueries, "db-query": apm.dbQuery, "db-instance": apm.dbInstance, "db-query-match": apm.dbQueryMatch, queues: apm.queues,
   // Infrastructure
   hosts: core.hosts, "host-detail": infra.hostDetail, processes: core.processes, workloads: core.workloads, pod: infra.podMetrics, "pod-detail": infra.podDetail,
