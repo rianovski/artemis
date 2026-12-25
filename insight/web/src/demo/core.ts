@@ -209,9 +209,11 @@ export const LOG_TEMPLATES: Array<[string, string, string]> = [
 
 export function logs(params: URLSearchParams) {
   const r = rangeOf(params);
-  const want = params.get("service");
-  const level = params.get("level");
-  const search = (params.get("search") ?? params.get("q") ?? "").toLowerCase();
+  const terms = (params.get("search") ?? params.get("q") ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  const term = (key: string) => terms.find((t) => t.startsWith(`${key}:`))?.slice(key.length + 1);
+  const want = params.get("service") || term("service");
+  const level = params.get("level") || term("level");
+  const search = terms.filter((t) => !/^(service|level):/.test(t)).map((t) => t.replace(/^\w+:/, "")).join(" ");
   const lines = [];
   const base = Math.floor(now() / 5) * 5;
   for (let i = 0; lines.length < 120 && i < 600; i++) {
@@ -222,7 +224,7 @@ export function logs(params: URLSearchParams) {
     if ((lvl === "error") && !hot(t) && i % 3) continue;
     const s = SERVICES.find((x) => x.name === service)!;
     const message = text.replace("%", String(40000 + ((i * 37) % 9000)));
-    if (search && !`${service} ${message}`.toLowerCase().includes(search.replace(/^\w+:/, ""))) continue;
+    if (search && !`${service} ${message}`.toLowerCase().includes(search)) continue;
     lines.push({ time: iso(t), service, level: lvl, namespace: s.namespace, pod: `${service}-7d9f${hexId(i % 3 + service.length, 5)}`, message, trace_id: lvl === "error" ? hexId(i + 7, 32) : "" });
   }
   const volume = [

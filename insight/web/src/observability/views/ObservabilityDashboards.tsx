@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { NoteText } from "./observabilityNote.tsx";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type { ObservabilityApi, ObsDashboard, ObsDashboardVariable, ObsLogs, ObsMetricLabels, ObsTraces, ObsWidget, ObsWidgetType, ObsWorkspace } from "../api/observability.ts";
 import { EmptyCard, ms, usePageData, LoadError } from "./observabilityShared.tsx";
@@ -62,7 +63,7 @@ function applyVariables(widget: ObsWidget, variables: ObsDashboardVariable[], va
 }
 
 function NoteWidget({ widget }: { widget: ObsWidget }) {
-  return <article className="card obs-chart obs-note">{widget.title && <h3>{widget.title}</h3>}{(widget.text ?? "").split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}</article>;
+  return <article className="card obs-chart obs-note">{widget.title && <h3>{widget.title}</h3>}<NoteText text={widget.text ?? ""} /></article>;
 }
 
 function LogStreamWidget({ api, workspace, range, tick, widget, onTrace }: TabProps & { widget: ObsWidget; onTrace: (id: string) => void }) {

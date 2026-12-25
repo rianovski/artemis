@@ -209,7 +209,7 @@ func TestObservabilityPhase9Routes(t *testing.T) {
 	if r := call(as("staff", "a"), http.MethodPut, "/notebook"+ws, `{"title":"x","cells":[{"type":"shell"}]}`); r.Code != http.StatusBadRequest {
 		t.Fatalf("invalid cell = %d", r.Code)
 	}
-	if r := call(as("guest", "g"), http.MethodGet, "/notebooks"+ws, ""); r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"cells":4`) || !strings.Contains(r.Body.String(), `"can_create":false`) {
+	if r := call(as("guest", "g"), http.MethodGet, "/notebooks"+ws, ""); r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"cells":4,"blocks":["text","metric","logs","traces"],"excerpt":"Mulai dari error"`) || !strings.Contains(r.Body.String(), `"can_create":false`) {
 		t.Fatalf("notebook listing = %d %s", r.Code, r.Body.String())
 	}
 	if r := call(as("admin", "z"), http.MethodDelete, "/notebook"+ws+"&id=1", ""); r.Code != http.StatusOK {

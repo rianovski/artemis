@@ -1419,7 +1419,8 @@ export interface ObsNotebookCell {
   service?: string; level?: string; search?: string; errors?: boolean; min_ms?: number; trace_id?: string;
 }
 export interface ObsNotebook { id: number; title: string; cells: ObsNotebookCell[]; created_by: string; updated_by: string; updated_at: string }
-export interface ObsNotebookSummary { id: number; title: string; cells: number; created_by: string; updated_by: string; updated_at: string }
+/** blocks: the kind of each block in order; excerpt: the start of its first note (both missing from older servers). */
+export interface ObsNotebookSummary { id: number; title: string; cells: number; blocks?: ObsNotebookCell["type"][]; excerpt?: string; created_by: string; updated_by: string; updated_at: string }
 
 // Home (phase 14.0): what needs attention in a workspace, one issue per entity.
 export interface ObsHealthEntity { kind: "service" | "workload" | "pod" | "node" | "volume" | "check" | "azure" | "workspace" | "database" | "queue"; namespace?: string; name: string }

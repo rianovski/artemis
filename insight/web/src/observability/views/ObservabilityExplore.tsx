@@ -173,7 +173,7 @@ export function MetricChart({ api, workspace, range, tick, widget }: { api: Obse
   }
   const outside = (data.bands ?? []).reduce((sum, band) => sum + band.outside, 0);
   const hint = data.bands ? `${widget.query.metric} · ${outside ? `${outside} point${outside === 1 ? "" : "s"} outside the expected range` : "within the expected range"}`
-    : data.forecast ? `${widget.query.metric} · dashed: linear trend` : widget.query.metric;
+    : data.forecast ? `${widget.query.metric} · dashed: linear trend` : title === widget.query.metric ? "" : widget.query.metric;
   return <TimeChart title={title} hint={hint} series={data.series} rangeKey={data.range} format={compact} bands={data.bands} forecast={data.forecast} />;
 }
 
