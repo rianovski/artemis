@@ -22,6 +22,9 @@ export type HostTab = "overview" | "metrics" | "storage" | "network" | "processe
 const r1 = (v: number) => (v >= 10 ? Math.round(v).toString() : v.toFixed(1));
 
 /** Everything worth a look on a host, worst first. */
+/** A disk full within this many days is flagged; the Hosts list draws the same line. */
+export const FULL_SOON_DAYS = 14;
+
 export function hostFindings(h: HostLike, kube = true, windows = false): HostFinding[] {
   const out: HostFinding[] = [];
   // A VM or Windows Server has no pods or kubelet: its advice names processes and services instead.
@@ -62,7 +65,7 @@ export function hostFindings(h: HostLike, kube = true, windows = false): HostFin
     if (f.used_pct !== null && f.used_pct >= 85) out.push({ severity: f.used_pct >= 95 ? "bad" : "warn", tab: "storage", title: `${f.mountpoint} ${Math.round(f.used_pct)}% full`,
       evidence: `${f.mountpoint} is ${r1(f.used_pct)}% used${f.days_to_full !== null ? `, full in about ${f.days_to_full < 1 ? `${Math.max(1, Math.round(f.days_to_full * 24))} hours` : `${Math.round(f.days_to_full)} days`} at the last 6 hours' rate` : ""}. ${kube ? "Above 85% the kubelet starts removing images, above 90% it evicts pods." : "When it is full, writes fail: logs stop, databases and services crash."}`,
       steps: kube ? ["Clean up unused images and old logs.", "Expand the disk."] : [h.containers?.length ? "Clean up old logs and unused Docker images (docker system prune)." : "Clean up old logs and temporary files.", "Expand the disk."] });
-    else if (f.days_to_full !== null && f.days_to_full < 7) out.push({ severity: "warn", tab: "storage", title: `${f.mountpoint} fills in ${Math.max(1, Math.round(f.days_to_full))} day${Math.round(f.days_to_full) === 1 ? "" : "s"}`,
+    else if (f.days_to_full !== null && f.days_to_full < FULL_SOON_DAYS) out.push({ severity: "warn", tab: "storage", title: `${f.mountpoint} fills in ${Math.max(1, Math.round(f.days_to_full))} day${Math.round(f.days_to_full) === 1 ? "" : "s"}`,
       evidence: `At the last 6 hours' rate ${f.mountpoint} runs out of space in about ${r1(f.days_to_full)} days.`, steps: [kube ? "Find what grows: logs, images, data in emptyDir volumes." : "Find what grows: logs, temporary files, database files."] });
     if (f.inodes_used_pct !== null && f.inodes_used_pct >= 85) out.push({ severity: "warn", tab: "storage", title: `${f.mountpoint} running out of inodes`,
       evidence: `${r1(f.inodes_used_pct)}% of inodes are used: no new files can be created when they run out, even with free space.`, steps: ["Look for directories with millions of small files (caches, sessions)."] });

@@ -28,6 +28,9 @@ export function serviceHealth(findings: ReadonlyArray<ObsFinding> | null | undef
     if (findings.some((f) => f.severity === "warning")) return HEALTH.warning;
     // Nothing found yet is not healthy while sources are still being read.
     if (checking) return HEALTH.unknown;
+    // The findings look for changes: a service that always fails this often has none, and is not healthy.
+    if ((errorPct ?? 0) >= 5) return HEALTH.critical;
+    if ((errorPct ?? 0) >= 1) return HEALTH.warning;
     return rps ? HEALTH.healthy : HEALTH.idle;
   }
   if (loading) return HEALTH.unknown;

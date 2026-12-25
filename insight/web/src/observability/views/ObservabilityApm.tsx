@@ -15,6 +15,7 @@ import { HostPanel, HostStats } from "./ObservabilityInfra.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
 import { EntityLink, useObsNav } from "./observabilityEntity.tsx";
 import { Badge, InfoTip, Segmented } from "./observabilityKit.tsx";
+import { FULL_SOON_DAYS } from "../domain/observabilityHost.ts";
 import { deployLanes, deployVerdict, isSteady, type DeployVerdict, type VersionStep } from "../domain/deployLanes.ts";
 import { rangeBounds } from "../domain/observabilityQuery.ts";
 import { processTracer, sortProcesses, type ProcessSort } from "../domain/processList.ts";
@@ -95,7 +96,7 @@ export function HostsTab({ api, workspace, range, tick }: TabProps) {
   const hostRow = (host: ObsHost) => {
           const overloaded = host.load1 !== null && !!host.cores && host.load1 > host.cores;
           const platform = hostPlatform(host.node, host.kernel || (host.platform === "windows" ? "windows" : ""));
-          const fullSoon = host.disk_full_days != null && host.disk_full_days < 14 ? " is-bad" : host.disk_full_days != null && host.disk_full_days < 30 ? " is-warn" : "";
+          const fullSoon = host.disk_full_days != null && host.disk_full_days < FULL_SOON_DAYS ? " is-bad" : host.disk_full_days != null && host.disk_full_days < 30 ? " is-warn" : "";
           return <tr key={host.node} className={`obs-row-open obs-k8s-row is-${hostState(host) === "bad" ? "failed" : hostState(host) === "warn" ? "pending" : "running"}`} onClick={() => (nav ? nav.open({ kind: "node", name: host.node }) : setOpen(host.node))}>
             <td data-sort={host.node}><span className={`obs-health-dot is-${hostState(host)}`} /><span className="obs-host-cloud" title={platform.cloudLabel}><CloudLogo cloud={platform.cloud} size={18} /></span><strong className="obs-host-name" title={host.node}><EntityLink entity={{ kind: "node", name: host.node }}>{platform.shortName}</EntityLink></strong><small className="muted obs-block obs-host-meta" title={host.kernel || undefined}>{[platform.os, platform.pool ? `pool ${platform.pool}` : null, platform.region, host.uptime_seconds !== null ? `up ${uptime(host.uptime_seconds)}` : null].filter(Boolean).join(" · ") || "-"}</small></td>
             <td className={`num${heat(host.cpu_pct)}`} data-sort={host.cpu_pct ?? ""}><Meter value={host.cpu_pct} />{pct(host.cpu_pct)}<small className={`muted obs-block${overloaded ? " is-warn" : ""}`}>{host.cores ?? "-"} core{host.load1 !== null && ` · load ${host.load1.toFixed(2)}`}</small></td>

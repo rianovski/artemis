@@ -4556,6 +4556,12 @@ button.obs-metric-tile:hover, button.obs-metric-tile:focus-visible { filter: sat
 @container (max-width: 54px) { .obs-host-shares-bar span { display: none; } }
 @media (max-width: 640px) { .obs-host-shares-rows > div { grid-template-columns: 1fr auto; gap: 4px 12px; } .obs-host-shares-track { grid-column: 1 / -1; grid-row: 2; } }
 @media (prefers-reduced-motion: reduce) { .obs-host-shares-bar { animation: none; transition: none; } }
+.obs-host-use .obs-host-shares-rows > div { grid-template-columns: 64px 1fr 76px; font-size: var(--text-sm); }
+.obs-host-use-key { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0 0 6px; padding: 0; list-style: none; font-size: var(--text-xs); }
+.obs-host-use-key i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; }
+@media (max-width: 640px) { .obs-host-use .obs-host-shares-rows > div { grid-template-columns: 1fr auto; } .obs-host-use-key { grid-column: 1 / -1; } }
+.obs-host-use > small { display: block; margin-top: 10px; }
+.observability .obs-host-shares-bar > i.is-free { background: none; color: var(--text-secondary); min-width: 0; }
 
 /* Web Apps: what breaks for visitors. */
 .obs-rum-problems { padding: 14px 16px; }

@@ -2,11 +2,12 @@ import { useMemo, useState } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
 import { rate as perSecond } from "../domain/rate.ts";
 import type { ObservabilityApi, ObsHostDetail, ObsHosts, ObsProcesses, ObsSeries, ObsWorkloads, ObsWorkspace } from "../api/observability.ts";
-import { hostFindings, poolApmLine, type HostFinding, type HostTab } from "../domain/observabilityHost.ts";
+import { hostUse } from "../domain/hostUse.ts";
+import { FULL_SOON_DAYS, hostFindings, poolApmLine, type HostFinding, type HostTab } from "../domain/observabilityHost.ts";
 import { workloadOfPod } from "../domain/observabilityEntity.ts";
-import { CopyBlock, Meter, Stat, TimeChart, bytes, millicores, pct, usePageData } from "./observabilityShared.tsx";
+import { CopyBlock, Meter, Stat, TimeChart, bytes, millicores, pct, serviceColor, sumSeries, usePageData } from "./observabilityShared.tsx";
 import { SidePanel, Tabs } from "./observabilityKit.tsx";
-import { ConnectedTo, EntityLink } from "./observabilityEntity.tsx";
+import { ConnectedTo, EntityLink, useObsNav } from "./observabilityEntity.tsx";
 
 // Observability phase 13.7: a host complete. What it is, what is wrong with
 // it and why, every disk, filesystem and interface, its processes and pods.
@@ -50,17 +51,19 @@ export function HostPanel({ api, workspace, range, host, onClose }: Props) {
     {error ? <p className="muted obs-empty">{error === "host not found" ? (kube ? "This host does not run this workspace's pods or report as it in this range." : `This ${noun.toLowerCase()} has not reported in this range.`) : error}</p> : !data ? <Skeleton lines={8} /> : <div className="obs-page">
       {tab === "overview" && <>
         <div className="card-grid obs-stats">
-          <Stat label="CPU" value={pct(data.cpu_pct)} note={windows ? `${data.cores ?? "-"} cores` : `I/O wait ${pct(data.iowait_pct)} · steal ${pct(data.steal_pct)}`} state={data.cpu_pct !== null && data.cpu_pct >= 85 ? "warn" : undefined} />
-          <Stat label="Memory" value={pct(memPct)} note={`${bytes(data.memory_used_bytes)} used · ${bytes(data.memory_cached_bytes)} cache`} state={memPct !== null && memPct >= 90 ? "warn" : undefined} />
+          <Stat label="CPU" value={pct(data.cpu_pct)} note={windows ? `${data.cores ?? "-"} cores` : `I/O wait ${pct(data.iowait_pct)} · steal ${pct(data.steal_pct)}`} state={data.cpu_pct !== null && data.cpu_pct >= 85 ? "warn" : undefined}
+            trend={trendOf(data.cpu_modes.filter((s) => s.name !== "iowait" && s.name !== "steal"))} />
+          <Stat label="Memory" value={pct(memPct)} note={`${bytes(data.memory_used_bytes)} used · ${bytes(data.memory_cached_bytes)} cache`} state={memPct !== null && memPct >= 90 ? "warn" : undefined} trend={trendOf(data.memory.filter((s) => s.name === "used"))} />
           {windows ? <>
             <Stat label="Processor queue" value={data.load1 === null ? "-" : data.load1.toFixed(0)} note={`threads waiting for ${data.cores ?? "?"} cores`} state={data.load1 !== null && data.cores ? (data.load1 > 2 * data.cores ? "warn" : undefined) : undefined} />
             <Stat label="Processes" value={data.processes == null ? "-" : String(data.processes)} note={`${data.threads ?? "-"} threads`} />
           </> : <>
-            <Stat label="Load (1/5/15 min)" value={data.load1 === null ? "-" : data.load1.toFixed(2)} note={`${data.load5?.toFixed(2) ?? "-"} · ${data.load15?.toFixed(2) ?? "-"} on ${data.cores ?? "?"} cores`} />
+            <Stat label="Load (1/5/15 min)" value={data.load1 === null ? "-" : data.load1.toFixed(2)} note={`${data.load5?.toFixed(2) ?? "-"} · ${data.load15?.toFixed(2) ?? "-"} on ${data.cores ?? "?"} cores`} trend={trendOf(data.load.filter((s) => s.name !== "cores"))} />
             <Stat label="OOM kills" value={data.oom_kills === null ? "-" : String(data.oom_kills)} note="processes killed for memory in range" state={data.oom_kills ? "bad" : undefined} />
           </>}
         </div>
         <section className="obs-section"><h4>What needs attention</h4><HostFindings findings={findings} onTab={setTab} tabs={tabs} /></section>
+        {!windows && kube && pods.length > 0 && <HostUseCard data={data} pods={pods} />}
         {windows ? <section className="obs-section"><h4>At a glance</h4>
           <dl className="obs-kv">
             <dt>Context switches</dt><dd>{data.context_switches_per_sec === null ? "-" : `${Math.round(data.context_switches_per_sec).toLocaleString("en-GB")}/s`}</dd>
@@ -99,6 +102,41 @@ export function HostPanel({ api, workspace, range, host, onClose }: Props) {
       </table></div>)}
     </div>}
   </SidePanel>;
+}
+
+/** The points of a tile's trend; none while the charts are read or when nothing was measured. */
+function trendOf(series: ObsSeries[]) {
+  const points = sumSeries(series);
+  return points.length > 1 ? points : undefined;
+}
+
+/** Where the machine's CPU and memory go: a part per workload, the rest of the machine's work, and what is free. */
+function HostUseCard({ data, pods }: { data: ObsHostDetail; pods: ObsWorkloads["pods"] }) {
+  const nav = useObsNav();
+  const of = (value: (p: ObsWorkloads["pods"][number]) => number | null) => pods.map((p) => ({ workload: `${p.namespace}/${workloadOfPod(p.pod, p.owner, p.owner_kind)}`, value: value(p) }));
+  const cores = data.cores && data.cpu_pct !== null ? (data.cpu_pct / 100) * data.cores : null;
+  const rows = [
+    { label: "CPU", amount: millicores, use: hostUse(of((p) => p.cpu_cores), cores, data.cores) },
+    { label: "Memory", amount: bytes, use: hostUse(of((p) => p.memory_bytes), data.memory_used_bytes, data.memory_total_bytes) },
+  ].filter((r) => r.use && r.use.parts.length > 0);
+  if (!rows.length) return null;
+  return <section className="card obs-host-shares obs-host-use">
+    <div className="obs-chart-heading"><h3>Who uses this host</h3><small className="muted">of the whole machine</small></div>
+    <div className="obs-host-shares-rows">{rows.map(({ label, amount, use }) => <div key={label}>
+      <span>{label}</span>
+      <div className="obs-host-shares-track"><div className="obs-host-shares-bar">
+        {use!.parts.map((p) => { const [namespace, name] = p.name.split("/"); const text = `${name}: ${amount(p.value)}, ${p.pods} ${p.pods === 1 ? "pod" : "pods"}`;
+          return <button key={p.name} type="button" style={{ flexGrow: p.value / use!.total, ["--tone" as string]: serviceColor(name) }} title={text} aria-label={text}
+            onClick={() => nav?.open({ kind: "workload", namespace, name })}><span>{name}</span></button>; })}
+        {use!.more > 0 && <i style={{ flexGrow: use!.more / use!.total, ["--tone" as string]: "var(--text-secondary)" }} title={`Smaller workloads: ${amount(use!.more)}`}><span>smaller</span></i>}
+        {use!.other > 0 && <i style={{ flexGrow: use!.other / use!.total, ["--tone" as string]: "var(--text-secondary)" }} title={`Everything else on the machine: ${amount(use!.other)}`}><span>everything else</span></i>}
+        <i className="is-free" style={{ flexGrow: use!.free / use!.total }} title={`Free: ${amount(use!.free)}`}><span>free</span></i>
+      </div></div>
+      <b>{Math.round(100 * (1 - use!.free / use!.total))}% used</b>
+      <ul className="obs-host-use-key">{use!.parts.map((p) => <li key={p.name}><i style={{ background: serviceColor(p.name.split("/")[1]) }} />{p.name.split("/")[1]} <span className="muted">{amount(p.value)}</span></li>)}</ul>
+    </div>)}</div>
+    <small className="muted">Everything else is the system, the kubelet and pods outside this workspace.</small>
+  </section>;
 }
 
 function HostFindings({ findings, onTab, tabs }: { findings: HostFinding[]; onTab: (t: Tab) => void; tabs: Array<[Tab, string, number | undefined]> }) {
@@ -143,7 +181,7 @@ function HostStorage({ data }: { data: ObsHostDetail }) {
     <section className="obs-section"><h4>Filesystems</h4>
       {!data.filesystems.length ? <p className="muted obs-empty">No host filesystem reported (container and kubelet mounts are left out).</p> : <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
         <thead><tr><th>Mount</th><th>Device</th><th className="num">Size</th><th className="num">Free</th><th>Used</th>{inodes && <th className="num">Inodes</th>}<th className="num">Full in</th></tr></thead>
-        <tbody>{data.filesystems.map((f) => <tr key={f.mountpoint} className={f.read_only || (f.used_pct ?? 0) >= 90 ? "obs-event-row is-bad" : (f.used_pct ?? 0) >= 85 || (f.days_to_full ?? 99) < 7 ? "obs-event-row is-warn" : undefined}>
+        <tbody>{data.filesystems.map((f) => <tr key={f.mountpoint} className={f.read_only || (f.used_pct ?? 0) >= 90 ? "obs-event-row is-bad" : (f.used_pct ?? 0) >= 85 || (f.days_to_full ?? 99) < FULL_SOON_DAYS ? "obs-event-row is-warn" : undefined}>
           <td><code>{f.mountpoint}</code>{f.read_only && <span className="obs-chip is-bad">read-only</span>}</td><td><code className="muted">{f.device}</code> <small className="muted">{f.fstype}</small></td>
           <td className="num">{bytes(f.size_bytes)}</td><td className="num">{bytes(f.avail_bytes)}</td><td><Meter value={f.used_pct} /> {pct(f.used_pct)}</td>
           {inodes && <td className="num">{pct(f.inodes_used_pct)}</td>}<td className="num">{days(f.days_to_full)}</td></tr>)}</tbody>
