@@ -314,7 +314,8 @@ export function synthetics(params: URLSearchParams) {
   return {
     workspace: { cluster: CLUSTER, project: PROJECT }, range: r.key, generated_at: iso(now()),
     probes: PROBES.map(([name, target, up, uptime, ms], i) => ({
-      name, module: "http_2xx", target, up, uptime_pct: uptime, duration_ms: ms, http_status: up ? 200 : 504, cert_expires_in_days: [62, 62, 62, 62, 62, 14, 120][i], source: i < 5 ? "gatus" : "agent", group: i < 3 ? "checkout" : "storefront",
+      name, module: "http_2xx", target, up, // One of three sites failing since the incident, over the range asked for.
+      uptime_pct: up ? uptime : round(100 - (34 * Math.min(1500, r.to - r.from)) / (r.to - r.from), 1), duration_ms: ms, http_status: up ? 200 : 504, cert_expires_in_days: [62, 62, 62, 62, 62, 14, 120][i], source: i < 5 ? "gatus" : "agent", group: i < 3 ? "checkout" : "storefront",
       locations: LOC.map((location, k) => ({ location, up: up || k > 0, duration_ms: ms + k * 40 })), failing: up ? [] : [{ location: "Jakarta", conditions: ["[STATUS] (504) < 400", "[RESPONSE_TIME] (1240) < 1000"], errors: [], at: iso(now() - 60) }],
       conditions: ["[STATUS] < 400", "[RESPONSE_TIME] < 1000"],
     })),
