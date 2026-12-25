@@ -325,8 +325,8 @@ export function TimeChart({ title, hint, series, rangeKey, format, unit, bands, 
             strokeOpacity={focus && focus !== line.name ? 0.15 : 1} hide={only !== null && only !== line.name} dot={lone.has(line.name) ? loneDot : following && series.length <= 12 ? nowDot : false} activeDot={{ r: 4 }} isAnimationActive={animate} animationDuration={500} animationEasing="ease-out" connectNulls />)}
           {rows.length > 1 && markers?.filter((m) => m.t >= rows[0].t && m.t <= rows[last].t).map((m) => <ReferenceLine key={`${m.t}:${m.label}`} x={m.t} ifOverflow="hidden"
             stroke={m.faulty ? "var(--red-500)" : "var(--accent-color)"} strokeOpacity={0.6} strokeDasharray="3 3" label={<MarkerLabel label={m.label} faulty={m.faulty} />} />)}
-          {thresholds?.map((th) => <ReferenceLine key={`th:${th.label}`} y={th.value} ifOverflow="extendDomain" stroke={THRESHOLD_COLOR[th.tone]} strokeOpacity={0.7} strokeDasharray="4 4"
-            label={{ value: th.label, position: "insideTopRight", fill: "var(--text-muted)", fontSize: 11 }} />)}
+          {thresholds?.map((th) => <ReferenceLine key={`th:${th.label}`} y={th.value} ifOverflow="extendDomain" stroke={THRESHOLD_COLOR[th.tone]} strokeOpacity={0.9} strokeDasharray="4 4"
+            label={{ value: th.label, position: "insideBottomLeft", fill: "var(--text-muted)", fontSize: 11 }} />)}
           {drag && drag.from !== drag.to && <ReferenceArea x1={drag.from} x2={drag.to} fill="var(--accent-tint)" stroke="var(--accent-color)" strokeOpacity={0.4} />}
         </ComposedChart>
       </ResponsiveContainer>}

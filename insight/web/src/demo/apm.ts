@@ -357,6 +357,21 @@ export function monitors() {
   };
 }
 
+/** A monitor's groups over time, each ending at the value its row shows. */
+export function monitorHistory(params: URLSearchParams) {
+  const r = rangeOf(params);
+  const { monitors: all, templates } = monitors();
+  const template = params.get("template") ?? "", service = params.get("service") ?? "";
+  const own = all.filter((m) => m.template === template && (!service || m.service === service)).flatMap((m) => m.groups.map((g) => {
+    if (template === "disk_used") return { name: g.group, points: series(g.group, 1, r, { spread: 0.004 }).points.map((p) => ({ t: p.t, v: round(g.value * p.v - ((r.to - p.t) / 3600) * 0.12, 1) })) };
+    if (template === "pod_restarts") return { name: g.group, points: series(g.group, 1, r).points.map((p) => ({ t: p.t, v: Math.max(0, g.value - Math.floor((r.to - p.t) / 550)) })) };
+    return g.status === "ok" ? series(g.group, g.value, r) : incident(g.group, g.value, r, template === "latency_p95" ? 2.6 : template === "queue_wait" ? 5 : 8);
+  }));
+  const t = templates.find((x) => x.key === template);
+  const rows = own.length || !t ? own : [series(`every ${t.grouped_by}`, (t.default_warn ?? t.default_critical) * 0.3, r)];
+  return { range: r.key, step_seconds: r.step, drawable: true, groups: rows.length, series: rows };
+}
+
 export function traceAnalytics(params: URLSearchParams) {
   const r = rangeOf(params);
   const by = params.get("group_by") ?? "service";

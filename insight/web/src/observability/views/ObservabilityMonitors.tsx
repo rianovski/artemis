@@ -9,6 +9,7 @@ import { monitorLanes, troubleShare } from "../domain/monitorHistory.ts";
 import { sortGroups, sortMonitors, worstGroup } from "../domain/monitorOrder.ts";
 import { Segmented } from "./observabilityKit.tsx";
 import { NotifySection } from "./ObservabilityNotify.tsx";
+import { MonitorChart } from "./ObservabilityMonitorChart.tsx";
 import { Paged } from "../components/Pager.tsx";
 
 // Monitors: a threshold on a fixed template, evaluated every minute by core-api.
@@ -63,7 +64,8 @@ function Status({ status }: { status: ObsMonitorStatus }) {
   return <span className={`obs-chip ${STATUS_CLASS[status]}`}>{STATUS_LABEL[status]}</span>;
 }
 
-function MonitorEditor({ templates, initial, onSave, onClose }: {
+function MonitorEditor({ api, workspace, templates, initial, onSave, onClose }: {
+  api: ObservabilityApi; workspace: ObsWorkspace;
   templates: ObsMonitorTemplate[]; initial: ObsMonitor | null; onSave: (m: ObsMonitorInput) => Promise<void>; onClose: () => void;
 }) {
   const [template, setTemplate] = useState(initial?.template ?? templates[0].key);
@@ -115,6 +117,8 @@ function MonitorEditor({ templates, initial, onSave, onClose }: {
           <label><span>Critical at ({chosen.unit})</span><input required type="number" min="0" step="any" value={critical} onChange={(e) => setCritical(e.target.value)} /></label>
           <label><span>Lasting (minutes)</span><input required type="number" min="0" max="1440" step="1" value={hold} onChange={(e) => setHold(e.target.value)} /></label>
         </div>
+        <MonitorChart api={api} workspace={workspace} template={chosen} format={(v) => withUnit(chosen.unit, v)}
+          monitor={{ service: service.trim(), pattern: pattern.trim(), warn: orderWrong ? null : warnValue, critical: criticalValue, for_minutes: Number(hold) || 0 }} />
         {orderWrong && <div className="notice error" role="alert">Warn must be below critical.</div>}
         {error && <div className="notice error" role="alert">{error}</div>}
         <div className="button-row">
@@ -246,7 +250,7 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
                 <td className="num" data-label="Critical">{withUnit(unit, m.critical)}</td>
                 <td className="num" data-label="Lasting">{m.for_minutes ? `${m.for_minutes} min` : "At once"}</td>
                 <td className="num" data-label="Affected">{affected.length} of {m.groups.length}</td>
-                <td data-label="Checked">{m.evaluation_failed ? <span className="obs-chip is-warn">Could not check</span> : m.evaluated_at ? clock(m.evaluated_at) : "Waiting"}</td>
+                <td className="obs-nowrap" data-label="Checked">{m.evaluation_failed ? <span className="obs-chip is-warn">Could not check</span> : m.evaluated_at ? clock(m.evaluated_at) : "Waiting"}</td>
               </tr>
               {open === m.id && <tr><td colSpan={8}>
                 {can_edit && <div className="button-row obs-monitor-actions">
@@ -255,6 +259,7 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
                   <button type="button" className="btn btn-secondary" onClick={() => void remove(m)}>Delete</button>
                 </div>}
                 {affected.length > 0 && <ExplainCard x={explainMonitor(m.template, m.groups)} />}
+                {t && <MonitorChart api={api} workspace={workspace} template={t} monitor={m} format={(v) => withUnit(unit, v)} tick={tick} />}
                 {!m.groups.length ? <p className="muted obs-empty">Nothing read for this monitor yet.</p> :
                   <table className="ui-analytics-table obs-table obs-phone-cards">
                     <thead><tr><th>{t ? t.grouped_by[0].toUpperCase() + t.grouped_by.slice(1) : "Group"}</th><th>Status</th><th className="num">Value</th><th>Since</th><th>Heading to</th></tr></thead>
@@ -288,7 +293,7 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
     </>}
     {monitors.length > 0 && <MonitorSuggestions templates={templates} used={new Set(monitors.map((m) => m.template))} canEdit={can_edit} onCreate={save} />}
     {isAdmin && <NotifySection api={api} showToast={showToast} />}
-    {editing && <MonitorEditor templates={templates} initial={editing === "new" ? null : editing}
+    {editing && <MonitorEditor api={api} workspace={workspace} templates={templates} initial={editing === "new" ? null : editing}
       onSave={(m) => save(m, editing === "new" ? undefined : editing.id)} onClose={() => setEditing(null)} />}
   </div>;
 }

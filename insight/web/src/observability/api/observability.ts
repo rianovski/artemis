@@ -734,6 +734,8 @@ export interface ObsMonitorInput { name: string; template: string; service: stri
 export interface ObsMonitor extends ObsMonitorInput { id: number; created_by: string; updated_by: string; updated_at: string; evaluated_at: string | null; evaluation_failed: boolean; status: ObsMonitorStatus; groups: ObsMonitorGroup[] }
 export interface ObsMonitorEvent { monitor_id: number; monitor: string; group: string; from: ObsMonitorStatus; to: ObsMonitorStatus; value: number | null; at: string }
 export interface ObsMonitors { monitors: ObsMonitor[]; events: ObsMonitorEvent[]; templates: ObsMonitorTemplate[]; can_edit: boolean }
+/** What a monitor would have read over a range; drawable false: its template has no line to draw. */
+export interface ObsMonitorHistory { range: string; step_seconds: number; drawable: boolean; groups: number; series: ObsSeries[] }
 export interface ObsNotifyRoute { team_id: string; chat_id: string; updated_by?: string; updated_at?: string }
 /** The switch, the server-side lock (a boolean only), the routes and the teams that can have one. */
 /** control_plane false: this server is not the control plane, where notifications are set up and sent. */
@@ -1554,6 +1556,7 @@ export interface ObservabilityApi {
   saveView(cluster: string, project: string, view: Pick<ObsSavedView, "page" | "name" | "state" | "shared"> & { id?: number }): Promise<{ view: ObsSavedView }>;
   deleteView(cluster: string, project: string, id: number): Promise<void>;
   monitors(cluster: string, project: string): Promise<ObsMonitors>;
+  monitorHistory(cluster: string, project: string, range: string, template: string, service: string, pattern: string): Promise<ObsMonitorHistory>;
   saveMonitor(cluster: string, project: string, monitor: ObsMonitorInput, id?: number): Promise<void>;
   deleteMonitor(cluster: string, project: string, id: number): Promise<void>;
   notebooks(cluster: string, project: string): Promise<{ notebooks: ObsNotebookSummary[]; can_create: boolean }>;
@@ -1763,6 +1766,7 @@ export const observabilityApi: ObservabilityApi = {
   }),
   deleteView: async (cluster, project, id) => { await apiRequest(`${BASE}/saved-views?${query({ cluster, project, id: String(id) })}`, { method: "DELETE" }); },
   monitors: (cluster, project) => apiRequest(`${BASE}/monitors?${query({ cluster, project })}`),
+  monitorHistory: (cluster, project, range, template, service, pattern) => apiRequest(`${BASE}/monitor-history?${query({ cluster, project, range, template, ...defined({ service: service || undefined, pattern: pattern || undefined }) })}`),
   saveMonitor: async (cluster, project, monitor, id) => {
     await apiRequest(`${BASE}/monitor?${query({ cluster, project, ...defined({ id: id ? String(id) : undefined }) })}`, { method: "PUT", body: JSON.stringify(monitor) });
   },
