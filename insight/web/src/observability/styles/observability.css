@@ -347,8 +347,12 @@ button.obs-map-open:hover strong { text-decoration: underline; }
 .obs-builder-label { font-size: var(--text-xs); color: var(--text-secondary); }
 .obs-filter-row { display: grid; grid-template-columns: minmax(0, 1fr) 70px minmax(0, 1.5fr) auto; gap: 8px; }
 .obs-filter-row select, .obs-filter-row input { margin: 0; }
-.obs-stat-widget { display: grid; gap: 4px; align-content: center; }
-.obs-stat-widget strong { font-size: var(--text-2xl); font-variant-numeric: tabular-nums; }
+.obs-stat-widget { display: flex; flex-direction: column; gap: 4px; }
+.obs-stat-widget-now { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+.obs-stat-widget strong { font-size: var(--text-2xl); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.obs-stat-widget .obs-sparkline-box { display: block; flex: 1 1 36px; min-height: 28px; }
+.obs-stat-widget .obs-sparkline { display: block; width: 100%; height: 100%; }
+.obs-stat-widget-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .obs-toplist { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; font-size: var(--text-xs); }
 .obs-toplist li { display: grid; grid-template-columns: minmax(0, 200px) minmax(48px, 1fr) 72px; align-items: center; gap: 12px; }
 .obs-toplist li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -803,7 +807,6 @@ button.obs-map-open:hover strong { text-decoration: underline; }
 .obs-dash-cell { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .obs-dash-cell-body { flex: 1; min-height: 0; overflow: hidden; }
 .obs-dash-cell-body > .card { height: 100%; box-sizing: border-box; overflow: hidden; }
-.obs-dash-cell-body .obs-chart .recharts-responsive-container { height: calc(100% - 34px) !important; }
 .obs-dash-board.is-editing .obs-dash-cell { outline: 1px dashed var(--accent-color); outline-offset: 2px; border-radius: var(--radius-md); }
 .obs-dash-cell-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 4px; font-size: var(--text-xs); }
 .obs-dash-drag { border: 0; background: none; color: var(--text-secondary); font: inherit; cursor: grab; touch-action: none; }
@@ -4432,7 +4435,12 @@ button.obs-act-seek:hover { background: var(--bg-secondary); }
 /* Charts side by side are as tall as the tallest: one without a legend draws larger instead of leaving a gap. */
 .obs-time-chart { display: flex; flex-direction: column; }
 .obs-time-chart > .recharts-responsive-container { flex: 1 0 220px; height: auto !important; }
-.obs-dash-cell-body .obs-time-chart { display: block; }
+/* On a dashboard the panel's height is given: the plot takes what the names under it leave. */
+.obs-dash-cell-body .obs-time-chart > .recharts-responsive-container { flex: 1 1 0; min-height: 90px !important; }
+.obs-dash-cell-body .obs-legend { flex: 0 0 auto; margin-top: 4px; padding-top: 4px; }
+.obs-dash-cell-body .obs-legend ul { display: flex; flex-wrap: wrap; gap: 0 4px; max-height: 48px; overflow-y: auto; }
+.observability .obs-dash-cell-body .obs-legend li button { display: inline-flex; gap: 6px; width: auto; min-width: 0; min-height: 24px; padding: 0 6px; }
+.obs-dash-cell-body .obs-legend-value { display: none; }
 
 /* Nodes drawn with their pods as tiles. */
 .obs-nodemap { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--obs-gap); }

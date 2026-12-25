@@ -38,9 +38,10 @@ export function metricQuery(params: URLSearchParams, body: unknown) {
   const base = metric.includes("bytes") ? 400 * 1048576 : metric.includes("duration") ? 0.35 : metric.includes("lag") ? 4800 : 120;
   // Failed requests happen where the demo's incident is, not in every service.
   const failed = (query.filters ?? []).some((f) => f.label === "status_code" && f.value.startsWith("5"));
-  const rows = grouped ? SERVICES.slice(0, 6) : [SERVICES[3]];
-  const lines = rows.map((s, i) => failed ? incident(grouped ? s.name : metric, grouped && spike(s) === 1 ? 0.04 : 9 * (spike(s) / 3.2), r, spike(s) === 1 ? 1 : 12) : incident(grouped ? s.name : metric, base * (1 + i * 0.3), r, metric.includes("duration") ? spike(s) : 1));
-  const result: Record<string, unknown> = { query: body, range: r.key, series: lines, current: lines.map((l) => ({ name: l.name, value: l.points.at(-1)?.v ?? null })) };
+  const only = (query.filters ?? []).find((f) => f.label === "service")?.value;
+  const rows = only ? SERVICES.filter((s) => s.name === only) : grouped ? SERVICES.slice(0, 6) : [SERVICES[3]];
+  const lines = rows.map((s, i) => failed ? incident(grouped ? s.name : metric, grouped && spike(s) === 1 ? 0.04 : 9 * (spike(s) / 3.2), r, spike(s) === 1 ? 1 : 12) : incident(grouped ? s.name : metric, base * (1 + Math.max(i, SERVICES.indexOf(s) % 6) * 0.3), r, metric.includes("duration") ? spike(s) : 1));
+  const result: Record<string, unknown> = { query: body, range: r.key, series: lines, current: lines.map((l) => ({ name: l.name, value: l.points.at(-1)?.v ?? null })).sort((a, b) => (b.value ?? 0) - (a.value ?? 0)) };
   if (query.overlay === "anomaly") result.bands = lines.slice(0, 1).map((l) => ({ name: l.name, points: l.points.map((p) => ({ t: p.t, lo: p.v * 0.7, hi: p.v * 1.2 })), outside: 6 }));
   if (query.overlay === "forecast") result.forecast = lines.slice(0, 1).map((l) => ({ name: l.name, points: l.points.slice(-10).map((p, k) => ({ t: r.to + (k + 1) * r.step, v: p.v * (1 + k * 0.02) })) }));
   return result;
@@ -50,7 +51,7 @@ const q = (metric: string, extra: Record<string, unknown> = {}) => ({ metric, ag
 const DASHBOARDS = [
   {
     id: 1, name: "Checkout health", created_by: "demo", updated_by: "demo", updated_at: iso(now() - 86400 * 2), can_edit: false,
-    variables: [{ name: "service", label: "Service", default: "payments" }],
+    variables: [{ name: "service", label: "service", default: "" }],
     widgets: [
       { title: "Orders per minute", type: "stat", query: q("checkout_orders_total", { group_by: [] }), x: 0, y: 0, w: 3, h: 2 },
       { title: "Payment errors", type: "stat", query: q("http_server_requests_total", { group_by: [], filters: [{ label: "status_code", op: "=~", value: "5.." }] }), x: 3, y: 0, w: 3, h: 2 },

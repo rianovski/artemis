@@ -10,7 +10,7 @@ import type {
   ObsWidget,
   ObsWorkspace,
 } from "../api/observability.ts";
-import { EmptyState, EmptyCard, TimeChart, usePageData, LoadError } from "./observabilityShared.tsx";
+import { EmptyState, EmptyCard, TimeChart, usePageData, LoadError, Sparkline, sumSeries } from "./observabilityShared.tsx";
 import { useUrlFilter } from "./observabilityUrl.ts";
 import { SavedViewsBar } from "./ObservabilityInvestigate.tsx";
 import { MetricMap, TagShare } from "./ObservabilityMetricMap.tsx";
@@ -158,16 +158,24 @@ export function MetricChart({ api, workspace, range, tick, widget }: { api: Obse
   if (widget.type === "stat") {
     const values = data.current.flatMap((c) => c.value === null ? [] : [c.value]);
     const total = values.reduce((sum, value) => sum + value, 0);
-    return <article className="card obs-chart obs-stat-widget"><h3>{title}</h3><strong>{compact(values.length ? total : null)}</strong><small className="muted">Sum of the latest value across groups · {widget.query.metric}</small></article>;
+    const trend = sumSeries(data.series).filter((p) => Number.isFinite(p.v));
+    const levels = trend.map((p) => p.v);
+    return <article className="card obs-chart obs-stat-widget">
+      <div className="obs-chart-heading"><h3>{title}</h3></div>
+      <div className="obs-stat-widget-now"><strong>{compact(values.length ? total : null)}</strong>
+        {levels.length > 1 && <small className="muted">low {compact(Math.min(...levels))} · high {compact(Math.max(...levels))}</small>}</div>
+      {levels.length > 1 && <Sparkline points={trend} label={title} />}
+      <small className="muted obs-stat-widget-note" title={widget.query.metric}>{values.length > 1 ? `${values.length} groups added up · ` : ""}{widget.query.metric}</small>
+    </article>;
   }
   if (widget.type === "table") {
-    return <article className="card obs-chart"><h3>{title}</h3>{!data.current.length ? <EmptyState kind="no-data" />
-      : <div className="table-wrap"><table className="ui-analytics-table obs-table"><thead><tr><th>{widget.query.group_by.join(", ") || "Seri"}</th><th className="num">Value</th></tr></thead>
+    return <article className="card obs-chart"><div className="obs-chart-heading"><h3>{title}</h3></div>{!data.current.length ? <EmptyState kind="no-data" />
+      : <div className="table-wrap"><table className="ui-analytics-table obs-table"><thead><tr><th>{widget.query.group_by.join(", ") || "Series"}</th><th className="num">Value</th></tr></thead>
         <tbody>{data.current.map((c) => <tr key={c.name}><td><GroupName query={widget.query} name={c.name} /></td><td className="num">{compact(c.value)}</td></tr>)}</tbody></table></div>}</article>;
   }
   if (widget.type === "toplist") {
     const max = Math.max(1e-9, ...data.current.map((c) => Math.abs(c.value ?? 0)));
-    return <article className="card obs-chart"><h3>{title}</h3>{!data.current.length && <EmptyState kind="no-data" />}<ol className="obs-toplist">{data.current.slice(0, 10).map((c) => <li key={c.name}>
+    return <article className="card obs-chart"><div className="obs-chart-heading"><h3>{title}</h3></div>{!data.current.length && <EmptyState kind="no-data" />}<ol className="obs-toplist">{data.current.slice(0, 10).map((c) => <li key={c.name}>
       <span><GroupName query={widget.query} name={c.name} /></span><span className="obs-toplist-bar"><span style={{ width: `${(Math.abs(c.value ?? 0) / max) * 100}%` }} /></span><strong>{compact(c.value)}</strong>
     </li>)}</ol></article>;
   }

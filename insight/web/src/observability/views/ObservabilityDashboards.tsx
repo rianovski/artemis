@@ -63,7 +63,7 @@ function applyVariables(widget: ObsWidget, variables: ObsDashboardVariable[], va
 }
 
 function NoteWidget({ widget }: { widget: ObsWidget }) {
-  return <article className="card obs-chart obs-note">{widget.title && <h3>{widget.title}</h3>}<NoteText text={widget.text ?? ""} /></article>;
+  return <article className="card obs-chart obs-note">{widget.title && <div className="obs-chart-heading"><h3>{widget.title}</h3></div>}<NoteText text={widget.text ?? ""} /></article>;
 }
 
 function LogStreamWidget({ api, workspace, range, tick, widget, onTrace }: TabProps & { widget: ObsWidget; onTrace: (id: string) => void }) {
@@ -198,7 +198,7 @@ function VariableBar({ api, workspace, variables, widgets, values, onChange }: {
   return <div className="obs-dash-vars">{variables.map((v) => {
     const options = [...new Set((data ?? []).flatMap((l) => l.values[v.label] ?? []))].sort();
     return <label key={v.name} className="obs-pill-select"><span>${v.name}</span><select aria-label={`Variables ${v.name}`} value={values[v.name] ?? ""} onChange={(e) => onChange(v.name, e.target.value)}>
-      <option value="">*</option>{[...new Set([...options, values[v.name]].filter(Boolean))].map((o) => <option key={o} value={o}>{o}</option>)}
+      <option value="">All</option>{[...new Set([...options, values[v.name]].filter(Boolean))].map((o) => <option key={o} value={o}>{o}</option>)}
     </select></label>;
   })}</div>;
 }
