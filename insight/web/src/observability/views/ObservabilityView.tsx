@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "../components/Skeleton.tsx";
+import { podTone, worstFirst } from "../domain/podRank.ts";
 import { rate as perSecond } from "../domain/rate.ts";
 import { Icon } from "../components/Icon.tsx";
 import type { TeamDto } from "../api/roster.ts";
@@ -677,7 +678,7 @@ function WorkloadsTab({ api, workspace, range, tick }: { api: ObservabilityApi; 
   // Problem pills: each reason a pod is not running as it should, most pods first.
   const problems = [...data.pods.reduce((m, pod) => (pod.reason ? m.set(pod.reason, (m.get(pod.reason) ?? 0) + 1) : m), new Map<string, number>())].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const reason = problems.some(([r]) => r === state.reason) ? state.reason : undefined;
-  const pods = data.pods.filter((pod) => (!tech || podTech(pod.images) === tech) && (!reason || pod.reason === reason)
+  const pods = worstFirst(data.pods).filter((pod) => (!tech || podTech(pod.images) === tech) && (!reason || pod.reason === reason)
     && (!needle || `${pod.namespace}/${pod.pod} ${(pod.images ?? []).join(" ")}`.toLowerCase().includes(needle)));
   // Pods of one project share a long name start; the column keeps the part that differs.
   const podPrefix = sharedPrefix(data.pods.map((pod) => pod.pod));
@@ -709,7 +710,7 @@ function WorkloadsTab({ api, workspace, range, tick }: { api: ObservabilityApi; 
     </div>}
     <div className="obs-section">
       <div className="ui-analytics-section-heading">
-        <div><h3>Pod</h3><p className="muted">{data.pods.length} pods. CPU from the last 5 minutes; restarts in {rangeText(data.range)}.</p></div>
+        <div><h3>Pod</h3><p className="muted">{data.pods.length} pods. Those with trouble first. CPU from the last 5 minutes; restarts in {rangeText(data.range)}.</p></div>
         <input className="obs-filter" type="search" placeholder="Search namespace, pod or image" aria-label="Search pods" value={state.q ?? ""} onChange={(event) => setState({ ...state, q: event.target.value || undefined })} />
       </div>
       {techs.length > 1 && <div className="obs-state-pills obs-tech-pills" role="group" aria-label="Pods by technology">
@@ -727,15 +728,15 @@ function WorkloadsTab({ api, workspace, range, tick }: { api: ObservabilityApi; 
       <Paged rows={pods} reset={JSON.stringify(state)}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell">
         <table className="ui-analytics-table obs-table obs-pod-table" data-own-filter="">
           <thead><tr><th title={podPrefix ? `Pod names shown without ${podPrefix}` : undefined}>Pod / Namespace{podPrefix && <span className="obs-th-prefix"> · {podPrefix}…</span>}</th><th>Status</th><th title={imagePrefix ? `Image names shown without ${imagePrefix}` : undefined}>Image{imagePrefix && <span className="obs-th-prefix"> · {imagePrefix}…</span>}</th><th className="num">CPU / limit</th><th className="num">Memory / limit</th><th className="num">Restart</th></tr></thead>
-          <tbody>{!pods.length && <tr><td colSpan={6} className="muted obs-empty">No pod matches this filter.</td></tr>}{page.map((pod) => <tr key={`${pod.namespace}/${pod.pod}`}>
-            <td className="obs-pod-cell" title={pod.pod}><span className="obs-pod-name"><span className={`obs-health-dot ${phaseState(pod.phase)}`} aria-hidden="true" /><EntityLink entity={{ kind: "pod", namespace: pod.namespace, name: pod.pod }} code>{podPrefix && pod.pod.startsWith(podPrefix) ? pod.pod.slice(podPrefix.length) : pod.pod}</EntityLink></span>
+          <tbody>{!pods.length && <tr><td colSpan={6} className="muted obs-empty">No pod matches this filter.</td></tr>}{page.map((pod) => { const tone = podTone(pod); return <tr key={`${pod.namespace}/${pod.pod}`} className={tone === "bad" ? "obs-event-row is-bad" : tone === "warn" ? "obs-event-row is-warn" : undefined}>
+            <td className="obs-pod-cell" title={pod.pod}><span className="obs-pod-name"><span className={`obs-health-dot is-${tone}`} aria-hidden="true" /><EntityLink entity={{ kind: "pod", namespace: pod.namespace, name: pod.pod }} code>{podPrefix && pod.pod.startsWith(podPrefix) ? pod.pod.slice(podPrefix.length) : pod.pod}</EntityLink></span>
               <small className="muted obs-block obs-pod-ns"><EntityLink entity={{ kind: "namespace", name: pod.namespace }} /></small></td>
             <td className="obs-nowrap"><span className={`obs-chip ${phaseState(pod.phase)}`}>{pod.phase}</span>{pod.reason && <small className="obs-block obs-pod-reason" title={REASON_HINT[pod.reason] ?? pod.reason}>{pod.reason}</small>}</td>
             <td className="obs-ident" title={pod.images?.join("\n") || undefined}><PodImage images={pod.images} prefix={imagePrefix} /></td>
             <td className="num"><span className="obs-trend-cell"><Sparkline points={seriesOf(data.pod_cpu, `${pod.namespace}/${pod.pod}`)} /><Usage value={pod.cpu_cores} limit={pod.cpu_limit_cores} format={millicores} /></span></td>
             <td className="num"><span className="obs-trend-cell"><Sparkline points={seriesOf(data.pod_memory, `${pod.namespace}/${pod.pod}`)} color="var(--green-500)" /><Usage value={pod.memory_bytes} limit={pod.memory_limit_bytes} format={bytes} /></span></td>
             <td className={`num${pod.restarts > 0 ? " is-warn" : ""}`}>{pod.restarts}</td>
-          </tr>)}</tbody>
+          </tr>; })}</tbody>
         </table>
       </div>{pager}</>}</Paged>
     </div>

@@ -1,12 +1,13 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { explainEvent } from "../domain/observabilityExplain.ts";
 import { rate as perSecond } from "../domain/rate.ts";
 import { ExplainCard } from "./observabilityErrorParts.tsx";
 import { Skeleton } from "../components/Skeleton.tsx";
-import type { ObservabilityApi, ObsContainerDetail, ObsEvent, ObsLogs, ObsNetwork, ObsNetworkFlows, ObsPodDetail, ObsSecurityWorkload, ObsTraces, ObsWorkspace } from "../api/observability.ts";
+import type { ObservabilityApi, ObsContainerDetail, ObsEvent, ObsLogs, ObsNetwork, ObsNetworkFlows, ObsPodDetail, ObsSecurityWorkload, ObsTraces, ObsWorkloads, ObsWorkspace } from "../api/observability.ts";
 import { explainExit, explainWaiting, podFindings, type PodFinding } from "../domain/observabilityPod.ts";
+import { podPeers, podTone } from "../domain/podRank.ts";
 import { SidePanel, Tabs } from "./observabilityKit.tsx";
-import { EmptyState, Stat, TimeChart, bytes, millicores, ms, pct, usePageData, LoadError } from "./observabilityShared.tsx";
+import { EmptyState, Stat, TimeChart, bytes, millicores, ms, pct, sumSeries, usePageData, LoadError } from "./observabilityShared.tsx";
 import { ConnectedTo, EntityLink, useObsNav } from "./observabilityEntity.tsx";
 import { LogTable } from "./ObservabilityTelemetry.tsx";
 import { usePaged } from "../components/Pager.tsx";
@@ -53,7 +54,7 @@ export function PodPanel(props: Props) {
     <Tabs value={tab} onChange={setTab} label="Pod" tabs={[["overview", "Overview", findings.length || undefined], ["metrics", "Metrics"], ["logs", "Logs"], ["traces", "Traces"], ["network", "Network"], ["events", "Events", data?.events.length], ["security", "Security"]]} />
     {error ? <p className="muted obs-empty">{error === "pod not found" ? "This pod is not seen in the workspace in this range. It may have been replaced: open its workload to see the current pods." : error}</p>
       : !data ? <Skeleton lines={8} /> : <div className="obs-page">
-        {tab === "overview" && <Overview data={data} findings={findings} warnings={warnings} onTab={setTab} />}
+        {tab === "overview" && <Overview data={data} findings={findings} warnings={warnings} onTab={setTab} peers={<Siblings {...props} />} />}
         {tab === "metrics" && <Metrics data={data} />}
         {tab === "logs" && <PodLogs {...props} />}
         {tab === "traces" && <PodTraces {...props} />}
@@ -73,20 +74,46 @@ function Findings({ findings }: { findings: PodFinding[] }) {
   </li>)}</ul>;
 }
 
-function Overview({ data, findings, warnings, onTab }: { data: ObsPodDetail; findings: PodFinding[]; warnings: number; onTab: (t: Tab) => void }) {
+/** The pod beside the others of its workload: is it this pod, or all of them? */
+function Siblings({ api, workspace, range, namespace, pod }: Props) {
+  const { data } = usePageData<ObsWorkloads>(() => api.workloads(workspace.cluster, workspace.project, range), [api, workspace.cluster, workspace.project, range]);
+  const peers = useMemo(() => (data ? podPeers(data.pods, namespace, pod) : null), [data, namespace, pod]);
+  if (!peers) return null;
+  const shown = peers.pods.slice(0, 6);
+  if (!shown.includes(peers.self)) shown[5] = peers.self;
+  const cpuMost = Math.max(1e-9, ...peers.pods.map((p) => p.cpu_cores ?? 0)), memMost = Math.max(1, ...peers.pods.map((p) => p.memory_bytes ?? 0));
+  return <section className="card obs-siblings">
+    <div className="obs-chart-heading"><h3>Beside its siblings</h3><small className="muted">{peers.pods.length} pods of the same workload</small></div>
+    <p className={`obs-siblings-says is-${peers.tone}`}><strong>{peers.says}</strong> {peers.next}</p>
+    <div className="obs-siblings-rows" role="table" aria-label="Pods of the same workload">
+      <div role="row" className="is-head"><span role="columnheader">Pod</span><span role="columnheader">CPU</span><span role="columnheader">Memory</span><span role="columnheader">Restarts</span></div>
+      {shown.map((p) => <div key={p.pod} role="row" className={p === peers.self ? "is-self" : undefined}>
+        <span role="cell"><span className={`obs-health-dot is-${podTone(p)}`} aria-hidden="true" />{p === peers.self ? <><code>{p.pod}</code> <small className="muted">this pod</small></> : <EntityLink entity={{ kind: "pod", namespace: p.namespace, name: p.pod }} code />}
+          {p.node && <small className="muted obs-block">{p.node}</small>}</span>
+        <span role="cell"><i aria-hidden="true"><b style={{ width: `${((p.cpu_cores ?? 0) / cpuMost) * 100}%` }} /></i>{millicores(p.cpu_cores)}</span>
+        <span role="cell"><i aria-hidden="true"><b className="is-memory" style={{ width: `${((p.memory_bytes ?? 0) / memMost) * 100}%` }} /></i>{bytes(p.memory_bytes)}</span>
+        <span role="cell" className={p.restarts ? "is-warn" : undefined}>{p.restarts}</span>
+      </div>)}
+    </div>
+    {peers.pods.length > shown.length && <small className="muted">and {peers.pods.length - shown.length} more on the workload's page.</small>}
+  </section>;
+}
+
+function Overview({ data, findings, warnings, onTab, peers }: { peers?: ReactNode; data: ObsPodDetail; findings: PodFinding[]; warnings: number; onTab: (t: Tab) => void }) {
   const cpu = data.containers.reduce((n, c) => n + (c.cpu_cores ?? 0), 0);
   const mem = data.containers.reduce((n, c) => n + (c.memory_bytes ?? 0), 0);
   const memLimit = data.containers.every((c) => c.memory_limit_bytes !== null) ? data.containers.reduce((n, c) => n + (c.memory_limit_bytes ?? 0), 0) : null;
   return <>
     <div className="card-grid obs-stats">
-      <Stat label="CPU" value={millicores(cpu)} note={`peak ${millicores(data.containers.reduce((n, c) => n + (c.cpu_peak_cores ?? 0), 0))} in range`} />
-      <Stat label="Memory" value={bytes(mem)} note={memLimit ? `${Math.round((mem / memLimit) * 100)}% of ${bytes(memLimit)} limit` : "no limit set"} state={memLimit && mem / memLimit > 0.9 ? "warn" : undefined} />
+      <Stat label="CPU" value={millicores(cpu)} note={`peak ${millicores(data.containers.reduce((n, c) => n + (c.cpu_peak_cores ?? 0), 0))} in range`} trend={sumSeries(data.cpu)} />
+      <Stat label="Memory" value={bytes(mem)} note={memLimit ? `${Math.round((mem / memLimit) * 100)}% of ${bytes(memLimit)} limit` : "no limit set"} state={memLimit && mem / memLimit > 0.9 ? "warn" : undefined} trend={sumSeries(data.memory)} />
       <Stat label="Restarts" value={String(data.containers.reduce((n, c) => n + c.restarts, 0))} note={data.containers.find((c) => c.last_reason)?.last_reason ?? "since the pod started"} state={data.containers.some((c) => c.restarts > 0) ? "warn" : undefined} />
       <Stat label="Age" value={age(data.created_at)} note={`started ${when(data.started_at)}`} />
     </div>
     <section className="obs-section"><h4>What needs attention</h4><Findings findings={findings} />
       {warnings > 0 && <p className="muted"><button type="button" className="obs-link" onClick={() => onTab("events")}>{warnings} warning event{warnings > 1 ? "s" : ""}</button> from Kubernetes in this range.</p>}
     </section>
+    {peers}
     <section className="obs-section"><h4>Containers ({data.containers.length})</h4>
       <div className="table-wrap ui-analytics-table-shell"><table className="ui-analytics-table obs-table">
         <thead><tr><th>Container</th><th>State</th><th className="num">Restarts</th><th className="num">CPU now / request / limit</th><th className="num">Memory now / limit</th><th className="num">Throttled</th></tr></thead>
