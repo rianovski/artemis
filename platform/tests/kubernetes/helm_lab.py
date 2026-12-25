@@ -39,7 +39,7 @@ from profiles_smoke import cpu_profile, list_profiles, upload  # noqa: E402
 from traces_smoke import make_trace, request as traces_request  # noqa: E402
 
 K3S = "rancher/k3s:v1.31.4-k3s1"
-IMAGES = [f"ghcr.io/rianovski/artemis-{s}:v0.2.214" for s in ("metrics", "logs", "traces", "profiles")]
+IMAGES = [f"ghcr.io/rianovski/artemis-{s}:v0.2.215" for s in ("metrics", "logs", "traces", "profiles")]
 CURL = "curlimages/curl:8.11.1"
 NAMESPACE = "artemis-lab"
 RELEASE = "lab"
