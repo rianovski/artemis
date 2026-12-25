@@ -59,14 +59,15 @@ export function kubernetes(params: URLSearchParams) {
 export function network(params: URLSearchParams) {
   const r = rangeOf(params);
   const w = workloads(params);
+  const busiest = w.pods.filter((p) => ["api-gateway", "web-frontend", "catalog"].includes(p.owner));
   return {
-    workspace: WORKSPACE, range: r.key, generated_at: iso(now()), rx_bytes_per_sec: 18.4e6, tx_bytes_per_sec: 14.1e6, errors_per_sec: 0.4,
-    http_status: [{ name: "2xx", count: 3_100_000 }, { name: "3xx", count: 81_000 }, { name: "4xx", count: 22_000 }, { name: "5xx", count: 9_800 }],
+    workspace: WORKSPACE, range: r.key, generated_at: iso(now()), rx_bytes_per_sec: 11.2e6, tx_bytes_per_sec: 7.5e6, errors_per_sec: 0.4,
+    http_status: [{ name: "200", count: 688 }, { name: "304", count: 21 }, { name: "404", count: 9 }, { name: "502", count: 8.4 }],
     pods: w.pods.map((p, i) => {
       const s = SERVICES.find((x) => x.name === p.owner)!;
       return { namespace: p.namespace, pod: p.pod, rx_bytes_per_sec: Math.round(s.rps * 6000 / (1 + i % 3)), tx_bytes_per_sec: Math.round(s.rps * 4000 / (1 + i % 3)), errors_per_sec: s.err > 2 ? 0.1 : 0, http_rps: round(s.rps / 3, 1), http_error_pct: s.err, http_mean_ms: Math.round(s.p95 / 2.5) };
     }),
-    receive: NODES.map((n, i) => series(n, 4.6e6 / (i + 1), r)), transmit: NODES.map((n, i) => series(n, 3.5e6 / (i + 1), r)),
+    receive: busiest.map((p, i) => series(`${p.namespace}/${p.pod}`, 1.44e6 / (1 + i * 0.35), r)), transmit: busiest.map((p, i) => series(`${p.namespace}/${p.pod}`, 0.96e6 / (1 + i * 0.35), r)),
   };
 }
 
