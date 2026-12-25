@@ -454,8 +454,7 @@ button.obs-map-open:hover strong { text-decoration: underline; }
 .obs-check-mark.is-pass { border-color: color-mix(in srgb, var(--success) 45%, transparent); color: var(--success); }
 .obs-check-mark.is-fail { border-color: color-mix(in srgb, var(--danger) 45%, transparent); color: var(--danger); }
 .obs-notebook-cell { display: grid; gap: 8px; }
-.obs-notebook-text { max-width: 72ch; padding: 4px 2px; }
-.obs-notebook-text p { margin: 0 0 8px; white-space: pre-wrap; line-height: 1.55; }
+.obs-notebook-text { padding: 16px 20px; }
 .obs-notebook-cell-edit { display: grid; gap: 12px; padding: 14px; }
 .obs-notebook-field { display: grid; gap: 4px; font-size: var(--text-xs); color: var(--text-secondary); }
 .observability .obs-notebook-field textarea { width: 100%; margin: 0; border-color: var(--control-border); font: inherit; }
@@ -812,7 +811,6 @@ button.obs-map-open:hover strong { text-decoration: underline; }
 .obs-dash-cell-actions button { border: 0; background: none; color: var(--accent-color-strong); font: inherit; cursor: pointer; }
 .obs-dash-resize { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; border: 0; background: linear-gradient(135deg, transparent 50%, var(--accent-color) 50%); border-radius: 0 0 var(--radius-sm) 0; cursor: nwse-resize; touch-action: none; }
 .obs-widget-scroll { overflow: auto !important; }
-.obs-note p { margin: 0 0 8px; white-space: pre-wrap; }
 .obs-dash-vars { display: flex; flex-wrap: wrap; gap: 8px; }
 .obs-widget-types { display: flex; flex-wrap: wrap; gap: 4px; }
 .obs-widget-types button { padding: 6px 10px; border: 1px solid var(--obs-line); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-secondary); font: inherit; font-size: var(--text-xs); cursor: pointer; }
@@ -4685,3 +4683,46 @@ td > .obs-pattern-change { margin-right: 8px; }
 .obs-reach-note svg { flex: none; }
 @media (max-width: 640px) { .obs-reach-list li { grid-template-columns: minmax(0, 1fr); gap: 6px; } .obs-reach-canvas:empty { display: none; } }
 @media (prefers-reduced-motion: reduce) { .obs-reach-link path { animation: none; } .obs-reach-link path.is-flow { display: none; } .obs-reach-node, .obs-reach-link path, .obs-reach-list li { transition: none; } }
+
+/* Notes: headings, lists and code as written, at a readable width. */
+.obs-note-text { display: grid; gap: 8px; max-width: 76ch; min-width: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.obs-note-text > * { margin: 0; }
+.obs-note-text h4 { margin-top: 6px; font-size: var(--text-md, 15px); line-height: 1.35; }
+.obs-note-text h5 { margin-top: 4px; font-size: var(--text-sm); line-height: 1.35; }
+.obs-note-text > :first-child { margin-top: 0; }
+.obs-note-text p { white-space: pre-wrap; }
+.obs-note-text ul, .obs-note-text ol { display: grid; gap: 4px; padding-left: 1.4em; }
+.obs-note-text li::marker { color: var(--blue-500); }
+.obs-note-text li.is-task { display: flex; gap: 8px; margin-left: -1.4em; list-style: none; }
+.obs-note-text li.is-task input { flex: none; width: 15px; height: 15px; min-height: 0; margin: 4px 0 0; accent-color: var(--blue-600); }
+.obs-note-text li.is-done > span { color: var(--text-muted); text-decoration: line-through; }
+.obs-note-text code { padding: 1px 5px; border-radius: 4px; background: var(--bg-secondary); font-size: .92em; }
+.obs-note-text pre { padding: 10px 12px; overflow: auto; border-radius: var(--radius-sm); background: var(--bg-secondary); font-size: var(--text-xs); }
+.obs-note-text pre code { padding: 0; background: none; font-size: inherit; }
+
+/* Notebooks: a card shows its blocks in reading order. */
+.obs-books { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--obs-gap); }
+.observability .obs-books > .obs-dash-card { padding: 0; }
+.observability .obs-book-open { align-content: start; gap: 6px; padding: 16px; }
+.obs-book-excerpt { color: var(--text-secondary); font-size: var(--text-sm); line-height: 1.5; }
+.obs-book-open > small { margin-top: 2px; }
+.obs-book-strip { display: flex; gap: 4px; margin-bottom: 8px; padding: 10px; border-radius: var(--radius-sm); background: var(--bg-secondary); }
+.obs-book-strip > span { flex: 1 1 0; max-width: 72px; min-width: 0; height: 44px; padding: 7px 5px; border-radius: 4px; background: var(--bg-card); box-shadow: 0 1px 2px color-mix(in srgb, var(--blue-600) 12%, transparent); animation: obs-tile-in 400ms var(--ease-out) both; animation-delay: calc(var(--i) * 45ms); }
+.obs-book-strip .is-metric, .obs-book-contents .is-metric { --mark: var(--blue-500); }
+.obs-book-strip .is-traces, .obs-book-contents .is-traces { --mark: var(--purple-400); }
+.obs-book-strip svg, .obs-book-contents svg { display: block; width: 100%; height: 100%; color: var(--mark, var(--neutral-400)); }
+.obs-book-strip path, .obs-book-contents path { fill: none; stroke: currentColor; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.obs-book-strip path.is-fill, .obs-book-contents path.is-fill { fill: currentColor; stroke: none; opacity: .16; }
+.obs-book-strip path.is-bars, .obs-book-contents path.is-bars { stroke-width: 3; }
+.obs-book-strip path.is-dashed, .obs-book-contents path.is-dashed { stroke-dasharray: 5 3; }
+.obs-book-contents { display: flex; flex-wrap: wrap; gap: 6px; }
+.observability .obs-book-contents button { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 260px; min-height: 32px; padding: 4px 12px 4px 8px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--bg-card); color: var(--text-secondary); font: inherit; font-size: var(--text-xs); cursor: pointer; }
+.observability .obs-book-contents button:hover { border-color: var(--blue-500); color: var(--text-primary); }
+.obs-book-contents svg { flex: none; width: 22px; height: 14px; }
+.obs-book-contents span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obs-notebook-cell { scroll-margin-top: 80px; }
+@media (max-width: 640px) {
+  .obs-book-contents { flex-wrap: nowrap; margin-inline: -2px; padding: 2px; overflow-x: auto; }
+  .observability .obs-book-contents button { flex: none; min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) { .obs-book-strip > span { animation: none; } }

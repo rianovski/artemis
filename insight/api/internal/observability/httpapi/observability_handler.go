@@ -1718,13 +1718,15 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 			ID        int64     `json:"id"`
 			Title     string    `json:"title"`
 			Cells     int       `json:"cells"`
+			Blocks    []string  `json:"blocks"`
+			Excerpt   string    `json:"excerpt,omitempty"`
 			CreatedBy string    `json:"created_by"`
 			UpdatedBy string    `json:"updated_by"`
 			UpdatedAt time.Time `json:"updated_at"`
 		}
 		summaries := []notebookSummary{}
 		for _, n := range list {
-			summaries = append(summaries, notebookSummary{ID: n.ID, Title: n.Title, Cells: len(n.Cells), CreatedBy: n.CreatedBy, UpdatedBy: n.UpdatedBy, UpdatedAt: n.UpdatedAt})
+			summaries = append(summaries, notebookSummary{ID: n.ID, Title: n.Title, Cells: len(n.Cells), Blocks: n.Blocks(), Excerpt: n.Excerpt(), CreatedBy: n.CreatedBy, UpdatedBy: n.UpdatedBy, UpdatedAt: n.UpdatedAt})
 		}
 		body, err = map[string]any{"notebooks": summaries, "can_create": canEditDashboard(caller, nil)}, listErr
 	case "service":

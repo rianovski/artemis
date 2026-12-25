@@ -32,12 +32,14 @@ export function metricLabels(params: URLSearchParams) {
 
 export function metricQuery(params: URLSearchParams, body: unknown) {
   const r = rangeOf(params);
-  const query = (body ?? {}) as { metric?: string; group_by?: string[]; overlay?: string };
+  const query = (body ?? {}) as { metric?: string; group_by?: string[]; overlay?: string; filters?: { label: string; value: string }[] };
   const metric = query.metric ?? METRICS[0][0];
   const grouped = (query.group_by ?? []).length > 0;
   const base = metric.includes("bytes") ? 400 * 1048576 : metric.includes("duration") ? 0.35 : metric.includes("lag") ? 4800 : 120;
+  // Failed requests happen where the demo's incident is, not in every service.
+  const failed = (query.filters ?? []).some((f) => f.label === "status_code" && f.value.startsWith("5"));
   const rows = grouped ? SERVICES.slice(0, 6) : [SERVICES[3]];
-  const lines = rows.map((s, i) => incident(grouped ? s.name : metric, base * (1 + i * 0.3), r, metric.includes("duration") ? spike(s) : 1));
+  const lines = rows.map((s, i) => failed ? incident(grouped ? s.name : metric, grouped && spike(s) === 1 ? 0.04 : 9 * (spike(s) / 3.2), r, spike(s) === 1 ? 1 : 12) : incident(grouped ? s.name : metric, base * (1 + i * 0.3), r, metric.includes("duration") ? spike(s) : 1));
   const result: Record<string, unknown> = { query: body, range: r.key, series: lines, current: lines.map((l) => ({ name: l.name, value: l.points.at(-1)?.v ?? null })) };
   if (query.overlay === "anomaly") result.bands = lines.slice(0, 1).map((l) => ({ name: l.name, points: l.points.map((p) => ({ t: p.t, lo: p.v * 0.7, hi: p.v * 1.2 })), outside: 6 }));
   if (query.overlay === "forecast") result.forecast = lines.slice(0, 1).map((l) => ({ name: l.name, points: l.points.slice(-10).map((p, k) => ({ t: r.to + (k + 1) * r.step, v: p.v * (1 + k * 0.02) })) }));
@@ -80,15 +82,15 @@ const NOTEBOOKS = [
     id: 1, title: "Postmortem draft: payments 504s", created_by: "demo", updated_by: "demo", updated_at: iso(now() - 600),
     cells: [
       { type: "text", text: "## What happened\nAfter payments v2.14.0 the Stripe client timeout dropped from 5 s to 1.2 s. Charges that took longer started failing with 504, and checkout returned 502." },
-      { type: "metric", chart_type: "line", query: q("http_server_requests_total", { filters: [{ label: "status_code", op: "=", value: "504" }] }) },
-      { type: "logs", service: "payments", level: "error" },
-      { type: "traces", service: "payments", errors: true },
+      { type: "metric", text: "Requests answered with 504", chart_type: "line", query: q("http_server_requests_total", { filters: [{ label: "status_code", op: "=", value: "504" }] }) },
+      { type: "logs", text: "What payments logged", service: "payments", level: "error" },
+      { type: "traces", text: "Failed charges", service: "payments", errors: true },
       { type: "text", text: "## Next steps\n- Roll back to v2.13.2 or raise the timeout\n- Add a monitor on Stripe latency" },
     ],
   },
   { id: 2, title: "Orders DB lock waits", created_by: "demo", updated_by: "demo", updated_at: iso(now() - 86400), cells: [{ type: "text", text: "Lock waits on `orders` while nightly reconcile runs." }, { type: "metric", chart_type: "line", query: q("pg_stat_database_xact_commit", { group_by: [] }) }] },
 ];
-export function notebooks() { return { notebooks: NOTEBOOKS.map(({ cells, ...n }) => ({ ...n, cells: cells.length })), can_create: false }; }
+export function notebooks() { return { notebooks: NOTEBOOKS.map(({ cells, ...n }) => ({ ...n, cells: cells.length, blocks: cells.map((c) => c.type), excerpt: cells.find((c) => c.type === "text")?.text })), can_create: false }; }
 export function notebook(params: URLSearchParams) { return { notebook: NOTEBOOKS.find((n) => n.id === Number(params.get("id"))) ?? NOTEBOOKS[0], can_edit: false }; }
 
 // --- web RUM ---

@@ -6,6 +6,7 @@ import type {
   ObsEndpointDetail,
   ObsNotebook,
   ObsNotebookCell,
+  ObsNotebookSummary,
   ObsSavedView,
   ObsSavedViewPage,
   ObsScorecards,
@@ -23,6 +24,8 @@ import { LatencyDistribution } from "./ObservabilityService.tsx";
 import { EndpointTimeBreakdown } from "./ObservabilityBreakdown.tsx";
 import { CompareSelect, DeltaChip, useCompareChoice } from "./ObservabilityCompare.tsx";
 import { chartCompare, compareMode, delta } from "../domain/observabilityCompare.ts";
+import { noteExcerpt, noteTitle } from "../domain/noteText.ts";
+import { NoteText } from "./observabilityNote.tsx";
 import { UNNAMED_OPERATION_HINT, isUnnamedOperation, operationLabel } from "../domain/observabilityOperations.ts";
 
 // Observability phase 9: saved views, endpoint pages, Universal Service
@@ -297,16 +300,47 @@ export interface NotebookSeed { title: string; cells: ObsNotebookCell[] }
 
 const CELL_LABELS: Record<ObsNotebookCell["type"], string> = { text: "Note", metric: "Metric graph", logs: "Log", traces: "Trace" };
 
+/** What each kind of block draws in a notebook's small picture, on a 40 by 20 field. */
+const BLOCK_SHAPES: Record<ObsNotebookCell["type"], JSX.Element> = {
+  text: <path d="M3 5 H30 M3 10 H36 M3 15 H22" />,
+  metric: <><path className="is-fill" d="M2 15 L10 11 L18 13 L26 5 L38 8 V20 H2 Z" /><path d="M2 15 L10 11 L18 13 L26 5 L38 8" /></>,
+  logs: <path className="is-dashed" d="M3 5 H37 M3 10 H30 M3 15 H34" />,
+  traces: <path className="is-bars" d="M3 5 H20 M12 10 H30 M24 15 H37" />,
+};
+const BLOCK_WORDS: Record<ObsNotebookCell["type"], [string, string]> = { text: ["note", "notes"], metric: ["graph", "graphs"], logs: ["log list", "log lists"], traces: ["trace list", "trace lists"] };
+
+/** "2 notes, 1 graph": what a notebook holds, in the order the kinds first appear. */
+function blocksInWords(blocks: ObsNotebookCell["type"][]): string {
+  return [...new Set(blocks)].map((kind) => { const n = blocks.filter((b) => b === kind).length; return `${n} ${BLOCK_WORDS[kind][n === 1 ? 0 : 1]}`; }).join(", ");
+}
+
+/** The name of a block in the contents of its notebook. */
+function blockTitle(cell: ObsNotebookCell): string {
+  if (cell.type === "text") return noteTitle(cell.text ?? "") || CELL_LABELS.text;
+  return cell.text || (cell.type === "metric" ? cell.query?.metric : cell.service && `${CELL_LABELS[cell.type]}: ${cell.service}`) || CELL_LABELS[cell.type];
+}
+
+function NotebookCard({ notebook: n, onOpen }: { notebook: ObsNotebookSummary; onOpen: () => void }) {
+  const blocks = n.blocks ?? [];
+  return <article className="card obs-dash-card"><button type="button" className="obs-dash-open obs-book-open" onClick={onOpen}>
+    {blocks.length > 0 && <span className="obs-book-strip" aria-hidden="true">{blocks.slice(0, 10).map((kind, i) => <span key={i} className={`is-${kind}`} style={{ ["--i" as string]: i }}>
+      <svg viewBox="0 0 40 20" preserveAspectRatio="none">{BLOCK_SHAPES[kind]}</svg></span>)}</span>}
+    <strong>{n.title}</strong>
+    {n.excerpt && <span className="obs-book-excerpt">{noteExcerpt(n.excerpt)}</span>}
+    <small className="muted">{blocks.length ? blocksInWords(blocks) : `${n.cells} ${n.cells === 1 ? "block" : "blocks"}`} · {n.updated_by || n.created_by || "unknown"} · {clock(n.updated_at)}</small>
+  </button></article>;
+}
+
 function NotebookCellView({ api, workspace, range, tick, cell, onTrace }: TabProps & { cell: ObsNotebookCell; onTrace: (id: string) => void }) {
   const logs = usePageData(() => cell.type === "logs" ? api.logs(workspace.cluster, workspace.project, range, { service: cell.service, level: cell.level, q: cell.search, trace_id: cell.trace_id }) : Promise.resolve(null),
     [api, workspace.cluster, workspace.project, range, tick, cell.type, cell.service, cell.level, cell.search, cell.trace_id]);
   const traces = usePageData(() => cell.type === "traces" ? api.traces(workspace.cluster, workspace.project, range, { service: cell.service, errors: cell.errors, min_ms: cell.min_ms }) : Promise.resolve(null),
     [api, workspace.cluster, workspace.project, range, tick, cell.type, cell.service, cell.errors, cell.min_ms]);
-  if (cell.type === "text") return <div className="obs-notebook-text">{(cell.text ?? "").split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}</div>;
+  if (cell.type === "text") return <div className="card obs-notebook-text"><NoteText text={cell.text ?? ""} /></div>;
   if (cell.type === "metric" && cell.query) return <MetricChart api={api} workspace={workspace} range={range} tick={tick} widget={{ title: cell.text ?? "", type: cell.chart_type ?? "line", query: cell.query }} />;
   const describe = [cell.service && `service ${cell.service}`, cell.level && `level ${cell.level}`, cell.search && `"${cell.search}"`, cell.errors && "errors only", cell.min_ms && `≥ ${cell.min_ms} ms`].filter(Boolean).join(" · ");
   return <article className="card obs-chart">
-    <div className="obs-chart-heading"><h3>{cell.text || CELL_LABELS[cell.type]}</h3><small className="muted">{describe || "semua"}</small></div>
+    <div className="obs-chart-heading"><h3>{cell.text || CELL_LABELS[cell.type]}</h3><small className="muted">{describe || "all"}</small></div>
     {cell.type === "logs"
       ? logs.error ? <p className="muted">Logs could not be read.</p> : !logs.data ? <Skeleton lines={3} /> : !logs.data.lines.length ? <p className="muted obs-empty">No matching logs.</p> : <LogTable lines={logs.data.lines.slice(0, 20)} onTrace={onTrace} />
       : traces.error ? <p className="muted">Traces could not be read.</p> : !traces.data ? <Skeleton lines={3} /> : <TraceList traces={traces.data.traces.slice(0, 10)} onTrace={onTrace} empty="No matching traces." />}
@@ -314,7 +348,7 @@ function NotebookCellView({ api, workspace, range, tick, cell, onTrace }: TabPro
 }
 
 function CellEditor({ api, workspace, cell, onChange }: { api: ObservabilityApi; workspace: ObsWorkspace; cell: ObsNotebookCell; onChange: (cell: ObsNotebookCell) => void }) {
-  if (cell.type === "text") return <label className="obs-notebook-field"><span>Note</span><textarea rows={4} maxLength={8000} value={cell.text ?? ""} onChange={(e) => onChange({ ...cell, text: e.target.value })} /></label>;
+  if (cell.type === "text") return <label className="obs-notebook-field"><span>Note</span><textarea rows={6} maxLength={8000} placeholder={"## Heading, - list, **bold**, `code`"} value={cell.text ?? ""} onChange={(e) => onChange({ ...cell, text: e.target.value })} /></label>;
   return <div className="obs-notebook-query">
     <div className="obs-filter-bar">
       <label className="obs-grow"><span>Title</span><input value={cell.text ?? ""} maxLength={200} onChange={(e) => onChange({ ...cell, text: e.target.value })} /></label>
@@ -409,7 +443,10 @@ export function NotebooksTab({ api, workspace, range, tick, showToast, onTrace, 
           }}>Delete</button>
         </div>}
       </div>
-      {!notebook.cells.length ? <p className="muted obs-empty">This notebook is still empty.</p> : notebook.cells.map((cell, index) => <section key={index} className="obs-notebook-cell" aria-label={`Block ${index + 1}`}>
+      {notebook.cells.length > 2 && <nav className="obs-book-contents" aria-label="Contents">{notebook.cells.map((cell, index) => <button key={index} type="button" className={`is-${cell.type}`} title={CELL_LABELS[cell.type]}
+        onClick={() => document.getElementById(`notebook-block-${index}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
+        <svg viewBox="0 0 40 20" preserveAspectRatio="none" aria-hidden="true">{BLOCK_SHAPES[cell.type]}</svg><span>{blockTitle(cell)}</span></button>)}</nav>}
+      {!notebook.cells.length ? <p className="muted obs-empty">This notebook is still empty.</p> : notebook.cells.map((cell, index) => <section key={index} id={`notebook-block-${index}`} className="obs-notebook-cell" aria-label={`Block ${index + 1}`}>
         <NotebookCellView api={api} workspace={workspace} range={range} tick={tick} cell={cell} onTrace={onTrace} />
       </section>)}
     </div>;
@@ -422,10 +459,8 @@ export function NotebooksTab({ api, workspace, range, tick, showToast, onTrace, 
       {list.data.can_create && <button type="button" className="btn btn-primary" onClick={() => setEditing({ title: "", cells: [{ type: "text", text: "" }] })}>+ New notebook</button>}
     </div>
     {!list.data.notebooks.length ? <EmptyCard icon="book" title="No notebooks yet">
-      <small className="muted obs-block">Start one from Error Inbox or Anomaly Radar with "Investigate"{list.data.can_create ? ", or create a new one" : ""}.</small></EmptyCard> : <div className="card-grid obs-stats">
-      {list.data.notebooks.map((n) => <button key={n.id} type="button" className="card obs-dash-card" onClick={() => onOpenId(n.id)}>
-        <strong>{n.title}</strong><small className="muted">{n.cells} blocks · {n.updated_by || n.created_by || "unknown"} · {clock(n.updated_at)}</small>
-      </button>)}
+      <small className="muted obs-block">Start one from Error Inbox or Anomaly Radar with "Investigate"{list.data.can_create ? ", or create a new one" : ""}.</small></EmptyCard> : <div className="obs-books">
+      {list.data.notebooks.map((n) => <NotebookCard key={n.id} notebook={n} onOpen={() => onOpenId(n.id)} />)}
     </div>}
   </div>;
 }
@@ -435,7 +470,7 @@ export function investigationSeed(service: string, title: string, detail: string
   return {
     title: title.slice(0, 160),
     cells: [
-      { type: "text", text: `${detail}\n\nHipotesis:\n\nTemuan:` },
+      { type: "text", text: `${detail}\n\n## Hypothesis\n\n## Findings\n` },
       { type: "traces", text: "Trace error", service, errors: true },
       { type: "logs", text: "Log error", service, level: "error" },
       { type: "metric", text: "Error rate", chart_type: "line", query: { metric: "traces_span_metrics_calls_total", aggregation: "sum", function: "rate", group_by: ["status_code"], filters: [{ label: "service_name", op: "=", value: service }] } },

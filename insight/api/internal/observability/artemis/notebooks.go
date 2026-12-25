@@ -274,6 +274,32 @@ func (n Notebook) Validate() error {
 	return nil
 }
 
+// Blocks is the kind of each cell in order, for a list that shows what a
+// notebook holds without sending its content.
+func (n Notebook) Blocks() []string {
+	out := make([]string, 0, len(n.Cells))
+	for _, c := range n.Cells {
+		out = append(out, c.Type)
+	}
+	return out
+}
+
+// excerptRunes bounds how much of a note the list carries per notebook.
+const excerptRunes = 400
+
+// Excerpt is the start of the first note that is not empty.
+func (n Notebook) Excerpt() string {
+	for _, c := range n.Cells {
+		if text := strings.TrimSpace(c.Text); c.Type == "text" && text != "" {
+			if runes := []rune(text); len(runes) > excerptRunes {
+				return string(runes[:excerptRunes])
+			}
+			return text
+		}
+	}
+	return ""
+}
+
 const notebookColumns = "id, title, cells::text, created_by, updated_by, updated_at"
 
 func scanNotebook(row interface{ Scan(...any) error }) (Notebook, error) {
