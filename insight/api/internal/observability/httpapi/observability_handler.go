@@ -1581,6 +1581,14 @@ func (h *ObservabilityHandler) page(w http.ResponseWriter, r *http.Request, call
 			writeJSONError(w, http.StatusBadRequest, "invalid issue")
 			return
 		}
+		// part=traffic: every request to the operation, to hold the errors against.
+		if traffic, ok := h.metrics.(observabilityIssueTraffic); ok && query.Get("part") == "traffic" {
+			var all *artemis.IssueTraffic
+			if all, err = traffic.IssueTrafficOf(r.Context(), want, rng, ref); err == nil {
+				body = map[string]any{"traffic": all}
+			}
+			break
+		}
 		var detail *artemis.IssueDetail
 		// part=summary: the samples and stack only, shown while the count is read.
 		if summaries, ok := h.metrics.(observabilityIssueSummaries); ok && query.Get("part") == "summary" {
@@ -2641,6 +2649,12 @@ func traceIDParam(raw string) string {
 // and stack without its counts (artemis.Service.IssueSummaryOf).
 type observabilityIssueSummaries interface {
 	IssueSummaryOf(ctx context.Context, w artemis.Workspace, r artemis.Range, ref artemis.IssueRef) (*artemis.IssueDetail, error)
+}
+
+// observabilityIssueTraffic is the optional reader of all requests to an
+// issue's operation (artemis.Service.IssueTrafficOf).
+type observabilityIssueTraffic interface {
+	IssueTrafficOf(ctx context.Context, w artemis.Workspace, r artemis.Range, ref artemis.IssueRef) (*artemis.IssueTraffic, error)
 }
 
 // beforeParam reads a list page's cursor (RFC 3339, from an earlier page's

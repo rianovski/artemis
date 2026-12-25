@@ -1657,6 +1657,7 @@ label.obs-check { justify-self: start; }
 .obs-frame-code { margin-top: 4px; min-width: 0; }
 .obs-frame-code-toggle { font-size: var(--text-xs); }
 .obs-code { margin: 0; padding: 6px 0; max-width: 100%; overflow-x: auto; border: 1px solid var(--obs-line); border-radius: var(--radius-sm); background: var(--bg-secondary); font-size: var(--text-xs); line-height: 1.5; }
+.obs-code, .obs-code-line, .obs-code code { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); tab-size: 4; }
 .obs-code-line { display: block; padding: 0 10px 0 0; white-space: pre; }
 .obs-code-line.is-hit { background: var(--red-100); box-shadow: inset 3px 0 0 var(--red-500); }
 .obs-code-no { display: inline-block; min-width: 4ch; margin-right: 12px; padding-left: 8px; color: var(--text-secondary); text-align: right; user-select: none; }
@@ -4734,3 +4735,23 @@ td > .obs-pattern-change { margin-right: 8px; }
   .observability .obs-book-contents button { flex: none; min-height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { .obs-book-strip > span { animation: none; } }
+
+/* An issue's errors beside the traffic: what sets the failed requests apart. */
+.obs-spread-card { animation: obs-spread-in .35s ease-out; }
+.obs-spread-card p { margin: 6px 0 0; }
+.obs-spread-pair { display: grid; grid-template-columns: max-content minmax(60px, 420px) 44px; align-items: center; gap: 6px 12px; margin-top: 10px; font-size: var(--text-xs); }
+.obs-spread-pair > i { display: block; height: 10px; border-radius: var(--radius-bar); background: var(--bg-secondary); overflow: hidden; }
+.obs-spread-pair b { display: block; height: 100%; background: var(--neutral-400); animation: obs-risk-in .6s ease-out; }
+.obs-spread-pair .is-errors b { background: var(--red-500); }
+.obs-spread-pair strong, .obs-spread strong { text-align: right; font-variant-numeric: tabular-nums; }
+.obs-spread { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: var(--text-xs); }
+.obs-spread li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+.obs-spread li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obs-spread li > i { position: relative; grid-column: 1 / -1; display: block; height: 8px; border-radius: var(--radius-bar); background: var(--bg-secondary); }
+.obs-spread li b { display: block; height: 100%; border-radius: inherit; background: var(--red-500); opacity: .8; }
+.obs-spread u, .obs-spread-key i { width: 3px; height: 14px; border-radius: 2px; background: var(--text-primary); box-shadow: 0 0 0 1.5px var(--bg-card); }
+.obs-spread u { position: absolute; top: -3px; transform: translateX(-50%); animation: obs-spread-in .5s ease-out; }
+.obs-spread-key { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--text-xs); }
+.obs-spread-key i { flex: none; display: inline-block; }
+@keyframes obs-spread-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .obs-spread-card, .obs-spread u, .obs-spread-pair b { animation: none; } }

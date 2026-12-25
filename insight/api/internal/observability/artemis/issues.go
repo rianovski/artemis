@@ -95,6 +95,9 @@ type IssueDetail struct {
 	CoveredFrom *time.Time       `json:"covered_from,omitempty"`
 	Issue       Issue            `json:"issue"`
 	Breakdowns  []IssueBreakdown `json:"breakdowns"`
+	// Counted is how many spans the breakdowns were counted from. A breakdown
+	// lists only its largest values, so their sum can be less.
+	Counted float64 `json:"counted"`
 	Samples     []TraceSummary   `json:"samples"`
 	// Stack is the exception a sample trace recorded on the failing span.
 	ExceptionType    string `json:"exception_type"`
@@ -128,6 +131,77 @@ func (i IssueRef) traceQL(w Workspace) string {
 	return "{ " + strings.Join(parts, " && ") + " }"
 }
 
+// issueCountQL counts a filter's spans by every breakdown attribute at once.
+func issueCountQL(filter string) string {
+	by := make([]string, len(issueBreakdownKeys))
+	for i, pair := range issueBreakdownKeys {
+		by[i] = pair[1]
+	}
+	return fmt.Sprintf("%s | count_over_time() by (%s)", filter, strings.Join(by, ", "))
+}
+
+// issueBreakdowns sums the series of issueCountQL per attribute, and in all.
+func issueBreakdowns(combined []Series) ([]IssueBreakdown, float64) {
+	out := make([]IssueBreakdown, len(issueBreakdownKeys))
+	total := 0.0
+	for i, pair := range issueBreakdownKeys {
+		counts := map[string]float64{}
+		for _, se := range combined {
+			for _, p := range se.Points {
+				counts[se.Labels[pair[1]]] += p.V
+				if i == 0 {
+					total += p.V
+				}
+			}
+		}
+		b := IssueBreakdown{Key: pair[0], Values: []NameCount{}}
+		for _, v := range facetOf(pair[0], counts).Values {
+			name := v.Value
+			if name == "" {
+				name = "(empty)"
+			}
+			b.Values = append(b.Values, NameCount{Name: name, Count: v.Count})
+		}
+		out[i] = b
+	}
+	return out, total
+}
+
+// IssueTraffic is every request to an issue's operation, failed or not, broken
+// down as the issue is: errors on one version mean something only beside how
+// much of the traffic that version took.
+type IssueTraffic struct {
+	Breakdowns []IssueBreakdown `json:"breakdowns"`
+	Counted    float64          `json:"counted"`
+}
+
+// IssueTrafficOf counts the requests to the issue's operation over the same
+// window as IssueDetailOf's breakdowns. It is a read of its own because it
+// scans more spans than the issue has: the panel shows the issue first.
+func (s *Service) IssueTrafficOf(ctx context.Context, w Workspace, r Range, ref IssueRef) (*IssueTraffic, error) {
+	if s.lt == nil {
+		return nil, ErrLogsUnavailable
+	}
+	if err := ref.Validate(); err != nil {
+		return nil, err
+	}
+	key := fmt.Sprintf("issue-traffic|%s|%s|%q|%q", w.Key(), r.Key, ref.Service, ref.Operation)
+	if value, ok := s.cached(key); ok {
+		return value.(*IssueTraffic), nil
+	}
+	end := s.endOf(r)
+	span, step, _ := capSpan(r)
+	filter := "{ " + strings.Join([]string{traceQLWorkspace(w), "resource.service.name=" + quote(ref.Service), "name=" + quote(ref.Operation)}, " && ") + " }"
+	series, err := s.lt.TempoMetrics(ctx, issueCountQL(filter), end.Add(-span), end, step)
+	if err != nil {
+		return nil, err
+	}
+	out := &IssueTraffic{}
+	out.Breakdowns, out.Counted = issueBreakdowns(series)
+	s.rememberFor(key, out, traceFreshFor(r))
+	return out, nil
+}
+
 // IssueDetailOf reads one issue: its timeline, breakdowns, samples and stack.
 func (s *Service) IssueDetailOf(ctx context.Context, w Workspace, r Range, ref IssueRef) (*IssueDetail, error) {
 	if s.lt == nil {
@@ -143,7 +217,7 @@ func (s *Service) IssueDetailOf(ctx context.Context, w Workspace, r Range, ref I
 	end := s.endOf(r)
 	span, step, capped := capSpan(r)
 	filter := ref.traceQL(w)
-	out := &IssueDetail{Workspace: w, Range: r.Key, GeneratedAt: end.UTC(), Capped: capped, Breakdowns: make([]IssueBreakdown, len(issueBreakdownKeys)),
+	out := &IssueDetail{Workspace: w, Range: r.Key, GeneratedAt: end.UTC(), Capped: capped,
 		Samples: []TraceSummary{}}
 	out.Issue = Issue{ID: issueID(ref.Service, ref.Operation, ref.Message, ref.HTTPStatus), Service: ref.Service, Operation: ref.Operation, Message: ref.Message,
 		HTTPStatus: ref.HTTPStatus, Points: []Point{}}
@@ -158,11 +232,7 @@ func (s *Service) IssueDetailOf(ctx context.Context, w Workspace, r Range, ref I
 		// the issue's spans once instead of once per breakdown (five scans of
 		// 20-40 s each on a busy cluster, against one of 8-18 s).
 		func() (err error) {
-			by := make([]string, len(issueBreakdownKeys))
-			for i, pair := range issueBreakdownKeys {
-				by[i] = pair[1]
-			}
-			combined, err = s.lt.TempoMetrics(ctx, fmt.Sprintf("%s | count_over_time() by (%s)", filter, strings.Join(by, ", ")), end.Add(-span), end, step)
+			combined, err = s.lt.TempoMetrics(ctx, issueCountQL(filter), end.Add(-span), end, step)
 			return
 		},
 		func() (err error) {
@@ -200,23 +270,7 @@ func (s *Service) IssueDetailOf(ctx context.Context, w Workspace, r Range, ref I
 	if !fromMetrics {
 		timeline = sumSeriesPoints(combined)
 	}
-	for i, pair := range issueBreakdownKeys {
-		counts := map[string]float64{}
-		for _, se := range combined {
-			for _, p := range se.Points {
-				counts[se.Labels[pair[1]]] += p.V
-			}
-		}
-		b := IssueBreakdown{Key: pair[0], Values: []NameCount{}}
-		for _, v := range facetOf(pair[0], counts).Values {
-			name := v.Value
-			if name == "" {
-				name = "(empty)"
-			}
-			b.Values = append(b.Values, NameCount{Name: name, Count: v.Count})
-		}
-		out.Breakdowns[i] = b
-	}
+	out.Breakdowns, out.Counted = issueBreakdowns(combined)
 	// The timeline may span more than the breakdowns do (span metrics), so
 	// its own start decides what is covered.
 	tlStart, tlStep := end.Add(-span), step

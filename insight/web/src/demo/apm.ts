@@ -171,13 +171,26 @@ export function issue(params: URLSearchParams) {
   const stack = base.service === "payments"
     ? "goroutine 412 [running]:\napp/stripe.(*Client).CreateCharge(0xc0001a2000, {0x1b2e0c0, 0xc000412000})\n\t/src/app/stripe/client.go:88 +0x1f4\napp/handlers.(*Charge).ServeHTTP(0xc00012e000, {0x1b31e40, 0xc0003f0000}, 0xc000418000)\n\t/src/app/handlers/charge.go:57 +0x3a1\nnet/http.serverHandler.ServeHTTP(...)\n\t/usr/local/go/src/net/http/server.go:3137"
     : "Traceback (most recent call last):\n  File \"/app/orders/api.py\", line 142, in create_order\n    db.save(order)\n  File \"/app/orders/db.py\", line 61, in save\n    cur.execute(UPDATE_STATUS, (order.status, order.id))\npsycopg.errors.LockNotAvailable: could not obtain lock on row in relation \"orders\"";
+  // Every request to the operation: payments' new version took half of them, and all of its timeouts.
+  const newest = base.service === "payments" ? "v2.14.0" : "v1.8.3";
+  const pods = [0, 1, 2].map((k) => `${base.service}-${hexId(k + 1, 5)}`);
+  if (params.get("part") === "traffic") {
+    const all = base.count * 9;
+    return { traffic: { counted: all, breakdowns: [
+      { key: "version", values: base.service === "payments" ? [{ name: newest, count: Math.round(all * 0.52) }, { name: "v2.13.2", count: Math.round(all * 0.48) }] : [{ name: newest, count: all }] },
+      { key: "pod", values: pods.map((name, k) => ({ name, count: Math.round(all * [0.35, 0.33, 0.32][k]) })) },
+      { key: "route", values: [{ name: base.operation, count: all }] },
+    ] } };
+  }
+  // An issue that began inside the range has no errors before it did.
+  const points = series(base.message, base.count / 60, r, { spread: 0.5, spike: base.spike }).points.map((p) => (p.t < now() - base.age ? { ...p, v: 0 } : p));
   const detail = {
-    range: r.key, generated_at: iso(now()), capped: false,
-    issue: { id: `iss-${n + 1}`, service: base.service, operation: base.operation, message: base.message, http_status: base.http_status, count: base.count, first_seen: iso(now() - base.age), last_seen: iso(now() - 20), points: series(base.message, base.count / 60, r, { spread: 0.5, spike: base.spike }).points },
+    range: r.key, generated_at: iso(now()), capped: false, counted: base.count,
+    issue: { id: `iss-${n + 1}`, service: base.service, operation: base.operation, message: base.message, http_status: base.http_status, count: base.count, first_seen: iso(now() - base.age), last_seen: iso(now() - 20), points },
     breakdowns: [
-      { key: "version", values: [{ name: base.service === "payments" ? "v2.14.0" : "v1.8.3", count: Math.round(base.count * 0.97) }, { name: "v2.13.2", count: Math.round(base.count * 0.03) }] },
-      { key: "pod", values: [0, 1, 2].map((k) => ({ name: `${base.service}-${hexId(k + 1, 5)}`, count: Math.round(base.count / 3) })) },
-      { key: "endpoint", values: [{ name: base.operation, count: base.count }] },
+      { key: "version", values: base.service === "payments" ? [{ name: newest, count: Math.round(base.count * 0.97) }, { name: "v2.13.2", count: Math.round(base.count * 0.03) }] : [{ name: newest, count: base.count }] },
+      { key: "pod", values: pods.map((name) => ({ name, count: Math.round(base.count / 3) })) },
+      { key: "route", values: [{ name: base.operation, count: base.count }] },
     ],
     samples: t.slice(0, 8), exception_type: base.service === "payments" ? "*url.Error" : "LockNotAvailable", exception_message: base.message, stacktrace: stack, sample_trace_id: t[0]?.trace_id ?? hexId(1, 32),
     source: { repository: `https://github.com/example/${base.service}`, commit: hexId(n + 9, 40) },
@@ -366,7 +379,15 @@ export function spanPercentile() { return { percentile: 97, p50_ms: 380, p95_ms:
 export function source(params: URLSearchParams) {
   const file = params.get("file") ?? "app/stripe/client.go";
   const line = Number(params.get("line") ?? 88);
-  const lines = [
+  const python = file.endsWith(".py");
+  const lines = python ? [
+    "def save(order):",
+    "    with pool.connection() as conn, conn.cursor() as cur:",
+    "        cur.execute(\"SET LOCAL lock_timeout = '2s'\")",
+    "        # Waits for the nightly reconcile job, which locks the same rows.",
+    "        cur.execute(UPDATE_STATUS, (order.status, order.id))",
+    "        conn.commit()",
+  ] : [
     "func (c *Client) CreateCharge(ctx context.Context, req ChargeRequest) (*Charge, error) {",
     "\tctx, cancel := context.WithTimeout(ctx, c.timeout) // 1200ms since v2.14.0",
     "\tdefer cancel()",
@@ -376,6 +397,6 @@ export function source(params: URLSearchParams) {
     "\t\treturn nil, fmt.Errorf(\"upstream timeout calling api.stripe.com after %s: %w\", c.timeout, err)",
     "\t}",
   ];
-  return { path: file, url: `https://github.com/example/payments/blob/main/${file}#L${line}`, exact: true, start: Math.max(1, line - 4), lines };
+  return { path: file, url: `https://github.com/example/${python ? "orders-api" : "payments"}/blob/main/${file}#L${line}`, exact: true, start: Math.max(1, line - 4), lines };
 }
 

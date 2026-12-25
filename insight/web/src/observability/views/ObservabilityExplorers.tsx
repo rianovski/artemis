@@ -3,7 +3,7 @@ import { httpStatusLabel, issueTitle } from "../domain/observabilityIssue.ts";
 import { Icon } from "../components/Icon.tsx";
 import { Skeleton } from "../components/Skeleton.tsx";
 import type {
-  ObservabilityApi, ObsErrors, ObsFacets, ObsIssue, ObsIssueDetail, ObsIssueStatus, ObsLogAnalytics, ObsLogLine, ObsLogPattern, ObsLogPatterns, ObsLogs, ObsSpanHits, ObsTraceAnalytics, ObsTraceFlow, ObsTraces, ObsTraceDetail, ObsWorkspace,
+  ObservabilityApi, ObsDeployments, ObsIssueTraffic, ObsErrors, ObsFacets, ObsIssue, ObsIssueDetail, ObsIssueStatus, ObsLogAnalytics, ObsLogLine, ObsLogPattern, ObsLogPatterns, ObsLogs, ObsSpanHits, ObsTraceAnalytics, ObsTraceFlow, ObsTraces, ObsTraceDetail, ObsWorkspace,
 } from "../api/observability.ts";
 import { formatQuery, parseQuery, spansDays, type ParsedQuery } from "../domain/observabilityQuery.ts";
 import { CoverageChip, EmptyState, Stat, TimeChart, ms, serviceColor, SERIES_COLORS, sumSeries, usePageData, LoadError } from "./observabilityShared.tsx";
@@ -26,6 +26,8 @@ import { TraceView, useConnectedTrace } from "./ObservabilityTrace.tsx";
 import { joinedSummary, plainTraceId } from "../domain/observabilityStitch.ts";
 import { ALONE_NOTE, allCapturedAlone } from "../domain/observabilityServicePage.ts";
 import { DiagnosisCard, StackView, type StackSource } from "./observabilityErrorParts.tsx";
+import { SpreadBreakdowns, SpreadCard } from "./ObservabilityIssueSpread.tsx";
+import { releaseBefore } from "../domain/issueSpread.ts";
 import { SetupPointer } from "./ObservabilitySetupGuide.tsx";
 import { LanguageMark } from "./techBrand.tsx";
 import { sharedPrefix } from "../domain/sharedPrefix.ts";
@@ -672,6 +674,17 @@ function IssuePanel({ api, workspace, range, issue, onClose, onTrace, onChanged,
     since_coverage: issue.since_coverage, points: issue.points } } } : null);
   const counting = !full;
   const error = full || early ? "" : answer.error && summary.error ? answer.error : "";
+  // Read after the issue itself: these say what its errors have in common, and count more spans than it has.
+  const settled = full ? issue.id : "";
+  const beside = usePageData<{ id: string; traffic: ObsIssueTraffic | null }>(() => settled
+    ? api.issueTraffic(workspace.cluster, workspace.project, range, issue).then((a) => ({ id: settled, traffic: a.traffic ?? null })) : Promise.resolve({ id: "", traffic: null }),
+    [api, workspace.cluster, workspace.project, range, settled]);
+  const traffic = beside.data?.id === issue.id ? beside.data.traffic : null;
+  const releases = usePageData<ObsDeployments>(() => api.deployments(workspace.cluster, workspace.project, range), [api, workspace.cluster, workspace.project, range]);
+  const versions = releases.data?.versions ?? [];
+  const release = full ? releaseBefore(issue.service, full.detail.issue.first_seen, full.detail.issue.since_coverage, versions) : null;
+  const markers = versions.filter((v) => v.deployed && v.service === issue.service)
+    .map((v) => ({ t: Math.floor(Date.parse(v.first_seen) / 1000), label: `Deployed ${v.version} · ${clock(v.first_seen)}`, faulty: v.version === release?.version.version }));
   const sourceRef = data?.detail.source;
   const stackSource = useMemo<StackSource | null>(() => sourceRef ? { ref: sourceRef, read: (f) => api.source(workspace.cluster, workspace.project, sourceRef, f) } : null,
     [api, workspace.cluster, workspace.project, sourceRef]);
@@ -692,6 +705,7 @@ function IssuePanel({ api, workspace, range, issue, onClose, onTrace, onChanged,
   </>}>
     {error ? <LoadError message={error} /> : !data ? <Skeleton lines={8} /> : <div className="obs-page">
       <DiagnosisCard type={data.detail.exception_type || data.detail.log_exception || ""} message={data.detail.exception_message || issue.message} status={issue.http_status} />
+      {full && <SpreadCard breakdowns={full.detail.breakdowns} counted={full.detail.counted} traffic={traffic} release={release} />}
       <section className="obs-section"><h3>Stack trace</h3>
         {data.detail.stacktrace || data.detail.exception_type ? <article className="card obs-span-event">
           <strong>{data.detail.exception_type}</strong>{data.detail.exception_message && <p>{data.detail.exception_message}</p>}
@@ -711,14 +725,10 @@ function IssuePanel({ api, workspace, range, issue, onClose, onTrace, onChanged,
         <Stat label="Status" value={STATUS_LABELS[data.state.status]} note={data.state.updated_by ? `by ${data.state.updated_by}` : undefined} state={data.state.status === "open" ? "bad" : undefined} />
       </div>
       {data.detail.covered_from && <p className="muted"><CoverageChip coveredFrom={data.detail.covered_from} /></p>}
-      <TimeChart title="Occurrences" series={[{ name: "error", points: data.detail.issue.points }]} rangeKey={data.detail.range} format={(v) => String(Math.round(v))} integer />
+      <TimeChart title="Occurrences" series={[{ name: "error", points: data.detail.issue.points }]} rangeKey={data.detail.range} format={(v) => String(Math.round(v))} integer markers={markers} />
       {counting ? <div className="obs-breakdowns">{Object.keys(BREAKDOWN_LABELS).map((key) => <section key={key} className="card obs-breakdown">
         <h4>{BREAKDOWN_LABELS[key]}</h4>{answer.error ? <p className="muted">-</p> : <Skeleton lines={3} />}</section>)}</div>
-      : <div className="obs-breakdowns">{data.detail.breakdowns.map((b) => { const max = Math.max(1, ...b.values.map((v) => v.count)); return <section key={b.key} className="card obs-breakdown">
-        <h4>{BREAKDOWN_LABELS[b.key] ?? b.key}</h4>
-        {!b.values.length ? <p className="muted">-</p> : <ol className="obs-toplist">{b.values.slice(0, 6).map((v) => <li key={v.name}><span title={v.name}>{v.name}</span>
-          <span className="obs-toplist-bar"><span style={{ width: `${(v.count / max) * 100}%` }} /></span><strong>{Math.round(v.count)}</strong></li>)}</ol>}
-      </section>; })}</div>}
+      : <SpreadBreakdowns breakdowns={data.detail.breakdowns} counted={data.detail.counted} traffic={traffic} />}
       {(data.detail.sample_trace_id || data.detail.samples[0]?.trace_id) && <section className="obs-section"><h3>Sample request</h3>
         <SampleTrace api={api} workspace={workspace} traceId={data.detail.sample_trace_id || data.detail.samples[0].trace_id} onTrace={onTrace} />
       </section>}
