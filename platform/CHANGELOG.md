@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.215
 
 - Metrics: queries take turns, as many at once as there are CPUs (3 to 32;
   `max_running_queries`), and a burst of long ones leaves room for short ones.

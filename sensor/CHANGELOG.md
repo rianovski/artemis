@@ -2,7 +2,7 @@
 
 Releases before 0.21.0 are described in the commit history.
 
-## Next
+## 0.24.0
 
 - Threat detection runs on Linux VMs and bare-metal hosts too, with
   `ARTEMIS_RUNTIME=native`. Until now the agent watched their processes but
