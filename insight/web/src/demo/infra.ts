@@ -78,7 +78,7 @@ export function networkFlows() {
       source: `${src?.namespace ?? "data"}/${source}`, source_kind: "service", source_namespace: src?.namespace ?? "data",
       destination: kind === "external" ? "external" : `${dst?.namespace ?? "data"}/${destination}`, destination_kind: kind === "external" ? "external" : "service", destination_namespace: kind === "external" ? "" : dst?.namespace ?? "data",
       sent_bytes_per_sec: Math.round((src?.rps ?? 50) * 3000), recv_bytes_per_sec: Math.round((src?.rps ?? 50) * 5000), connections: 8 + (src?.rps ?? 20) / 10 | 0, observed_at: "source",
-      requests_per_sec: round((src?.rps ?? 20) * 0.7, 1), latency_ms: destination === "api.stripe.com" ? 1180 : destination === "postgres" ? 4 : 35, retransmits_per_sec: destination === "api.stripe.com" ? 2.4 : 0.1, connect_failed_per_sec: destination === "api.stripe.com" ? 0.6 : 0,
+      requests_per_sec: round((src?.rps ?? 20) * 0.7, 1), latency_ms: destination === "api.stripe.com" ? 1180 : destination === "postgres" ? 4 : destination === "redis" ? 1 : destination === "payments" ? 620 : 20 + destination.length * 4, retransmits_per_sec: destination === "api.stripe.com" ? 6.2 : 0.1, connect_failed_per_sec: destination === "api.stripe.com" ? 0.6 : 0,
     };
   });
   flows.push({ source: "ingress/ingress-nginx", source_kind: "service", source_namespace: "ingress", destination: "storefront/web-frontend", destination_kind: "service", destination_namespace: "storefront", sent_bytes_per_sec: 900000, recv_bytes_per_sec: 4.2e6, connections: 120, observed_at: "source", requests_per_sec: 182, latency_ms: 95, retransmits_per_sec: 0.2, connect_failed_per_sec: 0 });
