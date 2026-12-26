@@ -99,9 +99,18 @@ export function notifySettings() {
   return { enabled: true, revision: 4, updated_by: "demo", updated_at: iso(now() - 86400 * 10), server_enabled: true, control_plane: true, teams: ["platform", "payments-team", "catalog-team", "web"], routes: [{ team_id: "payments-team", chat_id: "-1001234567890", updated_by: "demo", updated_at: iso(now() - 86400 * 10) }, { team_id: "platform", chat_id: "-1009876543210" }] };
 }
 
+export function notifyChannels() {
+  const c = (id: number, name: string, kind: string, target: string, teams: string[], all_alerts: boolean, enabled = true, signed = false) =>
+    ({ id, name, kind, target, teams, all_alerts, enabled, secret_set: kind !== "email", signed, updated_by: "demo", updated_at: iso(now() - 86400 * id) });
+  return { email_ready: true, channels: [
+    c(2, "On-call", "pagerduty", "us", ["platform", "payments-team"], false), c(3, "Payments leads", "email", "dewi@example.com, putri@example.com", ["payments-team"], false),
+    c(4, "Platform bot", "telegram", "-1001234567890", ["platform"], true, false), c(1, "Shop alerts", "slack", "", ["platform", "payments-team", "web"], true), c(5, "Ticket intake", "webhook", "tickets.example.com", ["platform"], false, true, true),
+  ] };
+}
+
 export function notifyOutbox() {
-  const m = (id: number, monitor: string, group: string, severity: string, status: string, age: number) => ({ id, monitor, group, cluster: CLUSTER, project: PROJECT, team: "payments-team", channel: "group", severity, title: `${monitor}: ${group}`, body: `${monitor} is ${severity} for ${group}`, status, attempts: 1, last_error: "", created_at: iso(now() - age), sent_at: status === "sent" ? iso(now() - age + 2) : null });
-  return { messages: [m(1, "Payments error rate", "POST /charge", "critical", "sent", 1500), m(2, "Checkout p95 latency", "POST /checkout/:id/confirm", "warn", "sent", 1400), m(3, "Pod restarts", "orders/orders-api-6c8d97b5f4-x2kfp", "critical", "sent", 3600)] };
+  const m = (id: number, monitor: string, group: string, severity: string, status: string, age: number, channel = "slack", channel_name = "Shop alerts") => ({ id, monitor, group, cluster: CLUSTER, project: PROJECT, team: "payments-team", channel, channel_name, severity, title: `${monitor}: ${group}`, body: `${monitor} is ${severity} for ${group}`, status, attempts: 1, last_error: "", created_at: iso(now() - age), sent_at: status === "sent" ? iso(now() - age + 2) : null });
+  return { messages: [m(1, "Payments error rate", "POST /charge", "critical", "sent", 1500), m(4, "Payments error rate", "POST /charge", "critical", "sent", 1500, "pagerduty", "On-call"), m(2, "Checkout p95 latency", "POST /checkout/:id/confirm", "warn", "sent", 1400), m(3, "Pod restarts", "orders/orders-api-6c8d97b5f4-x2kfp", "critical", "sent", 3600)] };
 }
 
 export function grants() {

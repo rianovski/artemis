@@ -20,6 +20,8 @@ type fakeNotifyStore struct {
 	teams      []string
 	routes     []NotifyRoute
 	rows       []NotifyOutboxRow
+	channels   []NotifyChannel
+	secrets    map[int64]NotifySecret
 }
 
 func (f *fakeNotifyStore) NotifySettings(context.Context) (NotifySettings, error) {
@@ -36,6 +38,19 @@ func (f *fakeNotifyStore) WorkspaceTeams(context.Context, Workspace) ([]string, 
 }
 
 func (f *fakeNotifyStore) NotifyRoutes(context.Context) ([]NotifyRoute, error) { return f.routes, nil }
+
+func (f *fakeNotifyStore) NotifyChannels(context.Context) ([]NotifyChannel, error) {
+	return f.channels, nil
+}
+
+func (f *fakeNotifyStore) NotifyChannelSecret(_ context.Context, id int64) (NotifyChannel, NotifySecret, error) {
+	for _, c := range f.channels {
+		if c.ID == id {
+			return c, f.secrets[id], nil
+		}
+	}
+	return NotifyChannel{}, NotifySecret{}, ErrNotifyChannelNotFound
+}
 
 func (f *fakeNotifyStore) EnqueueNotifications(_ context.Context, rows []NotifyOutboxRow, _ time.Time) error {
 	f.mu.Lock()

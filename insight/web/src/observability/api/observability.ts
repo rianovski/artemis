@@ -730,18 +730,25 @@ export interface ObsAzureResource { id: string; kind: string; name: string; reso
 export type ObsMonitorStatus = "ok" | "warn" | "critical" | "no_data";
 export interface ObsMonitorTemplate { key: string; label: string; unit: string; grouped_by: string; service: boolean; pattern: boolean; default_warn?: number; default_critical: number; default_for_minutes: number }
 export interface ObsMonitorGroup { group: string; status: ObsMonitorStatus; value: number | null; since: string; pending?: ObsMonitorStatus }
-export interface ObsMonitorInput { name: string; template: string; service: string; pattern: string; warn: number | null; critical: number; for_minutes: number; enabled: boolean }
+export interface ObsMonitorInput { name: string; template: string; service: string; pattern: string; warn: number | null; critical: number; for_minutes: number; enabled: boolean; /** Alert channels it sends to alone (0: the Teams chat); empty: its teams' usual ones; left out: unchanged. */ channels?: number[] }
 export interface ObsMonitor extends ObsMonitorInput { id: number; created_by: string; updated_by: string; updated_at: string; evaluated_at: string | null; evaluation_failed: boolean; status: ObsMonitorStatus; groups: ObsMonitorGroup[] }
 export interface ObsMonitorEvent { monitor_id: number; monitor: string; group: string; from: ObsMonitorStatus; to: ObsMonitorStatus; value: number | null; at: string }
-export interface ObsMonitors { monitors: ObsMonitor[]; events: ObsMonitorEvent[]; templates: ObsMonitorTemplate[]; can_edit: boolean }
+export interface ObsMonitors { monitors: ObsMonitor[]; events: ObsMonitorEvent[]; templates: ObsMonitorTemplate[]; can_edit: boolean; channels?: ObsMonitorChannel[] }
 /** What a monitor would have read over a range; drawable false: its template has no line to draw. */
 export interface ObsMonitorHistory { range: string; step_seconds: number; drawable: boolean; groups: number; series: ObsSeries[] }
+export type ObsChannelKind = "slack" | "email" | "telegram" | "pagerduty" | "webhook";
+/** A channel a monitor may choose; id 0 is the team's Teams chat. */
+export interface ObsMonitorChannel { id: number; name: string; kind: ObsChannelKind | "group"; all_alerts: boolean; enabled: boolean }
+/** An alert channel as listed: its secret never comes back, only whether there is one. */
+export interface ObsNotifyChannel { id: number; name: string; kind: ObsChannelKind; target: string; teams: string[]; all_alerts: boolean; enabled: boolean; secret_set: boolean; signed: boolean; updated_by: string; updated_at?: string }
+/** On a change, an empty secret keeps the stored one. */
+export interface ObsNotifyChannelInput { name: string; kind: ObsChannelKind; target: string; secret: string; signing_secret: string; teams: string[]; all_alerts: boolean; enabled: boolean }
 export interface ObsNotifyRoute { team_id: string; chat_id: string; updated_by?: string; updated_at?: string }
 /** The switch, the server-side lock (a boolean only), the routes and the teams that can have one. */
 /** control_plane false: this server is not the control plane, where notifications are set up and sent. */
 export interface ObsNotifySettings { enabled: boolean; revision: number; updated_by: string; updated_at: string | null; server_enabled: boolean; routes: ObsNotifyRoute[]; teams: string[]; control_plane?: boolean }
 export type ObsNotifyStatus = "held" | "pending" | "sent" | "failed";
-export interface ObsNotifyMessage { id: number; monitor: string; group: string; cluster: string; project: string; team: string; channel: "group"; severity: "warn" | "critical" | "resolved"; title: string; body: string; status: ObsNotifyStatus; attempts: number; last_error: string; created_at: string; sent_at: string | null }
+export interface ObsNotifyMessage { id: number; monitor: string; group: string; cluster: string; project: string; team: string; channel: ObsChannelKind | "group"; channel_id?: number; channel_name?: string; severity: "warn" | "critical" | "resolved"; title: string; body: string; status: ObsNotifyStatus; attempts: number; last_error: string; created_at: string; sent_at: string | null }
 export interface ObsAzureKindCost { kind: string; recent: number; previous: number; subscriptions: Array<{ name: string; cost: number }> }
 export interface ObsAzureCost { through: string; kinds: ObsAzureKindCost[] }
 export interface ObsAzure { generated_at: string; kinds: ObsAzureKind[]; subscriptions: string[]; resources: ObsAzureResource[] }
@@ -1610,6 +1617,11 @@ export interface ObservabilityApi {
   setNotifyEnabled(enabled: boolean, confirm: boolean): Promise<ObsNotifySettings>;
   saveNotifyRoute(route: { team_id: string; chat_id: string }): Promise<ObsNotifyRoute[]>;
   notifyOutbox(): Promise<ObsNotifyMessage[]>;
+  notifyChannels(): Promise<{ channels: ObsNotifyChannel[]; email_ready: boolean }>;
+  saveNotifyChannel(channel: ObsNotifyChannelInput, id?: number): Promise<ObsNotifyChannel>;
+  deleteNotifyChannel(id: number): Promise<void>;
+  /** Sends a test message now; sent false carries what the other side said. */
+  testNotifyChannel(id: number): Promise<{ sent: boolean; error: string }>;
   grants(): Promise<ObsGrant[]>;
   setGrant(teamId: string, cluster: string, project: string, allowed: boolean): Promise<ObsGrant[]>;
   registry(): Promise<ObsRegistry>;
@@ -1812,6 +1824,10 @@ export const observabilityApi: ObservabilityApi = {
   setNotifyEnabled: (enabled, confirm) => apiRequest<ObsNotifySettings>(`${BASE}/notify-settings`, { method: "PUT", body: JSON.stringify({ enabled, confirm }) }),
   saveNotifyRoute: async (route) => (await apiRequest<{ routes?: ObsNotifyRoute[] }>(`${BASE}/notify-routes`, { method: "PUT", body: JSON.stringify(route) })).routes ?? [],
   notifyOutbox: async () => (await apiRequest<{ messages?: ObsNotifyMessage[] }>(`${BASE}/notify-outbox`)).messages ?? [],
+  notifyChannels: () => apiRequest(`${BASE}/notify-channels`),
+  saveNotifyChannel: async (channel, id) => (await apiRequest<{ channel: ObsNotifyChannel }>(`${BASE}/notify-channel${id ? `?${query({ id: String(id) })}` : ""}`, { method: "PUT", body: JSON.stringify(channel) })).channel,
+  deleteNotifyChannel: async (id) => { await apiRequest(`${BASE}/notify-channel?${query({ id: String(id) })}`, { method: "DELETE" }); },
+  testNotifyChannel: (id) => apiRequest(`${BASE}/notify-channel-test?${query({ id: String(id) })}`, { method: "POST" }),
   grants: async () => (await apiRequest<{ grants?: ObsGrant[] }>(`${BASE}/access`)).grants ?? [],
   setGrant: async (team_id, cluster, project, allowed) => (await apiRequest<{ grants?: ObsGrant[] }>(`${BASE}/access`, {
     method: "PUT",

@@ -48,7 +48,7 @@ const OBSERVABILITY: Record<string, (p: Params) => unknown> = {
   azure: sec.azure, "azure-cost": sec.azureCost, "azure-resource": sec.azureResource, "azure-endpoints": sec.azureEndpoints, "azure-catalog": sec.azureCatalog, "azure-selection": sec.azureSelection,
   // Manage
   registry: admin.registry, "agent-clusters": admin.agentClusters, "agent-apm": admin.agentApm, "synthetic-checks": admin.syntheticChecks, "managed-databases": admin.managedDatabases,
-  "enrollment-tokens": admin.enrollTokens, "notify-settings": admin.notifySettings, "notify-outbox": admin.notifyOutbox, access: admin.grants,
+  "enrollment-tokens": admin.enrollTokens, "notify-settings": admin.notifySettings, "notify-outbox": admin.notifyOutbox, "notify-channels": admin.notifyChannels, access: admin.grants,
 };
 
 /** Reads sent as POST: they change nothing. */

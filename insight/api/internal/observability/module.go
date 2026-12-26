@@ -90,6 +90,7 @@ const (
 	monitorLease  = 74210102
 	siemLease     = 74210103
 	historyLease  = 74210104
+	notifyLease   = 74210105
 	siemRuleLease = 74210301
 	azureLease    = 74210401
 )
@@ -174,8 +175,8 @@ func New(db *sql.DB, callers httpapi.CallerResolver) *Module {
 //	ARTEMIS_REGISTRY_USERNAME, ARTEMIS_REGISTRY_TOKEN   login that reads both when they
 //	                              are private; hosts then update through ARTEMIS_PUBLIC_URL
 //
-// Notifications stay held: they also need OBSERVABILITY_NOTIFY_ENABLED=true
-// and the administrator's switch, and no sender runs here.
+// Notifications stay held until both OBSERVABILITY_NOTIFY_ENABLED=true and the
+// administrator's switch are on; Run starts their sender.
 func (m *Module) wireControlPlane() {
 	repository := strings.TrimSpace(m.env("ARTEMIS_SENSOR_IMAGE"))
 	if repository == "" {
@@ -190,7 +191,8 @@ func (m *Module) wireControlPlane() {
 	hostPackages := artemis.NewRegistryReleases(hostRepository).WithLogin(login)
 	links := artemis.NewHostPackageLinks(m.env(artemis.NotifyPublicURLEnv), httpapi.HostPackagePath, login)
 	m.handler.WithEnrollTokens(m.store).WithAgentControl(m.store, releases).WithHostPackages(hostPackages).WithHubSettings(m.store).
-		WithNotify(m.store, func() bool { return artemis.NotifyServerEnabled(m.env) })
+		WithNotify(m.store, func() bool { return artemis.NotifyServerEnabled(m.env) }).
+		WithNotifyChannels(notifyChannels{m.store, m.notifier(nil)}, func() bool { return artemis.NotifySMTPFrom(m.env, m.secret).Ready() })
 	enrollment := artemis.NewEnrollment(m.store, func() (*artemis.EnrollCA, error) {
 		return artemis.NewEnrollCA(pemValue(m.secret("ARTEMIS_ENROLL_CA_CERT")), pemValue(m.secret("ARTEMIS_ENROLL_CA_KEY")),
 			pemValue(m.secret("ARTEMIS_ENROLL_ROOT_CA")), pemValue(m.secret("ARTEMIS_ENROLL_TRUST_BUNDLE")))
@@ -203,6 +205,34 @@ func (m *Module) wireControlPlane() {
 	}
 	m.hostInstall = httpapi.NewArtemisHostInstallHandler(enrollment, hostPackages).WithLinks(links)
 	m.public = httpapi.NewArtemisEnrollHandler(enrollment).WithHubControl(m.store, strings.TrimSpace(m.secret("ARTEMIS_HUB_CONTROL_KEY")))
+}
+
+// notifyChannels keeps alert channels (the store) and tries them (the notifier).
+type notifyChannels struct {
+	*artemis.SQLAdapter
+	tester *artemis.Notifier
+}
+
+func (n notifyChannels) TestNotifyChannel(ctx context.Context, id int64) error {
+	return n.tester.TestNotifyChannel(ctx, id)
+}
+
+// notifier sends monitor notifications. The locks and addresses are read on
+// every send:
+//
+//	OBSERVABILITY_NOTIFY_ENABLED          "true" lets this server send at all
+//	OBSERVABILITY_NOTIFY_WEBHOOK_URL      what passes messages on to Teams chats
+//	OBSERVABILITY_NOTIFY_WEBHOOK_SECRET   the secret it expects (or its _FILE)
+//	ARTEMIS_SMTP_HOST, _PORT, _USERNAME, _PASSWORD, _FROM, _TLS   the mail relay
+func (m *Module) notifier(log func(context.Context, string, error)) *artemis.Notifier {
+	return &artemis.Notifier{
+		Store:   m.store,
+		Env:     m.env,
+		Webhook: func() string { return artemis.NotifyWebhook(m.secret(artemis.NotifyWebhookEnv)) },
+		Secret:  func() string { return m.secret(artemis.NotifySecretEnv) },
+		SMTP:    func() artemis.NotifySMTP { return artemis.NotifySMTPFrom(m.env, m.secret) },
+		Log:     log,
+	}
 }
 
 // secret is name's environment value, else the contents of the file
@@ -283,14 +313,19 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 
 // Run starts the background jobs and returns at once. Monitors, security
 // signals and the security history each run on exactly one replica (a Postgres session lock), so two
-// API replicas never evaluate or store twice. Notifications are not wired:
-// they stay off until the notify step moves.
+// API replicas never evaluate, store or notify twice. Only the control plane
+// notifies: a read-only copy evaluating the same monitors would repeat it.
 func (m *Module) Run(ctx context.Context) {
 	logFailure := func(ctx context.Context, message string, err error) {
 		slog.WarnContext(ctx, message, slog.String("cause", err.Error()))
 	}
 	monitors := artemis.NewMonitorRunner(m.store, artemis.NewService(&lazyArtemisQuerier{secret: m.env}).WithExploits(artemis.NewAdvisoryReader(nil, m.store)), logFailure)
 	siem := artemis.NewSiemRunner(m.store, artemis.NewService(&lazyArtemisQuerier{secret: m.env}), logFailure)
+	if ControlPlane(m.env) {
+		notifier := m.notifier(logFailure)
+		monitors.WithNotifier(notifier)
+		go RunWithLease(ctx, m.db, notifyLease, "observability notifications", notifier.Run)
+	}
 	go RunWithLease(ctx, m.db, monitorLease, "observability monitors", monitors.Run)
 	go RunWithLease(ctx, m.db, siemLease, "observability security signals", siem.Run)
 	if rules := artemis.NewSiemRuleRunner(m.store, artemis.NewService(&lazyArtemisQuerier{secret: m.env}).WithExploits(artemis.NewAdvisoryReader(nil, m.store)), logFailure).WithAzure(m.azure, m.store); rules != nil {

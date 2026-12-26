@@ -2071,6 +2071,22 @@ button.obs-home-count:focus-visible { outline: 2px solid var(--accent-color); ou
 .obs-notify-switch > div { flex: 1 1 260px; min-width: 0; }
 .obs-notify-chat { width: 100%; min-width: 220px; border-color: var(--control-border); }
 .obs-notify-message { min-width: 260px; max-width: 520px; white-space: pre-line; overflow-wrap: anywhere; font-size: var(--text-xs); }
+.obs-channel-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.obs-channel { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-content: start; padding: 14px 16px; border: 1px solid var(--obs-line); border-radius: var(--radius-md); background: var(--bg-card); }
+.obs-channel > div { min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.obs-channel small { font-size: var(--text-xs); }
+.obs-channel .button-row { grid-column: 1 / -1; margin-top: 8px; }
+.obs-channel.is-off > :is(.obs-channel-mark, div:not(.button-row)) { opacity: .6; }
+.obs-channel-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--accent-tint); color: var(--accent-color-strong); font-size: 13px; font-weight: 700; }
+.obs-channel-result { grid-column: 1 / -1; }
+.obs-channel-result.is-ok { color: var(--green-700); }
+.obs-channel-result.is-bad { color: var(--red-700); }
+.obs-channel-kinds { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
+.obs-channel-kinds button { display: grid; justify-items: center; gap: 6px; padding: 10px 6px; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--bg-card); color: var(--text-primary); font: inherit; font-size: var(--text-xs); font-weight: 600; cursor: pointer; transition: border-color .16s ease, background .16s ease; }
+.obs-channel-kinds button[aria-checked="true"] { border-color: var(--accent-color); background: var(--accent-tint); }
+.obs-incident-dialog .obs-editor label.obs-channel-option { margin-left: 24px; }
+.obs-channel-choice { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+.obs-channel-choice legend { padding: 0; margin-bottom: 6px; font-size: var(--text-sm); }
 .obs-notify .btn-secondary { color: var(--text-primary); }
 @media (max-width: 599px) {
   .obs-notify .btn, .obs-notify-chat { min-height: 44px; }
@@ -2101,7 +2117,7 @@ button.obs-home-count:focus-visible { outline: 2px solid var(--accent-color); ou
 .obs-map-panel { display: grid; gap: 8px; }
 .obs-map-panel h4 { margin: 8px 0 0; font-size: var(--text-xs); font-weight: 600; color: var(--text-muted); }
 .obs-map-health { margin: 0; font-weight: 700; }
-.obs-map-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 0; }
+.obs-map-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin: 0; }
 .obs-map-stats div { padding: 8px 10px; border: 1px solid var(--obs-line); border-radius: var(--radius-sm); }
 .obs-map-stats dt { color: var(--text-muted); font-size: var(--text-xs); }
 .obs-map-stats dd { margin: 2px 0 0; font-size: var(--text-md); font-weight: 700; font-variant-numeric: tabular-nums; }
