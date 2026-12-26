@@ -591,6 +591,9 @@ type Monitor struct {
 	Critical   float64  `json:"critical"`
 	ForMinutes int      `json:"for_minutes"`
 	Enabled    bool     `json:"enabled"`
+	// Channels are the alert channels it sends to (NotifyTeamsChatID for the
+	// Teams chat); none: its teams' usual ones. Saving nil keeps the choice.
+	Channels []int64 `json:"channels"`
 
 	CreatedBy   string     `json:"created_by"`
 	UpdatedBy   string     `json:"updated_by"`
@@ -821,7 +824,7 @@ func (s *Service) EvaluateMonitor(ctx context.Context, w Workspace, m Monitor) (
 // --- Store ---
 
 const monitorColumns = `id, cluster, project, name, template, service, pattern, warn, critical, for_minutes, enabled,
-	created_by, updated_by, updated_at, evaluated_at, evaluation_failed`
+	created_by, updated_by, updated_at, evaluated_at, evaluation_failed, channels::text`
 
 type monitorScanner interface{ Scan(dest ...any) error }
 
@@ -830,9 +833,10 @@ func scanMonitor(row monitorScanner) (Monitor, error) {
 		m         Monitor
 		warn      sql.NullFloat64
 		evaluated sql.NullTime
+		channels  string
 	)
 	err := row.Scan(&m.ID, &m.workspace.Cluster, &m.workspace.Project, &m.Name, &m.Template, &m.Service, &m.Pattern, &warn, &m.Critical, &m.ForMinutes, &m.Enabled,
-		&m.CreatedBy, &m.UpdatedBy, &m.UpdatedAt, &evaluated, &m.EvalFailed)
+		&m.CreatedBy, &m.UpdatedBy, &m.UpdatedAt, &evaluated, &m.EvalFailed, &channels)
 	if err != nil {
 		return m, err
 	}
@@ -842,7 +846,7 @@ func scanMonitor(row monitorScanner) (Monitor, error) {
 	if evaluated.Valid {
 		m.EvaluatedAt = &evaluated.Time
 	}
-	m.Status, m.Groups = MonitorOK, []MonitorState{}
+	m.Status, m.Groups, m.Channels = MonitorOK, []MonitorState{}, decodeIDs(channels)
 	return m, nil
 }
 
@@ -968,13 +972,16 @@ func (a *SQLAdapter) SaveMonitor(ctx context.Context, w Workspace, m Monitor, ac
 		return nil, err
 	}
 	a.ensureSchema(ctx)
+	if err := a.validMonitorChannels(ctx, w, m.Channels); err != nil {
+		return nil, err
+	}
 	name, pattern := strings.TrimSpace(m.Name), strings.TrimSpace(m.Pattern)
 	var row *sql.Row
 	if m.ID == 0 {
 		row = a.db.QueryRowContext(ctx, `INSERT INTO observability.observability_monitors
-			(cluster, project, name, template, service, pattern, warn, critical, for_minutes, enabled, created_by, updated_by)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11) RETURNING `+monitorColumns,
-			w.Cluster, w.Project, name, m.Template, m.Service, pattern, nullableWarn(m.Warn), m.Critical, m.ForMinutes, m.Enabled, actor)
+			(cluster, project, name, template, service, pattern, warn, critical, for_minutes, enabled, created_by, updated_by, channels)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, COALESCE($12::jsonb, '[]'::jsonb)) RETURNING `+monitorColumns,
+			w.Cluster, w.Project, name, m.Template, m.Service, pattern, nullableWarn(m.Warn), m.Critical, m.ForMinutes, m.Enabled, actor, encodeIDs(m.Channels))
 	} else {
 		if _, err := a.db.ExecContext(ctx, `DELETE FROM observability.observability_monitor_states s
 			USING observability.observability_monitors m
@@ -983,9 +990,10 @@ func (a *SQLAdapter) SaveMonitor(ctx context.Context, w Workspace, m Monitor, ac
 			return nil, err
 		}
 		row = a.db.QueryRowContext(ctx, `UPDATE observability.observability_monitors SET name = $4, template = $5, service = $6, pattern = $7,
-			warn = $8, critical = $9, for_minutes = $10, enabled = $11, updated_by = $12, updated_at = NOW()
+			warn = $8, critical = $9, for_minutes = $10, enabled = $11, updated_by = $12, updated_at = NOW(),
+			channels = COALESCE($13::jsonb, channels)
 			WHERE cluster = $1 AND project = $2 AND id = $3 RETURNING `+monitorColumns,
-			w.Cluster, w.Project, m.ID, name, m.Template, m.Service, pattern, nullableWarn(m.Warn), m.Critical, m.ForMinutes, m.Enabled, actor)
+			w.Cluster, w.Project, m.ID, name, m.Template, m.Service, pattern, nullableWarn(m.Warn), m.Critical, m.ForMinutes, m.Enabled, actor, encodeIDs(m.Channels))
 	}
 	saved, err := scanMonitor(row)
 	if errors.Is(err, sql.ErrNoRows) {

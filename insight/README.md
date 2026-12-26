@@ -74,7 +74,9 @@ server (`ARTEMIS_API`, default http://localhost:8080).
 | `ARTEMIS_SOURCE_HOSTS`, `ARTEMIS_SOURCE_TOKEN` | Git hosts stack frames may link to (`host`, or `host:port` when it is not 443), and a read-only token to show the code |
 | `ARTEMIS_GATUS_URLS`, `ARTEMIS_SYNTHETICS_ALLOWED_HOSTS` | Uptime checks |
 | `OBSERVABILITY_AZURE_*` | Azure Monitor reader (optional) |
-| `OBSERVABILITY_NOTIFY_ENABLED`, `OBSERVABILITY_NOTIFY_WEBHOOK_URL` | Monitor notifications (off unless set) |
+| `OBSERVABILITY_NOTIFY_ENABLED` | Exactly `true` lets this server send monitor alerts ([below](#alerts)). Off by default |
+| `ARTEMIS_SMTP_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD` (or `_PASSWORD_FILE`), `_FROM`, `_TLS` | Mail relay for alerts by email. `_TLS` is `starttls` (default, port 587), `tls` (465) or `none` (25, no sign-in) |
+| `OBSERVABILITY_NOTIFY_WEBHOOK_URL`, `OBSERVABILITY_NOTIFY_WEBHOOK_SECRET` | The webhook that passes alerts on to Microsoft Teams group chats, and the secret it expects in `X-Artemis-Integration-Secret` (each may be `<NAME>_FILE`) |
 
 ## Roles
 
@@ -87,6 +89,35 @@ server (`ARTEMIS_API`, default http://localhost:8080).
 A workspace is shared with a team under Manage › Workspaces › Team access; a
 single application can also be opened to more people with its *Manage
 permissions* button.
+
+## Alerts
+
+Monitors are checked every minute. Their alerts are sent only when both locks
+are open: `OBSERVABILITY_NOTIFY_ENABLED=true` on the server, and the switch an
+administrator turns on under Monitors › Notifications. Until then alerts are
+recorded as *held*, and held ones are never sent later. Only the control plane
+sends.
+
+Administrators add channels on the same page. Their secrets are encrypted with
+`ARTEMIS_ENCRYPTION_KEY` and never shown again.
+
+| Channel | Needs |
+| --- | --- |
+| Slack | An [incoming webhook](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks) address |
+| Email | `ARTEMIS_SMTP_*` on the server, and up to 20 recipients |
+| Telegram | A bot token from @BotFather and the chat's id; add the bot to the group first |
+| PagerDuty | The routing key of an Events API v2 integration, and the region. The alert is resolved in PagerDuty when the monitor recovers; deleting or turning off a monitor while it fires leaves it open there |
+| Webhook | An `http(s)` address that takes a JSON `POST`. Addresses of the server itself and link-local ones are refused |
+| Microsoft Teams | A group chat id per team, and `OBSERVABILITY_NOTIFY_WEBHOOK_URL` |
+
+A channel names the teams that use it. It gets every alert of the workspaces
+shared with those teams, or, with that turned off, only alerts of monitors that
+choose it. A monitor that chooses channels sends to those alone. *Send test*
+tries a channel at once; it needs the server lock open but not the switch.
+
+A webhook with a signing secret gets `X-Artemis-Timestamp` and
+`X-Artemis-Signature: sha256=<hex>`, the HMAC-SHA256 of
+`<timestamp>.<raw body>`. Check it, and refuse old timestamps.
 
 ## AI assistants (MCP)
 

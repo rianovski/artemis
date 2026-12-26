@@ -31,6 +31,9 @@ var ObservabilityRoutes = []string{
 	observabilityPath + "/notify-settings",
 	observabilityPath + "/notify-routes",
 	observabilityPath + "/notify-outbox",
+	observabilityPath + "/notify-channels",
+	observabilityPath + "/notify-channel",
+	observabilityPath + "/notify-channel-test",
 	observabilityPath + "/workspaces",
 	observabilityPath + "/live",
 	observabilityPath + "/registry",
@@ -491,6 +494,9 @@ type ObservabilityGrants interface {
 //	GET /api/v1/observability/azure-endpoints?cluster&project&id&range  an App Service's routes (Log Analytics)
 //	GET /api/v1/observability/azure-catalog[?refresh=1]   every Azure resource that may be checked (administrator)
 //	GET|PUT /api/v1/observability/azure-selection         ?workspace_id | {workspace_id, ids} what a workspace monitors (administrator)
+//	GET /api/v1/observability/notify-channels             alert channels, without secrets (administrator)
+//	PUT|DELETE /api/v1/observability/notify-channel       {name, kind, target, secret, …}[?id] | ?id (administrator)
+//	POST /api/v1/observability/notify-channel-test?id     sends a test message now (administrator)
 //	GET /api/v1/observability/access                      grants (administrator)
 //	PUT /api/v1/observability/access                      {team_id, cluster, project, allowed} (administrator)
 //	GET /api/v1/observability/registry                    workspaces, projects, teams, unassigned pairs (administrator)
@@ -534,6 +540,8 @@ type ObservabilityHandler struct {
 	databases      ObservabilityManagedDatabases
 	notify         ObservabilityNotify
 	notifyServerOn func() bool
+	notifyChannels ObservabilityNotifyChannels
+	notifyMailOn   func() bool
 	advisories     ObservabilityAdvisories
 	registry       ObservabilityRegistry
 	// healthMemo shares Home's joined read (observability_health.go).
@@ -736,6 +744,18 @@ func (h *ObservabilityHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	}
 	if sub == "notify-outbox" {
 		h.notifyOutbox(w, r, caller)
+		return
+	}
+	if sub == "notify-channels" {
+		h.notifyChannelList(w, r, caller)
+		return
+	}
+	if sub == "notify-channel" {
+		h.notifyChannel(w, r, caller)
+		return
+	}
+	if sub == "notify-channel-test" {
+		h.notifyChannelTest(w, r, caller)
 		return
 	}
 	if sub == "catalog" {
@@ -2220,7 +2240,7 @@ func (h *ObservabilityHandler) monitorList(w http.ResponseWriter, r *http.Reques
 		writeJSONError(w, http.StatusInternalServerError, observabilityUnavailable)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, map[string]any{"monitors": monitors, "events": events, "templates": artemis.MonitorTemplatesFor(ws), "can_edit": canEditMonitor(caller)})
+	writeJSON(w, r, http.StatusOK, map[string]any{"monitors": monitors, "events": events, "templates": artemis.MonitorTemplatesFor(ws), "can_edit": canEditMonitor(caller), "channels": h.monitorChannels(r, ws)})
 }
 
 func (h *ObservabilityHandler) monitor(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {

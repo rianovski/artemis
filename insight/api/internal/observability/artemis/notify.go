@@ -12,14 +12,17 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
 	"artemis-insight/internal/observability/integrationheader"
 )
 
-// Monitor notifications to Microsoft Teams (phase 14.4).
+// Monitor notifications: the team's Microsoft Teams chat (phase 14.4) and the
+// channels administrators make (notify_channels.go).
 //
 // Nothing is sent unless two independent locks are open at the moment of the
 // send: the administrator's switch (observability_notify_settings, off until
@@ -35,6 +38,9 @@ const NotifyEnv = "OBSERVABILITY_NOTIFY_ENABLED"
 // NotifyWebhookEnv names the webhook alerts are posted to; unset or "off"
 // sends nothing.
 const NotifyWebhookEnv = "OBSERVABILITY_NOTIFY_WEBHOOK_URL"
+
+// NotifySecretEnv names the secret that webhook expects in its header.
+const NotifySecretEnv = "OBSERVABILITY_NOTIFY_WEBHOOK_SECRET"
 
 // NotifyPublicURLEnv is where this app is served (e.g. https://insight.example.com);
 // a message links to the workspace's Monitors page there.
@@ -117,23 +123,26 @@ func (r NotifyRoute) Validate() error {
 // NotifyOutboxRow is one message to one recipient: held (would have been
 // sent), pending, sent or failed.
 type NotifyOutboxRow struct {
-	ID        int64      `json:"id"`
-	EventID   string     `json:"event_id"`
-	MonitorID int64      `json:"monitor_id"`
-	Monitor   string     `json:"monitor"`
-	Group     string     `json:"group"`
-	Cluster   string     `json:"cluster"`
-	Project   string     `json:"project"`
-	Team      string     `json:"team"`
-	Channel   string     `json:"channel"`
-	Severity  string     `json:"severity"`
-	Title     string     `json:"title"`
-	Body      string     `json:"body"`
-	Status    string     `json:"status"`
-	Attempts  int        `json:"attempts"`
-	LastError string     `json:"last_error"`
-	CreatedAt time.Time  `json:"created_at"`
-	SentAt    *time.Time `json:"sent_at"`
+	ID        int64  `json:"id"`
+	EventID   string `json:"event_id"`
+	MonitorID int64  `json:"monitor_id"`
+	Monitor   string `json:"monitor"`
+	Group     string `json:"group"`
+	Cluster   string `json:"cluster"`
+	Project   string `json:"project"`
+	Team      string `json:"team"`
+	// Channel is its kind; ChannelID is 0 for the team's Teams chat.
+	Channel     string     `json:"channel"`
+	ChannelID   int64      `json:"channel_id"`
+	ChannelName string     `json:"channel_name"`
+	Severity    string     `json:"severity"`
+	Title       string     `json:"title"`
+	Body        string     `json:"body"`
+	Status      string     `json:"status"`
+	Attempts    int        `json:"attempts"`
+	LastError   string     `json:"last_error"`
+	CreatedAt   time.Time  `json:"created_at"`
+	SentAt      *time.Time `json:"sent_at"`
 
 	// Recipient is the team's Teams chat id; it is not listed on the page and
 	// never logged.
@@ -146,6 +155,8 @@ type NotifyStore interface {
 	NotifySettings(ctx context.Context) (NotifySettings, error)
 	WorkspaceTeams(ctx context.Context, w Workspace) ([]string, error)
 	NotifyRoutes(ctx context.Context) ([]NotifyRoute, error)
+	NotifyChannels(ctx context.Context) ([]NotifyChannel, error)
+	NotifyChannelSecret(ctx context.Context, id int64) (NotifyChannel, NotifySecret, error)
 	EnqueueNotifications(ctx context.Context, rows []NotifyOutboxRow, dedupeSince time.Time) error
 	ClaimPendingNotifications(ctx context.Context, now time.Time, limit int) ([]NotifyOutboxRow, error)
 	FinishNotification(ctx context.Context, id int64, sent bool, reason string) error
@@ -161,9 +172,13 @@ type Notifier struct {
 	Webhook func() string
 	Secret  func() string
 	Client  *http.Client
-	Every   time.Duration
-	Log     func(ctx context.Context, message string, err error)
-	Now     func() time.Time
+	// ChannelClient posts to channels (nil: notifyChannelClient); SMTP is the
+	// server's mail relay.
+	ChannelClient *http.Client
+	SMTP          func() NotifySMTP
+	Every         time.Duration
+	Log           func(ctx context.Context, message string, err error)
+	Now           func() time.Time
 }
 
 func (n *Notifier) clock() time.Time {
@@ -317,10 +332,12 @@ func (n *Notifier) OnEvents(ctx context.Context, m Monitor, events []MonitorEven
 		n.logf(ctx, "observability notify: routes", err)
 		return
 	}
-	routes := map[string]NotifyRoute{}
-	for _, r := range routeList {
-		routes[r.TeamID] = r
+	channels, err := n.Store.NotifyChannels(ctx)
+	if err != nil {
+		// The Teams chats still get theirs.
+		n.logf(ctx, "observability notify: channels", err)
 	}
+	targets := notifyTargets(m.Channels, teams, routeList, channels)
 	status := NotifyHeld
 	if n.unlocked(ctx) {
 		status = NotifyPending
@@ -330,18 +347,19 @@ func (n *Notifier) OnEvents(ctx context.Context, m Monitor, events []MonitorEven
 		severity := notifySeverity(e)
 		title, body := BuildNotification(m, t, e, severity)
 		eventID := hashText(fmt.Sprint(m.ID), e.Group, e.At.UTC().Format(time.RFC3339Nano))[:32]
-		row := func(team, channel, recipient string) NotifyOutboxRow {
-			return NotifyOutboxRow{EventID: eventID, MonitorID: m.ID, Monitor: clip(m.Name, 120), Group: clip(e.Group, 200),
-				Cluster: m.workspace.Cluster, Project: m.workspace.Project, Team: team, Channel: channel, Recipient: recipient,
-				Severity: severity, Title: title, Body: body, Status: status,
-				DedupeKey: hashText(fmt.Sprint(m.ID), e.Group, team, channel, severity)}
-		}
-		for _, team := range teams {
-			route, ok := routes[team]
-			if !ok {
-				continue
+		for _, to := range targets {
+			key := []string{fmt.Sprint(m.ID), e.Group, to.team, to.kind, severity}
+			if to.channelID != 0 {
+				key = append(key, fmt.Sprint(to.channelID))
 			}
-			rows = append(rows, row(team, NotifyGroup, route.ChatID))
+			// PagerDuty must see every change: a second alert held back as a
+			// repeat would leave its incident resolved. It groups them itself.
+			if to.kind == NotifyPagerDuty {
+				key = append(key, eventID)
+			}
+			rows = append(rows, NotifyOutboxRow{EventID: eventID, MonitorID: m.ID, Monitor: clip(m.Name, 120), Group: clip(e.Group, 200),
+				Cluster: m.workspace.Cluster, Project: m.workspace.Project, Team: to.team, Channel: to.kind, ChannelID: to.channelID, ChannelName: to.channelName,
+				Recipient: to.recipient, Severity: severity, Title: title, Body: body, Status: status, DedupeKey: hashText(key...)})
 		}
 	}
 	if len(rows) == 0 {
@@ -390,30 +408,38 @@ func (n *Notifier) Drain(ctx context.Context) {
 	if !n.unlocked(ctx) {
 		return
 	}
-	target := ""
-	if n.Webhook != nil {
-		target = strings.TrimSpace(n.Webhook())
-	}
-	secret := ""
-	if n.Secret != nil {
-		secret = strings.TrimSpace(n.Secret())
-	}
-	if target == "" || secret == "" {
-		return
-	}
 	rows, err := n.Store.ClaimPendingNotifications(ctx, now, notifyBatch)
 	if err != nil {
 		n.logf(ctx, "observability notify: claim", err)
 		return
 	}
+	// One channel's messages go in order, so an end never overtakes its alert;
+	// a slow channel does not hold up the others.
+	sort.Slice(rows, func(i, j int) bool { return rows[i].ID < rows[j].ID })
+	byChannel := map[int64][]NotifyOutboxRow{}
 	for _, row := range rows {
-		err := n.deliver(ctx, row, target, secret)
+		byChannel[row.ChannelID] = append(byChannel[row.ChannelID], row)
+	}
+	var wg sync.WaitGroup
+	for _, rows := range byChannel {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			n.drainChannel(ctx, rows)
+		}()
+	}
+	wg.Wait()
+}
+
+func (n *Notifier) drainChannel(ctx context.Context, rows []NotifyOutboxRow) {
+	for _, row := range rows {
+		err := n.deliver(ctx, row)
 		if errors.Is(err, errNotifyLocked) {
 			return
 		}
 		reason := ""
 		if err != nil {
-			reason = clip(err.Error(), 300)
+			reason = clipText(err.Error(), 300)
 			n.logf(ctx, fmt.Sprintf("observability notify: send %d", row.ID), err)
 		}
 		if err := n.Store.FinishNotification(ctx, row.ID, reason == "", reason); err != nil {
@@ -434,23 +460,81 @@ type notifyPayload struct {
 	Monitor   string `json:"monitor"`
 	Group     string `json:"group"`
 	Team      string `json:"team"`
+
+	// incidentKey is the same for every message about one group of one monitor.
+	incidentKey string
 }
 
-func (n *Notifier) deliver(ctx context.Context, row NotifyOutboxRow, target, secret string) error {
+func (n *Notifier) deliver(ctx context.Context, row NotifyOutboxRow) error {
 	if row.Status != NotifyPending {
 		return errors.New("artemis: only pending rows are sent")
 	}
 	w := Workspace{Cluster: row.Cluster, Project: row.Project}
 	payload := notifyPayload{EventID: row.EventID, Channel: row.Channel, Severity: row.Severity, Title: row.Title, Text: row.Body,
-		URL: NotifyLink(w), Workspace: w.Key(), Monitor: row.Monitor, Group: row.Group, Team: row.Team}
+		URL: NotifyLink(w), Workspace: w.Key(), Monitor: row.Monitor, Group: row.Group, Team: row.Team,
+		incidentKey: hashText(w.Key(), fmt.Sprint(row.MonitorID), row.Group)[:40]}
+	if row.ChannelID != 0 {
+		// Read now, so a channel changed or switched off meanwhile counts.
+		channel, secret, err := n.Store.NotifyChannelSecret(ctx, row.ChannelID)
+		switch {
+		case errors.Is(err, ErrNotifyChannelNotFound):
+			return errors.New("the channel was deleted")
+		case err != nil:
+			return err
+		case !channel.Enabled:
+			return errors.New("the channel is switched off")
+		}
+		return n.deliverChannel(ctx, channel, secret, payload, n.unlocked)
+	}
 	if row.Channel != NotifyGroup {
 		return errors.New("artemis: unknown channel")
+	}
+	target, secret := "", ""
+	if n.Webhook != nil {
+		target = strings.TrimSpace(n.Webhook())
+	}
+	if n.Secret != nil {
+		secret = strings.TrimSpace(n.Secret())
+	}
+	if target == "" || secret == "" {
+		return errors.New("the Teams webhook is not set up on the server (" + NotifyWebhookEnv + " and " + NotifySecretEnv + ")")
 	}
 	payload.ChatID = row.Recipient
 	return n.post(ctx, target, secret, payload)
 }
 
-// post is the only place a request leaves: both locks are checked again
+// ErrNotifyServerLocked: a test was asked for while the server-side lock is closed.
+var ErrNotifyServerLocked = errors.New("artemis: sending is disabled on the server")
+
+// TestNotifyChannel sends a test message to one channel, so it can be tried
+// before the administrator's switch is on; the server-side lock still holds. A
+// PagerDuty test is resolved right after.
+func (n *Notifier) TestNotifyChannel(ctx context.Context, id int64) error {
+	open := func(context.Context) bool { return NotifyServerEnabled(n.Env) }
+	if !open(ctx) {
+		return ErrNotifyServerLocked
+	}
+	channel, secret, err := n.Store.NotifyChannelSecret(ctx, id)
+	if err != nil {
+		return err
+	}
+	at := n.clock()
+	link := strings.TrimRight(strings.TrimSpace(os.Getenv(NotifyPublicURLEnv)), "/")
+	payload := notifyPayload{EventID: "test-" + fmt.Sprint(at.UnixNano()), Channel: channel.Kind, Severity: "test", Title: "Test: " + channel.Name,
+		Text: "This is a test message from Artemis Insight. Alerts sent to this channel will look like this.", URL: link,
+		Workspace: "artemis", Monitor: "Test", Group: "test", incidentKey: "test-" + fmt.Sprint(at.UnixNano())}
+	err = n.deliverChannel(ctx, channel, secret, payload, open)
+	if err == nil && channel.Kind == NotifyPagerDuty {
+		payload.Severity = "resolved"
+		err = n.deliverChannel(ctx, channel, secret, payload, open)
+	}
+	if errors.Is(err, errNotifyLocked) {
+		return ErrNotifyServerLocked
+	}
+	return err
+}
+
+// post sends to the Teams webhook: both locks are checked again
 // immediately before it.
 func (n *Notifier) post(ctx context.Context, target, secret string, payload notifyPayload) error {
 	body, err := json.Marshal(payload)

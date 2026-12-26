@@ -3,17 +3,19 @@ import { explainMonitor } from "../domain/observabilityExplain.ts";
 import { ExplainCard } from "./observabilityErrorParts.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { Skeleton } from "../components/Skeleton.tsx";
-import type { ObsMonitor, ObsMonitorEvent, ObsMonitorInput, ObsMonitorStatus, ObsMonitorTemplate, ObservabilityApi, ObsWorkspace } from "../api/observability.ts";
+import type { ObsMonitor, ObsMonitorChannel, ObsMonitorEvent, ObsMonitorInput, ObsMonitorStatus, ObsMonitorTemplate, ObservabilityApi, ObsWorkspace } from "../api/observability.ts";
 import { EmptyCard, Stat, usePageData, LoadError } from "./observabilityShared.tsx";
 import { monitorLanes, troubleShare } from "../domain/monitorHistory.ts";
 import { sortGroups, sortMonitors, worstGroup } from "../domain/monitorOrder.ts";
 import { Segmented } from "./observabilityKit.tsx";
 import { NotifySection } from "./ObservabilityNotify.tsx";
+import { ChannelChoice } from "./ObservabilityNotifyChannels.tsx";
+import { monitorDestination } from "../domain/observabilityNotify.ts";
 import { MonitorChart } from "./ObservabilityMonitorChart.tsx";
 import { Paged } from "../components/Pager.tsx";
 
 // Monitors: a threshold on a fixed template, evaluated every minute by core-api.
-// Notifications to Teams are off until an administrator turns them on (see NotifySection).
+// Notifications are off until an administrator turns them on (see NotifySection).
 
 const STATUS_LABEL: Record<ObsMonitorStatus, string> = { ok: "OK", warn: "Warn", critical: "Critical", no_data: "No data" };
 const STATUS_CLASS: Record<ObsMonitorStatus, string> = { ok: "is-ok", warn: "is-warn", critical: "is-bad", no_data: "" };
@@ -64,9 +66,9 @@ function Status({ status }: { status: ObsMonitorStatus }) {
   return <span className={`obs-chip ${STATUS_CLASS[status]}`}>{STATUS_LABEL[status]}</span>;
 }
 
-function MonitorEditor({ api, workspace, templates, initial, onSave, onClose }: {
+function MonitorEditor({ api, workspace, templates, channels, initial, onSave, onClose }: {
   api: ObservabilityApi; workspace: ObsWorkspace;
-  templates: ObsMonitorTemplate[]; initial: ObsMonitor | null; onSave: (m: ObsMonitorInput) => Promise<void>; onClose: () => void;
+  templates: ObsMonitorTemplate[]; channels: ObsMonitorChannel[]; initial: ObsMonitor | null; onSave: (m: ObsMonitorInput) => Promise<void>; onClose: () => void;
 }) {
   const [template, setTemplate] = useState(initial?.template ?? templates[0].key);
   const chosen = templates.find((t) => t.key === template) ?? templates[0];
@@ -76,6 +78,8 @@ function MonitorEditor({ api, workspace, templates, initial, onSave, onClose }: 
   const [warn, setWarn] = useState(initial ? (initial.warn === null ? "" : String(initial.warn)) : chosen.default_warn === undefined ? "" : String(chosen.default_warn));
   const [critical, setCritical] = useState(String(initial?.critical ?? chosen.default_critical));
   const [hold, setHold] = useState(String(initial?.for_minutes ?? chosen.default_for_minutes));
+  // A chosen channel that is gone is dropped, as the server does when sending.
+  const [sendTo, setSendTo] = useState((initial?.channels ?? []).filter((id) => channels.some((c) => c.id === id)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -97,7 +101,7 @@ function MonitorEditor({ api, workspace, templates, initial, onSave, onClose }: 
     event.preventDefault();
     setBusy(true); setError("");
     try {
-      await onSave({ name: name.trim(), template, service: service.trim(), pattern: pattern.trim(), warn: warnValue, critical: criticalValue, for_minutes: Number(hold), enabled: initial?.enabled ?? true });
+      await onSave({ name: name.trim(), template, service: service.trim(), pattern: pattern.trim(), warn: warnValue, critical: criticalValue, for_minutes: Number(hold), enabled: initial?.enabled ?? true, channels: channels.length ? sendTo : undefined });
     } catch (err) { setError((err as Error).message); setBusy(false); }
   }
 
@@ -119,6 +123,7 @@ function MonitorEditor({ api, workspace, templates, initial, onSave, onClose }: 
         </div>
         <MonitorChart api={api} workspace={workspace} template={chosen} format={(v) => withUnit(chosen.unit, v)}
           monitor={{ service: service.trim(), pattern: pattern.trim(), warn: orderWrong ? null : warnValue, critical: criticalValue, for_minutes: Number(hold) || 0 }} />
+        {channels.length > 0 && <ChannelChoice channels={channels} value={sendTo} onChange={setSendTo} />}
         {orderWrong && <div className="notice error" role="alert">Warn must be below critical.</div>}
         {error && <div className="notice error" role="alert">{error}</div>}
         <div className="button-row">
@@ -217,7 +222,7 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
 
   return <div className="obs-page">
     <div className="obs-dash-head">
-      <p className="muted">Checked every minute. Use this page to see what would fire and tune the thresholds; alerts reach Teams only when an administrator has turned notifications on.</p>
+      <p className="muted">Checked every minute. Use this page to see what would fire and tune the thresholds; alerts are sent only when an administrator has turned notifications on.</p>
       {can_edit && <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>New monitor</button>}
     </div>
     {!monitors.length && <EmptyCard icon="bell" title="No monitors yet">
@@ -258,6 +263,7 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
                   <button type="button" className="btn btn-secondary" onClick={() => void toggle(m)}>{m.enabled ? "Turn off" : "Turn on"}</button>
                   <button type="button" className="btn btn-secondary" onClick={() => void remove(m)}>Delete</button>
                 </div>}
+                {data.channels && <p className="muted obs-monitor-chart-note">Alerts go to: {monitorDestination(m.channels, data.channels)}</p>}
                 {affected.length > 0 && <ExplainCard x={explainMonitor(m.template, m.groups)} />}
                 {t && <MonitorChart api={api} workspace={workspace} template={t} monitor={m} format={(v) => withUnit(unit, v)} tick={tick} />}
                 {!m.groups.length ? <p className="muted obs-empty">Nothing read for this monitor yet.</p> :
@@ -293,7 +299,7 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
     </>}
     {monitors.length > 0 && <MonitorSuggestions templates={templates} used={new Set(monitors.map((m) => m.template))} canEdit={can_edit} onCreate={save} />}
     {isAdmin && <NotifySection api={api} showToast={showToast} />}
-    {editing && <MonitorEditor api={api} workspace={workspace} templates={templates} initial={editing === "new" ? null : editing}
+    {editing && <MonitorEditor api={api} workspace={workspace} templates={templates} channels={data.channels ?? []} initial={editing === "new" ? null : editing}
       onSave={(m) => save(m, editing === "new" ? undefined : editing.id)} onClose={() => setEditing(null)} />}
   </div>;
 }

@@ -319,7 +319,7 @@ export function watchdog() {
 export function monitors() {
   const m = (id: number, name: string, template: string, service: string, critical: number, status: string, warn: number | null, groups: Array<[string, string, number]>) => ({
     id, name, template, service, pattern: "", warn, critical, for_minutes: 5, enabled: true, created_by: "demo", updated_by: "demo", updated_at: iso(now() - 86400 * 4),
-    evaluated_at: iso(now() - 30), evaluation_failed: false, status, groups: groups.map(([group, st, value]) => ({ group, status: st, value, since: iso(now() - (st === "ok" ? 86400 * 9 : 1500)) })),
+    evaluated_at: iso(now() - 30), evaluation_failed: false, status, channels: id === 1 ? [1, 2] : [], groups: groups.map(([group, st, value]) => ({ group, status: st, value, since: iso(now() - (st === "ok" ? 86400 * 9 : 1500)) })),
   });
   return {
     monitors: [
@@ -355,6 +355,10 @@ export function monitors() {
       { key: "queue_unread", label: "Queue: messages arriving that nobody reads", unit: "messages", grouped_by: "queue", service: false, pattern: false, default_warn: 1, default_critical: 1000, default_for_minutes: 5 },
     ],
     can_edit: false,
+    channels: [
+      { id: 0, name: "Teams chat", kind: "group", all_alerts: true, enabled: true }, { id: 1, name: "Shop alerts", kind: "slack", all_alerts: true, enabled: true },
+      { id: 2, name: "On-call", kind: "pagerduty", all_alerts: false, enabled: true }, { id: 3, name: "Payments leads", kind: "email", all_alerts: false, enabled: true },
+    ],
   };
 }
 

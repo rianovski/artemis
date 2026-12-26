@@ -52,7 +52,10 @@ var notifySchema = []string{
 		ON observability.observability_notify_outbox (dedupe_key, created_at DESC);`,
 }
 
-func init() { Schema = append(Schema, notifySchema...) }
+func init() {
+	notifySchema = append(notifySchema, notifyChannelSchema...)
+	Schema = append(Schema, notifySchema...)
+}
 
 // NotifySettings reads the switch. No row is off.
 func (a *SQLAdapter) NotifySettings(ctx context.Context) (NotifySettings, error) {
@@ -231,7 +234,7 @@ func (a *SQLAdapter) NotifyTeams(ctx context.Context) ([]string, error) {
 	return out, rows.Err()
 }
 
-const notifyColumns = `id, event_id, monitor_id, monitor_name, group_key, cluster, project, team_id, channel, recipient,
+const notifyColumns = `id, event_id, monitor_id, monitor_name, group_key, cluster, project, team_id, channel, channel_id, channel_name, recipient,
 	severity, title, body, dedupe_key, status, attempts, last_error, created_at, sent_at`
 
 func scanNotifyRows(rows *sql.Rows) ([]NotifyOutboxRow, error) {
@@ -242,7 +245,7 @@ func scanNotifyRows(rows *sql.Rows) ([]NotifyOutboxRow, error) {
 			r    NotifyOutboxRow
 			sent sql.NullTime
 		)
-		if err := rows.Scan(&r.ID, &r.EventID, &r.MonitorID, &r.Monitor, &r.Group, &r.Cluster, &r.Project, &r.Team, &r.Channel, &r.Recipient,
+		if err := rows.Scan(&r.ID, &r.EventID, &r.MonitorID, &r.Monitor, &r.Group, &r.Cluster, &r.Project, &r.Team, &r.Channel, &r.ChannelID, &r.ChannelName, &r.Recipient,
 			&r.Severity, &r.Title, &r.Body, &r.DedupeKey, &r.Status, &r.Attempts, &r.LastError, &r.CreatedAt, &sent); err != nil {
 			return nil, err
 		}
@@ -284,11 +287,11 @@ func (a *SQLAdapter) EnqueueNotifications(ctx context.Context, rows []NotifyOutb
 			status = NotifyPending
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO observability.observability_notify_outbox
-			(event_id, monitor_id, monitor_name, group_key, cluster, project, team_id, channel, recipient, severity, title, body, dedupe_key, status)
-			SELECT $1::text, $2::bigint, $3::text, $4::text, $5::text, $6::text, $7::text, $8::text, $9::text, $10::text, $11::text, $12::text, $13::text, $14::text
+			(event_id, monitor_id, monitor_name, group_key, cluster, project, team_id, channel, recipient, severity, title, body, dedupe_key, status, channel_id, channel_name)
+			SELECT $1::text, $2::bigint, $3::text, $4::text, $5::text, $6::text, $7::text, $8::text, $9::text, $10::text, $11::text, $12::text, $13::text, $14::text, $16::bigint, $17::text
 			WHERE NOT EXISTS (SELECT 1 FROM observability.observability_notify_outbox
 				WHERE dedupe_key = $13::text AND created_at > $15::timestamptz AND status <> 'failed')`,
-			r.EventID, r.MonitorID, r.Monitor, r.Group, r.Cluster, r.Project, r.Team, r.Channel, r.Recipient, r.Severity, r.Title, r.Body, r.DedupeKey, status, dedupeSince); err != nil {
+			r.EventID, r.MonitorID, r.Monitor, r.Group, r.Cluster, r.Project, r.Team, r.Channel, r.Recipient, r.Severity, r.Title, r.Body, r.DedupeKey, status, dedupeSince, r.ChannelID, r.ChannelName); err != nil {
 			return err
 		}
 	}
@@ -299,6 +302,16 @@ func (a *SQLAdapter) EnqueueNotifications(ctx context.Context, rows []NotifyOutb
 // rows are never selected.
 func (a *SQLAdapter) ClaimPendingNotifications(ctx context.Context, now time.Time, limit int) ([]NotifyOutboxRow, error) {
 	a.ensureSchema(ctx)
+	// A PagerDuty alert that is tried again after the group's next change was
+	// written would reopen what that change ended.
+	if _, err := a.db.ExecContext(ctx, `UPDATE observability.observability_notify_outbox o
+		SET status = 'failed', last_error = LEFT('replaced by a newer change; ' || last_error, 300)
+		WHERE o.status = 'pending' AND o.channel = 'pagerduty' AND o.attempts > 0 AND EXISTS (
+			SELECT 1 FROM observability.observability_notify_outbox later
+			WHERE later.id > o.id AND later.channel_id = o.channel_id AND later.monitor_id = o.monitor_id
+			AND later.group_key = o.group_key AND later.status IN ('pending', 'sent'))`); err != nil {
+		return nil, err
+	}
 	rows, err := a.db.QueryContext(ctx, `UPDATE observability.observability_notify_outbox SET claimed_at = $1
 		WHERE status = 'pending' AND id IN (
 			SELECT id FROM observability.observability_notify_outbox
@@ -321,7 +334,7 @@ func (a *SQLAdapter) FinishNotification(ctx context.Context, id int64, sent bool
 	_, err := a.db.ExecContext(ctx, `UPDATE observability.observability_notify_outbox
 		SET attempts = attempts + 1, last_error = $2,
 			status = CASE WHEN attempts + 1 >= $3 THEN 'failed' ELSE 'pending' END
-		WHERE id = $1 AND status = 'pending'`, id, clip(reason, 300), notifyMaxAttempts)
+		WHERE id = $1 AND status = 'pending'`, id, clipText(reason, 300), notifyMaxAttempts)
 	return err
 }
 
