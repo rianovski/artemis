@@ -3,12 +3,14 @@ import { explainMonitor } from "../domain/observabilityExplain.ts";
 import { ExplainCard } from "./observabilityErrorParts.tsx";
 import { Dialog } from "../components/Dialog.tsx";
 import { Skeleton } from "../components/Skeleton.tsx";
-import type { ObsMonitor, ObsMonitorChannel, ObsMonitorEvent, ObsMonitorInput, ObsMonitorStatus, ObsMonitorTemplate, ObservabilityApi, ObsWorkspace } from "../api/observability.ts";
+import type { ObsMonitor, ObsMonitorChannel, ObsMonitorEvent, ObsMonitorInput, ObsMonitorStatus, ObsMonitorTemplate, ObservabilityApi, ObsSilence, ObsSilenceInput, ObsWorkspace } from "../api/observability.ts";
 import { EmptyCard, Stat, usePageData, LoadError } from "./observabilityShared.tsx";
 import { monitorLanes, troubleShare } from "../domain/monitorHistory.ts";
 import { sortGroups, sortMonitors, worstGroup } from "../domain/monitorOrder.ts";
 import { Segmented } from "./observabilityKit.tsx";
 import { NotifySection } from "./ObservabilityNotify.tsx";
+import { SilenceEditor, SilencesSection } from "./ObservabilitySilences.tsx";
+import { emptySilence, monitorSilence } from "../domain/observabilitySilences.ts";
 import { ChannelChoice } from "./ObservabilityNotifyChannels.tsx";
 import { monitorDestination } from "../domain/observabilityNotify.ts";
 import { MonitorChart } from "./ObservabilityMonitorChart.tsx";
@@ -197,6 +199,7 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
   const { data, error } = usePageData(() => api.monitors(workspace.cluster, workspace.project), [api, workspace.cluster, workspace.project, tick, reload]);
   const [editing, setEditing] = useState<ObsMonitor | "new" | null>(null);
   const [open, setOpen] = useState<number | null>(null);
+  const [silencing, setSilencing] = useState<{ start: ObsSilenceInput; id?: number } | null>(null);
   if (error) return <LoadError message={error} />;
   if (!data) return <Skeleton lines={6} />;
   const { monitors, events, templates, can_edit } = data;
@@ -212,6 +215,17 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
   async function remove(m: ObsMonitor) {
     if (!window.confirm(`Delete monitor "${m.name}" and its history?`)) return;
     try { await api.deleteMonitor(workspace.cluster, workspace.project, m.id); setReload((v) => v + 1); showToast("Monitor deleted"); }
+    catch (err) { showToast((err as Error).message); }
+  }
+  async function saveSilence(silence: ObsSilenceInput, id?: number) {
+    await api.saveSilence(workspace.cluster, workspace.project, silence, id);
+    setSilencing(null);
+    setReload((v) => v + 1);
+    showToast("Silence saved");
+  }
+  async function removeSilence(s: ObsSilence) {
+    if (!window.confirm(s.active ? `End "${s.name}" now? What is still wrong is announced.` : `Delete silence "${s.name}"?`)) return;
+    try { await api.deleteSilence(workspace.cluster, workspace.project, s.id); setReload((v) => v + 1); showToast(s.active ? "Silence ended" : "Silence deleted"); }
     catch (err) { showToast((err as Error).message); }
   }
   async function toggle(m: ObsMonitor) {
@@ -244,10 +258,11 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
             const t = templateOf(m.template);
             const unit = t?.unit ?? "";
             const affected = m.groups.filter((g) => g.status !== "ok");
+            const silence = m.enabled ? monitorSilence(m) : "";
             const worst = m.enabled ? worstGroup(m.groups) : null;
             return <Fragment key={m.id}>
               <tr className={m.enabled && m.status !== "ok" ? `obs-event-row ${STATUS_CLASS[m.status]}` : undefined}>
-                <td>{!m.enabled ? <span className="obs-chip">Off</span> : m.evaluated_at || m.groups.length ? <Status status={m.status} /> : <span className="obs-chip">Not read yet</span>}</td>
+                <td>{!m.enabled ? <span className="obs-chip">Off</span> : m.evaluated_at || m.groups.length ? <Status status={m.status} /> : <span className="obs-chip">Not read yet</span>}{silence && <small className="muted obs-block" title={silence}>Silenced</small>}</td>
                 <td className="obs-phone-cards-wide"><button type="button" className="obs-link" aria-expanded={open === m.id} onClick={() => setOpen(open === m.id ? null : m.id)}>{m.name}</button>
                   {worst && <small className="muted obs-block obs-break">{worst.group}{worst.value !== null && ` at ${withUnit(unit, worst.value)}`} since {clock(worst.since)}</small>}</td>
                 <td className="obs-phone-cards-wide" data-label="Watching">{t?.label ?? m.template}{m.service && <small className="muted obs-block">{m.service}</small>}{m.pattern && <small className="muted obs-block">"{m.pattern}"</small>}</td>
@@ -260,6 +275,7 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
               {open === m.id && <tr><td colSpan={8}>
                 {can_edit && <div className="button-row obs-monitor-actions">
                   <button type="button" className="btn btn-secondary" onClick={() => setEditing(m)}>Edit</button>
+                  <button type="button" className="btn btn-secondary" onClick={() => setSilencing({ start: { ...emptySilence(), name: `Maintenance: ${m.name}`.slice(0, 120), monitor_id: m.id } })}>Silence</button>
                   <button type="button" className="btn btn-secondary" onClick={() => void toggle(m)}>{m.enabled ? "Turn off" : "Turn on"}</button>
                   <button type="button" className="btn btn-secondary" onClick={() => void remove(m)}>Delete</button>
                 </div>}
@@ -270,7 +286,7 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
                   <table className="ui-analytics-table obs-table obs-phone-cards">
                     <thead><tr><th>{t ? t.grouped_by[0].toUpperCase() + t.grouped_by.slice(1) : "Group"}</th><th>Status</th><th className="num">Value</th><th>Since</th><th>Heading to</th></tr></thead>
                     <tbody>{sortGroups(m.groups).map((g) => <tr key={g.group}>
-                      <td>{g.group}</td><td data-label="Status"><Status status={g.status} /></td>
+                      <td>{g.group}</td><td data-label="Status"><Status status={g.status} />{g.silenced_by && <small className="muted obs-block">Silenced by {g.silenced_by}</small>}</td>
                       <td className="num" data-label="Value">{g.value === null ? "-" : withUnit(unit, g.value)}</td>
                       <td data-label="Since">{clock(g.since)}</td>
                       <td data-label="Heading to">{g.pending ? STATUS_LABEL[g.pending] : "-"}</td>
@@ -281,6 +297,8 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
           })}</tbody>
         </table>
       </div>
+      <SilencesSection silences={data.silences ?? []} monitors={monitors} canEdit={can_edit} onNew={(repeats) => setSilencing({ start: emptySilence(repeats) })}
+        onEdit={(s) => setSilencing({ start: s, id: s.id })} onDelete={(s) => void removeSilence(s)} />
       <div className="obs-section-head"><h3>History</h3><span className="muted">Latest status changes, kept for 90 days</span></div>
       {!events.length ? <p className="muted obs-empty">No status changes yet.</p> :
         <Paged rows={events} reset={null}>{(page, pager) => <><div className="table-wrap ui-analytics-table-shell obs-phone-cards-wrap">
@@ -299,6 +317,7 @@ export function MonitorsTab({ api, workspace, tick, showToast, isAdmin = false }
     </>}
     {monitors.length > 0 && <MonitorSuggestions templates={templates} used={new Set(monitors.map((m) => m.template))} canEdit={can_edit} onCreate={save} />}
     {isAdmin && <NotifySection api={api} showToast={showToast} />}
+    {silencing && <SilenceEditor start={silencing.start} isNew={!silencing.id} monitors={monitors} labels={data.silence_labels ?? []} onSave={(s) => saveSilence(s, silencing.id)} onClose={() => setSilencing(null)} />}
     {editing && <MonitorEditor api={api} workspace={workspace} templates={templates} channels={data.channels ?? []} initial={editing === "new" ? null : editing}
       onSave={(m) => save(m, editing === "new" ? undefined : editing.id)} onClose={() => setEditing(null)} />}
   </div>;

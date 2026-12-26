@@ -10,8 +10,8 @@ import { LoadError, usePageData } from "./observabilityShared.tsx";
 // is off or the server-side setting is off; held messages show what would have
 // gone out and are never sent later.
 
-const STATUS_LABEL: Record<ObsNotifyStatus, string> = { held: "Held", pending: "Pending", sent: "Sent", failed: "Failed" };
-const STATUS_CLASS: Record<ObsNotifyStatus, string> = { held: "", pending: "is-warn", sent: "is-ok", failed: "is-bad" };
+const STATUS_LABEL: Record<ObsNotifyStatus, string> = { silenced: "Silenced", held: "Held", pending: "Pending", sent: "Sent", failed: "Failed" };
+const STATUS_CLASS: Record<ObsNotifyStatus, string> = { silenced: "", held: "", pending: "is-warn", sent: "is-ok", failed: "is-bad" };
 const SEVERITY_LABEL = { warn: "Warning", critical: "Critical", resolved: "Resolved" } as const;
 const SEVERITY_CLASS = { warn: "is-warn", critical: "is-bad", resolved: "is-ok" } as const;
 const clock = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -113,7 +113,7 @@ export function NotifySection({ api, showToast }: { api: ObservabilityApi; showT
       </div>}
 
     <h4>Messages</h4>
-    <p className="muted">The newest 100. Held messages were recorded while a switch was off and are never sent later.</p>
+    <p className="muted">The newest 100. Held messages were recorded while a switch was off and are never sent later. Silenced ones fell in a silence; what is still wrong when it ends gets a new message.</p>
     {outbox.error ? <LoadError message={outbox.error} /> : !outbox.data ? <Skeleton lines={4} /> : <Outbox messages={outbox.data} />}
 
     {confirming && <Dialog label="Turn on notifications" className="obs-incident-dialog" onClose={() => { if (!busy) setConfirming(false); }}>

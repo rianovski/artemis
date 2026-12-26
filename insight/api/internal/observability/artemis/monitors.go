@@ -617,6 +617,10 @@ type MonitorState struct {
 	Pending      string     `json:"pending,omitempty"`
 	PendingSince *time.Time `json:"pending_since,omitempty"`
 	SeenAt       time.Time  `json:"-"`
+	// Labels are the group's own, for silences; SilencedBy is the silence that
+	// covers it now, set when listed.
+	Labels     map[string]string `json:"-"`
+	SilencedBy string            `json:"silenced_by,omitempty"`
 }
 
 // MonitorEvent is one status change.
@@ -628,12 +632,15 @@ type MonitorEvent struct {
 	To        string    `json:"to"`
 	Value     *float64  `json:"value"`
 	At        time.Time `json:"at"`
+
+	Labels map[string]string `json:"-"`
 }
 
 // MonitorReading is one group's value in one evaluation.
 type MonitorReading struct {
-	Group string
-	Value float64
+	Group  string
+	Value  float64
+	Labels map[string]string
 }
 
 // ErrInvalidMonitor is a monitor that fails validation.
@@ -729,7 +736,7 @@ func applyReadings(m Monitor, t MonitorTemplate, states []MonitorState, readings
 		from := prev.Status
 		state, changed := advanceState(prev, observed, value, now, hold)
 		if changed {
-			events = append(events, MonitorEvent{MonitorID: m.ID, Monitor: m.Name, Group: state.Group, From: from, To: state.Status, Value: value, At: now})
+			events = append(events, MonitorEvent{MonitorID: m.ID, Monitor: m.Name, Group: state.Group, From: from, To: state.Status, Value: value, At: now, Labels: state.Labels})
 		}
 		next = append(next, state)
 	}
@@ -740,6 +747,7 @@ func applyReadings(m Monitor, t MonitorTemplate, states []MonitorState, readings
 		if !exists {
 			state = MonitorState{Group: reading.Group, Status: MonitorOK, Since: now}
 		}
+		state.Labels = reading.Labels
 		value := reading.Value
 		move(state, m.classify(value), &value)
 	}
@@ -811,7 +819,13 @@ func (s *Service) EvaluateMonitor(ctx context.Context, w Workspace, m Monitor) (
 			continue
 		}
 		if group := monitorGroup(t.groupLabels, sample.Labels); group != "" {
-			readings = append(readings, MonitorReading{Group: group, Value: sample.Value})
+			labels := map[string]string{}
+			for _, label := range t.groupLabels {
+				if v := sample.Labels[label]; v != "" {
+					labels[label] = v
+				}
+			}
+			readings = append(readings, MonitorReading{Group: group, Value: sample.Value, Labels: labels})
 		}
 	}
 	sort.Slice(readings, func(i, j int) bool { return readings[i].Value > readings[j].Value })
@@ -882,7 +896,7 @@ func (a *SQLAdapter) Monitors(ctx context.Context, w Workspace) ([]Monitor, erro
 	if err != nil {
 		return nil, err
 	}
-	stateRows, err := a.db.QueryContext(ctx, `SELECT s.monitor_id, s.group_key, s.status, s.value, s.since, s.pending_status, s.pending_since, s.seen_at
+	stateRows, err := a.db.QueryContext(ctx, `SELECT s.monitor_id, s.group_key, s.status, s.value, s.since, s.pending_status, s.pending_since, s.seen_at, s.labels::text
 		FROM observability.observability_monitor_states s
 		JOIN observability.observability_monitors m ON m.id = s.monitor_id
 		WHERE m.cluster = $1 AND m.project = $2`, w.Cluster, w.Project)
@@ -924,10 +938,12 @@ func scanMonitorState(row monitorScanner, id *int64) (MonitorState, error) {
 		state   MonitorState
 		value   sql.NullFloat64
 		pending sql.NullTime
+		labels  string
 	)
-	if err := row.Scan(id, &state.Group, &state.Status, &value, &state.Since, &state.Pending, &pending, &state.SeenAt); err != nil {
+	if err := row.Scan(id, &state.Group, &state.Status, &value, &state.Since, &state.Pending, &pending, &state.SeenAt, &labels); err != nil {
 		return state, err
 	}
+	state.Labels = decodeLabels(labels)
 	if value.Valid {
 		state.Value = &value.Float64
 	}
@@ -1055,7 +1071,7 @@ func (a *SQLAdapter) applyEvaluation(ctx context.Context, m Monitor, readings []
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT monitor_id, group_key, status, value, since, pending_status, pending_since, seen_at
+	rows, err := tx.QueryContext(ctx, `SELECT monitor_id, group_key, status, value, since, pending_status, pending_since, seen_at, labels::text
 		FROM observability.observability_monitor_states WHERE monitor_id = $1`, m.ID)
 	if err != nil {
 		return nil, err
@@ -1086,11 +1102,11 @@ func (a *SQLAdapter) applyEvaluation(ctx context.Context, m Monitor, readings []
 			pending = *state.PendingSince
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO observability.observability_monitor_states
-			(monitor_id, group_key, status, value, since, pending_status, pending_since, seen_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			(monitor_id, group_key, status, value, since, pending_status, pending_since, seen_at, labels)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
 			ON CONFLICT (monitor_id, group_key) DO UPDATE SET status = EXCLUDED.status, value = EXCLUDED.value, since = EXCLUDED.since,
-			pending_status = EXCLUDED.pending_status, pending_since = EXCLUDED.pending_since, seen_at = EXCLUDED.seen_at`,
-			m.ID, state.Group, state.Status, value, state.Since, state.Pending, pending, state.SeenAt); err != nil {
+			pending_status = EXCLUDED.pending_status, pending_since = EXCLUDED.pending_since, seen_at = EXCLUDED.seen_at, labels = EXCLUDED.labels`,
+			m.ID, state.Group, state.Status, value, state.Since, state.Pending, pending, state.SeenAt, encodeLabels(state.Labels)); err != nil {
 			return nil, err
 		}
 	}

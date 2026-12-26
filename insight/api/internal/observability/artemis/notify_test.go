@@ -22,6 +22,7 @@ type fakeNotifyStore struct {
 	rows       []NotifyOutboxRow
 	channels   []NotifyChannel
 	secrets    map[int64]NotifySecret
+	silences   []Silence
 }
 
 func (f *fakeNotifyStore) NotifySettings(context.Context) (NotifySettings, error) {
@@ -38,6 +39,17 @@ func (f *fakeNotifyStore) WorkspaceTeams(context.Context, Workspace) ([]string, 
 }
 
 func (f *fakeNotifyStore) NotifyRoutes(context.Context) ([]NotifyRoute, error) { return f.routes, nil }
+
+func (f *fakeNotifyStore) Silences(context.Context, Workspace) ([]Silence, error) {
+	return f.silences, nil
+}
+func (f *fakeNotifyStore) SilencedStillFiring(context.Context, time.Time) (map[int64][]MonitorEvent, []Monitor, error) {
+	return nil, nil, nil
+}
+func (f *fakeNotifyStore) UnheardAlerts(context.Context, int64, string) (map[string]bool, error) {
+	return nil, nil
+}
+func (f *fakeNotifyStore) PruneSilences(context.Context, time.Time) error { return nil }
 
 func (f *fakeNotifyStore) NotifyChannels(context.Context) ([]NotifyChannel, error) {
 	return f.channels, nil
@@ -57,7 +69,7 @@ func (f *fakeNotifyStore) EnqueueNotifications(_ context.Context, rows []NotifyO
 	defer f.mu.Unlock()
 	for _, r := range rows {
 		r.ID = int64(len(f.rows) + 1)
-		if r.Status != NotifyPending {
+		if r.Status != NotifyPending && r.Status != NotifySilenced {
 			r.Status = NotifyHeld
 		}
 		f.rows = append(f.rows, r)

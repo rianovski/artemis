@@ -316,10 +316,15 @@ export function watchdog() {
   };
 }
 
+const silence = (id: number, name: string, covers: Record<string, unknown>) => ({
+  id, name, monitor_id: 0, service: "", host: "", labels: {}, starts_at: null, ends_at: null, repeats: false, timezone: "", days: [], from: "", to: "",
+  created_by: "demo", updated_by: "demo", updated_at: iso(now() - 86400), active: false, ...covers,
+});
+
 export function monitors() {
   const m = (id: number, name: string, template: string, service: string, critical: number, status: string, warn: number | null, groups: Array<[string, string, number]>) => ({
     id, name, template, service, pattern: "", warn, critical, for_minutes: 5, enabled: true, created_by: "demo", updated_by: "demo", updated_at: iso(now() - 86400 * 4),
-    evaluated_at: iso(now() - 30), evaluation_failed: false, status, channels: id === 1 ? [1, 2] : [], groups: groups.map(([group, st, value]) => ({ group, status: st, value, since: iso(now() - (st === "ok" ? 86400 * 9 : 1500)) })),
+    evaluated_at: iso(now() - 30), evaluation_failed: false, status, channels: id === 1 ? [1, 2] : [], groups: groups.map(([group, st, value]) => ({ group, status: st, value, since: iso(now() - (st === "ok" ? 86400 * 9 : 1500)), ...(group.startsWith("node-3") ? { silenced_by: "Disk swap on node-3" } : {}) })),
   });
   return {
     monitors: [
@@ -355,6 +360,12 @@ export function monitors() {
       { key: "queue_unread", label: "Queue: messages arriving that nobody reads", unit: "messages", grouped_by: "queue", service: false, pattern: false, default_warn: 1, default_critical: 1000, default_for_minutes: 5 },
     ],
     can_edit: false,
+    silence_labels: ["namespace", "pod", "workload"],
+    silences: [
+      { ...silence(1, "Disk swap on node-3", { host: "node-3" }), starts_at: iso(now() - 1800), ends_at: iso(now() + 5400), active: true, until: iso(now() + 5400) },
+      { ...silence(2, "Quiet hours for batch jobs", { labels: { namespace: "batch-*" } }), repeats: true, timezone: "Asia/Jakarta", days: [0, 1, 2, 3, 4, 5, 6], from: "22:00", to: "07:00", next: iso(now() + 36000) },
+      { ...silence(3, "Weekly payments release", { service: "payments" }), repeats: true, timezone: "Asia/Jakarta", days: [2], from: "13:00", to: "14:00", next: iso(now() + 86400 * 3) },
+    ],
     channels: [
       { id: 0, name: "Teams chat", kind: "group", all_alerts: true, enabled: true }, { id: 1, name: "Shop alerts", kind: "slack", all_alerts: true, enabled: true },
       { id: 2, name: "On-call", kind: "pagerduty", all_alerts: false, enabled: true }, { id: 3, name: "Payments leads", kind: "email", all_alerts: false, enabled: true },

@@ -2081,6 +2081,16 @@ button.obs-home-count:focus-visible { outline: 2px solid var(--accent-color); ou
 .obs-channel-result { grid-column: 1 / -1; }
 .obs-channel-result.is-ok { color: var(--green-700); }
 .obs-channel-result.is-bad { color: var(--red-700); }
+.obs-silences { display: grid; gap: 12px; margin: 24px 0; }
+.obs-channel.is-active { border-color: color-mix(in srgb, var(--accent-color) 45%, var(--obs-line)); }
+.obs-channel.is-active .obs-channel-mark { background: var(--accent-color); color: #fff; }
+.obs-silence-when { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.obs-silence-days { display: grid; gap: 6px; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.obs-silence-days button, .obs-silence-presets button { min-height: 36px; padding: 6px 4px; border: 1px solid var(--control-border); border-radius: 8px; background: var(--bg-card); color: var(--text-primary); font: inherit; font-size: var(--text-xs); font-weight: 600; cursor: pointer; }
+.obs-silence-days button[aria-pressed="true"] { border-color: var(--accent-color); background: var(--accent-tint); color: var(--accent-color-strong); }
+.obs-silence-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.obs-silence-presets button { padding: 6px 12px; }
+@media (max-width: 599px) { .obs-silence-days button, .obs-silence-presets button { min-height: 44px; } }
 .obs-channel-kinds { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
 .obs-channel-kinds button { display: grid; justify-items: center; gap: 6px; padding: 10px 6px; border: 1px solid var(--control-border); border-radius: var(--radius-md); background: var(--bg-card); color: var(--text-primary); font: inherit; font-size: var(--text-xs); font-weight: 600; cursor: pointer; transition: border-color .16s ease, background .16s ease; }
 .obs-channel-kinds button[aria-checked="true"] { border-color: var(--accent-color); background: var(--accent-tint); }

@@ -52,6 +52,8 @@ const (
 	NotifyPending = "pending"
 	NotifySent    = "sent"
 	NotifyFailed  = "failed"
+	// NotifySilenced: a silence covered it (silences.go); never sent.
+	NotifySilenced = "silenced"
 )
 
 // NotifyGroup is the channel of a notification: the team's group chat.
@@ -157,6 +159,10 @@ type NotifyStore interface {
 	NotifyRoutes(ctx context.Context) ([]NotifyRoute, error)
 	NotifyChannels(ctx context.Context) ([]NotifyChannel, error)
 	NotifyChannelSecret(ctx context.Context, id int64) (NotifyChannel, NotifySecret, error)
+	Silences(ctx context.Context, w Workspace) ([]Silence, error)
+	SilencedStillFiring(ctx context.Context, now time.Time) (map[int64][]MonitorEvent, []Monitor, error)
+	UnheardAlerts(ctx context.Context, monitor int64, group string) (map[string]bool, error)
+	PruneSilences(ctx context.Context, before time.Time) error
 	EnqueueNotifications(ctx context.Context, rows []NotifyOutboxRow, dedupeSince time.Time) error
 	ClaimPendingNotifications(ctx context.Context, now time.Time, limit int) ([]NotifyOutboxRow, error)
 	FinishNotification(ctx context.Context, id int64, sent bool, reason string) error
@@ -304,8 +310,29 @@ func capitalize(s string) string {
 
 // OnEvents is called by the monitor runner with the changes of one evaluation.
 // It only writes outbox rows: held while either lock is closed, pending while
-// both are open.
+// both are open, silenced while a silence covers the group.
 func (n *Notifier) OnEvents(ctx context.Context, m Monitor, events []MonitorEvent) {
+	n.announce(ctx, m, events, false)
+}
+
+// ReleaseSilenced announces what is still wrong once nothing silences it any more.
+func (n *Notifier) ReleaseSilenced(ctx context.Context) {
+	if n.Store == nil {
+		return
+	}
+	events, monitors, err := n.Store.SilencedStillFiring(ctx, n.clock())
+	if err != nil {
+		n.logf(ctx, "observability notify: after silences", err)
+		return
+	}
+	for _, m := range monitors {
+		n.announce(ctx, m, events[m.ID], true)
+	}
+}
+
+// announce writes the outbox rows of some changes. With released they are
+// groups whose alert was silenced: those still silenced are left alone.
+func (n *Notifier) announce(ctx context.Context, m Monitor, events []MonitorEvent, released bool) {
 	if n.Store == nil || len(events) == 0 {
 		return
 	}
@@ -313,9 +340,15 @@ func (n *Notifier) OnEvents(ctx context.Context, m Monitor, events []MonitorEven
 	if !ok {
 		return
 	}
+	silences, err := n.Store.Silences(ctx, m.workspace)
+	if err != nil {
+		// An alert too many is better than one nobody hears of.
+		n.logf(ctx, "observability notify: silences", err)
+	}
+	now := n.clock()
 	var wanted []MonitorEvent
 	for _, e := range events {
-		if notifySeverity(e) != "" {
+		if notifySeverity(e) != "" && (!released || (err == nil && silencedBy(silences, m, e.Labels, now) == nil)) {
 			wanted = append(wanted, e)
 		}
 	}
@@ -346,6 +379,18 @@ func (n *Notifier) OnEvents(ctx context.Context, m Monitor, events []MonitorEven
 	for _, e := range wanted {
 		severity := notifySeverity(e)
 		title, body := BuildNotification(m, t, e, severity)
+		if released {
+			body = "Still wrong after a silence ended.\n" + body
+		}
+		silence := silencedBy(silences, m, e.Labels, now)
+		// Whoever heard of the alert hears of its end, also during a silence;
+		// whoever did not, does not.
+		var unheard map[string]bool
+		if severity == "resolved" {
+			if unheard, err = n.Store.UnheardAlerts(ctx, m.ID, clip(e.Group, 200)); err != nil {
+				n.logf(ctx, "observability notify: unheard alerts", err)
+			}
+		}
 		eventID := hashText(fmt.Sprint(m.ID), e.Group, e.At.UTC().Format(time.RFC3339Nano))[:32]
 		for _, to := range targets {
 			key := []string{fmt.Sprint(m.ID), e.Group, to.team, to.kind, severity}
@@ -357,9 +402,16 @@ func (n *Notifier) OnEvents(ctx context.Context, m Monitor, events []MonitorEven
 			if to.kind == NotifyPagerDuty {
 				key = append(key, eventID)
 			}
+			rowStatus, reason := status, ""
+			switch {
+			case severity == "resolved" && unheard[to.key()]:
+				rowStatus, reason = NotifySilenced, "its alert was silenced"
+			case severity != "resolved" && silence != nil:
+				rowStatus, reason = NotifySilenced, "silenced by "+silence.Name
+			}
 			rows = append(rows, NotifyOutboxRow{EventID: eventID, MonitorID: m.ID, Monitor: clip(m.Name, 120), Group: clip(e.Group, 200),
 				Cluster: m.workspace.Cluster, Project: m.workspace.Project, Team: to.team, Channel: to.kind, ChannelID: to.channelID, ChannelName: to.channelName,
-				Recipient: to.recipient, Severity: severity, Title: title, Body: body, Status: status, DedupeKey: hashText(key...)})
+				Recipient: to.recipient, Severity: severity, Title: title, Body: body, Status: rowStatus, LastError: reason, DedupeKey: hashText(key...)})
 		}
 	}
 	if len(rows) == 0 {
@@ -380,11 +432,15 @@ func (n *Notifier) Run(ctx context.Context) {
 	defer ticker.Stop()
 	var pruned time.Time
 	for {
+		n.ReleaseSilenced(ctx)
 		n.Drain(ctx)
 		if now := n.clock(); now.Sub(pruned) >= 24*time.Hour && n.Store != nil {
 			pruned = now
 			if err := n.Store.PruneNotifications(ctx, now.Add(-notifyKeptFor)); err != nil {
 				n.logf(ctx, "observability notify: prune", err)
+			}
+			if err := n.Store.PruneSilences(ctx, now.Add(-silenceKeptFor)); err != nil {
+				n.logf(ctx, "observability notify: prune silences", err)
 			}
 		}
 		select {

@@ -233,6 +233,9 @@ type notifyTarget struct {
 	channelName           string
 }
 
+// key names the target among all of a group's messages.
+func (t notifyTarget) key() string { return fmt.Sprintf("%d/%s", t.channelID, t.team) }
+
 // notifyTargets is where a monitor's alert goes. Without a choice: the Teams
 // chat of each team the workspace is open to, and the channels that get all of
 // those teams' alerts. With one: only what it chose. When nothing it chose is
