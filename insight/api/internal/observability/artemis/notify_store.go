@@ -53,7 +53,7 @@ var notifySchema = []string{
 }
 
 func init() {
-	notifySchema = append(notifySchema, notifyChannelSchema...)
+	notifySchema = append(append(notifySchema, notifyChannelSchema...), silenceSchema...)
 	Schema = append(Schema, notifySchema...)
 }
 
@@ -273,7 +273,8 @@ func (a *SQLAdapter) NotifyOutbox(ctx context.Context, limit int) ([]NotifyOutbo
 
 // EnqueueNotifications writes rows in one transaction, skipping a row whose
 // monitor, group, team, channel and severity already has one newer than
-// dedupeSince (a flapping group is one message).
+// dedupeSince (a flapping group is one message). What was silenced holds back only what is
+// silenced too.
 func (a *SQLAdapter) EnqueueNotifications(ctx context.Context, rows []NotifyOutboxRow, dedupeSince time.Time) error {
 	a.ensureSchema(ctx)
 	tx, err := a.db.BeginTx(ctx, nil)
@@ -283,15 +284,15 @@ func (a *SQLAdapter) EnqueueNotifications(ctx context.Context, rows []NotifyOutb
 	defer tx.Rollback()
 	for _, r := range rows {
 		status := NotifyHeld
-		if r.Status == NotifyPending {
-			status = NotifyPending
+		if r.Status == NotifyPending || r.Status == NotifySilenced {
+			status = r.Status
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO observability.observability_notify_outbox
-			(event_id, monitor_id, monitor_name, group_key, cluster, project, team_id, channel, recipient, severity, title, body, dedupe_key, status, channel_id, channel_name)
-			SELECT $1::text, $2::bigint, $3::text, $4::text, $5::text, $6::text, $7::text, $8::text, $9::text, $10::text, $11::text, $12::text, $13::text, $14::text, $16::bigint, $17::text
+			(event_id, monitor_id, monitor_name, group_key, cluster, project, team_id, channel, recipient, severity, title, body, dedupe_key, status, channel_id, channel_name, last_error)
+			SELECT $1::text, $2::bigint, $3::text, $4::text, $5::text, $6::text, $7::text, $8::text, $9::text, $10::text, $11::text, $12::text, $13::text, $14::text, $16::bigint, $17::text, $18::text
 			WHERE NOT EXISTS (SELECT 1 FROM observability.observability_notify_outbox
-				WHERE dedupe_key = $13::text AND created_at > $15::timestamptz AND status <> 'failed')`,
-			r.EventID, r.MonitorID, r.Monitor, r.Group, r.Cluster, r.Project, r.Team, r.Channel, r.Recipient, r.Severity, r.Title, r.Body, r.DedupeKey, status, dedupeSince, r.ChannelID, r.ChannelName); err != nil {
+				WHERE dedupe_key = $13::text AND created_at > $15::timestamptz AND status <> 'failed' AND (status = 'silenced') = ($14::text = 'silenced'))`,
+			r.EventID, r.MonitorID, r.Monitor, r.Group, r.Cluster, r.Project, r.Team, r.Channel, r.Recipient, r.Severity, r.Title, r.Body, r.DedupeKey, status, dedupeSince, r.ChannelID, r.ChannelName, clipText(r.LastError, 300)); err != nil {
 			return err
 		}
 	}

@@ -138,7 +138,7 @@ func New(db *sql.DB, callers httpapi.CallerResolver) *Module {
 	store.WithHubUsage(metrics.HubVolumeUsage)
 	handler := httpapi.NewObservabilityHandler(metrics, store, callers).
 		WithCatalog(store).
-		WithDashboards(store).WithSavedViews(store).WithMonitors(store).
+		WithDashboards(store).WithSavedViews(store).WithMonitors(store).WithSilences(store).
 		WithNotebooks(store).WithIncidents(store).WithIssueStates(store)
 	m := &Module{db: db, store: store, handler: handler, env: env, runtimes: metrics, labels: metrics}
 	// Line of code (phase 17.0): links to git at the span's commit; with a

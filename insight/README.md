@@ -115,6 +115,19 @@ shared with those teams, or, with that turned off, only alerts of monitors that
 choose it. A monitor that chooses channels sends to those alone. *Send test*
 tries a channel at once; it needs the server lock open but not the switch.
 
+**Silences** (on the Monitors page, for whoever may edit monitors) hold alerts
+back for a maintenance window or for quiet hours that repeat every week, for one
+monitor, service, host or label (`*` stands for any text), or for the whole
+workspace. Hours follow the silence's time zone, through daylight saving too.
+
+- Monitors keep checking and their history stays. The messages are listed as
+  *Silenced*.
+- What is still wrong when a silence ends, or is ended early, is announced then.
+- A recovery is told only to channels that heard of the alert, also during a
+  silence, so an open PagerDuty incident is still resolved.
+- An alert that does not say what the silence asks for (a host, for a service's
+  error rate) is not silenced.
+
 A webhook with a signing secret gets `X-Artemis-Timestamp` and
 `X-Artemis-Signature: sha256=<hex>`, the HMAC-SHA256 of
 `<timestamp>.<raw body>`. Check it, and refuse old timestamps.

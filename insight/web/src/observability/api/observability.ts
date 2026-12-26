@@ -729,11 +729,18 @@ export interface ObsAzureKind { key: string; label: string; count: number; colum
 export interface ObsAzureResource { id: string; kind: string; name: string; resource_group: string; subscription: string; values: Record<string, number | null>; storage_days_left?: number }
 export type ObsMonitorStatus = "ok" | "warn" | "critical" | "no_data";
 export interface ObsMonitorTemplate { key: string; label: string; unit: string; grouped_by: string; service: boolean; pattern: boolean; default_warn?: number; default_critical: number; default_for_minutes: number }
-export interface ObsMonitorGroup { group: string; status: ObsMonitorStatus; value: number | null; since: string; pending?: ObsMonitorStatus }
+export interface ObsMonitorGroup { group: string; status: ObsMonitorStatus; value: number | null; since: string; pending?: ObsMonitorStatus; /** The silence that covers it now. */ silenced_by?: string }
 export interface ObsMonitorInput { name: string; template: string; service: string; pattern: string; warn: number | null; critical: number; for_minutes: number; enabled: boolean; /** Alert channels it sends to alone (0: the Teams chat); empty: its teams' usual ones; left out: unchanged. */ channels?: number[] }
 export interface ObsMonitor extends ObsMonitorInput { id: number; created_by: string; updated_by: string; updated_at: string; evaluated_at: string | null; evaluation_failed: boolean; status: ObsMonitorStatus; groups: ObsMonitorGroup[] }
+/** A time when monitors tell nobody: once (starts_at to ends_at), or repeating on days (0 is Sunday) from-to in timezone. */
+export interface ObsSilenceInput {
+  name: string; monitor_id: number; service: string; host: string; labels: Record<string, string>;
+  starts_at: string | null; ends_at: string | null; repeats: boolean; timezone: string; days: number[]; from: string; to: string;
+}
+/** until: when an active one stops; next: when one that is not active starts (neither: it is over). */
+export interface ObsSilence extends ObsSilenceInput { id: number; created_by: string; updated_by: string; updated_at: string; active: boolean; until?: string; next?: string }
 export interface ObsMonitorEvent { monitor_id: number; monitor: string; group: string; from: ObsMonitorStatus; to: ObsMonitorStatus; value: number | null; at: string }
-export interface ObsMonitors { monitors: ObsMonitor[]; events: ObsMonitorEvent[]; templates: ObsMonitorTemplate[]; can_edit: boolean; channels?: ObsMonitorChannel[] }
+export interface ObsMonitors { monitors: ObsMonitor[]; events: ObsMonitorEvent[]; templates: ObsMonitorTemplate[]; can_edit: boolean; channels?: ObsMonitorChannel[]; silences?: ObsSilence[]; silence_labels?: string[] }
 /** What a monitor would have read over a range; drawable false: its template has no line to draw. */
 export interface ObsMonitorHistory { range: string; step_seconds: number; drawable: boolean; groups: number; series: ObsSeries[] }
 export type ObsChannelKind = "slack" | "email" | "telegram" | "pagerduty" | "webhook";
@@ -747,7 +754,7 @@ export interface ObsNotifyRoute { team_id: string; chat_id: string; updated_by?:
 /** The switch, the server-side lock (a boolean only), the routes and the teams that can have one. */
 /** control_plane false: this server is not the control plane, where notifications are set up and sent. */
 export interface ObsNotifySettings { enabled: boolean; revision: number; updated_by: string; updated_at: string | null; server_enabled: boolean; routes: ObsNotifyRoute[]; teams: string[]; control_plane?: boolean }
-export type ObsNotifyStatus = "held" | "pending" | "sent" | "failed";
+export type ObsNotifyStatus = "silenced" | "held" | "pending" | "sent" | "failed";
 export interface ObsNotifyMessage { id: number; monitor: string; group: string; cluster: string; project: string; team: string; channel: ObsChannelKind | "group"; channel_id?: number; channel_name?: string; severity: "warn" | "critical" | "resolved"; title: string; body: string; status: ObsNotifyStatus; attempts: number; last_error: string; created_at: string; sent_at: string | null }
 export interface ObsAzureKindCost { kind: string; recent: number; previous: number; subscriptions: Array<{ name: string; cost: number }> }
 export interface ObsAzureCost { through: string; kinds: ObsAzureKindCost[] }
@@ -1566,6 +1573,8 @@ export interface ObservabilityApi {
   monitorHistory(cluster: string, project: string, range: string, template: string, service: string, pattern: string): Promise<ObsMonitorHistory>;
   saveMonitor(cluster: string, project: string, monitor: ObsMonitorInput, id?: number): Promise<void>;
   deleteMonitor(cluster: string, project: string, id: number): Promise<void>;
+  saveSilence(cluster: string, project: string, silence: ObsSilenceInput, id?: number): Promise<void>;
+  deleteSilence(cluster: string, project: string, id: number): Promise<void>;
   notebooks(cluster: string, project: string): Promise<{ notebooks: ObsNotebookSummary[]; can_create: boolean }>;
   notebook(cluster: string, project: string, id: number): Promise<{ notebook: ObsNotebook; can_edit: boolean }>;
   saveNotebook(cluster: string, project: string, notebook: Pick<ObsNotebook, "title" | "cells"> & { id?: number }): Promise<{ notebook: ObsNotebook; can_edit: boolean }>;
@@ -1783,6 +1792,10 @@ export const observabilityApi: ObservabilityApi = {
     await apiRequest(`${BASE}/monitor?${query({ cluster, project, ...defined({ id: id ? String(id) : undefined }) })}`, { method: "PUT", body: JSON.stringify(monitor) });
   },
   deleteMonitor: async (cluster, project, id) => { await apiRequest(`${BASE}/monitor?${query({ cluster, project, id: String(id) })}`, { method: "DELETE" }); },
+  saveSilence: async (cluster, project, silence, id) => {
+    await apiRequest(`${BASE}/monitor-silence?${query({ cluster, project, ...defined({ id: id ? String(id) : undefined }) })}`, { method: "PUT", body: JSON.stringify(silence) });
+  },
+  deleteSilence: async (cluster, project, id) => { await apiRequest(`${BASE}/monitor-silence?${query({ cluster, project, id: String(id) })}`, { method: "DELETE" }); },
   notebooks: (cluster, project) => apiRequest(`${BASE}/notebooks?${query({ cluster, project })}`),
   notebook: (cluster, project, id) => apiRequest(`${BASE}/notebook?${query({ cluster, project, id: String(id) })}`),
   saveNotebook: (cluster, project, notebook) => apiRequest(`${BASE}/notebook?${query({ cluster, project, ...defined({ id: notebook.id ? String(notebook.id) : undefined }) })}`, {

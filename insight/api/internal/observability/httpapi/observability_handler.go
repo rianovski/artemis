@@ -127,6 +127,7 @@ var ObservabilityRoutes = []string{
 	observabilityPath + "/monitors",
 	observabilityPath + "/monitor",
 	observabilityPath + "/monitor-history",
+	observabilityPath + "/monitor-silence",
 	observabilityPath + "/notebooks",
 	observabilityPath + "/notebook",
 	observabilityPath + "/incidents",
@@ -459,6 +460,7 @@ type ObservabilityGrants interface {
 //	PUT|DELETE /api/v1/observability/saved-views?cluster&project[&id]   {page, name, state, shared}
 //	GET /api/v1/observability/monitors?cluster&project
 //	PUT|DELETE /api/v1/observability/monitor?cluster&project[&id]
+//	PUT|DELETE /api/v1/observability/monitor-silence?cluster&project[&id]   a time without alerts; monitors lists them
 //	GET /api/v1/observability/monitor-history?cluster&project&range&template[&service&pattern]   what a monitor would have read
 //	GET /api/v1/observability/notebooks?cluster&project
 //	GET|PUT|DELETE /api/v1/observability/notebook?cluster&project[&id]
@@ -534,6 +536,7 @@ type ObservabilityHandler struct {
 	issues         ObservabilityIssueStates
 	sources        *artemis.SourceReader
 	monitors       ObservabilityMonitors
+	silences       ObservabilitySilences
 	hubSettings    ObservabilityHubSettings
 	synthetics     ObservabilitySynthetics
 	targetPolicy   artemis.TargetPolicy
@@ -780,6 +783,10 @@ func (h *ObservabilityHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	}
 	if sub == "monitor" {
 		h.monitor(w, r, caller)
+		return
+	}
+	if sub == "monitor-silence" {
+		h.monitorSilence(w, r, caller)
 		return
 	}
 	if sub == "notebook" {
@@ -2240,7 +2247,8 @@ func (h *ObservabilityHandler) monitorList(w http.ResponseWriter, r *http.Reques
 		writeJSONError(w, http.StatusInternalServerError, observabilityUnavailable)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, map[string]any{"monitors": monitors, "events": events, "templates": artemis.MonitorTemplatesFor(ws), "can_edit": canEditMonitor(caller), "channels": h.monitorChannels(r, ws)})
+	silences := h.showSilences(r, ws, monitors)
+	writeJSON(w, r, http.StatusOK, map[string]any{"monitors": monitors, "silences": silences, "silence_labels": artemis.SilenceLabels(), "events": events, "templates": artemis.MonitorTemplatesFor(ws), "can_edit": canEditMonitor(caller), "channels": h.monitorChannels(r, ws)})
 }
 
 func (h *ObservabilityHandler) monitor(w http.ResponseWriter, r *http.Request, caller observabilityCaller) {
